@@ -450,6 +450,34 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
     return ok({ channel: updated });
   }
 
+  /* ── 成员快照（HTTP 兜底）─────────────────────────────────────
+   *  WebSocket 是成员列表的唯一实时来源，但移动网络下连接可能「假活」：
+   *  TCP 没断、广播却再也收不到，界面就一直停在一个人的状态。
+   *  前端在成员数异常时用这个接口校准一次，不依赖 WebSocket。
+   *  只返回公开字段，不带票据、不带 IP。 */
+  const membersMatch = p.match(/^\/api\/voice\/channels\/([^/]+)\/members$/);
+  if (membersMatch && m === "GET") {
+    const wr = await requireUser(env, request);
+    if (wr.error) return wr.error;
+    const channelId = decodeURIComponent(membersMatch[1]);
+    const row = await env.DB.prepare("SELECT * FROM channels WHERE id = ?").bind(channelId).first();
+    if (!row) return err("频道不存在或已被删除", 404);
+    const cj = canJoin(row, wr.user);
+    if (!cj.ok) return err(cj.error, 403);
+    if (!await L.rateAllow(env, "voice:members:" + wr.user.id, 60, 60000)) return err("请求太频繁", 429);
+    const rs = await roomState(env, channelId);
+    return ok({
+      members: rs.members.map(function (x) {
+        return {
+          id: x.id, name: x.name, color: x.color, avatarUrl: x.avatarUrl || null,
+          role: x.role, mic: !!x.mic, deaf: !!x.deaf, speaking: !!x.speaking, sharing: !!x.sharing
+        };
+      }),
+      count: rs.count,
+      selfPresent: rs.members.some(function (x) { return x.id === wr.user.id; })
+    });
+  }
+
   /* ── 加入频道：鉴权 / 上限 / 房间票据 / ICE / 令牌 ─────────── */
   const joinMatch = p.match(/^\/api\/voice\/channels\/([^/]+)\/join$/);
   if (joinMatch && m === "POST") {

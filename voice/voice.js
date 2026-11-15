@@ -115,6 +115,7 @@
     // 避免「来回切频道」时旧频道的 WebSocket 变成没人关闭的幽灵成员。
     joinSeq: 0,
     stats: { rttMs: null, lossPct: 0 }, statsTimer: null, statsSeq: 0,
+    memberWatchTimer: null, memberWatchFirst: null,
     speakingTimer: null, demoTimer: null, lastSpeakSent: 0,
     sharing: false, shareParams: null, sharerId: null
   };
@@ -229,6 +230,8 @@
     return out;
   }
   function isAdmin() { return !!(state.user && state.user.role === "admin"); }
+  /** 游客是临时身份：能进频道聊天，但不能创建 / 编辑频道，也不能发邀请。 */
+  function isGuest() { return !!(state.user && state.user.role === "guest"); }
 
   /* ── 渲染 ──────────────────────────────────────────────────── */
   function renderChannels() {
@@ -413,6 +416,12 @@
     var m = me();
     var avatarUrl = safeCssUrl(m.avatarUrl);
     $("#me-name").textContent = m.name;
+    // 游客：隐藏「+」添加频道入口（后台接口同样会拒绝，这里只是不给无效入口）
+    ["#btn-add", "#btn-add-2"].forEach(function (sel) {
+      var el = $(sel);
+      if (el) el.hidden = isGuest();
+    });
+    $("#me-status").title = isGuest() ? "游客身份 · 临时账号，本次访问有效" : "";
     var av = $("#me-avatar");
     av.textContent = avatarUrl ? "" : m.name.slice(0, 1);
     av.style.background = safeColor(m.color);
@@ -633,6 +642,47 @@
     }, 2000);
   }
 
+  /* 成员列表兜底校准。
+     WebSocket 广播是主路径，但移动网络下会出现「连接看起来还活着、
+     广播却收不到」的假活，界面就卡在只有自己一个人的状态。这里在
+     进频道后 8 秒、以及之后每 60 秒（仅在自己看起来很孤单、或连接
+     未就绪时）用 HTTP 拉一次快照对齐；顺带发现「服务端已经不认识我」
+     时主动触发重连。平时有广播就完全不会发请求。 */
+  function startMemberWatch() {
+    clearInterval(state.memberWatchTimer);
+    var seq = state.joinSeq;
+    state.memberWatchFirst = setTimeout(check, 8000);
+    state.memberWatchTimer = setInterval(check, 60000);
+    async function check() {
+      if (seq !== state.joinSeq || !state.current || state.preview) return;
+      if (document.visibilityState !== "visible") return;
+      var live = state.room && state.room.ws && state.room.ws.readyState === 1;
+      if (live && state.members.length > 1) return;
+      try {
+        var r = await api("/api/voice/channels/" + encodeURIComponent(state.current) + "/members", "GET");
+        if (seq !== state.joinSeq || !state.current) return;
+        if (r && Array.isArray(r.members)) {
+          var changed = r.members.length !== state.members.length ||
+            r.members.some(function (m, i) {
+              var o = state.members[i];
+              return !o || o.id !== m.id || o.mic !== m.mic || !!o.speaking !== !!m.speaking || !!o.sharing !== !!m.sharing;
+            });
+          if (changed) { state.members = r.members; renderAll(); }
+        }
+        if (r && r.selfPresent === false && state.room && !state.room.closed &&
+            typeof state.room.scheduleReconnect === "function") {
+          state.room.scheduleReconnect(true);
+        }
+      } catch (_) {}
+    }
+  }
+  function stopMemberWatch() {
+    clearTimeout(state.memberWatchFirst);
+    state.memberWatchFirst = null;
+    clearInterval(state.memberWatchTimer);
+    state.memberWatchTimer = null;
+  }
+
   async function joinChannel(id) {
     var ch = channelById(id);
     if (!ch) return;
@@ -683,7 +733,12 @@
       if (cancelled()) return;
       state.join = join;
       if (join.notice) toast(join.notice);
-      room = new VoiceTransport.VoiceRoomClient(join);
+      /* refresh：票据过期（4401）时自动重新取票，不用用户退出重进。
+         私有频道要带上刚才输入的口令，否则二次取票会被 403。 */
+      var refreshJoin = function () {
+        return api("/api/voice/channels/" + encodeURIComponent(id) + "/join", "POST", { password: password });
+      };
+      room = new VoiceTransport.VoiceRoomClient(join, { refresh: refreshJoin });
       state.room = room;
       room.on("hello", function (m) {
         if (cancelled()) return;
@@ -785,6 +840,7 @@
       transport.setDeaf(state.deaf);
       applyMic();
       startStats();
+      startMemberWatch();
       chime(true);
       renderAll();
       toast("已加入「" + ch.name + "」，正在连接麦克风…");
@@ -816,6 +872,7 @@
     // 作废在途的统计回调，并清掉所有与房间相关的定时器（含预览用的说话演示）。
     state.statsSeq++;
     clearInterval(state.statsTimer); state.statsTimer = null;
+    stopMemberWatch();
     clearInterval(state.demoTimer); state.demoTimer = null;
     clearInterval(state.speakingTimer); state.speakingTimer = null;
     var room = state.room, transport = state.transport;
@@ -1475,6 +1532,7 @@
 
     /* 添加私有频道 */
     function openAdd() {
+      if (isGuest()) { toast("游客身份不能创建频道，请用邀请码注册后再试"); return; }
       $("#add-alert").hidden = true;
       var allowSelf = !!(state.settings && state.settings.allowUserSelfHosted) || isAdmin();
       var sel = $("#add-backend");

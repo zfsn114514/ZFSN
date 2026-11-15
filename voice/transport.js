@@ -151,6 +151,12 @@
     this.pingTimer = null;
     this.reconnectTimer = null;
     this.self = null;
+    /* 最近一次收到任何服务端消息的时间。移动网络下 WebSocket 常见的
+       「假活」（TCP 没断、但对端已经不可达）就是靠这个识破的：
+       心跳每 4 秒发一次，超过 15 秒连 pong 都没回来就主动重连。 */
+    this.lastSeen = 0;
+    this._refreshing = false;
+    this._wakeHandlers = null;
   }
   VoiceRoomClient.prototype.on = function (name, cb) {
     (this.handlers[name] = this.handlers[name] || []).push(cb);
@@ -216,12 +222,15 @@
           return;
         }
         self.retries = 0;
+        self.lastSeen = Date.now();
+        self.bindWake();
         self.startPing();
         if (!settled) { settled = true; clearTimeout(connectTimer); resolve(); }
         self.emit("open");
       };
       ws.onmessage = function (ev) {
         if (self.ws !== ws) return;
+        self.lastSeen = Date.now();
         var m;
         try { m = JSON.parse(ev.data); } catch (_) { return; }
         if (m.t === "hello") { self.self = m.self; self.emit("hello", m); }
@@ -246,11 +255,18 @@
         clearTimeout(connectTimer);
         self.emit("close", ev);
         if (self.closed) return;
-        // 服务端主动终结的连接一律不重连：票据无效(4401)、同一账号已在别处
-        // 连接(4402)、被踢(4403)、频道删除(4404)。否则客户端会不断重连、
-        // 与 DO 的「单账号单连接」互相踢，形成连接风暴和一堆重复成员。
+        // 服务端主动终结的连接：同一账号已在别处(4402)、被踢(4403)、
+        // 频道删除(4404) 一律不重连，否则会与 DO 的「单账号单连接」互相踢，
+        // 形成连接风暴和一堆重复成员。
+        // 4401（票据过期）是例外：当初只允许「退出重进」，结果手机锁屏 /
+        // 切后台超过 5 分钟后再回来就永远连不上，成员列表里只剩自己。
+        // 现在改成自动重新取票（上层的 refresh 回调会重新调 join 接口）。
         if ([4401, 4402, 4403, 4404].indexOf(ev.code) >= 0) {
           if (!settled) { settled = true; clearTimeout(connectTimer); reject(new Error("房间连接被拒绝（" + ev.code + "）")); }
+          if (ev.code === 4401 && !self.closed && typeof self.opts.refresh === "function") {
+            self.refreshAndReconnect();
+            return;
+          }
           self.emit("notice", { text: ev.code === 4402
             ? "该账号已在其他频道或窗口连接，本地连接已结束"
             : (ev.reason || "房间连接已结束") });
@@ -276,19 +292,12 @@
           reject(new Error("房间连接被拒绝（" + ev.code + "）"));
           return;
         }
-        // 断线自动重连：票据 5 分钟有效，过期后请上层重新调用 join 接口
-        if (self.retries < 6) {
-          var delay = Math.min(6000, 600 * Math.pow(1.6, self.retries++));
-          self.emit("notice", { text: "连接断开，" + Math.round(delay / 1000) + " 秒后自动重连…" });
-          // 句柄留档：close() / 新的 connect() 能取消它，避免重复建连。
-          clearTimeout(self.reconnectTimer);
-          self.reconnectTimer = setTimeout(function () {
-            self.reconnectTimer = null;
-            if (!self.closed) self.connect().catch(function () {});
-          }, delay);
-        } else {
-          self.emit("error", new Error("重连失败，请退出频道后重新进入"));
-        }
+        /* 连接已经建立过又被断开：**无限重连**。
+           原来重试 6 次就放弃，用户界面只停在「重连中…」，实际上再也不连了；
+           别人那边看不到他，他自己（页面没关）也看不到别人，只能重进频道。
+           这正是「进频道发现只有自己」最常见的成因（手机锁屏、切 WiFi/流量、
+           公司网络抖动都会触发）。 */
+        self.scheduleReconnect(false);
       };
       ws.onerror = function () {
         if (self.ws !== ws) return;
@@ -296,11 +305,96 @@
       };
     });
   };
+  /** 排一次重连。immediate=true 用于「页面回到前台 / 网络恢复」这类明确
+   *  该马上重试的时机，跳过退避等待。永不放弃重试。 */
+  VoiceRoomClient.prototype.scheduleReconnect = function (immediate) {
+    var self = this;
+    if (this.closed) return;
+    clearTimeout(this.reconnectTimer);
+    var n = this.retries++;
+    var delay = immediate ? 0 : Math.min(15000, 600 * Math.pow(1.6, n));
+    // 只在第 1 次和第 6 次提示，避免每 15 秒弹一条 toast 把人烦死
+    if (n === 0) self.emit("notice", { text: "与房间的连接已断开，正在自动重连…" });
+    else if (n === 5) self.emit("notice", { text: "网络似乎不稳定，仍在持续重连…" });
+    this.reconnectTimer = setTimeout(function () {
+      self.reconnectTimer = null;
+      if (self.closed) return;
+      self.connect(true).catch(function () {
+        // connect 内部失败时 onclose 已经排过重连；这里兜一层防止漏网
+        if (!self.closed && !self.reconnectTimer) self.scheduleReconnect(false);
+      });
+    }, delay);
+  };
+
+  /** 票据过期（4401）：重新调 join 接口拿一张新票据再连。
+   *  refresh 由上层注入（voice.js 里就是再 POST 一次 /join）。 */
+  VoiceRoomClient.prototype.refreshAndReconnect = function () {
+    var self = this;
+    if (this.closed || this._refreshing) return;
+    this._refreshing = true;
+    this.emit("notice", { text: "房间票据已过期，正在重新取票…" });
+    Promise.resolve()
+      .then(function () { return self.opts.refresh(); })
+      .then(function (fresh) {
+        self._refreshing = false;
+        if (self.closed) return;
+        if (fresh && fresh.wsUrl) {
+          self.join = Object.assign({}, self.join, fresh);
+          self.retries = 0;
+          self.connect(true).catch(function () { self.scheduleReconnect(false); });
+        } else {
+          self.scheduleReconnect(false);
+        }
+      })
+      .catch(function () {
+        self._refreshing = false;
+        if (!self.closed) self.scheduleReconnect(false);
+      });
+  };
+
+  /** 页面回到前台 / 网络恢复 / 重新获得焦点时立刻补一次连接。
+   *  手机上锁屏或切到别的 App，浏览器会挂起 JS 定时器，重连定时器可能
+   *  永远等不到执行；靠这些事件把「回来」的那一刻变成重连时机。 */
+  VoiceRoomClient.prototype.bindWake = function () {
+    if (this._wakeHandlers) return;
+    var self = this;
+    var onWake = function () {
+      if (self.closed) return;
+      if (self.ws && self.ws.readyState === 1 && Date.now() - self.lastSeen < 15000) return;
+      self.retries = 0;
+      self.scheduleReconnect(true);
+    };
+    var onVisible = function () { if (document.visibilityState === "visible") onWake(); };
+    this._wakeHandlers = { onWake: onWake, onVisible: onVisible };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onWake);
+    window.addEventListener("focus", onWake);
+  };
+  VoiceRoomClient.prototype.unbindWake = function () {
+    var h = this._wakeHandlers;
+    if (!h) return;
+    this._wakeHandlers = null;
+    document.removeEventListener("visibilitychange", h.onVisible);
+    window.removeEventListener("online", h.onWake);
+    window.removeEventListener("focus", h.onWake);
+  };
+
   VoiceRoomClient.prototype.startPing = function () {
     var self = this;
     this.stopPing();
+    this.lastSeen = Date.now();
     this.pingTimer = setInterval(function () {
-      if (self.ws && self.ws.readyState === 1) self.send({ t: "ping", ts: Date.now() });
+      if (!self.ws || self.ws.readyState !== 1) return;
+      /* 假活检测：TCP 还开着但中间设备早就把连接丢了（移动网络切基站、
+         休眠唤醒后最常见）。只发 ping 不看回音的话，界面一直显示「已连接」，
+         成员列表却再也不会更新——表现就是「频道里只有自己」。 */
+      if (Date.now() - self.lastSeen > 15000) {
+        self.emit("notice", { text: "连接已失效，正在重连…" });
+        var dead = self.ws;
+        try { dead.close(); } catch (_) {}
+        return;
+      }
+      self.send({ t: "ping", ts: Date.now() });
     }, 4000);
   };
   VoiceRoomClient.prototype.stopPing = function () { clearInterval(this.pingTimer); this.pingTimer = null; };
@@ -319,6 +413,7 @@
   VoiceRoomClient.prototype.close = function () {
     this.closed = true;
     this.stopPing();
+    this.unbindWake();
     // 取消尚未触发的重连，避免「关掉房间后 6 秒又自己连回来」。
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;

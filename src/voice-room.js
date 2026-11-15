@@ -81,7 +81,8 @@ export class VoiceRoomDO {
       mic: true, deaf: false, speaking: false, sharing: false,
       quality: "", publications: [],
       channel: channel,
-      joinedAt: Date.now()
+      joinedAt: Date.now(),
+      seen: Date.now()
     };
     ws.serializeAttachment(member);
     this.send(ws, {
@@ -105,6 +106,10 @@ export class VoiceRoomDO {
     if (!msg || typeof msg.t !== "string") return;
     const me = this.attachment(ws);
     if (!me) return;
+    /* 任何上行消息（尤其是每 4 秒一次的 ping）都算一次「还活着」。
+       没有这条，被平台/中间设备静默回收的连接会永远留在成员列表里，
+       表现为人数虚高、房间明明没人却提示「频道已满」。 */
+    me.seen = Date.now();
 
     switch (msg.t) {
       case "state": {
@@ -208,9 +213,13 @@ export class VoiceRoomDO {
     // 同一个人在成员列表里也只会出现一次，保留 joinedAt 最新的那条状态。
     const byId = new Map();
     const self = this;
+    const now = Date.now();
     this.sockets().forEach(function (ws) {
       const m = self.attachment(ws);
       if (!m || !m.id) return;
+      // 心跳超时：客户端每 4 秒 ping 一次，3 分钟毫无音信的连接视为已失效。
+      // 阈值给得宽松，是为了兼容后台标签页被浏览器节流（可能一分钟才 ping 一次）。
+      if (m.seen && now - m.seen > 180000) return;
       const prev = byId.get(m.id);
       if (prev && (prev.joinedAt || 0) > (m.joinedAt || 0)) return;
       byId.set(m.id, {

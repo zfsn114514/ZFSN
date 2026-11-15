@@ -122,6 +122,10 @@ npm run voice:dev            # http://127.0.0.1:8790
 | F3 | 只用键盘 Tab / Enter / Esc | 能开关麦、进频道、开设置、关对话框；焦点可见 | ☐ |
 | F4 | 屏幕阅读器读关键按钮 | 都有 `aria-label` / 语义化标签 | ☐ |
 | F5 | 一个频道拉到 10~20 人（可用多标签页模拟） | 成员列表稳定，共享画面靠 SFU 转发不卡顿 | ☐ |
+| F5b | 两个人分别用两个账号进同一频道 | 双方成员列表都是 2 人，名字一致，「2 / 20 人在线」 | ☐ |
+| F5c | 其中一个人开飞行模式/断网 8 秒再恢复 | 断网期间对方仍显示 2 人；恢复后自己页面不用刷新就自动回到 2 人（提示「正在自动重连」） | ☐ |
+| F5d | 手机进频道后锁屏 5 分钟以上再解锁 | 回来后成员列表自动恢复，不需要退出重进（票据过期会自动续签） | ☐ |
+| F5e | 把手机切到后台 1 分钟再回来 | 连接自动恢复；若期间被系统回收，也会自动重连而不是停在「重连中…」 | ☐ |
 | F6 | 跨站表单提交注册 / 加频道 | 返回 403「请求来源不合法」 | ☐ |
 | F7 | 用别人的 SFU `sessionId` 调 `/api/voice/rtc/tracks` | 返回 403 | ☐ |
 | F8 | 篡改 / 过期 / 换频道的房间票据连 WebSocket | 连接被拒（4401） | ☐ |
@@ -142,7 +146,8 @@ npm run voice:dev            # http://127.0.0.1:8790
 | 未通过项与现象 | |
 | 已知限制 / 后续跟进 | |
 
-> 自动化测试命令：`npm run voice:test:all`（9 套共 131 项，含 `voice:test:mobile` 手机端布局回归）；
+> 自动化测试命令：`npm run voice:test:all`（11 套共 153 项，含 `voice:test:mobile` 手机端布局回归、
+> `voice:test:room` 房间成员同步、`voice:test:multi` 双客户端同频道联调）；
 > 页面与后台的无头浏览器复验截图落在 `tools/dev/_shots/`
 > （`voice-login-captcha.png`、`voice-app-view.png`、`admin-voice-panels.png`、
 > `voice-mobile-list.png` / `voice-mobile-drawer.png` / `voice-mobile-room.png` / `voice-mobile-chat.png`）。
