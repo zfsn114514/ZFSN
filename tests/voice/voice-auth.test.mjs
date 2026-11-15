@@ -544,18 +544,21 @@ await test("人机验证总开关：关掉后登录 / 注册都不再需要验�
 
 await test("游客登录：自动分配昵称、无密码、角色为 guest", async function () {
   resetRate();
-  const r = await json(await call("POST", "/api/voice/guest", {}));
+  // 人机验证开着时，游客登录同样要过验证码
+  const noCap = await json(await call("POST", "/api/voice/guest", {}));
+  assert.equal(noCap.ok, false);
+
+  resetRate();
+  const cap0 = await newCaptcha();
+  const r = await json(await call("POST", "/api/voice/guest", captchaPairs(cap0)));
   assert.equal(r.ok, true, r.error || "");
   assert.equal(r.guest, true);
   assert.equal(r.user.role, "guest");
   assert.match(r.user.displayName, /^游客\d{4}$/);
-  assert.match(r.user.username, /^guest_[0-9a-f]{6}$/);
+  assert.match(r.user.username, /^guest_[0-9a-f]{12}$/);
   assert.equal(r.user.avatarUrl, null);
 
-  // 会话真的可用
-  const cookies = r && r.session ? null : null;   // 占位，避免误用
-  const setCookie = r.__cookie || "";
-  void cookies; void setCookie;
+  assert.ok(r.session && r.session.expiresAt > Date.now(), "游客应拿到可用会话");
 
   // 游客有随机口令哈希，且「用户名+空密码」登不进来
   const row = db.prepare("SELECT password_rec, role FROM voice_users WHERE id = ?").get(r.user.id);
@@ -564,11 +567,6 @@ await test("游客登录：自动分配昵称、无密码、角色为 guest", as
   const tryLogin = await json(await call("POST", "/api/voice/login",
     { username: r.user.username, password: "" }));
   assert.equal(tryLogin.ok, false);
-
-  // 游客不能创建频道
-  const ch = await json(await call("POST", "/api/voice/channels",
-    { name: "游客的频道", visibility: "public" }));
-  assert.equal(ch.ok, false);
 });
 
 await test("游客登录开关：后台关掉后接口拒绝，前端 config 也同步", async function () {

@@ -29,6 +29,11 @@ tests/
 .commitmsg.txt
 .wrangler/
 
+# 外部自动化脚本临时落盘的凭据文件（有时会残留 / 被并发删除，
+# 让 wrangler 打包静态资源时报 Missing file），顺手排除掉
+.tmp_pw.json
+.tmp_*
+
 # 分片备份（PvZ main.pak 切片的旧版本，每份约 45 MB）
 # 放在仓库根目录里但绝不能上线：assets.directory = "." 会把整个仓库
 # 当静态资源，不排除的话线上会出现 /pvz/../.asset-backups/ 这类无用文件，
