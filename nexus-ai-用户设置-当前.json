@@ -1,0 +1,13 @@
+{
+  "chat.deep_thinking": true,
+  "chat.first_byte_timeout": 120,
+  "chat.max_tokens": 8000,
+  "chat.thinking_effort": "medium",
+  "chat.web_search": true,
+  "voice.auto_tts": true,
+  "voice.enabled": true,
+  "voice.tts_api_base": "http://127.0.0.1:8880/v1",
+  "voice.tts_backend": "system",
+  "voice.tts_rate": 0,
+  "voice.tts_voice": "Microsoft Huihui Desktop"
+}

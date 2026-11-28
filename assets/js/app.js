@@ -49,14 +49,19 @@
 
   /* ═══ 粒子网络 ═══ */
   var cv = $("#bg"), ctx = cv.getContext("2d");
-  var W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  /* ★ 性能：粒子是小圆点和细线，1 倍像素比肉眼几乎看不出差别，
+   * 但 dpr=2 时每帧 clearRect/描边要处理 4 倍像素，是高分屏卡顿的主因。
+   * 拖尾画布早已固定用 1 倍，这里统一。 */
+  var W = 0, H = 0, dpr = 1;
   var pts = [], mouse = { x: -9999, y: -9999 };
 
   function resize(){
     W = window.innerWidth; H = window.innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var n = Math.round(Math.min(110, (W * H) / 18000));
+    /* 粒子对数按 n² 增长：旧的 110 个上限在 1080p 上约 72 个、
+     * 每帧 2500+ 次距离计算。降到 64 上限后连接密度接近，计算量减半。 */
+    var n = Math.round(Math.min(64, (W * H) / 24000));
     pts = [];
     for (var i = 0; i < n; i++){
       pts.push({
@@ -157,10 +162,24 @@
   }
   sizeTrail();
 
+  /* ★ 性能：原写法每帧为每个拖尾点 createRadialGradient + arc + fill，
+   * 最多 26 个点 × 60fps = 每秒 1560 次渐变构造，是第二大头开销。
+   * 渐变形状是固定的，预渲染成一张离屏贴图，逐帧只做 drawImage +
+   * globalAlpha（把 life 乘进透明度），观感完全一致、成本降到 1/10。 */
+  var tailSprite = document.createElement("canvas");
+  tailSprite.width = tailSprite.height = 128;
+  var tsctx = tailSprite.getContext("2d");
+  var tsg = tsctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  tsg.addColorStop(0, "rgba(255,90,115,.5)");
+  tsg.addColorStop(.45, "rgba(255,45,74,.16)");
+  tsg.addColorStop(1, "rgba(255,45,74,0)");
+  tsctx.fillStyle = tsg;
+  tsctx.fillRect(0, 0, 128, 128);
+
   var lastX = null, lastY = null;
   function drawTrail(){
     /* 没有拖尾时什么都不画：上一帧已经把画布清干净了，
-     * 空转的 clearRect(全屏) 在高分屏上也是实打实的带宽浪费。 */
+     * 空转的 clearRect(全屏) 也是实打实的带宽浪费。 */
     if (!tails.length) return;
     tctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     for (var i = tails.length - 1; i >= 0; i--){
@@ -169,14 +188,11 @@
       if (t.life <= 0){ tails.splice(i, 1); continue; }
       t.x += t.vx; t.y += t.vy;
       t.vx *= .95; t.vy *= .95;
-      var rr = t.r * t.life;
-      var g = tctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, rr * 3.4);
-      g.addColorStop(0, "rgba(255,90,115," + (t.life * .5) + ")");
-      g.addColorStop(.45, "rgba(255,45,74," + (t.life * .16) + ")");
-      g.addColorStop(1, "rgba(255,45,74,0)");
-      tctx.fillStyle = g;
-      tctx.beginPath(); tctx.arc(t.x, t.y, rr * 3.4, 0, 6.2832); tctx.fill();
+      var d = t.r * t.life * 6.8;   // 半径 rr*3.4 → 直径
+      tctx.globalAlpha = t.life;
+      tctx.drawImage(tailSprite, t.x - d / 2, t.y - d / 2, d, d);
     }
+    tctx.globalAlpha = 1;
   }
 
   /* ═══ 光标光晕 ═══ */
@@ -184,7 +200,7 @@
   var gx = window.innerWidth / 2, gy = window.innerHeight / 2, tX = gx, tY = gy;
   /* 位置用 transform 而不是 left/top：后者每帧改动都会触发布局 + 重绘，
    * 鼠标一动就是一次强制重排（PageSpeed 明确点了这条）。transform 走合成器。
-   * 居中由 CSS 的 margin:-310px 0 0 -310px 负责（620px 直径的一半），
+   * 居中由 CSS 的 margin:-230px 0 0 -230px 负责（460px 直径的一半），
    * 这里只管鼠标坐标的位移，不要在这里再减半径，否则会偏移两次。 */
   glow.style.transform = "translate3d(" + gx + "px," + gy + "px,0)";
   function followGlow(){
@@ -197,16 +213,23 @@
 
   /* ── 主循环：按需起停 ── */
   var rafId = 0, looping = false;
+  /* ★ 性能：粒子网络不需要 60fps —— 粒子每帧只移动 0.3px 左右，
+   * 降到 30fps 肉眼几乎看不出差别，却省掉一半的 O(n²) 距离计算和
+   * 全屏清屏。拖尾与光晕仍走满帧，鼠标跟随的顺滑度不受影响。 */
+  var lastParticleTick = 0, PARTICLE_STEP = 32;
   function overlayOpen(){
     /* 弹窗 / 大图预览盖住整屏时停帧：它们自带 backdrop-filter 模糊，
      * 若背后的画布还在动，浏览器就得每帧重新模糊整屏，是弹窗卡顿的主因。
      * 停帧后画布静止，模糊结果可以被缓存，弹窗立刻顺滑。 */
     return document.body.classList.contains("locked");
   }
-  function frame(){
+  function frame(now){
     rafId = 0;
     if (!motionEnabled() || document.hidden || overlayOpen()){ looping = false; return; }
-    drawParticles();
+    if (!lastParticleTick || now - lastParticleTick >= PARTICLE_STEP){
+      lastParticleTick = now || performance.now();
+      drawParticles();
+    }
     drawTrail();
     followGlow();
     looping = true;
@@ -215,6 +238,7 @@
   function startLoop(){
     if (looping || !motionEnabled() || document.hidden || overlayOpen()) return;
     looping = true;
+    lastParticleTick = 0;   // 唤醒后立即画一帧，不留空白
     rafId = requestAnimationFrame(frame);
   }
   function stopLoop(){
