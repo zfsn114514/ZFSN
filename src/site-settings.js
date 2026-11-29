@@ -1,5 +1,5 @@
 // Shared by Worker and browser: typed, backward-compatible site settings.
-export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', danmaku: true,
+export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', danmaku: true, visitorThemeSwitcher: true,
   menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' } };
 export function normalizeSite(value = {}, strict = false) {
   const result = { ...siteDefaults, menu: { ...siteDefaults.menu } };
@@ -10,6 +10,7 @@ export function normalizeSite(value = {}, strict = false) {
     result[key]=value[key];
   }
   if (value.danmaku !== undefined) { if(typeof value.danmaku==='boolean')result.danmaku=value.danmaku;else if(strict)bad(); }
+  if (value.visitorThemeSwitcher !== undefined) { if(typeof value.visitorThemeSwitcher==='boolean')result.visitorThemeSwitcher=value.visitorThemeSwitcher;else if(strict)bad(); }
   if(value.backgroundImage !== undefined) {
     if(typeof value.backgroundImage !== 'string'){if(strict)bad();return result;}
     const url = value.backgroundImage;

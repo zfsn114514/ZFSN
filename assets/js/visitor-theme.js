@@ -21,6 +21,8 @@
     button.addEventListener('click',function(){appearance.chooseTheme(choice.id==='default'?null:choice.id);panel.close();trigger.focus();});options.append(button);
   });
   function render(){
+    trigger.hidden=!appearance.siteSettings().visitorThemeSwitcher;
+    if(!appearance.siteSettings().visitorThemeSwitcher&&panel.open)panel.close();
     var chosen=appearance.preference()||'default';
     options.querySelectorAll('button').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.theme===chosen));});
     panel.querySelector('.vt-foot').textContent='站点默认：'+names[appearance.siteTheme()]+' · 选择即时生效';

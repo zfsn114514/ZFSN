@@ -87,7 +87,7 @@
     apply(effective());
   }
   window.ZFSNAppearance = { defaults: defaults, normalize: normalize, apply: apply, isPreview: isPreview,
-    setSite:setSite, chooseTheme:chooseTheme, preference:function(){return preferred;}, siteTheme:function(){return site.theme;} };
+    setSite:setSite, chooseTheme:chooseTheme, preference:function(){return preferred;}, siteTheme:function(){return site.theme;}, siteSettings:function(){return site;} };
   if (!isPreview) {
     if (preferred) apply(effective());
     window.addEventListener('storage',function(event){
