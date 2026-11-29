@@ -607,7 +607,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
   const existing=db.prepare('SELECT id,persona_id,title,created_at,updated_at FROM conversations WHERE user_id=? AND persona_id=? ORDER BY updated_at DESC LIMIT 1').get(u.id,p.id);
   if(existing)return json(res,200,{conversation:{id:existing.id,persona_id:existing.persona_id,title:existing.title,created_at:existing.created_at,updated_at:existing.updated_at},existing:true});
   const id=randomBytes(16).toString('hex'),now=Date.now();
-  db.prepare('INSERT INTO conversations VALUES(?,?,?,?,?,?)').run(id,u.id,p.id,'新会话',now,now);
+  db.prepare('INSERT INTO conversations(id,user_id,persona_id,title,created_at,updated_at) VALUES(?,?,?,?,?,?)').run(id,u.id,p.id,'新会话',now,now);
   return json(res,201,{conversation:{id,persona_id:p.id,title:'新会话'}});
  }
  const convOne=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)$/);
