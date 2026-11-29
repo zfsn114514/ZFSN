@@ -673,7 +673,13 @@
       for (var guard = 0; guard < 12; guard++) {
         var idx = received.indexOf(SEGMENT_MARK);
         if (idx < 0) { renderSafeMarkdown(assistant.text, received.trim()); return; }
-        renderSafeMarkdown(assistant.text, received.slice(0, idx).trim());
+        var before = received.slice(0, idx).trim();
+        /* 标记出现在开头（模型先吐分隔符）时复用当前空气泡，别留一条空白消息。 */
+        if (!before && !assistant.text.textContent.trim() && !assistant.body.querySelector('.message-attachments')) {
+          received = received.slice(idx + SEGMENT_MARK.length).replace(/^\s+/, '');
+          continue;
+        }
+        renderSafeMarkdown(assistant.text, before);
         received = received.slice(idx + SEGMENT_MARK.length).replace(/^\s+/, '');
         assistant = appendMessage('assistant', '');
         bubbles.push(assistant);
