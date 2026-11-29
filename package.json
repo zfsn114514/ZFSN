@@ -29,7 +29,8 @@
     "ai:test": "node --no-warnings tests/local-ai.test.mjs",
     "ai:test:openai": "node --no-warnings tests/local-ai-openai.test.mjs",
     "ai:test:settings": "node --no-warnings tests/ai-settings.test.mjs",
-    "ai:test:all": "npm run ai:test && npm run ai:test:openai && npm run ai:test:settings && node --no-warnings tests/voice/voice-ai-assertion.test.mjs",
+    "gallery:test": "node --no-warnings tests/gallery.test.mjs",
+    "ai:test:all": "npm run ai:test && npm run ai:test:openai && npm run ai:test:settings && npm run gallery:test && node --no-warnings tests/voice/voice-ai-assertion.test.mjs",
 
     "kv:create": "wrangler kv namespace create zfsn-media",
     "kv:list": "wrangler kv key list --binding MEDIA --remote",

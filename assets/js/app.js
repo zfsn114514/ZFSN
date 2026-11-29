@@ -414,7 +414,7 @@
   var wipe = $("#wipe");
   var pages = {
     home: $("#page-home"), works: $("#page-works"), work: $("#page-work"),
-    bili: $("#page-bili"), steam: $("#page-steam"), guest: $("#page-guest")
+    gallery: $("#page-gallery"), bili: $("#page-bili"), steam: $("#page-steam"), guest: $("#page-guest")
   };
   var navBtns = $$(".nav button");
   var current = "home";
@@ -3530,6 +3530,7 @@
   /* 暴露给独立模块（弹幕等）使用 */
   window.ZFSN = window.ZFSN || {};
   window.ZFSN.api = api;
+  window.ZFSN.openPrivatePin = function(msg){ pinOpen(msg); };
   window.ZFSN.getBase = function(){ return API_BASE; };
 
   function loadAppearance(){

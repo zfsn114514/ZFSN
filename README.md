@@ -4,7 +4,7 @@
 
 ## 功能概览
 
-- **站点内容**：作品列表与详情、留言板、点赞、评论、媒体上传与访问统计。
+- **站点内容**：作品列表与详情、留言板、点赞、评论、相册分类/文件夹/照片上传、媒体上传与访问统计。
 - **后台管理**：管理员登录、作品/留言维护、站点外观、AI 配置、人格管理、AI 会话浏览。
 - **ZF 语音**：注册/登录、验证码、邀请码、访客/普通用户/管理员角色、房间信令与实时媒体降级链路。
 - **AI Hub**：语音身份兑换网关会话、人格固定对话、SSE 流式回复、图片附件、VLM 看图、表情包/图片检索、停止生成。
@@ -18,6 +18,7 @@
 │   ├── index.js             # Worker 入口、静态资源、API 路由
 │   ├── lib.js               # 会话、密码、限流、时间、归属地等公共工具
 │   ├── media.js             # 媒体校验、KV 分片读写与 Range 访问
+│   ├── gallery.js           # 相册分类、文件夹、照片与私密访问控制
 │   ├── ai-settings.js       # AI 配置、人格代理、AI 站点写操作桥接
 │   ├── voice-auth.js        # ZF 语音认证、邀请码、验证码与断言签发
 │   ├── voice-core.js        # 语音房间、会话与设置核心逻辑
@@ -70,7 +71,8 @@ npm run ai:local
 | `npm run ai:test` | 本地 AI 网关基础 API 测试。 |
 | `npm run ai:test:openai` | OpenAI/Ollama 兼容后端、VLM 与附件历史测试。 |
 | `npm run ai:test:settings` | AI 设置鉴权、掩码、桥接密钥、人格代理测试。 |
-| `npm run ai:test:all` | AI 网关、OpenAI/VLM、设置与断言链路全量测试。 |
+| `npm run ai:test:all` | AI 网关、OpenAI/VLM、设置、相册与断言链路全量测试。 |
+| `npm run gallery:test` | 相册分类、文件夹、上传与私密隔离测试。 |
 | `npm run voice:test` | ZF 语音认证基础回归。 |
 | `npm run voice:test:all` | 语音入口、会话、自测、E2E、UI 与 AI 断言链路测试。 |
 | `npm run d1:init` | 在远程 D1 执行初始建表 SQL。 |
@@ -79,7 +81,7 @@ npm run ai:local
 
 ## 数据与存储
 
-- **D1 (`DB`)**：作品、留言、点赞、评论、管理员会话、语音用户/房间/设置、AI 配置等结构化数据。
+- **D1 (`DB`)**：作品、留言、点赞、评论、相册分类/文件夹/照片、管理员会话、语音用户/房间/设置、AI 配置等结构化数据。
 - **KV (`MEDIA`)**：上传图片、视频和下载文件；大文件由 `src/media.js` 自动分片。
 - **本地 AI SQLite**：人格、AI 会话、消息、用户附件、表情包和本地图片索引；默认数据目录见 `local-ai/config.json`。
 - **静态资源**：根目录及 `assets/` 下的页面、脚本、样式和图片由 Worker 静态层直接返回；排除规则见 `.assetsignore`。
@@ -90,7 +92,7 @@ npm run ai:local
 
 1. `npx wrangler login` 完成 Cloudflare 授权。
 2. 创建 D1 数据库并把 `database_id` 填入 `wrangler.toml`。
-3. 执行 `npm run d1:init` 和语音迁移 `npm run voice:d1`。
+3. 执行 `npm run d1:init`、语音迁移 `npm run voice:d1`，以及 `schema/0006_gallery.sql` 相册迁移。
 4. 创建 KV 命名空间并把 `id` 填入 `wrangler.toml`。
 5. 用 Wrangler Secret 写入保密值，不要提交到 Git。
 6. 绑定自定义域名后验证主站、后台、语音页和 AI Hub。

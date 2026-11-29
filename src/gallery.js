@@ -7,7 +7,6 @@
 import * as L from "./lib.js";
 import * as M from "./media.js";
 
-const ID_RE = "[A-Za-z0-9]{8,32}";
 const GALLERY_IMAGE_LIMIT = 12 * 1024 * 1024;
 const COMPRESS_THRESHOLD = 2 * 1024 * 1024;
 const MAX_UPLOAD_FILES = 20;
@@ -23,17 +22,6 @@ function rowToCategory(r) {
     ts: Number(r.ts),
     time: r.time || ""
   };
-}
-
-function folderCounts(rows) {
-  const map = new Map();
-  (rows || []).forEach((r) => {
-    const cur = map.get(r.folder_id) || { photos: 0, cover: "" };
-    cur.photos += Number(r.c) || 0;
-    if (!cur.cover && r.cover) cur.cover = r.cover;
-    map.set(r.folder_id, cur);
-  });
-  return map;
 }
 
 function rowToFolder(r, counts) {
@@ -355,13 +343,4 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
   return null;
 }
 
-export async function serveGalleryPhoto(request, env, photoId, canSeePrivate) {
-  const photo = await getPhoto(env, photoId);
-  if (!photo || !(await photoAccessible(env, request, photoId, canSeePrivate))) return new Response("Not Found", { status: 404 });
-  const key = String(photo.path || "").replace(/^\/+/, "");
-  if (!key || key.indexOf("..") >= 0 || key.indexOf("\\") >= 0) return new Response("Not Found", { status: 404 });
-  const res = await M.serveObject(request, env, key);
-  return res || new Response("Not Found", { status: 404 });
-}
-
-export { GALLERY_IMAGE_LIMIT, COMPRESS_THRESHOLD };
+export { photoAccessible, GALLERY_IMAGE_LIMIT, COMPRESS_THRESHOLD };
