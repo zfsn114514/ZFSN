@@ -47,7 +47,7 @@ function makeEnv({ search = '', storedPref = null } = {}) {
     parent: null,
     addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
   };
-  // 桩对象内联的 document/window 引用需指向同一对象
+  window.parent = window;
   document.window = window;
   window.document = document;
   const localStorage = {
@@ -173,7 +173,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   assert.equal(env.appearance.isPreview, true);
   const msgHandler = env.listeners.message?.[0];
   assert.ok(msgHandler, '预览模式挂载 message 监听');
-  msgHandler({ source: window, data: { type: 'zfsn:appearance-preview', settings: env.appearance.defaults('deepdive') } });
+  msgHandler({ source: env.window, data: { type: 'zfsn:appearance-preview', settings: env.appearance.defaults('deepdive') } });
   await tick();
   assert.equal(env.document.documentElement.dataset.theme, 'deepdive', 'postMessage 下发预览主题');
   console.log('✓ 后台预览模式：postMessage 下发主题，忽略本地偏好');
