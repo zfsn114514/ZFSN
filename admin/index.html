@@ -336,6 +336,9 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .tool-grid .tool-text{display:grid;gap:1px;min-width:0}
 .tool-grid .tool-name{color:var(--text);font-size:11.5px;line-height:1.35}
 .tool-grid .tool-desc{color:#8b8598;font-size:10px;line-height:1.45}
+/* 工具权限开关的圆形滑块统一用红色，和站点主色一致 */
+#pf-tools input[type=checkbox]::before{background:#ff4d64;box-shadow:0 0 6px rgba(255,77,100,.35)}
+#pf-tools input[type=checkbox]:checked::before{background:#ff4d64}
 
 /* ── AI 会话浏览 ── */
 .chat-tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
