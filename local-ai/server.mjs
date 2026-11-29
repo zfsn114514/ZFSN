@@ -46,24 +46,37 @@ function normalizeSettings(input){
  const provider=['openai','ollama'].includes(s.provider)?s.provider:'off';
  return {provider,baseUrl:String(s.baseUrl||'').replace(/\/+$/,''),apiKey:String(s.apiKey||''),llmModel:String(s.llmModel||''),vlmModel:String(s.vlmModel||'')};
 }
+let settingsRefreshing=false;
+async function pullSettings(){
+ const now=Date.now();
+ const res=await fetch(settingsUrl,{headers:{accept:'application/json','x-ai-bridge-secret':secret},signal:AbortSignal.timeout(3500)});
+ if(!res.ok)throw Error('站点配置接口 HTTP '+res.status);
+ const data=await res.json();
+ settingsCache=normalizeSettings(data&&data.settings);
+ settingsAt=now;settingsError='';
+}
 async function getSettings(){
  const now=Date.now();
- if(settingsCache&&now-settingsAt<SETTINGS_TTL)return settingsCache;
  if(!settingsUrl||!secret){settingsCache=legacySettings();settingsAt=now;settingsError='';return settingsCache;}
- try{
-  const res=await fetch(settingsUrl,{headers:{accept:'application/json','x-ai-bridge-secret':secret},signal:AbortSignal.timeout(8000)});
-  if(!res.ok)throw Error('站点配置接口 HTTP '+res.status);
-  const data=await res.json();
-  settingsCache=normalizeSettings(data&&data.settings);
-  settingsAt=now;settingsError='';
- }catch(e){
+ if(settingsCache){
+  /* 有缓存就先返回旧的、后台刷新：站点偶发超时不该拖慢每一次对话。
+     之前是同步拉取，本机到站点的网络一抖，每个请求都要先干等 8 秒。 */
+  if(!settingsRefreshing&&now-settingsAt>=SETTINGS_TTL){
+   settingsRefreshing=true;
+   pullSettings()
+    .catch(e=>{settingsError=e.message||'读取后台配置失败';settingsAt=Date.now()-SETTINGS_TTL+15000;console.error('[local-ai] AI settings fetch failed:',settingsError);})
+    .finally(()=>{settingsRefreshing=false;});
+  }
+  return settingsCache;
+ }
+ try{await pullSettings();}
+ catch(e){
   settingsError=e.message||'读取后台配置失败';
-  if(!settingsCache)settingsCache=legacySettings();
-  /* 失败后 10 秒就重试，不用等满一分钟。 */
-  settingsAt=now-SETTINGS_TTL+10000;
+  settingsCache=legacySettings();
+  settingsAt=now-SETTINGS_TTL+30000;
   console.error('[local-ai] AI settings fetch failed:',settingsError);
  }
- return settingsCache;
+ return settingsCache||legacySettings();
 }
 function requireProvider(settings){
  if(settings.provider==='off'||!settings.baseUrl||!settings.llmModel)throw Error('管理员尚未在后台启用 AI 后端（/admin → AI 设置）');
@@ -213,10 +226,11 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  const imageId=url.pathname.match(/^\/api\/images\/([a-f0-9]+)$/);if(imageId&&req.method==='GET'){const image=db.prepare('SELECT * FROM local_images WHERE id=?').get(imageId[1]);if(!image)return json(res,404,{error:'图片未索引'});const allowed=(config.imageDirs||[]).map(x=>path.resolve(x));const real=path.resolve(image.path);if(!allowed.some(dir=>real.startsWith(dir+path.sep)))return json(res,403,{error:'图片目录授权已失效'});const data=await readFile(real);const ext=path.extname(real).toLowerCase(),mime={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.avif':'image/avif'}[ext];if(!mime)return json(res,415,{error:'不支持的图片类型'});res.writeHead(200,{'content-type':mime,'content-length':data.length,'content-disposition':`inline; filename*=UTF-8''${encodeURIComponent(image.name)}`,'x-content-type-options':'nosniff','cache-control':'private, no-store'});return res.end(data);}
  if(req.method==='POST'&&url.pathname==='/api/files'){
    const type=req.headers['content-type']||'',boundary=type.match(/boundary=(?:"([^"]+)"|([^;]+))/i);if(!boundary)return json(res,400,{error:'需要 multipart/form-data'});
-   const marker=Buffer.from('--'+(boundary[1]||boundary[2])),raw=await readBuffer(req,20*1024*1024+65536);let file=null;
+   const marker=Buffer.from('--'+(boundary[1]||boundary[2])),raw=await readBuffer(req,8*1024*1024+65536);let file=null;
    for(const part of raw.toString('latin1').split(marker.toString('latin1'))){const sep=part.indexOf('\r\n\r\n');if(sep<0||!part.includes('filename='))continue;const headers=part.slice(0,sep),match=headers.match(/filename="([^"]*)"/i);let bytes=Buffer.from(part.slice(sep+4).replace(/\r\n--?\s*$/,''),'latin1');if(bytes.length&&bytes[bytes.length-1]===10)bytes=bytes.subarray(0,bytes.length-1);if(bytes.length&&bytes[bytes.length-1]===13)bytes=bytes.subarray(0,bytes.length-1);file={name:path.basename((match?.[1]||'upload').replace(/[\\/]/g,'_')).slice(0,180),bytes};break;}
    if(!file||!file.bytes.length)return json(res,400,{error:'没有找到上传文件'});
-   let mime='';if(file.bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))mime='image/png';else if(file.bytes.subarray(0,3).equals(Buffer.from([255,216,255])))mime='image/jpeg';else if(file.bytes.subarray(0,4).toString()==='%PDF')mime='application/pdf';else if(file.bytes.subarray(0,4).toString()==='RIFF'&&file.bytes.subarray(8,12).toString()==='WEBP')mime='image/webp';else if(!file.bytes.includes(0)&&file.bytes.toString('utf8').indexOf('\uFFFD')<0)mime='text/plain';else return json(res,415,{error:'只接受 PNG/JPEG/WebP/PDF/纯文本文件'});
+   if(file.bytes.length>8*1024*1024)return json(res,413,{error:'图片超过 8 MB，请先压缩'});
+   let mime='';if(file.bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))mime='image/png';else if(file.bytes.subarray(0,3).equals(Buffer.from([255,216,255])))mime='image/jpeg';else if(file.bytes.subarray(0,4).toString()==='RIFF'&&file.bytes.subarray(8,12).toString()==='WEBP')mime='image/webp';else return json(res,415,{error:'对话附件只支持 PNG/JPEG/WebP 图片'});
    const id=randomBytes(16).toString('hex'),diskPath=path.join(dataDir,'uploads',id);await mkdir(path.dirname(diskPath),{recursive:true});await writeFile(diskPath,file.bytes,{flag:'wx'});db.prepare('INSERT INTO files VALUES(?,?,?,?,?,?,?)').run(id,u.id,file.name,mime,file.bytes.length,diskPath,Date.now());return json(res,201,{file:{id,name:file.name,mime,size:file.bytes.length}});
  }
  const fileMatch=url.pathname.match(/^\/api\/files\/([a-f0-9]+)$/);if(fileMatch&&req.method==='GET'){const f=db.prepare('SELECT * FROM files WHERE id=? AND user_id=?').get(fileMatch[1],u.id);if(!f)return json(res,404,{error:'文件不存在'});if(url.searchParams.get('download')==='1'){const data=await readFile(f.disk_path);res.writeHead(200,{'content-type':f.mime,'content-length':data.length,'content-disposition':`attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,'x-content-type-options':'nosniff','cache-control':'private, no-store'});return res.end(data);}return json(res,200,{file:{id:f.id,name:f.name,mime:f.mime,size:f.size,created_at:f.created_at}});}
@@ -272,7 +286,11 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(userMsg.id,c.id,'user',content,userMsg.created_at,JSON.stringify(meta));
    res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','x-accel-buffering':'no'});const emit=(event,data)=>res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
    const abort=new AbortController();activeGenerations.set(c.id,abort);res.on('close',()=>{if(!res.writableEnded)abort.abort();});
-   let answer='';
+   let answer='',pendingDelta='',deltaTimer=null;
+   /* 逐 token 发 SSE 时，公网链路（CF 边缘 → 本机）每个 chunk 都要走一趟，
+      短回答也会被拉成二十多秒。攒 120ms 再发，往返次数降一个量级。 */
+   const flushDelta=()=>{if(deltaTimer){clearTimeout(deltaTimer);deltaTimer=null;}if(!pendingDelta)return;const chunk=pendingDelta;pendingDelta='';if(!res.writableEnded)emit('delta',{content:chunk});};
+   const queueDelta=token=>{answer+=token;pendingDelta+=token;if(!deltaTimer)deltaTimer=setTimeout(flushDelta,120);};
    /* 心跳：模型首字可能要等十几秒，中间层容易把静默连接掐掉。
       每 15 秒发一个注释级 ping，前端忽略即可。 */
    const ping=setInterval(()=>{try{if(!res.writableEnded)res.write('event: ping\ndata: {}\n\n');}catch(_){}},15000);ping.unref&&ping.unref();
@@ -296,7 +314,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      }
      messages.push({role:'user',content:userContentForModel});
      for(let round=0;round<4;round++){
-       const result=await streamChat(settings,{model:settings.llmModel,messages,tools,signal:abort.signal,onToken:token=>{answer+=token;emit('delta',{content:token});}});
+       const result=await streamChat(settings,{model:settings.llmModel,messages,tools,signal:abort.signal,onToken:queueDelta});
        if(!result.calls.length)break;
        if(round>=3){emit('error',{message:'工具调用轮数已达上限'});break;}
        messages.push({role:'assistant',content:result.text,tool_calls:result.calls});
@@ -307,8 +325,8 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        }
      }
      if(answer){const msg={id:randomBytes(12).toString('hex'),role:'assistant',content:answer,created_at:Date.now()};db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(msg.id,c.id,'assistant',answer,msg.created_at,'{}');db.prepare('UPDATE conversations SET updated_at=? WHERE id=?').run(Date.now(),c.id);}
-     emit('done',{ok:true});res.end();
-   }catch(e){if(!abort.signal.aborted){emit('error',{message:(images.length?'AI 请求失败：':'本地模型请求失败：')+e.message});res.end();}}finally{clearInterval(ping);activeGenerations.delete(c.id);}return;
+     flushDelta();emit('done',{ok:true});res.end();
+   }catch(e){flushDelta();if(!abort.signal.aborted){emit('error',{message:(images.length?'AI 请求失败：':'本地模型请求失败：')+e.message});res.end();}}finally{clearInterval(ping);activeGenerations.delete(c.id);}return;
   }
  }
  const stop=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)\/stop$/);if(stop&&req.method==='POST'){const c=db.prepare('SELECT id FROM conversations WHERE id=? AND user_id=?').get(stop[1],u.id);if(!c)return json(res,404,{error:'会话不存在'});activeGenerations.get(c.id)?.abort();return json(res,200,{ok:true});}
