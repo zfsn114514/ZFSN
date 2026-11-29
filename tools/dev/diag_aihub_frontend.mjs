@@ -15,9 +15,11 @@ try {
     var send=document.getElementById('send-button');
     var stop=document.getElementById('stop-button');
     var prevented=null;
-    var test=function(e){prevented=e.defaultPrevented;};
-    s.addEventListener('submit',test,{once:true});
-    s.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    if (s) {
+      var test=function(e){prevented=e.defaultPrevented;};
+      s.addEventListener('submit',test,{once:true});
+      s.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    }
     return {
       title: document.title,
       hasForm: !!s,

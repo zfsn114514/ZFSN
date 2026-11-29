@@ -263,6 +263,7 @@
     applyIdentity();
   }
   function renderConversations(items) {
+    closeConversationActions();
     state.conversations = items.filter(function (conversation) { return conversation && typeof conversation.id === 'string'; });
     el['history-state'].textContent = state.conversations.length ? String(state.conversations.length) + ' 条' : '暂无会话';
     if (!state.conversations.length) { addPlaceholder(el['conversation-list'], '服务端尚无会话记录。'); return; }
@@ -281,6 +282,7 @@
   }
   /* 会话改名 / 删除：改名走内联输入框，不弹 prompt；删除保留二次确认。 */
   function openConversationActions(conversation, row) {
+    closeConversationActions();
     if (row.querySelector('.conv-actions')) return;
     var box = document.createElement('div'); box.className = 'conv-actions';
     var rename = button('改名', 'conv-action'); rename.addEventListener('click', function () { startRename(conversation, row, box); });
@@ -288,6 +290,9 @@
     box.append(rename, del); row.appendChild(box);
   }
   function startRename(conversation, row, box) {
+    closeConversationActions();
+    var renameBox = document.createElement('div'); renameBox.className = 'conv-actions';
+    row.appendChild(renameBox); box = renameBox;
     var input = document.createElement('input');
     input.type = 'text'; input.maxLength = 60; input.className = 'conv-rename';
     input.value = textOf(conversation.title) || '未命名会话';
@@ -311,7 +316,14 @@
     });
     input.addEventListener('blur', commit);
   }
+  function closeConversationActions() {
+    el['conversation-list'].querySelectorAll('.conv-actions').forEach(function (box) { box.remove(); });
+  }
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest || !event.target.closest('.side-row')) closeConversationActions();
+  });
   async function removeConversation(id) {
+    if (state.generating) { toast('正在生成回复，暂不能删除当前会话'); return; }
     var item = state.conversations.filter(function (c) { return c.id === id; })[0];
     if (!window.confirm('删除会话「' + ((item && item.title) || '未命名') + '」？消息将一并删除，不可恢复。')) return;
     try {
@@ -357,6 +369,13 @@
   }
   function renderMessages(messages) {
     el.messages.replaceChildren();
+    if (!messages.length) {
+      var empty = document.createElement('p');
+      empty.className = 'empty-messages';
+      empty.textContent = '这个会话还没有消息，输入内容开始对话。';
+      el.messages.appendChild(empty);
+      return;
+    }
     messages.forEach(function (item) {
       if (!item || (item.role !== 'user' && item.role !== 'assistant') || typeof item.content !== 'string') return;
       /* 服务端把附件存在 meta.images（[{id,name,mime}]），没有 url；

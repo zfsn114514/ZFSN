@@ -25,6 +25,9 @@ body{height:100%;overflow:hidden}
 #ai-hub .server-row button,#ai-hub .login-button{min-height:34px;padding:5px 12px;border:1px solid rgba(201,168,255,.27);border-radius:8px;background:rgba(201,168,255,.1);color:#eee5ff;font-size:11px;line-height:1.2;cursor:pointer;white-space:nowrap}
 #ai-hub .server-row button:hover,#ai-hub .login-button:hover{background:rgba(201,168,255,.18)}
 #ai-hub .login-button{margin-top:9px}
+#ai-hub .login-button:disabled,#ai-hub .send-button:disabled,#ai-hub .new-chat:disabled,#ai-hub .user-link:disabled{cursor:not-allowed;opacity:.48}
+#ai-hub .login-button:disabled{color:var(--hub-muted)!important}
+#ai-hub .empty-messages{margin:28px 0;padding:18px;border:1px dashed var(--hub-line);border-radius:12px;color:var(--hub-muted);font-size:12px;text-align:center}
 #ai-hub .user-link:disabled{opacity:.55;cursor:default}
 /* 会话行：右侧「⋯」打开改名/删除，避免误触。 */
 #ai-hub .side-row{position:relative;display:flex;align-items:center;gap:4px}

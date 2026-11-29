@@ -42,16 +42,27 @@
 
 AI 主机名需要 HTTPS，浏览器 cookie 才是 Secure 的；CORS 只放行 `siteOrigin`。Worker 签发的身份断言 60 秒过期、只能用一次。
 
+## 浏览器登录链路
+
+1. AI Hub 先检查本地网关 `/health`。
+2. 浏览器读取线上 Worker 的 `GET /api/voice/me`；未登录、游客或禁用用户不能继续。
+3. 已登录用户请求 `POST /api/voice/ai-assertion`，Worker 用 `AI_BRIDGE_SECRET` 签发 60 秒、一次性使用的短时断言。
+4. 前端把断言提交到网关 `POST /auth/exchange`，网关校验后下发 HttpOnly `zfsn_ai_sid` Cookie；浏览器不保存 AI 凭据。
+5. 后续会话、人格、消息、附件和停止生成都走该 Cookie；写操作的 Origin 必须等于 `siteOrigin`。
+
 ## 验证
 
 ```powershell
 npm run ai:test:all
+npm run voice:test:all
 ```
 
-覆盖：断言一次性、会话、人格、会话归属、会话改名/删除、Origin 校验、SSE 心跳、OpenAI 流式对话、VLM 看图、D1 配置读写与桥接密钥。
+覆盖：Worker 断言签发、网关兑换、断言一次性使用、会话、人格、会话归属、会话改名/删除、Origin 校验、SSE 心跳、OpenAI 流式对话、VLM 看图、D1 配置读写与桥接密钥。
 
 ## 当前边界
 
-已实现：健康检查、身份兑换、SQLite 持久化（每日备份保留 7 份）、人格 CRUD、会话与消息、会话改名/删除、双协议流式对话、VLM 看图、上传/下载、图片索引与检索、停止生成、写操作 Origin 校验、SSE 15 秒心跳。
+已实现：健康检查、身份兑换、SQLite 持久化（每日备份保留 7 份）、人格读取、会话与消息、会话改名/删除、双协议流式对话、VLM 看图、上传/下载、图片索引与检索、停止生成、写操作 Origin 校验、SSE 15 秒心跳。
+
+对话附件当前以 PNG / JPEG / WebP 图片为主；后端图片附件限制 8 MB，前端队列最多暂存 8 张。非图片文件可以进入上传通道，但 AI 视觉理解链路不依赖 PDF / 文本附件。
 
 还没做：人格管理后台界面、工具审批、限流细化、上传文件安全扫描、Tunnel 自动化。在这些项评审完成前，不要把本服务直接暴露到公网。
