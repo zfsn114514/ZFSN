@@ -467,9 +467,17 @@
       var attachments = images.map(function (img) {
         return { kind: img.kind || '', file_id: img.file_id || img.id, id: img.id || img.file_id, name: img.name, mime: img.mime, url: img.url || '/api/files/' + (img.file_id || img.id) + '?download=1' };
       });
+      if (item.role === 'assistant') {
+        var segments = splitAssistantSegments(item.content);
+        if (!segments.length) segments = [''];
+        segments.forEach(function (segment, index) {
+          var bubble = appendMessage('assistant', segment, item.id, index === segments.length - 1 ? attachments : null);
+          if (meta.vision && index === 0) appendVisionNote(bubble, meta.vision);
+        });
+        return;
+      }
       var bubble = appendMessage(item.role, item.content, item.id, attachments);
-      if (meta.vision) appendVisionNote(bubble, meta.vision);
-    });
+      if (meta.vision) appendVisionNote(bubble, meta.vision);    });
   }
   /* 图片理解摘要：贴在该条用户消息下面，明确表示"模型看到的是这段描述"。 */
   function appendVisionNote(bubble, summary) {
@@ -504,6 +512,13 @@
     if (existing) { while (strip.firstChild) existing.appendChild(strip.firstChild); return; }
     bubble.body.insertBefore(strip, bubble.body.firstChild);
   }
+  /* 让 AI 像真人一样分多条短消息回复：服务端要求在段之间写 [[SEP]]，
+     渲染时按标记拆成多个气泡；模型没写标记就还是一条，不会出错。 */
+  var SEGMENT_MARK = '[[SEP]]';
+  function splitAssistantSegments(content) {
+    return String(content || '').split(SEGMENT_MARK).map(function (part) { return part.replace(/^\s+|\s+$/g, ''); }).filter(function (part) { return part.length > 0; });
+  }
+
   function appendMessage(role, content, messageId, attachments) {
     var article = document.createElement('article'); article.className = 'message ' + role;
     var avatar = document.createElement('span'); avatar.className = 'message-avatar';
@@ -648,7 +663,18 @@
       try { if (state.controller) state.controller.abort(); } catch (_) {}
       showError('生成超时，已中止。请检查本地 AI 网关或稍后重试。');
     }, 150000);
-    var assistant = appendMessage('assistant', ''); var received = '';
+    var assistant = appendMessage('assistant', ''); var received = ''; var bubbles = [assistant]; var anyText = ''; var hasMedia = false;
+    /* 收到 [[SEP]] 就收尾当前气泡、另起一条；还没收到标记时继续往当前气泡里长。 */
+    function consumeSegments() {
+      for (var guard = 0; guard < 12; guard++) {
+        var idx = received.indexOf(SEGMENT_MARK);
+        if (idx < 0) { renderSafeMarkdown(assistant.text, received.trim()); return; }
+        renderSafeMarkdown(assistant.text, received.slice(0, idx).trim());
+        received = received.slice(idx + SEGMENT_MARK.length).replace(/^\s+/, '');
+        assistant = appendMessage('assistant', '');
+        bubbles.push(assistant);
+      }
+    }
     var chatMain = document.getElementById('chat-main');
     var scrollPending = false;
     /* 每个 token 都 scrollTo 会触发大量重排；每帧最多滚一次。 */
@@ -665,19 +691,21 @@
       if (!response.body) throw new Error('服务端未提供 SSE 流');
       await parseSSE(response.body, function (event) {
         if (event.type === 'delta' && typeof event.content === 'string') {
-          received += event.content; renderSafeMarkdown(assistant.text, received); scrollToBottom();
+          received += event.content; anyText += event.content; consumeSegments(); scrollToBottom();
         }
         else if (event.type === 'vision_start') setService('正在理解图片…', 'generating');
         else if (event.type === 'vision' && event.summary) appendVisionNote(userBubble, event.summary);
         else if (event.type === 'tool_start') setService('正在执行工具', 'generating');
-        else if (event.type === 'image') addImagesToBubble(assistant, [{ url: event.url, name: event.name || '本地图片', mime: 'image/*' }]);
-        else if (event.type === 'sticker') addImagesToBubble(assistant, [{ kind: 'sticker', url: event.url, name: event.name || '表情包', mime: event.mime || 'image/gif' }]);
+        else if (event.type === 'image') { hasMedia = true; addImagesToBubble(assistant, [{ url: event.url, name: event.name || '本地图片', mime: 'image/*' }]); }
+        else if (event.type === 'sticker') { hasMedia = true; addImagesToBubble(assistant, [{ kind: 'sticker', url: event.url, name: event.name || '表情包', mime: event.mime || 'image/gif' }]); }
         else if (event.type === 'error') throw new Error(textOf(event.message) || '生成失败');
       });
+      /* 模型最后多写了一个分隔符，会留下一条空气泡；没内容没附件就删掉。 */
+      if (bubbles.length > 1 && !received.trim() && !assistant.body.querySelector('.message-attachments')) assistant.article.remove();
     } catch (error) {
-      if (error.name !== 'AbortError') showError((received ? '连接中断，已保留已收到的部分内容。' : '发送失败：') + (error.message || '连接中断'));
-      /* 一个字都没收到就失败/中止时，移除那个空的气泡，别留个空白 AI 框。 */
-      if (!received && assistant.article.parentNode) assistant.article.remove();
+      if (error.name !== 'AbortError') showError((anyText ? '连接中断，已保留已收到的部分内容。' : '发送失败：') + (error.message || '连接中断'));
+      /* 一个字都没收到就失败/中止时，移除那些空的气泡，别留空白 AI 框。 */
+      if (!anyText && !hasMedia) bubbles.forEach(function (item) { if (item.article.parentNode) item.article.remove(); });
       /* 出错时主动断开流，避免后台继续下载一个已经没人消费的响应。 */
       if (state.controller) { try { state.controller.abort(); } catch (_) {} }
     } finally {
