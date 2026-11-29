@@ -305,6 +305,35 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .msg.ok{color:var(--green)}
 .msg.bad{color:var(--red-soft)}
 
+/* ── 人格管理 ── */
+.persona-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.persona-head h3{margin:0;font-size:13.5px;font-weight:600;letter-spacing:.06em;color:var(--red-soft)}
+.persona-head p{margin:7px 0 0;max-width:640px;font-size:10.5px;color:var(--dim);letter-spacing:.04em;line-height:1.7}
+.persona-head-actions{display:flex;gap:9px;flex-wrap:wrap}
+.persona-list{display:grid;gap:10px;margin-top:14px}
+.persona-card{padding:14px 16px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.persona-card.off{opacity:.58}
+.pc-top{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.pc-name{font-size:13.5px;font-weight:600;letter-spacing:.02em}
+.pc-badges{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.pc-badge{padding:2px 8px;border-radius:999px;font-size:10px;letter-spacing:.06em;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.pc-badge.model{border-color:rgba(102,163,217,.4);color:#9cc6ea}
+.pc-badge.pub{border-color:rgba(63,214,63,.3);color:#8fe08f}
+.pc-badge.private{border-color:rgba(255,160,60,.35);color:#ffb27a}
+.pc-badge.off{border-color:rgba(255,45,74,.35);color:#ff8a9c}
+.pc-desc{margin-top:7px;font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+.pc-prompt{margin-top:9px;padding:9px 11px;border-radius:9px;background:rgba(0,0,0,.3);border:1px solid var(--line);font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#9a9aad;line-height:1.65;white-space:pre-wrap;word-break:break-word;max-height:104px;overflow:auto}
+.pc-actions{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
+.persona-form{margin-top:18px;padding:18px 20px;border-radius:12px;background:rgba(255,255,255,.02);border:1px solid var(--line2)}
+.persona-form.hide{display:none}
+.persona-flags{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 16px;font-size:12px;color:var(--muted)}
+.persona-flags label{display:flex;gap:7px;align-items:center;cursor:pointer;letter-spacing:.02em;color:var(--text)}
+.persona-flags input{width:15px;height:15px;accent-color:var(--red);cursor:pointer}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.tool-grid label{display:flex;gap:7px;align-items:center;font-size:11.5px;color:var(--muted);cursor:pointer;letter-spacing:.02em}
+.tool-grid label:hover{color:var(--text)}
+.tool-grid input{width:14px;height:14px;accent-color:var(--red);cursor:pointer}
+
 /* ── 多图缩略图网格 ── */
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;padding:12px}
 .thumbs.hide{display:none}
@@ -862,6 +891,61 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
         <div class="hint" id="ai-status">正在读取已保存的配置…</div>
         <div class="hint" id="ai-bridge"></div>
       </div>
+
+      <!-- ── 人格管理（数据在本地 AI 网关，经桥接密钥读写） ── -->
+      <div class="form" style="max-width:960px">
+        <div class="persona-head">
+          <div>
+            <h3>人格管理</h3>
+            <p>新增 / 修改 / 删除 AI Hub 的人格；每个人格可以指定自己的模型，留空则跟随上面的全局 LLM。</p>
+          </div>
+          <div class="persona-head-actions">
+            <button class="btn sm" type="button" id="persona-refresh">刷新</button>
+            <button class="btn primary sm" type="button" id="persona-add">＋ 添加人格</button>
+          </div>
+        </div>
+        <div id="persona-status" class="msg">正在读取人格…</div>
+        <div id="persona-list" class="persona-list"></div>
+
+        <div class="persona-form hide" id="persona-form">
+          <h3 id="persona-form-title">添加人格</h3>
+          <div class="grid2">
+            <div class="fld">
+              <label for="pf-name">名称 *</label>
+              <input id="pf-name" maxlength="80" placeholder="例如：站点助手 / 毒舌评论员" autocomplete="off">
+            </div>
+            <div class="fld">
+              <label for="pf-model">模型</label>
+              <input id="pf-model" maxlength="120" list="pf-model-list" placeholder="留空 = 跟随全局 LLM" autocomplete="off" spellcheck="false">
+              <div class="hint" id="pf-model-hint">留空或填 auto 表示跟随「AI 设置」里的全局 LLM 模型。</div>
+            </div>
+          </div>
+          <datalist id="pf-model-list"></datalist>
+          <div class="fld">
+            <label for="pf-desc">简介</label>
+            <input id="pf-desc" maxlength="500" placeholder="一句话说明这个人的定位（显示在 AI Hub 人格列表）" autocomplete="off">
+          </div>
+          <div class="fld">
+            <label for="pf-prompt">System Prompt *</label>
+            <textarea id="pf-prompt" rows="8" maxlength="20000" placeholder="你是一位……请用简体中文回答，先给结论再补细节。"></textarea>
+            <div class="hint"><span id="pf-prompt-count">0 / 20000</span></div>
+          </div>
+          <div class="persona-flags">
+            <label><input type="checkbox" id="pf-public" checked> 对访客公开</label>
+            <label><input type="checkbox" id="pf-enabled" checked> 启用</label>
+          </div>
+          <div class="fld">
+            <label>工具权限</label>
+            <div class="tool-grid" id="pf-tools"><span class="hint">正在读取网关工具列表…</span></div>
+            <div class="hint">只勾选这个允许调用的工具；全部不勾就是纯聊天人格。</div>
+          </div>
+          <div class="frow">
+            <button class="btn primary" type="button" id="persona-save">保存人格</button>
+            <button class="btn" type="button" id="persona-cancel">取消</button>
+            <span class="msg" id="persona-msg" style="flex:1;text-align:right"></span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ── 关于我（首页自我介绍） ── -->
@@ -1264,7 +1348,7 @@ $$(".tabs button").forEach(function(b){
     if (b.dataset.tab === "net") runNetCheck();
     if (b.dataset.tab === "inter") loadInteractions();
     if (b.dataset.tab === "about" && !ABOUT_LOADED) loadAbout();
-    if (b.dataset.tab === "ai") loadAISettings();
+    if (b.dataset.tab === "ai") { loadAISettings(); loadPersonas(false); }
   });
 });
 
@@ -2623,7 +2707,7 @@ function syncAIProvider(){
   $("#ai-test").disabled = off;
   $("#ai-base-url").placeholder = p === "ollama" ? "http://127.0.0.1:11434" : "https://api.deepseek.com/v1";
   $("#ai-base-hint").textContent = p === "ollama"
-    ? "本机 Ollama 地址；Cloudflare 无法直连检测，保存后到 AI Hub 实测最快。"
+    ? "这里填本机 http://127.0.0.1:11434（由本机网关代问 Ollama）。Cloudflare 不能直连它，所以「拉取模型」走上面的「本地 AI 网关地址」，不要在这填域名或 :11434 端口。"
     : "填到 /v1 或根路径即可，不要带 /chat/completions。";
 }
 function fillAISettings(d){
@@ -2746,6 +2830,12 @@ $$("[data-pick]").forEach(function(wrap){ aiPickers.push(createModelPicker(wrap)
 function setAIModels(models){
   aiModelNames = (models || []).map(String).filter(Boolean);
   aiPickers.forEach(function(p){ p.close(); });
+  var datalist = document.getElementById("pf-model-list");
+  if (datalist) {
+    datalist.replaceChildren();
+    aiModelNames.forEach(function(name){ var option = document.createElement("option"); option.value = name; datalist.appendChild(option); });
+    personaModelHint();
+  }
 }
 
 $("#ai-provider").addEventListener("change", syncAIProvider);
@@ -2764,17 +2854,242 @@ $("#ai-save").addEventListener("click", function(){
 $("#ai-test").addEventListener("click", function(){
   var btn = this; btn.disabled = true;
   $("#ai-msg").className = "msg"; $("#ai-msg").textContent = "正在连接…";
+
+  function ok(models, ms){
+    setAIModels(models);
+    $("#ai-msg").className = "msg ok";
+    $("#ai-msg").textContent = "连接成功：" + models.length + " 个模型（" + ms + " ms）—— 点模型输入框右侧箭头可搜索选择";
+  }
+  function bad(text){
+    $("#ai-msg").className = "msg bad";
+    $("#ai-msg").textContent = "连接失败：" + text;
+  }
+
+  var provider = $("#ai-provider").value;
+  var hub = $("#ai-hub-url").value.trim();
+
+  /* 本机 Ollama：Cloudflare 边缘直连 127.0.0.1 会被 CF 拦（403 / 1003），
+     非标端口域名也过不去（530 / 1016），所以改由浏览器经公网网关问本机。 */
+  if (provider === "ollama"){
+    if (!hub){
+      bad("还没填「本地 AI 网关地址」。填 https://ai.zfsnnb.dpdns.org 这种 443 地址，不要带端口");
+      btn.disabled = false;
+      return;
+    }
+    fetch(hub.replace(/\/+$/, "") + "/api/tags", { headers: { accept: "application/json" }, cache: "no-store" })
+      .then(function(r){
+        return r.json().catch(function(){ throw new Error("网关返回异常（HTTP " + r.status + "）"); })
+          .then(function(d){
+            if (!r.ok || d.ok === false || d.error) throw new Error(d.error || ("HTTP " + r.status));
+            return d;
+          });
+      })
+      .then(function(d){
+        var names = (d.models || []).map(function(m){ return typeof m === "string" ? m : (m && m.name); }).filter(Boolean);
+        ok(names, d.latencyMs || 0);
+      })
+      .catch(function(e){ bad((e && e.message) || "网络错误"); })
+      .finally(function(){ btn.disabled = false; });
+    return;
+  }
+
   api("/api/admin/ai-settings/models", { method: "POST", body: JSON.stringify(aiRequestBody()) })
+    .then(function(d){ ok(d.models || [], d.latencyMs || 0); })
+    .catch(function(e){ bad((e && e.message) || "连接失败"); })
+    .finally(function(){ btn.disabled = $("#ai-provider").value === "off"; });
+});
+
+/* ══ 人格管理 ══
+   人格存在本地 AI 网关的 SQLite 里；Cloudflare 只做带桥接密钥的服务端转发，
+   页面这边只认管理员 Token，浏览器拿不到网关密钥。 */
+var personaState = { items: [], tools: [], loaded: false, loading: null, editing: null };
+
+function personaMsg(text, kind){
+  var el = $("#persona-msg");
+  el.className = "msg" + (kind === "bad" ? " bad" : kind === "ok" ? " ok" : "");
+  el.textContent = text || "";
+}
+function personaModelHint(){
+  if (!$("#pf-model-hint")) return;
+  var g = $("#ai-llm").value.trim();
+  $("#pf-model-hint").textContent = g
+    ? "留空或填 auto = 跟随全局 LLM（当前 " + g + "）；候选来自「测试连接 / 拉取模型」。"
+    : "留空或填 auto = 跟随全局 LLM 模型（全局还没填）；候选来自「测试连接 / 拉取模型」。";
+}
+function personaModelLabel(item){
+  var m = String((item && item.model) || "auto");
+  return m && m.toLowerCase() !== "auto" ? m : "跟随全局";
+}
+function personaBadge(text, cls){
+  var b = document.createElement("span");
+  b.className = "pc-badge" + (cls ? " " + cls : "");
+  b.textContent = text;
+  return b;
+}
+function loadPersonas(force){
+  if (personaState.loading) return personaState.loading;
+  if (personaState.loaded && !force) return Promise.resolve(personaState.items);
+  var status = $("#persona-status");
+  status.className = "msg"; status.textContent = "正在从本地 AI 网关读取人格…";
+  $("#persona-list").replaceChildren();
+  personaState.loading = api("/api/admin/ai-personas").then(function(d){
+    personaState.items = Array.isArray(d.personas) ? d.personas : [];
+    personaState.tools = Array.isArray(d.tools) ? d.tools : [];
+    personaState.loaded = true;
+    renderPersonaList();
+    status.className = "msg ok";
+    status.textContent = personaState.items.length
+      ? "共 " + personaState.items.length + " 个人格 · 改动实时写入网关"
+      : "网关里还没有人格，点右上角「添加人格」新建一个。";
+  }).catch(function(e){
+    personaState.loaded = false;
+    status.className = "msg bad";
+    status.textContent = "读取失败：" + e.message;
+    if (/登录|会话/.test(e.message)) backToLogin();
+  }).finally(function(){ personaState.loading = null; });
+  return personaState.loading;
+}
+function renderPersonaList(){
+  var list = $("#persona-list");
+  list.replaceChildren();
+  if (!personaState.items.length) {
+    var empty = document.createElement("p");
+    empty.className = "hint"; empty.style.margin = "6px 0 0";
+    empty.textContent = "还没有人格。";
+    list.appendChild(empty);
+    return;
+  }
+  personaState.items.forEach(function(item){
+    var card = document.createElement("div");
+    card.className = "persona-card" + (item.enabled ? "" : " off");
+
+    var top = document.createElement("div"); top.className = "pc-top";
+    var name = document.createElement("div"); name.className = "pc-name"; name.textContent = String(item.name || "未命名");
+    var badges = document.createElement("div"); badges.className = "pc-badges";
+    badges.appendChild(personaBadge("模型 · " + personaModelLabel(item), "model"));
+    badges.appendChild(personaBadge(item.public ? "公开" : "仅自己", item.public ? "pub" : "private"));
+    if (!item.enabled) badges.appendChild(personaBadge("已停用", "off"));
+    if (item.conversation_count) badges.appendChild(personaBadge(item.conversation_count + " 个会话"));
+    top.append(name, badges);
+    card.appendChild(top);
+
+    if (item.description) {
+      var desc = document.createElement("div"); desc.className = "pc-desc"; desc.textContent = item.description;
+      card.appendChild(desc);
+    }
+    var prompt = document.createElement("div"); prompt.className = "pc-prompt";
+    prompt.textContent = String(item.system_prompt || "（空）").slice(0, 600);
+    card.appendChild(prompt);
+
+    var actions = document.createElement("div"); actions.className = "pc-actions";
+    var edit = document.createElement("button"); edit.type = "button"; edit.className = "btn sm"; edit.textContent = "编辑";
+    edit.addEventListener("click", function(){ openPersonaForm(item); });
+    var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger"; del.textContent = "删除";
+    del.addEventListener("click", function(){
+      askConfirm("删除人格「" + esc(item.name) + "」",
+        "删除后不可恢复" + (item.conversation_count ? "，同时会移除基于它的 " + item.conversation_count + " 个历史会话。" : "。"),
+        function(){ deletePersona(item); });
+    });
+    actions.append(edit, del);
+    card.appendChild(actions);
+    list.appendChild(card);
+  });
+}
+function renderToolChecks(selected){
+  var box = $("#pf-tools");
+  box.replaceChildren();
+  if (!personaState.tools.length) {
+    var none = document.createElement("span"); none.className = "hint";
+    none.textContent = "网关没有返回工具列表，先点右上角「刷新」一次。";
+    box.appendChild(none);
+    return;
+  }
+  personaState.tools.forEach(function(tool){
+    var toolName = typeof tool === "string" ? tool : String((tool && tool.name) || "");
+    if (!toolName) return;
+    var label = document.createElement("label");
+    label.title = (tool && tool.description) || toolName;
+    var cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = toolName;
+    cb.checked = selected.indexOf(toolName) >= 0;
+    label.append(cb, document.createTextNode(toolName));
+    box.appendChild(label);
+  });
+}
+function updatePromptCount(){
+  $("#pf-prompt-count").textContent = $("#pf-prompt").value.length + " / 20000";
+}
+function openPersonaForm(item){
+  item = item || null;
+  personaState.editing = item ? item.id : null;
+  $("#persona-form-title").textContent = item ? "编辑人格" : "添加人格";
+  $("#pf-name").value = item ? String(item.name || "") : "";
+  $("#pf-desc").value = item ? String(item.description || "") : "";
+  $("#pf-prompt").value = item ? String(item.system_prompt || "") : "";
+  $("#pf-model").value = item && item.model && String(item.model).toLowerCase() !== "auto" ? item.model : "";
+  $("#pf-public").checked = item ? !!item.public : true;
+  $("#pf-enabled").checked = item ? !!item.enabled : true;
+  renderToolChecks(item && Array.isArray(item.tool_permissions) ? item.tool_permissions : []);
+  personaModelHint();
+  updatePromptCount();
+  personaMsg("");
+  $("#persona-form").classList.remove("hide");
+  $("#persona-form").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("#pf-name").focus();
+}
+function closePersonaForm(){
+  personaState.editing = null;
+  $("#persona-form").classList.add("hide");
+  personaMsg("");
+}
+function deletePersona(item){
+  api("/api/admin/ai-personas/" + encodeURIComponent(item.id), { method: "DELETE" })
     .then(function(d){
-      setAIModels(d.models || []);
-      $("#ai-msg").className = "msg ok";
-      $("#ai-msg").textContent = "连接成功：" + (d.models || []).length + " 个模型（" + d.latencyMs + " ms）—— 点模型输入框右侧箭头可搜索选择";
+      personaState.loaded = false;
+      toast("已删除「" + item.name + "」" + (d.removedConversations ? "，顺带清理 " + d.removedConversations + " 个会话" : ""));
+      return loadPersonas(true);
     })
     .catch(function(e){
-      $("#ai-msg").className = "msg bad";
-      $("#ai-msg").textContent = "连接失败：" + e.message;
-    })
-    .finally(function(){ btn.disabled = $("#ai-provider").value === "off"; });
+      toast("删除失败：" + e.message, "bad");
+      if (/登录|会话/.test(e.message)) backToLogin();
+    });
+}
+$("#persona-refresh").addEventListener("click", function(){
+  personaState.loaded = false;
+  loadPersonas(true).then(function(){ toast("人格列表已刷新"); });
+});
+$("#persona-add").addEventListener("click", function(){ openPersonaForm(null); });
+$("#persona-cancel").addEventListener("click", closePersonaForm);
+$("#pf-prompt").addEventListener("input", updatePromptCount);
+$("#persona-save").addEventListener("click", function(){
+  var btn = this;
+  var checkedTools = Array.prototype.map.call(document.querySelectorAll("#pf-tools input:checked"), function(el){ return el.value; });
+  var body = {
+    name: $("#pf-name").value.trim(),
+    description: $("#pf-desc").value.trim(),
+    system_prompt: $("#pf-prompt").value.trim(),
+    model: $("#pf-model").value.trim(),
+    public: $("#pf-public").checked,
+    enabled: $("#pf-enabled").checked,
+    tool_permissions: checkedTools
+  };
+  if (!body.name) { personaMsg("名称必填", "bad"); $("#pf-name").focus(); return; }
+  if (!body.system_prompt) { personaMsg("System Prompt 必填", "bad"); $("#pf-prompt").focus(); return; }
+  btn.disabled = true;
+  personaMsg("正在保存…");
+  var editing = personaState.editing;
+  var request = editing
+    ? api("/api/admin/ai-personas/" + encodeURIComponent(editing), { method: "PATCH", body: JSON.stringify(body) })
+    : api("/api/admin/ai-personas", { method: "POST", body: JSON.stringify(body) });
+  request.then(function(){
+    closePersonaForm();
+    personaState.loaded = false;
+    toast("人格已保存");
+    return loadPersonas(true);
+  }).catch(function(e){
+    personaMsg("保存失败：" + e.message, "bad");
+    if (/登录|会话/.test(e.message)) backToLogin();
+  }).finally(function(){ btn.disabled = false; });
 });
 
 var studio=ZFSNAdminStudio({

@@ -19,7 +19,8 @@ const MOCK_SRC = `(function(){
   window.fetch = function(url, opts){
     var s = String(url);
     if (s.indexOf('/api/admin/ai-settings/models') >= 0) return json(${JSON.stringify({ models: MODELS, latencyMs: 118 })});
-    if (s.indexOf('/api/admin/ai-settings') >= 0) return json({ ok: true, provider: 'ollama', hubUrl: 'https://ai.zfsnnb.dpdns.org', baseUrl: 'http://127.0.0.1:11434', llmModel: 'qwen2.5:3b', vlmModel: 'qwen2.5vl:3b', hasKey: false, updated: '', bridgeConfigured: true });
+    if (s.indexOf('/api/tags') >= 0) return json({ models: ${JSON.stringify(MODELS)}.map(function (n) { return { name: n }; }), latencyMs: 118 });
+    if (s.indexOf('/api/admin/ai-settings') >= 0) return json({ ok: true, provider: 'ollama', hubUrl: location.origin, baseUrl: 'http://127.0.0.1:11434', llmModel: 'qwen2.5:3b', vlmModel: 'qwen2.5vl:3b', hasKey: false, updated: '', bridgeConfigured: true });
     if (s.indexOf('/api/') >= 0) return json({ ok: true, up: true, service: 'zfsn', works: 0, messages: 0, stats: {} });
     return orig.apply(window, arguments);
   };
@@ -32,10 +33,11 @@ await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: MOCK_SRC });
 await tab.call("Page.navigate", { url: BASE + "/admin/index.html" });
 await new Promise((r) => setTimeout(r, 1600));
 
-/* 显示应用面板 */
+/* 显示应用面板；Ollama 的模型列表走浏览器→网关，测试里把网关指到本页同源 */
 await tab.evaluate(`(function(){
   document.getElementById('app').classList.add('on');
   document.getElementById('login').classList.add('hide');
+  document.getElementById('ai-hub-url').value = location.origin;
 })()`);
 /* 等接口探测（detectAPI）落定，否则点击会卡在“正在连接…” */
 for (let i = 0; i < 40; i++) {
@@ -43,6 +45,12 @@ for (let i = 0; i < 40; i++) {
   if (hint && hint.indexOf('接口') >= 0) break;
   await new Promise((r) => setTimeout(r, 200));
 }
+await tab.evaluate(`(function(){
+  var p = document.getElementById('ai-provider');
+  p.value = 'ollama'; p.dispatchEvent(new Event('change', { bubbles: true }));
+  document.getElementById('ai-hub-url').value = location.origin;
+  document.getElementById('ai-base-url').value = 'http://127.0.0.1:11434';
+})()`);
 await tab.evaluate("document.getElementById('ai-test').click()");
 let pulled = "";
 for (let i = 0; i < 40; i++) {
@@ -117,4 +125,5 @@ const failed = results.filter((r) => !r.pass).length;
 console.log("\n结果：" + (results.length - failed) + "/" + results.length + " 通过");
 await browser.close();
 process.exit(failed ? 1 : 0);
+
 

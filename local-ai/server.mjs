@@ -155,6 +155,12 @@ const STICKER_ALIASES={开心:'happy',高兴:'happy',快乐:'happy',好笑:'happ
 function stickerTerms(q){return String(q||'').toLowerCase().split(/\s+/).filter(Boolean).map(t=>STICKER_ALIASES[t]||t);}
 function assertion(token){if(!secret||typeof token!=='string')return null;const p=token.split('.');if(p.length!==3)return null;const data=p[0]+'.'+p[1],sig=createHmac('sha256',secret).update(data).digest();let got;try{got=Buffer.from(p[2],'base64url');}catch{return null;}if(got.length!==sig.length||!timingSafeEqual(got,sig))return null;try{const h=JSON.parse(b64(p[0])),v=JSON.parse(b64(p[1]));if(h.alg!=='HS256'||v.aud!=='zfsn-local-ai'||!v.sub||!v.jti||v.exp*1000<Date.now()||v.exp*1000>Date.now()+120000)return null;return v;}catch{return null;}}
 function session(req){const t=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('zfsn_ai_sid='))?.slice(12);if(!t)return null;const hash=createHash('sha256').update(decodeURIComponent(t)).digest('hex');const row=db.prepare('SELECT u.id,u.name,u.role,s.exp FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?').get(hash);return row&&row.exp>Date.now()?{...row,hash}:null;}
+/* 站点后台（Cloudflare Worker）用人格管理接口时带这个头，浏览器永远拿不到密钥。 */
+function bridgeOk(req){
+ const h=req.headers['x-ai-bridge-secret'];
+ if(!secret||typeof h!=='string'||!h)return false;
+ try{return h.length===secret.length&&timingSafeEqual(Buffer.from(h),Buffer.from(secret));}catch{return false;}
+}
 
 /* ══ 上游对话 ════════════════════════════════════════════════════
    两套协议共用同一种内部消息格式：
@@ -256,15 +262,114 @@ async function describeImages(settings,images,signal){
  return String(message.content||'').trim();
 }
 
+/* ══ 人格管理 ════════════════════════════════════════════════════
+   两个入口等价：AI Hub 里登录的管理员会话，或站点后台经 Cloudflare
+   Worker 代理、带 bridgeSecret 的服务端请求（浏览器拿不到密钥）。
+   人格的 model 支持每人格单独指定；'auto' 或留空 = 跟随后台全局 LLM。 */
+function cleanModelName(v){
+ const s=String(v==null?'':v).trim();
+ if(!s||s.toLowerCase()==='auto')return 'auto';
+ if(s.length>120)throw Error('模型名过长（上限 120 字符）');
+ if(/[\u0000-\u001f\u007f<>"'`\\]/.test(s))throw Error('模型名包含非法字符');
+ return s;
+}
+function cleanToolPerms(v){
+ if(!Array.isArray(v))return [];
+ return toolDefinitions.map(t=>t.function.name).filter(n=>v.includes(n));
+}
+function personaFields(body,partial){
+ const raw=body&&typeof body==='object'&&!Array.isArray(body)?body:{},out={};
+ if(!partial||raw.name!==undefined){
+  const name=String(raw.name==null?'':raw.name).trim().replace(/\s+/g,' ');
+  if(!name)throw Error('人格名称必填');
+  if(name.length>80)throw Error('人格名称过长（上限 80 字符）');
+  out.name=name;
+ }
+ if(!partial||raw.description!==undefined)out.description=String(raw.description==null?'':raw.description).trim().slice(0,500);
+ if(!partial||raw.system_prompt!==undefined){
+  const prompt=String(raw.system_prompt==null?'':raw.system_prompt).trim();
+  if(!prompt)throw Error('System Prompt 必填');
+  if(prompt.length>20000)throw Error('System Prompt 过长（上限 20000 字符）');
+  out.system_prompt=prompt;
+ }
+ if(!partial||raw.model!==undefined)out.model=cleanModelName(raw.model);
+ if(!partial||raw.public!==undefined)out.public=(raw.public===false||raw.public===0||raw.public==='false')?0:1;
+ if(!partial||raw.enabled!==undefined)out.enabled=(raw.enabled===false||raw.enabled===0||raw.enabled==='false')?0:1;
+ if(raw.tool_permissions!==undefined)out.tool_permissions=JSON.stringify(cleanToolPerms(raw.tool_permissions));
+ else if(!partial)out.tool_permissions='[]';
+ return out;
+}
+function personaConversationCount(id){return db.prepare('SELECT COUNT(*) AS n FROM conversations WHERE persona_id=?').get(id).n;}
+async function handlePersonaAdmin(req,res,url){
+ if(!((session(req)||{}).role==='admin'||bridgeOk(req)))return json(res,403,{error:'需要管理员权限'});
+ if(url.pathname==='/api/admin/personas'){
+  if(req.method==='GET'){
+   const personas=db.prepare('SELECT id,name,description,system_prompt,model,public,enabled,tool_permissions FROM personas ORDER BY name').all()
+    .map(p=>({...p,public:!!p.public,enabled:!!p.enabled,tool_permissions:parseJsonArray(p.tool_permissions),conversation_count:personaConversationCount(p.id)}));
+   return json(res,200,{personas,tools:toolDefinitions.map(t=>({name:t.function.name,description:t.function.description}))});
+  }
+  if(req.method==='POST'){
+   let f;try{f=personaFields(await readJson(req),false);}catch(e){return json(res,400,{error:e.message});}
+   const id=randomBytes(12).toString('hex');
+   db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?)').run(id,f.name,f.description,f.system_prompt,f.model,f.public,f.enabled,f.tool_permissions);
+   return json(res,201,{ok:true,persona:{id,name:f.name,model:f.model,description:f.description}});
+  }
+  return json(res,405,{error:'不支持的方法'});
+ }
+ const edit=url.pathname.match(/^\/api\/admin\/personas\/([A-Za-z0-9_-]{1,64})$/);
+ if(!edit)return json(res,404,{error:'Not found'});
+ const id=edit[1],current=db.prepare('SELECT * FROM personas WHERE id=?').get(id);
+ if(req.method==='PATCH'){
+  if(!current)return json(res,404,{error:'人格不存在'});
+  let f;try{f=personaFields(await readJson(req),true);}catch(e){return json(res,400,{error:e.message});}
+  const next={...current,...f};
+  db.prepare('UPDATE personas SET name=?,description=?,system_prompt=?,model=?,public=?,enabled=?,tool_permissions=? WHERE id=?')
+   .run(next.name,next.description,next.system_prompt,next.model,Number(next.public)?1:0,Number(next.enabled)?1:0,next.tool_permissions,id);
+  return json(res,200,{ok:true,persona:{id,name:next.name,model:next.model,description:next.description,public:Number(next.public)?1:0,enabled:Number(next.enabled)?1:0,tool_permissions:parseJsonArray(next.tool_permissions)}});
+ }
+ if(req.method==='DELETE'){
+  /* 人格删掉后它的会话永远不可用了，顺手清掉，别在用户历史里留死条目。 */
+  const convs=db.prepare('SELECT id FROM conversations WHERE persona_id=?').all(id);
+  for(const c of convs)db.prepare('DELETE FROM messages WHERE conversation_id=?').run(c.id);
+  db.prepare('DELETE FROM conversations WHERE persona_id=?').run(id);
+  db.prepare('DELETE FROM personas WHERE id=?').run(id);
+  return json(res,200,{ok:true,removedConversations:convs.length});
+ }
+ return json(res,405,{error:'不支持的方法'});
+}
+
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${host}:${port}`);try{
  const origin=req.headers.origin;
- if(origin&&origin===config.siteOrigin){res.setHeader('access-control-allow-origin',origin);res.setHeader('access-control-allow-credentials','true');res.setHeader('vary','Origin');res.setHeader('access-control-allow-methods','GET,POST,PATCH,DELETE,OPTIONS');res.setHeader('access-control-allow-headers','content-type,accept');}
- if(req.method==='OPTIONS')return res.writeHead(origin===config.siteOrigin?204:403).end();
- /* 所有写操作（含 PATCH/DELETE）都要求 Origin 命中站点，避免被其它站点代发。 */
- if(req.method!=='GET'&&req.method!=='OPTIONS'&&url.pathname.startsWith('/api/')&&origin!==config.siteOrigin)return json(res,403,{error:'Origin 不允许'});
+ const allowedOrigins=[config.siteOrigin,...Array.isArray(config.devOrigins)?config.devOrigins:[]].filter(Boolean);
+ const siteHost=(()=>{try{return new URL(config.siteOrigin).hostname.replace(/^www\./,'')}catch{return ''}})();
+ /* 站点主域与 www 变体都算同源（站内既有 zfsnnb.dpdns.org 也有 www 前缀的入口） */
+ const originAllowed=!!origin&&(function(){
+  if(allowedOrigins.includes(origin))return true;
+  try{const u=new URL(origin);return !!siteHost&&(u.hostname===siteHost||u.hostname==='www.'+siteHost)&&(u.protocol==='https:'||u.protocol==='http:');}catch{return false}
+ })();
+ if(originAllowed){res.setHeader('access-control-allow-origin',origin);res.setHeader('access-control-allow-credentials','true');res.setHeader('vary','Origin');res.setHeader('access-control-allow-methods','GET,POST,PATCH,DELETE,OPTIONS');res.setHeader('access-control-allow-headers','content-type,accept');}
+ if(req.method==='OPTIONS')return res.writeHead(originAllowed?204:403).end();
+ /* 所有写操作（含 PATCH/DELETE）都要求 Origin 命中站点，避免被其它站点代发。
+    桥接请求由 Cloudflare Worker 服务端发起、没有 Origin，改成凭桥接密钥放行。 */
+ if(req.method!=='GET'&&req.method!=='OPTIONS'&&url.pathname.startsWith('/api/')&&!originAllowed&&!bridgeOk(req))return json(res,403,{error:'Origin 不允许'});
  if(req.method==='GET'&&url.pathname==='/health'){const s=await getSettings();return json(res,200,{ok:true,service:'zfsn-local-ai',provider:s.provider,configured:s.provider!=='off'&&!!s.llmModel,settingsError:settingsError||undefined});}
- if(req.method==='POST'&&url.pathname==='/auth/exchange'){if(origin!==config.siteOrigin)return json(res,403,{error:'Origin 不允许'});const body=await readJson(req),v=assertion(body.assertion);if(!v)return json(res,401,{error:'ZF 语音身份凭据无效或已过期'});try{db.prepare('INSERT INTO used_assertions VALUES(?,?)').run(v.jti,v.exp*1000);}catch{return json(res,401,{error:'身份凭据已使用'});}db.prepare('INSERT INTO users(id,name,role,created_at,username) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,role=excluded.role,username=excluded.username').run(v.sub,String(v.name||v.username||''),String(v.role||'user'),Date.now(),String(v.username||''));const token=randomBytes(32).toString('base64url');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),v.sub,Date.now()+86400000);const secure=req.headers['x-forwarded-proto']==='https'||req.socket.encrypted;res.setHeader('set-cookie',`zfsn_ai_sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secure?'; Secure':''}`);return json(res,200,{ok:true,user:{id:v.sub,name:v.name||'',role:v.role||'user'}});}
+ /* 模型列表代理：后台「测试连接 / 拉取模型」经公网网关进来，由本机去问 Ollama */
+ if(req.method==='GET'&&url.pathname==='/api/tags'){
+  const s=await getSettings();
+  if(s.provider==='off')return json(res,400,{error:'尚未启用 AI 后端，先在后台保存一套配置'});
+  const target=s.provider==='ollama'?s.baseUrl+'/api/tags':s.baseUrl+'/models';
+  const started=Date.now();
+  let up;try{up=await fetch(target,{headers:s.apiKey?{authorization:'Bearer '+s.apiKey,accept:'application/json'}:{accept:'application/json'},signal:AbortSignal.timeout(15000)});}
+  catch(e){return json(res,502,{error:'无法连接上游：'+((e&&e.message)||'网络错误')+'（'+target+'）'});}
+  if(!up.ok){const t=await up.text().catch(()=>'');return json(res,502,{error:'上游返回 HTTP '+up.status+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,120):'')});}
+  const d=await up.json().catch(()=>null);
+  if(!d)return json(res,502,{error:'上游返回的不是 JSON'});
+  const names=(s.provider==='ollama'?(d.models||[]).map(x=>x&&x.name):(d.data||[]).map(x=>x&&x.id)).filter(x=>typeof x==='string'&&x).slice(0,300);
+  return json(res,200,{models:names.map(n=>({name:n})),latencyMs:Date.now()-started});
+ }
+ if(req.method==='POST'&&url.pathname==='/auth/exchange'){if(!originAllowed)return json(res,403,{error:'Origin 不允许'});const body=await readJson(req),v=assertion(body.assertion);if(!v)return json(res,401,{error:'ZF 语音身份凭据无效或已过期'});try{db.prepare('INSERT INTO used_assertions VALUES(?,?)').run(v.jti,v.exp*1000);}catch{return json(res,401,{error:'身份凭据已使用'});}db.prepare('INSERT INTO users(id,name,role,created_at,username) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,role=excluded.role,username=excluded.username').run(v.sub,String(v.name||v.username||''),String(v.role||'user'),Date.now(),String(v.username||''));const token=randomBytes(32).toString('base64url');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),v.sub,Date.now()+86400000);const secure=req.headers['x-forwarded-proto']==='https'||req.socket.encrypted;res.setHeader('set-cookie',`zfsn_ai_sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secure?'; Secure':''}`);return json(res,200,{ok:true,user:{id:v.sub,name:v.name||'',role:v.role||'user'}});}
  if(req.method==='GET'&&url.pathname==='/api/session'){const u=session(req);return u?json(res,200,{ok:true,authenticated:true,user:{id:u.id,name:u.name,role:u.role,username:u.username||''}}):json(res,401,{error:'需要登录'});}
+ if(url.pathname==='/api/admin/personas'||url.pathname.startsWith('/api/admin/personas/'))return handlePersonaAdmin(req,res,url);
  const u=session(req);if(!u)return json(res,401,{error:'需要登录'});
  if(req.method==='GET'&&url.pathname==='/api/personas')return json(res,200,{personas:db.prepare('SELECT id,name,description,model FROM personas WHERE public=1 AND enabled=1').all()});
  if(req.method==='GET'&&url.pathname==='/api/system/status'){const s=await getSettings();return json(res,200,{provider:s.provider,llmModel:s.llmModel||null,vlmModel:s.vlmModel||null,settingsError:settingsError||null,imageRoots:(config.imageDirs||[]).length,stickerDirs:stickerRoots.length,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n});}
@@ -283,15 +388,9 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    const id=randomBytes(16).toString('hex'),diskPath=path.join(dataDir,'uploads',id);await mkdir(path.dirname(diskPath),{recursive:true});await writeFile(diskPath,file.bytes,{flag:'wx'});db.prepare('INSERT INTO files VALUES(?,?,?,?,?,?,?)').run(id,u.id,file.name,mime,file.bytes.length,diskPath,Date.now());return json(res,201,{file:{id,name:file.name,mime,size:file.bytes.length}});
  }
  const fileMatch=url.pathname.match(/^\/api\/files\/([a-f0-9]+)$/);if(fileMatch&&req.method==='GET'){const f=db.prepare('SELECT * FROM files WHERE id=? AND user_id=?').get(fileMatch[1],u.id);if(!f)return json(res,404,{error:'文件不存在'});if(url.searchParams.get('download')==='1'){const data=await readFile(f.disk_path);res.writeHead(200,{'content-type':f.mime,'content-length':data.length,'content-disposition':`attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,'x-content-type-options':'nosniff','cache-control':'private, no-store'});return res.end(data);}return json(res,200,{file:{id:f.id,name:f.name,mime:f.mime,size:f.size,created_at:f.created_at}});}
- if(url.pathname==='/api/admin/personas'){
-   if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});
-   if(req.method==='GET')return json(res,200,{personas:db.prepare('SELECT id,name,description,system_prompt,model,public,enabled,tool_permissions FROM personas ORDER BY name').all().map(p=>({...p,tool_permissions:JSON.parse(p.tool_permissions||'[]')}))});
-   if(req.method==='POST'){const b=await readJson(req);if(!b.name||!b.system_prompt)return json(res,400,{error:'名称和 System Prompt 必填'});const id=randomBytes(12).toString('hex');const perms=Array.isArray(b.tool_permissions)?b.tool_permissions.filter(x=>toolDefinitions.some(t=>t.function.name===x)):[];db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?)').run(id,String(b.name).slice(0,80),String(b.description||'').slice(0,500),String(b.system_prompt).slice(0,20000),String(b.model||'auto').slice(0,120),b.public===false?0:1,b.enabled===false?0:1,JSON.stringify(perms));return json(res,201,{persona:{id,name:b.name}});}
- }
  if(url.pathname==='/api/admin/images/reindex'&&req.method==='POST'){
    if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});const roots=(config.imageDirs||[]).map(x=>path.resolve(x));if(!roots.length)return json(res,400,{error:'尚未配置 imageDirs'});let count=0;const walk=async dir=>{let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{return;}for(const ent of entries){const full=path.resolve(dir,ent.name);if(ent.isSymbolicLink())continue;if(ent.isDirectory()){await walk(full);continue;}if(!ent.isFile()||! /\.(png|jpe?g|webp|avif)$/i.test(ent.name))continue;const s=await stat(full);if(s.size>25*1024*1024)continue;const id=createHash('sha256').update(full+'|'+s.size+'|'+s.mtimeMs).digest('hex').slice(0,32),tags=ent.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');db.prepare('INSERT INTO local_images VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,size=excluded.size,path=excluded.path,mtime=excluded.mtime,tags=excluded.tags').run(id,ent.name,s.size,full,s.mtimeMs,tags);count++;}};for(const dir of roots)await walk(dir);return json(res,200,{ok:true,indexed:count});
  }
- const personaEdit=url.pathname.match(/^\/api\/admin\/personas\/([a-f0-9]+)$/);if(personaEdit){if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});if(req.method==='PATCH'){const b=await readJson(req);const fields=['name','description','system_prompt','model','public','enabled'];const current=db.prepare('SELECT * FROM personas WHERE id=?').get(personaEdit[1]);if(!current)return json(res,404,{error:'人格不存在'});const next={...current};for(const k of fields)if(b[k]!==undefined)next[k]=['public','enabled'].includes(k)?(b[k]?1:0):String(b[k]).slice(0,k==='system_prompt'?20000:500);db.prepare('UPDATE personas SET name=?,description=?,system_prompt=?,model=?,public=?,enabled=? WHERE id=?').run(next.name,next.description,next.system_prompt,next.model,next.public,next.enabled,personaEdit[1]);return json(res,200,{ok:true});}if(req.method==='DELETE'){db.prepare('DELETE FROM personas WHERE id=?').run(personaEdit[1]);return json(res,200,{ok:true});}}
  if(req.method==='GET'&&url.pathname==='/api/conversations')return json(res,200,{conversations:db.prepare('SELECT id,persona_id,title,created_at,updated_at FROM conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(u.id)});
  if(req.method==='POST'&&url.pathname==='/api/conversations'){const b=await readJson(req),p=db.prepare('SELECT id FROM personas WHERE id=? AND public=1 AND enabled=1').get(String(b.persona_id||''))||db.prepare('SELECT id FROM personas WHERE public=1 AND enabled=1 ORDER BY name LIMIT 1').get();if(!p)return json(res,400,{error:'人格不可用'});const id=randomBytes(16).toString('hex'),now=Date.now();db.prepare('INSERT INTO conversations VALUES(?,?,?,?,?,?)').run(id,u.id,p.id,'新会话',now,now);return json(res,201,{conversation:{id,persona_id:p.id,title:'新会话'}});}
  const convOne=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)$/);
@@ -374,8 +473,11 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        messages.push({role:row.role,content:text});
      }
      messages.push({role:'user',content:userContentForModel});
+     /* 每人格可以自带模型；auto/留空 才用后台全局 LLM。 */
+     const personaLlm=String(persona.model||'').trim();
+     const chatModel=personaLlm&&personaLlm.toLowerCase()!=='auto'?personaLlm:settings.llmModel;
      for(let round=0;round<4;round++){
-       const result=await streamChat(settings,{model:settings.llmModel,messages,tools,signal:abort.signal,onToken:queueDelta});
+       const result=await streamChat(settings,{model:chatModel,messages,tools,signal:abort.signal,onToken:queueDelta});
        if(!result.calls.length)break;
        if(round>=3){emit('error',{message:'工具调用轮数已达上限'});break;}
        messages.push({role:'assistant',content:result.text,tool_calls:result.calls});
