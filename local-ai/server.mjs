@@ -150,7 +150,7 @@ const toolDefinitions=[
 function siteBase(){return String(config.siteOrigin||'').replace(/\/+$/,'');}
 async function siteGetJson(path,timeoutMs){
  const base=siteBase();if(!base)throw Error('网关未配置 siteOrigin（local-ai/config.json 里的站点地址）');
- const res=await fetch(base+path,{headers:{accept:'application/json'},signal:AbortSignal.timeout(Number(timeoutMs)||8000)});
+ const res=await fetch(base+path,{headers:{accept:'application/json'},signal:AbortSignal.timeout(Number(timeoutMs)||12000)});
  if(!res.ok)throw Error('站点接口 HTTP '+res.status);
  return res.json();
 }
@@ -206,7 +206,7 @@ async function toolResult(name,args,user,emit,settings){
   let u;try{u=new URL(target);}catch(_){throw Error('页面地址无效');}
   if(u.origin!==new URL(base).origin)throw Error('只允许读取本站页面');
   if(u.pathname.startsWith('/api/'))throw Error('不允许读取接口地址');
-  const res=await fetch(u.href,{headers:{accept:'text/html,text/plain'},signal:AbortSignal.timeout(8000)});
+  const res=await fetch(u.href,{headers:{accept:'text/html,text/plain'},signal:AbortSignal.timeout(12000)});
   if(!res.ok)throw Error('页面 HTTP '+res.status);
   const type=String(res.headers.get('content-type')||'');
   if(!/text\/html|text\/plain|application\/xml/.test(type))throw Error('该地址不是网页文本（'+type+'）');
