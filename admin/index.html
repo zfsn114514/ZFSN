@@ -1460,7 +1460,7 @@ $$(".tabs button").forEach(function(b){
   b.addEventListener("click", function(){
     $$(".tabs button").forEach(function(x){ x.classList.toggle("on", x === b); });
     $$(".pane").forEach(function(p){ p.classList.toggle("on", p.id === "pane-" + b.dataset.tab); });
-    if (b.dataset.tab === "net") runNetCheck();
+    if (b.dataset.tab === "net") { runNetCheck(); runVoiceCheck(); runAiCheck(); }
     if (b.dataset.tab === "inter") loadInteractions();
     if (b.dataset.tab === "about" && !ABOUT_LOADED) loadAbout();
     if (b.dataset.tab === "ai") { loadAISettings(); loadPersonas(false); }
@@ -1716,6 +1716,96 @@ function runNetCheck(){
 if ($("#refresh-net")){
   $("#refresh-net").addEventListener("click", runNetCheck);
 }
+
+/* ══════ ZF 语音自检 / AI 自检 ══════ */
+var AI_GATEWAY_BASE = "https://ai.zfsnnb.dpdns.org";
+
+function runVoiceCheck(){
+  var box = $("#voicecheck");
+  if (!box) return;
+  box.innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  var rows = [], tasks = [];
+  tasks.push(api("/api/voice/bootstrap").then(function(d){
+    rows.push(nrow("ok", "语音接口在线",
+      "<code>/api/voice/bootstrap</code> 正常返回 · 当前登录：" +
+      (d.user ? "<b>" + esc(String(d.user.nickname || d.user.username || "已登录")) + "</b>" : "未登录（匿名访客看到登录页）")));
+    var cap = d.capabilities || {};
+    rows.push(nrow(cap.durableObject ? "ok" : "bad",
+      cap.durableObject ? "Durable Object 已绑定" : "Durable Object 未绑定 ❌",
+      cap.durableObject ? "<code>VOICE_ROOM</code> 可用，房间状态与信令能持久化。" :
+        "wrangler.toml 缺 <code>[[durable_objects.bindings]] VOICE_ROOM</code>，多人房会退化为本地直连。"));
+    rows.push(nrow(cap.sfu ? "ok" : "warn",
+      cap.sfu ? "SFU 已配置（线上多人通话可用）" : "SFU 未配置（只能本地直连降级）",
+      cap.sfu ? "Realtime SFU 的 App ID / Secret 已注入。" :
+        "缺 <code>REALTIME_SFU_APP_ID</code> / <code>REALTIME_SFU_APP_SECRET</code>，超过 2 人通话会失败。"));
+    if (cap.turn || cap.livekit){
+      rows.push(nrow("ok", "NAT 穿透 / 自建服务器已配置",
+        [cap.turn ? "Cloudflare TURN" : "", cap.livekit ? "LiveKit" : ""].filter(Boolean).join(" · ")));
+    } else {
+      rows.push(nrow("warn", "未配置 TURN / LiveKit",
+        "对称 NAT 或公司网络下可能连不上，建议补 <code>TURN_KEY_ID</code> 与 <code>TURN_KEY_API_TOKEN</code>。"));
+    }
+    var st = d.settings || {};
+    rows.push(nrow("ok", "语音设置读取正常",
+      "允许访客建私有频道：" + (st.allowUserPrivateChannels ? "是" : "否") +
+      " · 允许自建服务器：" + (st.allowUserSelfHosted ? "是" : "否")));
+  }).catch(function(e){
+    rows.push(nrow("bad", "语音接口不可用 ❌",
+      "<code>/api/voice/bootstrap</code> 请求失败：" + esc(e.message || "未知错误") +
+      "<br>检查 Worker 是否已部署 <code>src/voice-*.js</code> 与 Durable Object 迁移。"));
+  }));
+  tasks.push(fetch("/voice/", { cache: "no-store" }).then(function(r){
+    rows.push(nrow(r.ok ? "ok" : "bad", r.ok ? "语音页面可访问" : "语音页面打不开 ❌",
+      "<code>/voice/</code> HTTP " + r.status));
+  }).catch(function(e){ rows.push(nrow("bad", "语音页面不可达 ❌", esc(e.message || "请求失败"))); }));
+  Promise.all(tasks).then(function(){ box.innerHTML = rows.join(""); });
+}
+
+function runAiCheck(){
+  var box = $("#aicheck");
+  if (!box) return;
+  box.innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  var rows = [], tasks = [];
+  tasks.push(api("/api/admin/ai-settings").then(function(d){
+    var s = d.settings || d || {};
+    var on = String(s.provider || "off") !== "off";
+    rows.push(nrow(on ? "ok" : "bad", on ? "后台 AI 配置已保存" : "后台 AI 未启用 ❌",
+      "provider <code>" + esc(String(s.provider || "off")) + "</code> · 地址 <code>" + esc(String(s.baseUrl || "—")) + "</code><br>" +
+      "LLM <code>" + esc(String(s.llmModel || "未设置")) + "</code> · VLM <code>" + esc(String(s.vlmModel || "未设置")) + "</code>" +
+      (s.updated ? " · 更新于 " + esc(String(s.updated)) : "")));
+    if (on && !s.llmModel) rows.push(nrow("bad", "缺少 LLM 模型", "只填了地址没选文本模型，对话会直接报错。"));
+    if (on && !s.vlmModel) rows.push(nrow("warn", "未配置 VLM 模型", "图片能传，但不会自动识图。"));
+  }).catch(function(e){
+    rows.push(nrow("bad", "AI 配置读取失败 ❌",
+      esc(e.message || "未知错误") + "<br>检查登录状态或 <code>/api/admin/ai-settings</code> 是否可用。"));
+  }));
+  tasks.push(fetch(AI_GATEWAY_BASE + "/api/status", { cache: "no-store" })
+    .then(function(r){ return r.json().catch(function(){ throw new Error("HTTP " + r.status); }); })
+    .then(function(d){
+      if (!d || d.ok !== true) throw new Error((d && d.error) || "网关返回异常");
+      rows.push(nrow("ok", "公网 AI 网关在线 ✅",
+        "<code>" + AI_GATEWAY_BASE + "</code> · provider <code>" + esc(String(d.provider || "")) +
+        "</code> · 已运行 " + (d.uptime || 0) + " 秒"));
+      rows.push(nrow(d.llmModel ? "ok" : "bad", d.llmModel ? "网关已加载 LLM" : "网关没有可用 LLM ❌",
+        "LLM <code>" + esc(String(d.llmModel || "—")) + "</code> · VLM <code>" + esc(String(d.vlmModel || "—")) + "</code>"));
+      if (d.settingsError) rows.push(nrow("warn", "网关读取站点配置超时",
+        esc(String(d.settingsError)) + "<br>会用上一次缓存继续跑，偶发可忽略。"));
+      rows.push(nrow((d.indexedStickers || 0) > 0 ? "ok" : "warn", "表情包索引",
+        "已索引 <b>" + (d.indexedStickers || 0) + "</b> 张 · 来源目录 " + (d.stickerDirs || 0) + " 个"));
+      rows.push(nrow((d.indexedImages || 0) > 0 ? "ok" : "warn", "站内图库索引",
+        "已索引 <b>" + (d.indexedImages || 0) + "</b> 张 · 来源目录 " + (d.imageDirs || 0) + " 个" +
+        ((d.indexedImages || 0) ? "" : "<br>把图放进 <code>D:\\ZFSN-AI-data\\images</code> 后重启网关即可。")));
+    })
+    .catch(function(e){
+      rows.push(nrow("bad", "公网 AI 网关连不上 ❌",
+        esc(e.message || "请求失败") + "<br>查计划任务 <code>ZFSN-AI-Gateway</code> 与 <code>ZFSN-Cloudflare-Tunnel</code> 是否在跑，或直接打开 <code>" +
+        AI_GATEWAY_BASE + "/health</code>。"));
+    }));
+  Promise.all(tasks).then(function(){ box.innerHTML = rows.join(""); });
+}
+
+if ($("#refresh-voice")) $("#refresh-voice").addEventListener("click", runVoiceCheck);
+if ($("#refresh-ai")) $("#refresh-ai").addEventListener("click", runAiCheck);
 
 /* ══════ 概览 ══════ */
 
