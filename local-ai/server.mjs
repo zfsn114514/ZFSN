@@ -145,7 +145,9 @@ const toolDefinitions=[
  {type:'function',function:{name:'site_get_work',description:'Get one published work by work_id: description, tag, media count, like/comment counts and public comments. work_id comes from site_list_works.',parameters:{type:'object',properties:{work_id:{type:'string'}},required:['work_id']}}},
  {type:'function',function:{name:'site_list_messages',description:'Read the latest public guestbook messages on the personal website. Use it when the user asks what visitors said, recent feedback, or wants messages summarized.',parameters:{type:'object',properties:{limit:{type:'integer',description:'How many messages to return, 1-30, default 10.'}},required:[]}}},
  {type:'function',function:{name:'site_overview',description:'One-call digest of the personal website: total published works, latest works and latest guestbook messages, suitable for summarizing the whole site content.',parameters:{type:'object',properties:{},required:[]}}},
- {type:'function',function:{name:'site_read_page',description:'Fetch a page on the personal website and return its readable text (scripts/styles removed). Only same-site paths such as / or /llms.txt are allowed. Use it to summarize a page.',parameters:{type:'object',properties:{path:{type:'string',description:'Same-site path or full URL on the configured site origin.'}},required:['path']}}}
+ {type:'function',function:{name:'site_read_page',description:'Fetch a page on the personal website and return its readable text (scripts/styles removed). Only same-site paths such as / or /llms.txt are allowed. Use it to summarize a page.',parameters:{type:'object',properties:{path:{type:'string',description:'Same-site path or full URL on the configured site origin.'}},required:['path']}}},
+ {type:'function',function:{name:'site_like_work',description:'Admin-only action: like one published work by work_id returned from site_list_works or site_get_work. Do not use unless the current conversation participant is an administrator and explicitly asks to like it.',parameters:{type:'object',properties:{work_id:{type:'string'}},required:['work_id']}}},
+ {type:'function',function:{name:'site_comment_work',description:'Admin-only action: post a comment on one published work. The displayed name is the current persona name, not the chat participant name. Use work_id from site_list_works or site_get_work; keep the comment concise and natural. Do not use unless the current conversation participant is an administrator and explicitly asks to comment.',parameters:{type:'object',properties:{work_id:{type:'string'},text:{type:'string',description:'Comment text, max 300 Chinese characters.'}},required:['work_id','text']}}}
 ];
 /* 站内内容读取：直接调用站点公开接口，只取公开数据，不带 IP / 地理位置等访客隐私。 */
 function siteBase(){return String(config.siteOrigin||'').replace(/\/+$/,'');}
@@ -156,6 +158,14 @@ async function siteGetJson(path,timeoutMs){
  return res.json();
 }
 function siteUrl(path){const base=siteBase();return base?base+String(path||''):String(path||'');}
+async function siteAction(path,body){
+ const base=siteBase();if(!base)throw Error('网关未配置 siteOrigin');
+ if(!/^\/api\/ai-action\//.test(path))throw Error('站点操作路径非法');
+ const res=await fetch(base+path,{method:'POST',headers:{accept:'application/json','content-type':'application/json','x-ai-bridge-secret':secret,'x-ai-action':'site_work_action'},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(12000)});
+ const data=await res.json().catch(()=>null);
+ if(!res.ok||!data||data.ok===false)throw Error((data&&data.error)||('站点操作 HTTP '+res.status));
+ return data;
+}
 function htmlToText(html){
  return String(html||'')
   .replace(/<script[\s\S]*?<\/script>/gi,' ')
@@ -170,8 +180,22 @@ function htmlToText(html){
   .trim();
 }
 
-async function toolResult(name,args,user,emit,settings){
+async function toolResult(name,args,user,emit,settings,persona){
  if(!args||typeof args!=='object'||Array.isArray(args))throw Error('工具参数必须是对象');
+ if(name==='site_like_work'){
+  if(user.role!=='admin')throw Error('只有管理员可以让 AI 给作品点赞');
+  const id=String(args.work_id||'').trim();if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
+  const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/like',{});
+  return {action:'like',work_id:id,liked:!!data.liked,likes:Number(data.likes)||0,source:'ai'};
+ }
+ if(name==='site_comment_work'){
+  if(user.role!=='admin')throw Error('只有管理员可以让 AI 给作品评论');
+  const id=String(args.work_id||'').trim();if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
+  const text=String(args.text||'').trim();if(!text)throw Error('评论内容不能为空');if(text.length>300)throw Error('评论不能超过 300 字');
+  const author=String((persona&&persona.name)||'AI').trim().slice(0,24)||'AI';
+  const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/comments',{name:author,text});
+  return {action:'comment',work_id:id,author,comment:(data.item||{}).text||text,comment_id:(data.item||{}).id||'',source:'ai'};
+ }
  if(name==='site_list_works'){
   const limit=Math.min(Math.max(Number(args.limit)||10,1),30);
   const q=String(args.query||'').trim().toLowerCase();
@@ -630,7 +654,8 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      const stickerNote=sticker?`[用户发送了表情包：${sticker.name}]`:'';
      const baseContent=[content,stickerNote].filter(Boolean).join('\n\n')||(images.length?'请分析这些图片。':'');
      const userContentForModel=vision?baseContent+'\n\n[附图理解]\n'+vision:baseContent;
-     const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
+     const siteActionTools=tools.filter(t=>['site_like_work','site_comment_work'].includes(t.function.name));
+ const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+(siteActionTools.length?'\n\n管理员站点操作：只有当前对话者是管理员并明确要求点赞/评论作品时，才使用 site_like_work / site_comment_work。评论公开署名固定显示为当前人格名「'+String(persona.name||'AI')+'」，不要写成访客名字；评论要自然简短，不要重复点赞或刷屏。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
      const messages=[{role:'system',content:systemText}];
      for(const row of history){
        const previous=parseMeta(row.meta);
@@ -651,7 +676,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        for(const call of result.calls){
          const name=call.name,args=call.arguments||{};emit('tool_start',{name});
          if(name==='send_sticker'&&stickersSent>=2){messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify({error:'本消息已发过表情包，不要再发'})});continue;}
-         let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=await toolResult(name,args,u,emitRec,settings);if(name==='send_sticker')stickersSent++;}catch(e){console.error('[local-ai] tool failed',name,JSON.stringify(args).slice(0,200),e.message);result2={error:e.message};}
+         let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=await toolResult(name,args,u,emitRec,settings,persona);if(name==='send_sticker')stickersSent++;}catch(e){console.error('[local-ai] tool failed',name,JSON.stringify(args).slice(0,200),e.message);result2={error:e.message};}
          messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify(result2)});
  if(name==='search_local_images'&&Array.isArray(result2.images)&&result2.images.length)lastImage=result2.images[0];
  if(name==='search_stickers'&&Array.isArray(result2.stickers)&&result2.stickers.length)lastSticker=result2.stickers[0];

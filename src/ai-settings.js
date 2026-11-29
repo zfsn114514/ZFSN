@@ -22,6 +22,9 @@ const MAX_URL = 400;
 const MAX_MODEL = 120;
 const MAX_KEY = 300;
 const BRIDGE_HEADER = "x-ai-bridge-secret";
+const AI_ACTION_HEADER = "x-ai-action";
+const MAX_AI_COMMENT_NAME = 24;
+const MAX_AI_COMMENT_TEXT = 300;
 
 export function aiDefaults() {
   return { provider: "off", baseUrl: "", llmModel: "", vlmModel: "", apiKey: "", hubUrl: "", updated: "" };
@@ -145,6 +148,45 @@ function publicView(settings, env) {
    也不该拿到桥接密钥，所以这里用 AI_BRIDGE_SECRET 做一次服务端调用，
    页面只认管理员 Token。 */
 const PERSONA_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** AI 网关经桥接密钥请求站内写接口；动作白名单在站点侧再次校验。 */
+export async function handleAISiteAction(request, env, url) {
+  const p = url.pathname;
+  const secret = String(env.AI_BRIDGE_SECRET || "");
+  if (secret.length < 32) return L.fail("AI 桥接密钥尚未配置", 503);
+  if (!L.safeEqual(request.headers.get(BRIDGE_HEADER) || "", secret)) return L.fail("AI 桥接密钥无效", 401);
+  const action = String(request.headers.get(AI_ACTION_HEADER) || "");
+  const mLike = p.match(/^\/api\/ai-action\/works\/([a-f0-9]{8,32})\/like$/);
+  const mComment = p.match(/^\/api\/ai-action\/works\/([a-f0-9]{8,32})\/comments$/);
+  if (!(mLike || mComment) || action !== "site_work_action") return null;
+
+  let body;
+  try { body = await L.readJSON(request, 4096); } catch (_) { return L.fail("请求体格式错误", 400); }
+  const workId = (mLike || mComment)[1];
+
+  if (mLike) {
+    const existing = await env.DB.prepare("SELECT id FROM likes WHERE work_id = ? AND ip = ?").bind(workId, "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8)).first();
+    if (existing) await env.DB.prepare("DELETE FROM likes WHERE id = ?").bind(existing.id).run();
+    else await env.DB.prepare(
+      "INSERT INTO likes (work_id, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(workId, "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8), JSON.stringify(L.geoFields({})), "ai-gateway", L.now(), L.stamp(L.now(), "0")).run();
+    const cnt = await env.DB.prepare("SELECT COUNT(*) AS c FROM likes WHERE work_id = ?").bind(workId).first();
+    return L.ok({ liked: !existing, likes: cnt ? cnt.c : 0, source: "ai" });
+  }
+
+  const name = L.clean(body.name, MAX_AI_COMMENT_NAME);
+  const text = L.clean(body.text, MAX_AI_COMMENT_TEXT);
+  if (!name) return L.fail("AI 评论署名不能为空", 400);
+  if (!text) return L.fail("AI 评论内容不能为空", 400);
+  const work = await env.DB.prepare("SELECT id FROM works WHERE id = ?").bind(workId).first();
+  if (!work) return L.fail("作品不存在", 404);
+  const id = L.randomHex(8);
+  const ts = L.now();
+  await env.DB.prepare(
+    "INSERT INTO comments (id, work_id, name, text, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(id, workId, name, text, "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8), JSON.stringify(L.geoFields({})), "ai-gateway", ts, L.stamp(ts, "0")).run();
+  return L.ok({ item: { id, workId, name, text, source: "ai", time: L.stamp(ts, "0") } });
+}
 
 async function gatewayCall(env, settings, pathname, method, body) {
   const hub = normalizeHubUrl(settings.hubUrl || "");

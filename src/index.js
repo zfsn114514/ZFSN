@@ -11,7 +11,7 @@ import * as L from "./lib.js";
 import * as M from "./media.js";
 import { appearanceDefaults, validateAppearance } from "./appearance.js";
 // AI 后端配置（管理员选 LLM / VLM，本地网关按桥接密钥读取）。
-import { handleAISettings, readAISettings } from "./ai-settings.js";
+import { handleAISettings, readAISettings, handleAISiteAction } from "./ai-settings.js";
 // ZF语音（阶段 2 起）。独立模块、独立路由前缀，未命中时返回 null，
 // 不影响 handleAPI 的任何既有分支。
 import { handleVoiceAPI } from "./voice-auth.js";
@@ -624,6 +624,8 @@ async function handleAPI(request, env, ctx, url) {
      放在最前面：桥接接口没有管理员会话，必须走自己的密钥校验。 */
   const aiRes = await handleAISettings(request, env, ctx, url);
   if (aiRes) return aiRes;
+  const aiActionRes = await handleAISiteAction(request, env, url);
+  if (aiActionRes) return aiActionRes;
 
   /* ══ 访问统计（第一方，无 cookie、无第三方脚本）═══════════════
    *

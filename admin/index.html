@@ -1099,6 +1099,34 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <div class="ncheck" id="netcheck">
         <div class="sk"></div>
       </div>
+
+      <div class="ph" style="margin-top:26px">
+        <div>
+          <h2>ZF 语音自检</h2>
+          <div class="desc">语音接口、Durable Object、SFU / TURN、页面入口</div>
+        </div>
+        <button class="btn" id="refresh-voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+          检测语音
+        </button>
+      </div>
+      <div class="ncheck" id="voicecheck">
+        <div class="sk"></div>
+      </div>
+
+      <div class="ph" style="margin-top:26px">
+        <div>
+          <h2>AI 自检</h2>
+          <div class="desc">后台 AI 配置、公网网关、模型与图库/表情索引</div>
+        </div>
+        <button class="btn" id="refresh-ai">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+          检测 AI
+        </button>
+      </div>
+      <div class="ncheck" id="aicheck">
+        <div class="sk"></div>
+      </div>
     </div>
 
     <div class="pane" id="pane-sec">
@@ -3123,14 +3151,16 @@ var TOOL_ZH = {
   site_get_work: { name: "查看作品详情", desc: "查看单件作品的简介、配图与评论" },
   site_list_messages: { name: "查看站内留言", desc: "读取最近的公开留言（不含访客 IP）" },
   site_overview: { name: "站点内容总览", desc: "汇总作品与留言，便于总结整站内容" },
-  site_read_page: { name: "读取网页正文", desc: "抓取站内页面文字交给模型总结" }
+  site_read_page: { name: "读取网页正文", desc: "抓取站内页面文字交给模型总结" },
+  site_like_work: { name: "AI 点赞作品", desc: "管理员明确要求时，AI 给公开作品点赞" },
+  site_comment_work: { name: "AI 评论作品", desc: "管理员明确要求时，AI 以人格名给作品评论" }
 };
 /* 「站内内容读取」作为一个独立技能：一个开关同时授权作品、留言、页面总结等 5 个工具。 */
 var SITE_GROUP = {
   key: "site_content",
   name: "站内内容读取",
   desc: "允许 AI 浏览作品、读取留言、总结站内页面",
-  tools: ["site_list_works", "site_get_work", "site_list_messages", "site_overview", "site_read_page"]
+  tools: ["site_list_works", "site_get_work", "site_list_messages", "site_overview", "site_read_page", "site_like_work", "site_comment_work"]
 };
 function renderToolChecks(selected){
   var box = $("#pf-tools");
