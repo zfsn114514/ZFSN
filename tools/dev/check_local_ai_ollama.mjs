@@ -8,7 +8,8 @@ import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const cfg = JSON.parse(await readFile(path.join(ROOT, "local-ai/config.json"), "utf8"));
-const BASE = "http://" + cfg.host + ":" + cfg.port;
+const BASE = process.argv[2] || ("http://" + cfg.host + ":" + cfg.port);
+const REMOTE = !/^http:\/\/127\.0\.0\.1/.test(BASE);
 const ORIGIN = cfg.siteOrigin;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -18,13 +19,16 @@ function check(name, pass, detail) {
   console.log((pass ? "✔ " : "✘ ") + name + (detail === undefined ? "" : "  — " + detail));
 }
 
-const child = spawn(process.execPath, [path.join(ROOT, "local-ai/server.mjs")], {
+/* 如果 8787 上已经有服务在跑（正式用），直接复用，避免端口冲突 */
+let reuse = REMOTE;
+try { reuse = reuse || (await fetch(BASE + "/health", { signal: AbortSignal.timeout(2000) })).ok; } catch {}
+
+const child = reuse ? null : spawn(process.execPath, [path.join(ROOT, "local-ai/server.mjs")], {
   env: { ...process.env, ZFSN_AI_CONFIG: path.join(ROOT, "local-ai/config.json") },
   stdio: ["ignore", "pipe", "pipe"]
 });
 let log = "";
-child.stdout.on("data", (d) => { log += d; });
-child.stderr.on("data", (d) => { log += d; });
+if (child) { child.stdout.on("data", (d) => { log += d; }); child.stderr.on("data", (d) => { log += d; }); }
 
 try {
   let ready = false;
@@ -95,11 +99,13 @@ try {
   await fetch(BASE + "/api/conversations/" + cid, { method: "DELETE", headers: h }).catch(() => {});
   const failed = results.filter((r) => !r.pass).length;
   console.log("\n结果：" + (results.length - failed) + "/" + results.length + " 通过");
-  child.kill();
+  if (child) child.kill();
   process.exit(failed ? 1 : 0);
 } catch (error) {
   console.error("验证异常：", error.message);
   console.error(log.slice(-600));
-  child.kill();
+  if (child) child.kill();
   process.exit(1);
 }
+
+
