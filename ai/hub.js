@@ -521,11 +521,6 @@
     var text = document.createElement('div'); text.className = 'message-body';
     renderSafeMarkdown(text, content);
     body.appendChild(text);
-    if (role === 'assistant' && messageId) {
-      var tools = document.createElement('div'); tools.className = 'message-tools';
-      var copy = button('复制'); copy.addEventListener('click', function () { navigator.clipboard.writeText(content).then(function () { toast('已复制'); }).catch(function () { toast('复制不可用'); }); }); tools.appendChild(copy);
-      body.appendChild(tools);
-    }
     article.append(avatar, body); el.messages.appendChild(article); return { article: article, body: body, text: text };
   }
   function renderSafeMarkdown(target, source) {
