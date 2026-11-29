@@ -125,6 +125,7 @@
 <script src="assets/js/site-settings-browser.4e92fc85.js"></script>
 <script src="assets/js/appearance.2806ccab.js"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
+<link rel="stylesheet" href="assets/css/gallery.css?v=20261129a">
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -162,6 +163,7 @@
          所以用 aria-hidden 让读屏器跳过，避免重复朗读 -->
     <button data-go="home" class="active"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>首页</span></button>
     <button data-go="works"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9"/><rect x="13.5" y="3" width="7.5" height="5.5"/><rect x="3" y="15" width="7.5" height="6"/><rect x="13.5" y="11.5" width="7.5" height="9.5"/></svg><span>作品</span></button>
+    <button data-go="gallery"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg><span>相册</span></button>
     <button data-go="bili"><svg class="ni" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z"/></svg><span>B站</span></button>
     <button data-go="steam"><svg class="ni" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></svg><span>游戏</span></button>
     <button data-go="guest"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H8l-4 3.5V5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5z"/></svg><span>留言</span></button>
@@ -259,7 +261,7 @@
     <div class="home-stats reveal d5" id="home-stats">
       <a class="hs-card" data-go="bili" href="#bili">
         <div class="hs-ic bili">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.1" y="6.1" width="17.8" height="13.4" rx="3.2"/><path d="M7.7 6.1 9.4 3.1M16.3 6.1 14.6 3.1"/><path d="M8.5 11.1v1.5M15.5 11.1v1.5"/><path d="M8.3 15.2c1.15 1 2.3 1.45 3.7 1.45s2.55-.45 3.7-1.45"/></svg>
         </div>
         <div class="hs-body">
           <div class="hs-k">哔哩哔哩</div>
@@ -382,6 +384,81 @@
     </div>
   </div>
 </section>
+
+<!-- ══ 相册 ══ -->
+<section class="page" id="page-gallery">
+  <div class="wrap">
+    <div class="phead" data-index="03">
+      <div class="kicker">Album</div>
+      <h2>相册<span class="heading-cursor" aria-hidden="true">_</span></h2>
+      <p>分类、文件夹与照片归档；私密文件夹需要输入私密作品 PIN 才能查看。</p>
+    </div>
+
+    <div class="gallery-tools">
+      <div class="gtags" id="gallery-categories" role="group" aria-label="按分类筛选"></div>
+      <div class="gallery-actions">
+        <button type="button" class="btn" id="gallery-admin-open" hidden>管理相册</button>
+      </div>
+    </div>
+
+    <div class="gallery-folder-grid" id="gallery-folders"></div>
+    <div class="gallery-photo-grid" id="gallery-photos" hidden></div>
+    <div class="gallery-empty" id="gallery-empty" hidden>相册还没有内容。</div>
+  </div>
+</section>
+
+<!-- 相册管理弹窗 -->
+<div class="modal" id="gallery-modal" hidden>
+  <div class="modal-card gallery-modal-card">
+    <button class="modal-close" id="gallery-close" aria-label="关闭">×</button>
+    <h3>相册管理</h3>
+    <div class="gallery-admin-tabs">
+      <button type="button" class="on" data-gtab="folders">文件夹</button>
+      <button type="button" data-gtab="categories">分类</button>
+    </div>
+
+    <section class="gallery-admin-pane" id="gadmin-folders">
+      <div class="gallery-admin-row">
+        <input id="gf-name" type="text" maxlength="60" placeholder="文件夹名称">
+        <select id="gf-category"></select>
+        <label class="gallery-private-check"><input type="checkbox" id="gf-private"> 私密</label>
+        <button type="button" class="btn primary" id="gf-create">新建文件夹</button>
+      </div>
+      <div id="gf-list" class="gallery-admin-list"></div>
+    </section>
+
+    <section class="gallery-admin-pane" id="gadmin-categories" hidden>
+      <div class="gallery-admin-row">
+        <input id="gc-name" type="text" maxlength="60" placeholder="分类名称，例如 游戏 / OC / 日常">
+        <button type="button" class="btn primary" id="gc-create">新建分类</button>
+      </div>
+      <div id="gc-list" class="gallery-admin-list"></div>
+    </section>
+
+    <section class="gallery-admin-pane" id="gadmin-upload" hidden>
+      <div class="gallery-upload-head">
+        <button type="button" id="gadmin-back">← 返回文件夹</button>
+        <b id="gadmin-upload-title">上传照片</b>
+      </div>
+      <div class="gallery-admin-row">
+        <select id="gphoto-category"></select>
+        <input id="gphoto-title" type="text" maxlength="120" placeholder="照片标题（可选）">
+      </div>
+      <div class="drop" id="gphoto-drop">
+        <input type="file" id="gphoto-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden>
+        <div class="drop-empty">
+          <div class="dt">点击选择图片，或拖拽到这里</div>
+          <div class="ds">JPG / PNG / WebP / GIF / AVIF · 大于 2MB 的图片会在浏览器端压缩 · 单张最大 12MB</div>
+        </div>
+      </div>
+      <div id="gphoto-preview" class="gallery-preview-strip"></div>
+      <div class="gallery-admin-row">
+        <span class="msg" id="gphoto-msg"></span>
+        <button type="button" class="btn primary" id="gphoto-upload">上传到当前文件夹</button>
+      </div>
+    </section>
+  </div>
+</div>
 
 <!-- ══ B站 ══ -->
 <section class="page" id="page-bili">
@@ -646,7 +723,8 @@
   <script defer src="assets/vendor/marked-17.0.1.js"></script>
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
-  <script defer src="assets/js/app.035da91c.js"></script>
+  <script defer src="assets/js/app.bd8cd2c7.js"></script>
+  <script defer src="assets/js/gallery.js?v=20261129a"></script>
   <script defer src="assets/js/visitor-theme.7a7d036e.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>

@@ -284,6 +284,7 @@
     mouse.x = x; mouse.y = y;
     tX = x; tY = y;
     if (!motionEnabled()) return;
+    if (overlayOpen()) return;   // 弹层开着不记录拖尾，鼠标划过也零开销
     startLoop();   // 鼠标动了就唤醒主循环（可能因后台/关动效停着）
     if (!effectEnabled("trail")) { lastX = x; lastY = y; return; }
     if (lastX === null){ lastX = x; lastY = y; }
@@ -961,6 +962,7 @@
   }
 
   var pinLastFocus = null;
+  var pinAddedLock = false;
 
   function pinOpen(msg){
     var m = vaultEl("pinmodal");
@@ -976,6 +978,14 @@
     if (dots) dots.classList.remove("bad", "ok");
     pinPaint();
     pinHint(msg || "输入 4 位 PIN 进入", "");
+    /* ★ 性能：PIN 弹层有整屏 backdrop-filter:blur，桌面端背后粒子画布
+       若继续按 mousemove 重绘，浏览器每帧都要重新模糊整个屏幕，点按键就卡。
+       加 body.locked 让粒子/拖尾主循环停帧，模糊结果可缓存，弹层立刻顺滑
+       （手机上本来就没有 mousemove，所以不卡）。 */
+    if (!document.body.classList.contains("locked")) {
+      document.body.classList.add("locked");
+      pinAddedLock = true;
+    }
     document.body.style.overflow = "hidden";
     setTimeout(function(){
       var k = m.querySelector('.pinkey[data-key="1"]');
@@ -991,6 +1001,10 @@
     pinBuf = "";
     pinBusy = false;
     document.body.style.overflow = "";
+    if (pinAddedLock) {
+      document.body.classList.remove("locked");
+      pinAddedLock = false;
+    }
     if (pinLastFocus && pinLastFocus.focus){
       try { pinLastFocus.focus(); } catch (_) { /* 元素可能已被移除 */ }
     }
