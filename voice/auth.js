@@ -15,7 +15,7 @@
 
   var state = {
     config: {
-      registrationOpen: true, captchaEnabled: true, guestLoginOpen: true,
+      registrationOpen: true, inviteRequired: true, captchaEnabled: true, guestLoginOpen: true,
       captchaMode: "image", turnstileSiteKey: "", captchaLength: 5
     },
     user: null,
@@ -276,6 +276,7 @@
     if (cfg) {
       state.config = {
         registrationOpen: !!cfg.registrationOpen,
+        inviteRequired: cfg.inviteRequired !== false,
         captchaEnabled: cfg.captchaEnabled !== false,
         guestLoginOpen: cfg.guestLoginOpen !== false,
         captchaMode: cfg.captchaMode === "turnstile" ? "turnstile" : "image",
@@ -315,8 +316,12 @@
     }
     var hint = $("#auth-hint");
     if (hint) hint.textContent = state.config.registrationOpen
-      ? "小圈子私有站点 · 注册需要管理员发放的邀请码"
+      ? (state.config.inviteRequired ? "小圈子私有站点 · 注册需要管理员发放的邀请码" : "小圈子私有站点 · 注册无需邀请码")
       : "当前未开放注册，已有账号可直接登录";
+    var inviteLabel = document.querySelector('label[for="reg-invite"]');
+    if (inviteLabel) inviteLabel.hidden = !state.config.inviteRequired;
+    var inviteInput = $("#reg-invite");
+    if (inviteInput) { inviteInput.hidden = !state.config.inviteRequired; inviteInput.required = state.config.inviteRequired; }
     setupTurnstile();
     // 初始化时把登录 / 注册两份验证码都备好：否则隐藏的注册页会一直显示
     // 「加载中…」，用户点开瞬间才去请求，弱网下容易误以为坏了。

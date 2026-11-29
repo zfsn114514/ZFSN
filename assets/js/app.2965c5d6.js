@@ -46,6 +46,11 @@
   function motionEnabled(){
     return !reduce && document.documentElement.dataset.motion !== "off";
   }
+  function effectEnabled(name){
+    var appearance = window.ZFSNAppearance;
+    var settings = appearance && appearance.siteSettings();
+    return !settings || !settings.effects || settings.effects[name] !== false;
+  }
 
   /* ═══ 粒子网络 ═══ */
   var cv = $("#bg"), ctx = cv.getContext("2d");
@@ -228,10 +233,10 @@
     if (!motionEnabled() || document.hidden || overlayOpen()){ looping = false; return; }
     if (!lastParticleTick || now - lastParticleTick >= PARTICLE_STEP){
       lastParticleTick = now || performance.now();
-      drawParticles();
+      if (effectEnabled("particles")) drawParticles();
     }
-    drawTrail();
-    followGlow();
+    if (effectEnabled("trail")) drawTrail();
+    if (effectEnabled("glow")) followGlow();
     looping = true;
     rafId = requestAnimationFrame(frame);
   }
@@ -261,6 +266,9 @@
       tctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       tails.length = 0;
     }
+    if (!effectEnabled("particles")) ctx.clearRect(0, 0, W, H);
+    if (!effectEnabled("trail")) { tctx.clearRect(0, 0, window.innerWidth, window.innerHeight); tails.length = 0; lastX = lastY = null; }
+    if (!effectEnabled("glow")) glow.style.removeProperty("transform");
   });
 
   if (motionEnabled()){
@@ -277,6 +285,7 @@
     tX = x; tY = y;
     if (!motionEnabled()) return;
     startLoop();   // 鼠标动了就唤醒主循环（可能因后台/关动效停着）
+    if (!effectEnabled("trail")) { lastX = x; lastY = y; return; }
     if (lastX === null){ lastX = x; lastY = y; }
     var dx = x - lastX, dy = y - lastY;
     var dist = Math.sqrt(dx * dx + dy * dy);

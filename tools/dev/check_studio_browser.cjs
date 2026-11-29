@@ -99,7 +99,11 @@ const server=http.createServer(async(req,res)=>{
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:path.join(output,'guest-'+theme+'.png')});
  }
  assert.equal(new Set(guestStyles).size,4,'each guestbook theme has its own visual treatment');
- assert.equal(await page.locator('#deepdive-theme').evaluate(el=>el.media),'all');
+ // 主题包按需动态注入：当前 deepdive 主题的 CSS 已挂入 <head>，且页面只存在一份主题样式表。
+ await page.waitForFunction(()=>[...document.head.querySelectorAll('link[rel=stylesheet]')].some(l=>/deepdive/.test(l.href)));
+ const headLinks=await page.evaluate(()=>[...document.head.querySelectorAll('link[rel=stylesheet]')].map(l=>l.href));
+ assert.ok(headLinks.some(h=>/deepdive/.test(h)),'deepdive stylesheet is injected on demand');
+ assert.equal(headLinks.filter(h=>/cyberpunk|nightcity|deepdive|eldenring/.test(h)).length,1,'only active theme stylesheet is mounted');
  await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.theme==='deepdive'&&window.ZFSN);
  assert.equal(await page.evaluate(()=>ZFSNAppearance.preference()),'deepdive');
  await page.evaluate(()=>location.hash='home');await page.waitForFunction(()=>document.body.dataset.page==='home'&&!document.body.dataset.switching);await page.waitForTimeout(1100);

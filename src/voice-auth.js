@@ -330,6 +330,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     const captchaEnabled = settings.captchaEnabled !== false;
     return ok({
       registrationOpen: !!settings.registrationOpen,
+      inviteRequired: settings.inviteRequired !== false,
       captchaEnabled: captchaEnabled,
       guestLoginOpen: settings.guestLoginOpen !== false,
       captchaMode: captchaEnabled && settings.captchaMode === "turnstile" ? "turnstile" : "image",
@@ -457,7 +458,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
 
     // 2) 字段校验
     const invite = String(body.invite == null ? "" : body.invite).trim();
-    if (!invite) return err("请填写邀请码");
+    if (settings.inviteRequired !== false && !invite) return err("请填写邀请码");
     const vu = C.validateUsername(body.username);
     if (!vu.ok) return err(vu.error);
     const vd = C.validateDisplayName(body.displayName);
@@ -473,7 +474,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     if (dup) return err("这个用户名已经被使用了");
 
     // 4) 原子消耗邀请码
-    const inv = await consumeInvite(env, invite);
+    const inv = settings.inviteRequired === false ? { ok: true, id: null } : await consumeInvite(env, invite);
     if (!inv.ok) return err(inv.error);
 
     // 5) 创建用户
@@ -495,7 +496,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
         await env.DB.prepare("UPDATE voice_users SET avatar_ref = ? WHERE id = ?")
           .bind(avatarRef, id).run();
       }
-      await env.DB.prepare(
+      if (inv.id) await env.DB.prepare(
         "INSERT INTO invite_code_uses (id, code_id, user_id, used_at) VALUES (?,?,?,?)"
       ).bind(L.randomHex(12), inv.id, id, Date.now()).run();
     } catch (e) {
@@ -643,6 +644,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
       if (!body) return err("请求内容无效");
       const patch = {};
       if (typeof body.registrationOpen === "boolean") patch.registrationOpen = body.registrationOpen;
+      if (typeof body.inviteRequired === "boolean") patch.inviteRequired = body.inviteRequired;
       if (typeof body.captchaEnabled === "boolean") patch.captchaEnabled = body.captchaEnabled;
       if (typeof body.guestLoginOpen === "boolean") patch.guestLoginOpen = body.guestLoginOpen;
       if (typeof body.allowUserSelfHosted === "boolean") patch.allowUserSelfHosted = body.allowUserSelfHosted;

@@ -1,6 +1,6 @@
 (function(){
 // Shared by Worker and browser: typed, backward-compatible site settings.
-const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', danmaku: true, visitorThemeSwitcher: true,
+const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
   menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' } };
 function normalizeSite(value = {}, strict = false) {
   const result = { ...siteDefaults, menu: { ...siteDefaults.menu } };
@@ -12,6 +12,13 @@ function normalizeSite(value = {}, strict = false) {
   }
   if (value.danmaku !== undefined) { if(typeof value.danmaku==='boolean')result.danmaku=value.danmaku;else if(strict)bad(); }
   if (value.visitorThemeSwitcher !== undefined) { if(typeof value.visitorThemeSwitcher==='boolean')result.visitorThemeSwitcher=value.visitorThemeSwitcher;else if(strict)bad(); }
+  if(value.effects !== undefined) {
+    if(!value.effects || typeof value.effects!=='object' || Array.isArray(value.effects)){if(strict)bad();}
+    else for(const key of Object.keys(result.effects)) {
+      if(value.effects[key]===undefined)continue;
+      if(typeof value.effects[key]==='boolean')result.effects[key]=value.effects[key];else if(strict)bad();
+    }
+  }
   if(value.backgroundImage !== undefined) {
     if(typeof value.backgroundImage !== 'string'){if(strict)bad();return result;}
     const url = value.backgroundImage;

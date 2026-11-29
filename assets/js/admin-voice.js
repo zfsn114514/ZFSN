@@ -163,6 +163,7 @@
     '    <h3>系统设置</h3>',
     '    <form class="zfv-form" id="zfv-settings-form">',
     '      <label><span><input type="checkbox" id="zfv-reg-open" style="width:auto;margin-right:6px">开放注册</span></label>',
+    '      <label><span><input type="checkbox" id="zfv-invite-required" style="width:auto;margin-right:6px">注册必须填写邀请码</span></label>',
     '      <label><span><input type="checkbox" id="zfv-captcha-on" style="width:auto;margin-right:6px">启用人机验证（登录 / 注册 / 游客登录）</span></label>',
     '      <label>人机验证方式<select id="zfv-captcha-mode"><option value="image">自制图片验证码</option><option value="turnstile">Cloudflare Turnstile</option></select></label>',
     '      <label><span><input type="checkbox" id="zfv-guest-open" style="width:auto;margin-right:6px">允许游客登录（免注册，自动分配「游客xxxx」昵称）</span></label>',
@@ -406,6 +407,7 @@
     return call("/api/voice/admin/settings").then(function (d) {
       var s = d.settings || {};
       $("#zfv-reg-open").checked = !!s.registrationOpen;
+      $("#zfv-invite-required").checked = s.inviteRequired !== false;
       $("#zfv-captcha-on").checked = s.captchaEnabled !== false;
       $("#zfv-captcha-mode").value = s.captchaMode === "turnstile" ? "turnstile" : "image";
       $("#zfv-captcha-mode").disabled = s.captchaEnabled === false;
@@ -421,6 +423,7 @@
       method: "PATCH",
       body: JSON.stringify({
         registrationOpen: $("#zfv-reg-open").checked,
+        inviteRequired: $("#zfv-invite-required").checked,
         captchaEnabled: $("#zfv-captcha-on").checked,
         captchaMode: $("#zfv-captcha-mode").value,
         guestLoginOpen: $("#zfv-guest-open").checked,

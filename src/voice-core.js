@@ -34,6 +34,7 @@ export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   registrationOpen: true,           // 是否开放注册
+  inviteRequired: true,              // 注册是否必须使用邀请码
   captchaEnabled: true,             // 人机验证总开关（关掉后登录/注册/游客都不再校验）
   captchaMode: "image",             // image | turnstile
   guestLoginOpen: true,             // 是否允许「游客登录」（免注册，自动分配昵称）

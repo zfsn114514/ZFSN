@@ -490,8 +490,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.bd74b74f.js"></script>
-<script src="../assets/js/appearance.8ed8f863.js"></script>
+<script src="../assets/js/site-settings-browser.4e92fc85.js"></script>
+<script src="../assets/js/appearance.966657b2.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.5f36a6c1.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -746,6 +746,10 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <div class="fld"><label for="site-background-image">背景图片</label><input id="site-background-image" maxlength="800" placeholder="assets/… 或 https://…"><div class="hint">留空使用主题默认背景。</div><label class="btn sm">上传背景图片<input type="file" id="site-background-upload" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label></div>
           <label class="appearance-motion"><input type="checkbox" id="site-danmaku" checked> 允许首页弹幕（访客仍可自行关闭）</label>
           <label class="appearance-motion"><input type="checkbox" id="site-visitor-theme-switcher" checked> 在主页显示访客风格切换按钮</label>
+          <div class="settings-divider">鼠标与背景效果</div>
+          <label class="appearance-motion"><input type="checkbox" id="site-effect-particles" checked> 背景粒子网络</label>
+          <label class="appearance-motion"><input type="checkbox" id="site-effect-trail" checked> 鼠标粒子拖尾</label>
+          <label class="appearance-motion"><input type="checkbox" id="site-effect-glow" checked> 鼠标跟随光晕</label>
           <div class="settings-divider">导航文字</div>
           <div class="grid2 site-menu-fields">
             <div class="fld"><label for="site-menu-home">首页</label><input id="site-menu-home" maxlength="16" value="首页"></div>
@@ -2444,6 +2448,7 @@ function appearanceValues(){
     logoSize: Number($("#site-logo-size").value), avatarSize: Number($("#site-avatar-size").value),
     backgroundImage: $("#site-background-image").value.trim(), danmaku: $("#site-danmaku").checked,
     visitorThemeSwitcher: $("#site-visitor-theme-switcher").checked,
+    effects: { particles: $("#site-effect-particles").checked, trail: $("#site-effect-trail").checked, glow: $("#site-effect-glow").checked },
     menu: Object.fromEntries(["home","works","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})) };
 }
 function previewAppearance(){
@@ -2465,6 +2470,7 @@ function fillAppearance(value){
   $("#appearance-motion").checked = settings.motion;
   $("#site-logo-size").value=settings.logoSize; $("#site-avatar-size").value=settings.avatarSize;
   $("#site-background-image").value=settings.backgroundImage;$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
+  $("#site-effect-particles").checked=settings.effects.particles;$("#site-effect-trail").checked=settings.effects.trail;$("#site-effect-glow").checked=settings.effects.glow;
   Object.keys(settings.menu).forEach(function(key){$("#site-menu-"+key).value=settings.menu[key];});
   previewAppearance();
 }
@@ -2487,7 +2493,7 @@ $$("input[name=appearance-theme]").forEach(function(radio){ radio.addEventListen
   appearanceDirty = true; fillAppearance(Object.assign(appearanceValues(), ZFSNAppearance.defaults(radio.value), ZFSNSiteSettings.normalizeSite(appearanceValues())));
   $("#appearance-status").textContent = "预览已更新；点击保存后才会应用到网站。";
 }); });
-["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-menu-home", "#site-menu-works", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
+["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#site-menu-home", "#site-menu-works", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
 $("#appearance-reset").addEventListener("click", function(){
   appearanceDirty = true; fillAppearance(ZFSNAppearance.defaults("classic"));
   $("#appearance-status").textContent = "已恢复经典默认值，请点击保存并应用。";

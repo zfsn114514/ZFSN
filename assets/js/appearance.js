@@ -1,8 +1,21 @@
-/* Safe, shared appearance settings. The classic layout is always the fallback. */
+/* Safe, shared appearance settings. The classic layout is always the fallback.
+ *
+ * 主题 CSS 按需加载：index.html 不再静态预载四个主题包，而是在确定最终主题后
+ * 由本模块动态注入对应 <link>。加载 Promise 按主题缓存，避免重复请求；
+ * 每次切换都带有序号，快速连点时只有最后一次选择能落地，旧请求被忽略。 */
 (function () {
   'use strict';
   var isPreview = new URLSearchParams(location.search).get('appearance-preview') === '1';
   var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring'];
+
+  // 主题包：classic 由 app.css 兜底，无需额外加载；其余各对应一份独立 CSS。
+  var themeStylesheets = {
+    cyberpunk: 'assets/css/cyberpunk.css',
+    nightcity: 'assets/css/nightcity.css',
+    deepdive: 'assets/css/deepdive.css',
+    eldenring: 'assets/css/eldenring.css'
+  };
+
   function themeDefaults(theme) {
     if (theme === 'eldenring') return { theme: theme, accent: '#d8b46a', background: '#0a0805', motion: true };
     if (theme === 'deepdive') return { theme: theme, accent: '#ff6a63', background: '#100b10', motion: true };
@@ -20,31 +33,48 @@
     if(window.ZFSNSiteSettings) Object.assign(result, window.ZFSNSiteSettings.normalizeSite(value || {}));
     return result;
   }
+
+  /* ── 主题样式表按需加载（Promise 缓存，避免同一主题重复请求） ───────────── */
+  var cssCache = {};   // theme → Promise；reject 后清除缓存，允许下次重试
+  var activeLink = null; // 当前已挂载并生效的主题 <link>
+
+  function loadThemeCss(theme) {
+    var href = themeStylesheets[theme];
+    if (!href) return Promise.resolve(null); // classic：基础主题，无需加载
+    if (cssCache[theme]) return cssCache[theme];
+    var promise = new Promise(function (resolve, reject) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.addEventListener('load', function () { resolve(link); }, { once: true });
+      link.addEventListener('error', function () { reject(new Error('theme css failed: ' + href)); }, { once: true });
+      document.head.appendChild(link);
+    });
+    // 失败时删除缓存：下次切换到该主题仍可重新请求，而不是永久复用 rejected Promise。
+    cssCache[theme] = promise.catch(function (err) {
+      delete cssCache[theme];
+      throw err;
+    });
+    return cssCache[theme];
+  }
+
+  function swapActiveLink(link) {
+    if (activeLink) { activeLink.remove(); activeLink = null; }
+    activeLink = link || null;
+  }
+
   function syncBrand(){
     var theme = document.documentElement.dataset.theme || 'classic';
-    var active = theme === 'nightcity' ? document.getElementById('nightcity-theme')
-      : theme === 'deepdive' ? document.getElementById('deepdive-theme')
-      : theme === 'eldenring' ? document.getElementById('eldenring-theme') : null;
-    var ready = !active || !!active.sheet;
-    document.querySelectorAll('.deepdive-logo').forEach(function(logo){logo.hidden = !ready || theme !== 'deepdive';});
-    document.querySelectorAll('.nightcity-logo').forEach(function(logo){logo.hidden = !ready || theme !== 'nightcity';});
-    document.querySelectorAll('.eldenring-logo').forEach(function(logo){logo.hidden = !ready || theme !== 'eldenring';});
-    document.querySelectorAll('.name-text').forEach(function(label){label.hidden = ready && (theme === 'deepdive' || theme === 'nightcity' || theme === 'eldenring');});
-    if (active && !ready) active.addEventListener('load', syncBrand, {once:true});
+    var loaded = ['nightcity','deepdive','eldenring'].indexOf(theme) === -1 || !!activeLink;
+    document.querySelectorAll('.deepdive-logo').forEach(function(logo){logo.hidden = !loaded || theme !== 'deepdive';});
+    document.querySelectorAll('.nightcity-logo').forEach(function(logo){logo.hidden = !loaded || theme !== 'nightcity';});
+    document.querySelectorAll('.eldenring-logo').forEach(function(logo){logo.hidden = !loaded || theme !== 'eldenring';});
+    document.querySelectorAll('.name-text').forEach(function(label){label.hidden = loaded && (theme === 'deepdive' || theme === 'nightcity' || theme === 'eldenring');});
   }
   document.addEventListener('DOMContentLoaded',syncBrand);
-  function apply(value) {
-    var settings = normalize(value);
+
+  function applyBody(settings) {
     var root = document.documentElement;
-    var stylesheet = document.getElementById('cyberpunk-theme');
-    if (!stylesheet) return;
-    stylesheet.media = settings.theme === 'cyberpunk' ? 'all' : 'not all';
-    var gameStylesheet = document.getElementById('nightcity-theme');
-    if (gameStylesheet) gameStylesheet.media = settings.theme === 'nightcity' ? 'all' : 'not all';
-    var deepStylesheet = document.getElementById('deepdive-theme');
-    if (deepStylesheet) deepStylesheet.media = settings.theme === 'deepdive' ? 'all' : 'not all';
-    var eldenStylesheet = document.getElementById('eldenring-theme');
-    if (eldenStylesheet) eldenStylesheet.media = settings.theme === 'eldenring' ? 'all' : 'not all';
     root.dataset.theme = settings.theme;
     root.dataset.motion = settings.motion ? 'on' : 'off';
     root.style.setProperty('--bg', settings.background);
@@ -69,6 +99,40 @@
     syncBrand();
     document.dispatchEvent(new CustomEvent('zfsn:appearance', { detail: settings }));
   }
+
+  function sameSettings(a, b) {
+    return a && b && a.theme === b.theme && a.accent === b.accent &&
+      a.background === b.background && a.motion === b.motion &&
+      a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
+      a.backgroundImage === b.backgroundImage && a.danmaku === b.danmaku &&
+      JSON.stringify(a.menu) === JSON.stringify(b.menu);
+  }
+
+  /* 序号竞态：一次切换一个序号，异步 CSS 回来时若序号已过期则丢弃，保证最后一次选择生效。 */
+  var requestSeq = 0;
+  var currentSettings = null; // 已落地的设置，避免相同配置重复执行 apply
+
+  function apply(value) {
+    var settings = normalize(value);
+    if (sameSettings(currentSettings, settings)) return Promise.resolve(); // 配置未变，跳过重复执行
+
+    var seq = ++requestSeq;
+
+    return loadThemeCss(settings.theme).then(function (link) {
+      if (seq !== requestSeq) return; // 有更新的切换，丢弃本次结果
+      swapActiveLink(link);           // 加载成功后才替换主题包，避免样式真空
+      currentSettings = settings;
+      applyBody(settings);
+    }).catch(function () {
+      if (seq !== requestSeq) return;
+      // 加载失败：保留当前主题，不破坏页面；尚无有效主题时回退 classic 兜底。
+      if (!currentSettings) {
+        currentSettings = themeDefaults('classic');
+        applyBody(currentSettings);
+      }
+    });
+  }
+
   var preferenceKey = 'zfsn_visitor_theme_v1';
   var preferred = null;
   try { preferred = localStorage.getItem(preferenceKey); } catch (_) {}
