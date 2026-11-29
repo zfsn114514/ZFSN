@@ -402,7 +402,16 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});const roots=(config.imageDirs||[]).map(x=>path.resolve(x));if(!roots.length)return json(res,400,{error:'尚未配置 imageDirs'});let count=0;const walk=async dir=>{let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{return;}for(const ent of entries){const full=path.resolve(dir,ent.name);if(ent.isSymbolicLink())continue;if(ent.isDirectory()){await walk(full);continue;}if(!ent.isFile()||! /\.(png|jpe?g|webp|avif)$/i.test(ent.name))continue;const s=await stat(full);if(s.size>25*1024*1024)continue;const id=createHash('sha256').update(full+'|'+s.size+'|'+s.mtimeMs).digest('hex').slice(0,32),tags=ent.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');db.prepare('INSERT INTO local_images VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,size=excluded.size,path=excluded.path,mtime=excluded.mtime,tags=excluded.tags').run(id,ent.name,s.size,full,s.mtimeMs,tags);count++;}};for(const dir of roots)await walk(dir);return json(res,200,{ok:true,indexed:count});
  }
  if(req.method==='GET'&&url.pathname==='/api/conversations')return json(res,200,{conversations:db.prepare('SELECT id,persona_id,title,created_at,updated_at FROM conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(u.id)});
- if(req.method==='POST'&&url.pathname==='/api/conversations'){const b=await readJson(req),p=db.prepare('SELECT id FROM personas WHERE id=? AND public=1 AND enabled=1').get(String(b.persona_id||''))||db.prepare('SELECT id FROM personas WHERE public=1 AND enabled=1 ORDER BY name LIMIT 1').get();if(!p)return json(res,400,{error:'人格不可用'});const id=randomBytes(16).toString('hex'),now=Date.now();db.prepare('INSERT INTO conversations VALUES(?,?,?,?,?,?)').run(id,u.id,p.id,'新会话',now,now);return json(res,201,{conversation:{id,persona_id:p.id,title:'新会话'}});}
+ if(req.method==='POST'&&url.pathname==='/api/conversations'){
+  const b=await readJson(req),p=db.prepare('SELECT id FROM personas WHERE id=? AND public=1 AND enabled=1').get(String(b.persona_id||''))||db.prepare('SELECT id FROM personas WHERE public=1 AND enabled=1 ORDER BY name LIMIT 1').get();
+  if(!p)return json(res,400,{error:'人格不可用'});
+  /* 一个人格只保留一条对话：已存在就直接返回，不再每次点都堆出一条“新会话” */
+  const existing=db.prepare('SELECT id,persona_id,title,created_at,updated_at FROM conversations WHERE user_id=? AND persona_id=? ORDER BY updated_at DESC LIMIT 1').get(u.id,p.id);
+  if(existing)return json(res,200,{conversation:{id:existing.id,persona_id:existing.persona_id,title:existing.title,created_at:existing.created_at,updated_at:existing.updated_at},existing:true});
+  const id=randomBytes(16).toString('hex'),now=Date.now();
+  db.prepare('INSERT INTO conversations VALUES(?,?,?,?,?,?)').run(id,u.id,p.id,'新会话',now,now);
+  return json(res,201,{conversation:{id,persona_id:p.id,title:'新会话'}});
+ }
  const convOne=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)$/);
  if(convOne){
    const c=db.prepare('SELECT * FROM conversations WHERE id=? AND user_id=?').get(convOne[1],u.id);
@@ -453,7 +462,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(userMsg.id,c.id,'user',content,userMsg.created_at,JSON.stringify(meta));
    res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','x-accel-buffering':'no'});const emit=(event,data)=>res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
    const abort=new AbortController();activeGenerations.set(c.id,abort);res.on('close',()=>{if(!res.writableEnded)abort.abort();});
-   let answer='',pendingDelta='',deltaTimer=null,stickersSent=0,sentMedia=[];
+   let answer='',pendingDelta='',deltaTimer=null,stickersSent=0,sentMedia=[],lastImage=null,lastSticker=null;
  /* AI 主动发出的图/贴纸要在历史里留住，否则刷新就消失。 */
  const emitRec=(t,d)=>{try{if(t==='sticker'&&d&&d.url)sentMedia.push({kind:'sticker',file_id:d.id,name:d.name,mime:d.mime||'image/gif',url:d.url});else if(t==='image'&&d&&d.url)sentMedia.push({kind:'image',file_id:d.id,name:d.name,mime:d.mime||'image/*',url:d.url});}catch(_){}emit(t,d);};
    /* 逐 token 发 SSE 时，公网链路（CF 边缘 → 本机）每个 chunk 都要走一趟，
@@ -498,9 +507,15 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
          if(name==='send_sticker'&&stickersSent>=2){messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify({error:'本消息已发过表情包，不要再发'})});continue;}
          let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=toolResult(name,args,u,emitRec,settings);if(name==='send_sticker')stickersSent++;}catch(e){console.error('[local-ai] tool failed',name,JSON.stringify(args).slice(0,200),e.message);result2={error:e.message};}
          messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify(result2)});
+ if(name==='search_local_images'&&Array.isArray(result2.images)&&result2.images.length)lastImage=result2.images[0];
+ if(name==='search_stickers'&&Array.isArray(result2.stickers)&&result2.stickers.length)lastSticker=result2.stickers[0];
        }
      }
-     if(answer||sentMedia.length){const msg={id:randomBytes(12).toString('hex'),role:'assistant',content:answer,created_at:Date.now()};db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(msg.id,c.id,'assistant',answer,msg.created_at,JSON.stringify(sentMedia.length?{assistantMedia:sentMedia}:{}));db.prepare('UPDATE conversations SET updated_at=? WHERE id=?').run(Date.now(),c.id);}
+ /* 小模型常把 ID 写进正文而不去调用发送工具；用户明确要图/表情时，这里补发一次，别让人干等。 */
+ if(!sentMedia.some(function(m){return m.kind==="sticker";})&&lastSticker&&/表情/.test(content)){try{const s=db.prepare("SELECT id,name,emotion,mime FROM stickers WHERE id=?").get(lastSticker.sticker_id);if(s)emitRec("sticker",{id:s.id,name:s.name,emotion:s.emotion,mime:s.mime,url:"/api/stickers/"+s.id});}catch(e){console.error("[local-ai] auto sticker failed",e.message);}}
+ if(!sentMedia.some(function(m){return m.kind==="image";})&&lastImage&&/图|照片|画|壁纸/.test(content)){try{const im=db.prepare("SELECT id,name,path FROM local_images WHERE id=?").get(lastImage.file_id);if(im){const ex=String(im.path.split(".").pop()||"").toLowerCase();const mime=ex==="png"?"image/png":ex==="webp"?"image/webp":ex==="gif"?"image/gif":ex==="avif"?"image/avif":"image/jpeg";emitRec("image",{id:im.id,name:im.name,mime,url:"/api/images/"+im.id});}}catch(e){console.error("[local-ai] auto image failed",e.message);}}
+ if(answer||sentMedia.length){
+ const msg={id:randomBytes(12).toString('hex'),role:'assistant',content:answer,created_at:Date.now()};db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(msg.id,c.id,'assistant',answer,msg.created_at,JSON.stringify(sentMedia.length?{assistantMedia:sentMedia}:{}));db.prepare('UPDATE conversations SET updated_at=? WHERE id=?').run(Date.now(),c.id);}
      flushDelta();emit('done',{ok:true});res.end();
    }catch(e){flushDelta();if(!abort.signal.aborted){emit('error',{message:(images.length?'AI 请求失败：':'本地模型请求失败：')+e.message});res.end();}}finally{clearInterval(ping);activeGenerations.delete(c.id);}return;
   }

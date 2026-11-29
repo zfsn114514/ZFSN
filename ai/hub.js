@@ -230,6 +230,7 @@
       else { addPlaceholder(el['conversation-list'], '会话加载失败：' + (results[3].reason.message || '服务错误')); el['history-state'].textContent = '加载失败'; }
       applyIdentity();
       updateComposer();
+      maybeOpenInitialConversation();
     });
   }
   /* 后台删掉/改了人格后，已经打开的页面不该一直显示旧名单：
@@ -294,20 +295,9 @@
   function renderConversations(items) {
     closeConversationActions();
     state.conversations = items.filter(function (conversation) { return conversation && typeof conversation.id === 'string'; });
-    el['history-state'].textContent = state.conversations.length ? String(state.conversations.length) + ' 条' : '暂无会话';
-    if (!state.conversations.length) { addPlaceholder(el['conversation-list'], '服务端尚无会话记录。'); return; }
-    var fragment = document.createDocumentFragment();
-    state.conversations.forEach(function (conversation) {
-      var row = document.createElement('div'); row.className = 'side-row';
-      var b = button('◷  ' + (textOf(conversation.title) || '未命名会话'), 'side-entry'); b.dataset.conversationId = conversation.id;
-      b.setAttribute('aria-current', String(conversation.id === state.conversationId));
-      b.addEventListener('click', function () { switchConversation(conversation.id); });
-      var act = document.createElement('button'); act.type = 'button'; act.className = 'side-action';
-      act.textContent = '⋯'; act.setAttribute('aria-label', '管理会话：' + (textOf(conversation.title) || '未命名会话'));
-      act.addEventListener('click', function (event) { event.stopPropagation(); openConversationActions(conversation, row); });
-      row.append(b, act); fragment.appendChild(row);
-    });
-    el['conversation-list'].replaceChildren(fragment);
+    /* 现在一个人格只有一个固定对话：左侧不再列会话，只保留 state 用于查找。 */
+    el['history-state'].textContent = state.conversations.length ? String(state.conversations.length) : '无';
+    el['conversation-list'].replaceChildren();
   }
   /* 会话改名 / 删除：改名走内联输入框，不弹 prompt；删除保留二次确认。 */
   function openConversationActions(conversation, row) {
@@ -367,14 +357,49 @@
   }
   function hasDraft() { return el['message-input'].value.trim().length > 0 || state.files.length > 0; }
   function confirmDiscard() { return !hasDraft() || window.confirm('当前输入或附件尚未发送。切换后会丢弃，是否继续？'); }
-  async function selectPersona(persona) {
-    if (state.generating || !confirmDiscard()) return;
-    state.personaId = persona.id; resetDraft();
-    renderPersonas(state.personas);
+  function selectPersona(persona) {
+    if (state.generating) { toast('正在生成回复，稍后再切换人格'); return; }
+    if (!confirmDiscard()) return;
+    state.personaId = persona.id;
     state.personaName = persona.name;
+    resetDraft();
+    renderPersonas(state.personas);
     applyIdentity();
-    if (state.conversationId) await switchConversation(state.conversationId, true);
     updateComposer();
+    openPersonaConversation(persona.id, true);
+  }
+  /* 一个人格 = 一条固定对话：找它已有的最新会话，多出来的旧会话静默清掉；
+     没有就建一条。这样切换人格时右侧立刻换成该人格自己的历史。 */
+  async function openPersonaConversation(personaId, force) {
+    if (!API.configured() || !state.online) return;
+    if (!state.authenticated || !personaId) return;
+    if (state.generating) { toast('正在生成回复，稍后再切换人格'); return; }
+    if (!force && !confirmDiscard()) return;
+    var mine = state.conversations.filter(function (c) { return c && c.persona_id === personaId; });
+    mine.sort(function (a, b) { return (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0); });
+    var keep = mine[0];
+    var extras = mine.slice(1);
+    for (var i = 0; i < extras.length; i++) {
+      try {
+        await API.deleteConversation(extras[i].id);
+        state.conversations = state.conversations.filter(function (c) { return c.id !== extras[i].id; });
+      } catch (_) { /* 删不掉也不阻塞进入对话 */ }
+    }
+    if (keep) { if (state.conversationId !== keep.id) await switchConversation(keep.id, true); return; }
+    try {
+      var result = await API.createConversation({ persona_id: personaId });
+      var conversation = result && result.conversation ? result.conversation : result;
+      if (!conversation || typeof conversation.id !== 'string') throw new Error('服务端未返回有效会话 ID');
+      if (!conversation.persona_id) conversation.persona_id = personaId;
+      state.conversations.unshift(conversation);
+      renderConversations(state.conversations);
+      await switchConversation(conversation.id, true);
+    } catch (error) { showError('无法打开这个模型的对话：' + error.message); }
+  }
+  /* 打开页面时直接落到当前人格的对话里，不再停在一片空白 */
+  function maybeOpenInitialConversation() {
+    if (!state.online || !state.authenticated || state.conversationId || !state.personaId) return;
+    openPersonaConversation(state.personaId, true);
   }
   async function switchConversation(id, force) {
     if (!force && (state.generating || !confirmDiscard())) return;
@@ -515,20 +540,31 @@
     if (!state.authenticated) { toast('请先使用 ZF 语音账号登录'); return; }
     if (state.system && (state.system.provider === 'off' || !state.system.llmModel)) { toast('后台尚未配置可用 LLM 模型'); return; }
     if (!state.personaId) { toast('请先选择一个可用人格'); return; }
-    if (state.generating || !confirmDiscard()) return;
+    if (state.generating) { toast('正在生成回复，稍后再清空'); return; }
+    if (state.conversationId && !window.confirm('清空与「' + (state.personaName || '该人格') + '」的对话？当前历史会被删除，不可恢复。')) return;
     state.busy.newChat = true;
     el['new-chat'].disabled = true;
     try {
+      var old = state.conversationId;
+      if (old) {
+        await API.deleteConversation(old);
+        state.conversations = state.conversations.filter(function (item) { return item.id !== old; });
+        state.conversationId = null;
+      }
+      resetDraft();
+      el.messages.replaceChildren();
+      el.welcome.hidden = false; el.messages.hidden = true;
+      renderConversations(state.conversations);
       var result = await API.createConversation({ persona_id: state.personaId });
-      /* 后端返回 {conversation:{id,...}}，早期版本直接返回 {id,...}；两种都兼容。 */
       var conversation = result && result.conversation ? result.conversation : result;
       if (!conversation || typeof conversation.id !== 'string') throw new Error('服务端未返回有效会话 ID');
-      state.conversationId = conversation.id; resetDraft();
+      if (!conversation.persona_id) conversation.persona_id = state.personaId;
+      state.conversationId = conversation.id;
       if (state.conversations.every(function (item) { return item.id !== conversation.id; })) state.conversations.unshift(conversation);
       renderConversations(state.conversations);
-      /* 建完就切进去：否则消息区还停留在上一个会话的内容，看起来像"新建没生效"。 */
       await switchConversation(conversation.id, true);
-    } catch (error) { showError('无法新建会话：' + error.message); }
+      toast('已清空当前对话');
+    } catch (error) { showError('清空失败：' + error.message); }
     finally { state.busy.newChat = false; el['new-chat'].disabled = false; }
   }
   /* 输入框随内容自动长高（上限约 6 行），写完长消息不用在小框里滚来滚去。 */
