@@ -299,17 +299,25 @@ function toOpenAIMessages(messages){
 const HISTORY_KEEP=20,HISTORY_TRIGGER=40;
 const summaryJobs=new Set();
 function transcriptOf(rows){
- return rows.map(r=>`${r.role==='user'?'用户':'AI'}：${String(r.content||'').replace(/\s+/g,' ').slice(0,240)}`).join('\n');
+ /* 只带最近 40 条、每条截断 120 字：ollama 默认 num_ctx 很小，喂太多会让模型直接吐空。 */
+ return rows.slice(-40).map(r=>`${r.role==='user'?'用户':'AI'}：${String(r.content||'').replace(/\s+/g,' ').slice(0,120)}`).join('\n');
 }
 async function compressHistory(settings,model,rows,previous){
  const prompt='把下面这段聊天压缩成不超过 300 字的中文摘要，保留：用户是谁及其偏好、关键事实与结论、未完成的事项、AI 承诺过的事。不要评价、不要客套，直接输出摘要正文。\n\n'+(previous?('【已有摘要】\n'+previous+'\n\n'):'')+'【新增对话】\n'+transcriptOf(rows);
  const signal=AbortSignal.timeout(90000);
  /* ollama 走原生 /api/chat，其他 provider 走 OpenAI 兼容端点。 */
  if(settings.provider==='ollama'){
-  const res=await fetch(settings.baseUrl+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal,body:JSON.stringify({model,stream:false,messages:[{role:'user',content:prompt}],options:{temperature:0.2,num_predict:400}})});
+  const res=await fetch(settings.baseUrl+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal,body:JSON.stringify({model,stream:false,think:false,messages:[{role:'user',content:prompt}],options:{temperature:0.2,num_predict:500,num_ctx:8192}})});
   if(!res.ok){const t=await res.text().catch(()=>'');throw Error('摘要上游 HTTP '+res.status+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,120):''));}
-  const data=await res.json();
-  return String((data.message&&data.message.content)||'').trim().replace(/\s+/g,' ').slice(0,600);
+  const data=await res.json(),msg=data.message||{};
+  /* 推理型模型（deepseek 之类）会把内容全放 thinking，content 为空；thinking 的结论在末尾，取尾部。 */
+  let text=String(msg.content||'').trim();
+  if(!text)text=String(msg.thinking||'').trim();
+  text=text.replace(/\s+/g,' ');
+  if(text.length>600)text=text.slice(-600);
+  if(!text)console.warn('[local-ai] summary empty, model=' + String(data.model||''));
+  console.log('[local-ai] summary generated', text.length, 'chars');
+  return text;
  }
  const headers={'content-type':'application/json'};if(settings.apiKey)headers.authorization='Bearer '+settings.apiKey;
  const res=await fetch(settings.baseUrl+'/chat/completions',{method:'POST',headers,signal,body:JSON.stringify({model,stream:false,messages:[{role:'user',content:prompt}],max_tokens:400,temperature:0.2})});
