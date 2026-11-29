@@ -760,6 +760,7 @@
           received += event.content; anyText += event.content; consumeSegments(); scrollToBottom();
         }
         else if (event.type === 'vision_start') setService('正在理解图片…', 'generating');
+        else if (event.type === 'notice') { if (event.message) toast(textOf(event.message)); }
         else if (event.type === 'vision' && event.summary) appendVisionNote(userBubble, event.summary);
         else if (event.type === 'tool_start') setService('正在执行工具', 'generating');
         else if (event.type === 'image') { hasMedia = true; addImagesToBubble(assistant, [{ url: event.url, name: event.name || '本地图片', mime: 'image/*' }]); }
@@ -858,6 +859,7 @@
             if (eventName === 'ping') continue;
             if (eventName === 'vision_start' && parsed.type === undefined) parsed.type = 'vision_start';
             if (eventName === 'vision' && parsed.type === undefined) parsed.type = 'vision';
+            if (eventName === 'notice' && parsed.type === undefined) parsed.type = 'notice';
             onEvent(parsed);
           }
         }

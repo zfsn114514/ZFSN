@@ -628,7 +628,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  }
  const m=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)\/messages$/);if(m){
   const c=db.prepare('SELECT * FROM conversations WHERE id=? AND user_id=?').get(m[1],u.id);if(!c)return json(res,404,{error:'会话不存在'});
-  if(req.method==='GET')return json(res,200,{messages:db.prepare('SELECT id,role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id).map(x=>{const meta=parseMeta(x.meta),imgs=Array.isArray(meta.images)?meta.images:[];const list=imgs.map(img=>({file_id:img.id,name:img.name,mime:img.mime,url:'/api/files/'+img.id+'?download=1'}));if(meta.sticker&&meta.sticker.id)list.push({kind:'sticker',file_id:meta.sticker.id,name:meta.sticker.name,mime:meta.sticker.mime||'image/gif',url:'/api/stickers/'+meta.sticker.id});if(Array.isArray(meta.assistantMedia))for(const m of meta.assistantMedia)if(m&&m.url)list.push(m);return {...x,attachments:list};})});
+  if(req.method==='GET')return json(res,200,{messages:db.prepare('SELECT id,role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id).map(x=>{const meta=parseMeta(x.meta),imgs=Array.isArray(meta.images)?meta.images:[];const list=imgs.map(img=>({file_id:img.id,name:img.name,mime:img.mime,url:img.url||('/api/files/'+img.id+'?download=1')}));if(meta.sticker&&meta.sticker.id)list.push({kind:'sticker',file_id:meta.sticker.id,name:meta.sticker.name,mime:meta.sticker.mime||'image/gif',url:'/api/stickers/'+meta.sticker.id});if(Array.isArray(meta.assistantMedia))for(const m of meta.assistantMedia)if(m&&m.url)list.push(m);return {...x,attachments:list};})});
   if(req.method==='POST'){
    let settings;try{settings=requireProvider(await getSettings());}catch(e){return json(res,503,{error:e.message});}
    const b=await readJson(req),content=String(b.content||'').trim();
@@ -643,6 +643,17 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      if(f.size>8*1024*1024)return json(res,413,{error:'图片超过 8 MB，请先压缩'});
      images.push({id:f.id,name:f.name,mime:f.mime,bytes:await readFile(f.disk_path)});
    }
+   /* 来自本机图片库的图（前端选中后只传 image_id，不重复上传一份到 files） */
+   const imageId=String(b.image_id||'').trim();
+   if(imageId){
+     if(!/^[a-f0-9]+$/.test(imageId))return json(res,400,{error:'图片 ID 无效'});
+     const row=db.prepare('SELECT id,name,path,size FROM local_images WHERE id=?').get(imageId);
+     if(!row)return json(res,400,{error:'本地图片未索引或不可访问'});
+     const ex=String(row.path.split('.').pop()||'').toLowerCase();
+     const mime=ex==='png'?'image/png':ex==='webp'?'image/webp':ex==='gif'?'image/gif':ex==='avif'?'image/avif':'image/jpeg';
+     if(!/^image\/(png|jpeg|webp|gif|avif)$/.test(mime))return json(res,415,{error:'该图片格式不支持对话'});
+     images.push({id:row.id,name:row.name,mime,bytes:await readFile(row.path),url:'/api/images/'+row.id});
+   }
    let sticker=null;
    const stickerId=String(b.sticker_id||'').trim();
    if(stickerId){
@@ -653,13 +664,39 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    }
    if(!content&&!images.length&&!sticker)return json(res,400,{error:'消息为空或过长'});
    const persona=db.prepare('SELECT * FROM personas WHERE id=? AND enabled=1').get(c.persona_id);if(!persona)return json(res,400,{error:'人格不可用'});
-   const history=db.prepare('SELECT role,content,meta FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 40').all(c.id).reverse();
+   /* 每人格可以自带模型；auto/留空 才用后台全局 LLM。 */
+   const personaLlm=String(persona.model||'').trim();
+   const chatModel=personaLlm&&personaLlm.toLowerCase()!=='auto'?personaLlm:settings.llmModel;
+   const allRows=db.prepare('SELECT role,content,meta FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id);
+   let summary=String(c.summary||''),summarised=Number(c.summary_count||0),compacted=false;
+   if(allRows.length>HISTORY_TRIGGER){
+     const olderCount=allRows.length-HISTORY_KEEP,older=allRows.slice(0,olderCount);
+     if(olderCount>summarised){
+       const pending=older.slice(Math.min(summarised,older.length));
+       if(!summary){
+         /* 首次压缩同步做一次（只多等一次首字），否则后面每轮都要重新算。 */
+         try{summary=await compressHistory(settings,chatModel,pending,'');if(summary){summarised=olderCount;db.prepare('UPDATE conversations SET summary=?,summary_count=? WHERE id=?').run(summary,summarised,c.id);compacted=true;}}catch(e){console.error('[local-ai] summary failed',e.message);}
+       }else if(!summaryJobs.has(c.id)){
+         /* 增量合并放后台，不拖慢首字。 */
+         summaryJobs.add(c.id);
+         compressHistory(settings,chatModel,pending,summary).then(text=>{if(text)db.prepare('UPDATE conversations SET summary=?,summary_count=? WHERE id=?').run(text,olderCount,c.id);}).catch(e=>console.error('[local-ai] summary failed',e.message)).finally(()=>summaryJobs.delete(c.id));
+       }
+     }
+   }
+   const history=allRows.length>HISTORY_TRIGGER?allRows.slice(allRows.length-HISTORY_KEEP):allRows;
    const userMsg={id:randomBytes(12).toString('hex'),role:'user',content,created_at:Date.now()};
-   const meta={};if(images.length){meta.images=images.map(x=>({id:x.id,name:x.name,mime:x.mime}));}
+   const meta={};if(images.length){meta.images=images.map(x=>({id:x.id,name:x.name,mime:x.mime,url:x.url}));}
    if(sticker)meta.sticker=sticker;
    db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(userMsg.id,c.id,'user',content,userMsg.created_at,JSON.stringify(meta));
-   res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','x-accel-buffering':'no'});const emit=(event,data)=>res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-   const abort=new AbortController();activeGenerations.set(c.id,abort);res.on('close',()=>{if(!res.writableEnded)abort.abort();});
+   res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','x-accel-buffering':'no'});
+   /* 断线后继续写响应会抛 ERR_STREAM_WRITE_AFTER_END，这里静默吞掉。 */
+   const emit=(event,data)=>{if(res.writableEnded)return;try{res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);}catch(_){}};
+   const abort=new AbortController();activeGenerations.set(c.id,abort);
+   /* 客户端断线（切后台、网络抖动）时不 cancel 生成：让它跑完写进库，
+      前端重连后靠轮询 /messages 恢复这条回复。真正的停止仍走 /stop。 */
+   let clientClosed=false;
+   res.on('close',()=>{if(!res.writableEnded)clientClosed=true;});
+   res.on('error',()=>{clientClosed=true;});
    let answer='',pendingDelta='',deltaTimer=null,stickersSent=0,sentMedia=[],lastImage=null,lastSticker=null;
  /* AI 主动发出的图/贴纸要在历史里留住，否则刷新就消失。 */
  const emitRec=(t,d)=>{try{if(t==='sticker'&&d&&d.url)sentMedia.push({kind:'sticker',file_id:d.id,name:d.name,mime:d.mime||'image/gif',url:d.url});else if(t==='image'&&d&&d.url)sentMedia.push({kind:'image',file_id:d.id,name:d.name,mime:d.mime||'image/*',url:d.url});}catch(_){}emit(t,d);};
@@ -672,6 +709,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    const ping=setInterval(()=>{try{if(!res.writableEnded)res.write('event: ping\ndata: {}\n\n');}catch(_){}},15000);ping.unref&&ping.unref();
    try {
      let vision='';
+     if(summary&&history.length<allRows.length)emit('notice',{message:'早期对话已压缩为摘要，要点仍保留'});
      if(images.length){
        emit('vision_start',{count:images.length});
        vision=await describeImages(settings,images,abort.signal);
@@ -685,6 +723,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      const siteActionTools=tools.filter(t=>['site_like_work','site_comment_work'].includes(t.function.name));
  const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+(siteActionTools.length?'\n\n管理员站点操作：只有当前对话者是管理员并明确要求点赞/评论作品时，才使用 site_like_work / site_comment_work。先根据模糊描述调用 site_list_works 检索候选，按标题、简介、标签匹配程度自行选择最符合的作品；管理员说“这些、那两个、几个、相关的”时，可以对多个匹配作品分别点赞或评论，但不要编造作品 ID，也不要给明显不匹配的作品操作。评论公开署名固定显示为当前人格名「'+String(persona.name||'AI')+'」，不要写成访客名字；评论要自然简短，不要重复点赞或刷屏。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
      const messages=[{role:'system',content:systemText}];
+     if(summary&&history.length<allRows.length)messages.push({role:'system',content:'【此前对话摘要（更早的消息已压缩，仅供参考）】\n'+summary});
      for(const row of history){
        const previous=parseMeta(row.meta);
        let text=row.content;
@@ -693,9 +732,6 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        messages.push({role:row.role,content:text});
      }
      messages.push({role:'user',content:userContentForModel});
-     /* 每人格可以自带模型；auto/留空 才用后台全局 LLM。 */
-     const personaLlm=String(persona.model||'').trim();
-     const chatModel=personaLlm&&personaLlm.toLowerCase()!=='auto'?personaLlm:settings.llmModel;
      for(let round=0;round<4;round++){
        const result=await streamChat(settings,{model:chatModel,messages,tools,signal:abort.signal,onToken:queueDelta});
        if(!result.calls.length)break;
