@@ -11,7 +11,7 @@ import * as L from "./lib.js";
 import * as M from "./media.js";
 import { appearanceDefaults, validateAppearance } from "./appearance.js";
 // AI 后端配置（管理员选 LLM / VLM，本地网关按桥接密钥读取）。
-import { handleAISettings } from "./ai-settings.js";
+import { handleAISettings, readAISettings } from "./ai-settings.js";
 // ZF语音（阶段 2 起）。独立模块、独立路由前缀，未命中时返回 null，
 // 不影响 handleAPI 的任何既有分支。
 import { handleVoiceAPI } from "./voice-auth.js";
@@ -272,6 +272,70 @@ async function workAccessible(env, request, workId) {
 const CANON_HOST = "www.zfsnnb.dpdns.org";
 const WORKERS_HOST = "zfsn.zfsn114514.workers.dev";
 
+/* ══════════════════════════════════════════════════════════════
+   本地 AI 网关：同源代理
+   ───────────────────────────────────────────────────────────────
+   浏览器直连 ai.zfsmb.dpdns.org 时，网关写的 zfsn_ai_sid 属于第三方
+   Cookie：手机 Safari / 微信内置浏览器不会存，也不会回传，登录后仍是
+   “未认证”。这里把网关的所有接口映射到站点自己的 /api/ai/gw/*，
+   由 Worker 服务端转发，Cookie 全程第一方，SSE 也原样流式透传。
+   ══════════════════════════════════════════════════════════════ */
+const AI_GW_PREFIX = "/api/ai/gw";
+const AI_GW_COOKIE = "zfsn_ai_sid";
+
+function pickCookie(raw) {
+  const keep = String(raw || "").split(/;/).filter(function (part) {
+    return part.trim().indexOf(AI_GW_COOKIE + "=") === 0;
+  });
+  return keep.join(";").trim();
+}
+
+async function proxyAiGateway(request, env, url, p) {
+  let settings = null;
+  try { settings = await readAISettings(env); } catch (_) { settings = null; }
+  const hubUrl = settings && settings.hubUrl ? String(settings.hubUrl).trim() : "";
+  if (!hubUrl) return L.fail("管理员还没有配置本地 AI 网关地址", 503);
+  let base;
+  try { base = new URL(hubUrl); } catch (_) { return L.fail("网关地址无效", 503); }
+  const sub = p.slice(AI_GW_PREFIX.length) || "/";
+  if (sub.indexOf("/") !== 0) return L.fail("网关路径无效", 400);
+  const target = base.origin + base.pathname.replace(/\/+$/, "") + sub + url.search;
+
+  const headers = new Headers();
+  ["content-type", "accept", "range"].forEach(function (name) {
+    const v = request.headers.get(name);
+    if (v) headers.set(name, v);
+  });
+  const cookie = pickCookie(request.headers.get("cookie"));
+  if (cookie) headers.set("cookie", cookie);
+  // 网关按 Origin 判来源，服务端补上本站地址（浏览器代理请求同源，没有 Origin）
+  headers.set("origin", url.origin);
+  headers.set("x-forwarded-proto", url.protocol.replace(":", ""));
+
+  let up;
+  try {
+    up = await fetch(target, {
+      method: request.method,
+      headers: headers,
+      body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+      redirect: "manual",
+    });
+  } catch (e) {
+    return L.fail("连不上本地 AI 网关：" + ((e && e.message) || "网络错误"), 502);
+  }
+
+  const out = new Headers();
+  ["content-type", "cache-control", "content-disposition", "location", "x-content-type-options"].forEach(function (name) {
+    const v = up.headers.get(name);
+    if (v) out.set(name, v);
+  });
+  const cookies = up.headers.getSetCookie ? up.headers.getSetCookie() : [];
+  cookies.filter(function (c) { return c.indexOf(AI_GW_COOKIE + "=") === 0; }).forEach(function (c) {
+    out.append("set-cookie", c);
+  });
+  return new Response(up.body, { status: up.status, statusText: up.statusText, headers: out });
+}
+
 const worker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -284,6 +348,10 @@ const worker = {
     }
 
     try {
+      /* 本地 AI 网关同源代理：/api/ai/gw/* → 管理员配置的网关地址。
+         手机浏览器会把 ai.xxx 域上的会话 Cookie 当第三方 Cookie 拦掉，
+         走到站点自己域名下后，网关会话就变成第一方 Cookie，登录状态才稳。 */
+      if (p.indexOf("/api/ai/gw") === 0) return await proxyAiGateway(request, env, url, p);
       if (p.indexOf("/api/") === 0) {
         // ZF语音房间 WebSocket：直接转给对应频道的 Durable Object。
         // 房间状态、成员广播、信令中继、踢人禁言全在 Worker 里，用户电脑无需跑服务。

@@ -1,11 +1,12 @@
 (function () {
   'use strict';
 
-  /* All HTTP access lives here. Set baseUrl to an explicitly configured,
-     same-origin local AI service path only; blank means no network requests. */
+  /* All HTTP access lives here. Requests go through the site's own
+     /api/ai/gw proxy, so the gateway session cookie stays first-party. */
   var API = {
     baseUrl: '',
     configuredHubUrl: '',
+    proxyBase: '/api/ai/gw',
     endpoints: {
       health: '/health', exchange: '/auth/exchange', session: '/api/session', personas: '/api/personas',
       conversations: '/api/conversations', files: '/api/files', systemStatus: '/api/system/status'
@@ -24,7 +25,9 @@
       var body = await response.json().catch(function () { return {}; });
       var hubUrl = String(body.hubUrl || '').trim();
       this.configuredHubUrl = hubUrl;
-      if (hubUrl) this.setBaseUrl(hubUrl);
+      /* 不再直连网关域名：手机浏览器会把它的会话 Cookie 当第三方
+         Cookie 拦掉，导致“已登录却未认证”。统一走同源代理。 */
+      if (hubUrl) this.baseUrl = this.proxyBase;
       return body;
     },
     configured: function () { return typeof this.baseUrl === 'string' && this.baseUrl.trim().length > 0; },
@@ -106,6 +109,7 @@
     try {
       if (!API.configured()) throw new Error('管理员尚未在后台配置本地 AI 网关地址');
       await API.health();
+      await loadServerData();
       var voice = await voiceMe();
       if (!voice.ok) throw new Error(voice.error || '请先登录 ZF 语音');
       await exchangeAssertion();
@@ -183,7 +187,7 @@
     }
   }
 
-  function loadServerData() {
+  async function loadServerData() {
     if (!API.configured()) {
       state.online = false;
       state.authenticated = false;
@@ -198,7 +202,8 @@
       return;
     }
     setService('连接中…', 'pending');
-    Promise.allSettled([API.health(), API.session(), API.personas(), API.conversations(), API.systemStatus()]).then(function (results) {
+    const results = await Promise.allSettled([API.health(), API.session(), API.personas(), API.conversations(), API.systemStatus()]);
+    return (function () {
       if (results[0].status === 'fulfilled') {
         state.online = true; setService('在线', 'online');
       } else {
@@ -231,7 +236,7 @@
       applyIdentity();
       updateComposer();
       maybeOpenInitialConversation();
-    });
+    })();
   }
   /* 后台删掉/改了人格后，已经打开的页面不该一直显示旧名单：
      回到页面（窗口 focus 或标签页重新可见）时静默拉一次人格列表。 */
