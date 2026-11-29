@@ -152,6 +152,9 @@ const PERSONA_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** AI 网关经桥接密钥请求站内写接口；动作白名单在站点侧再次校验。 */
 export async function handleAISiteAction(request, env, url) {
   const p = url.pathname;
+  /* ⚠ 先按路径放行：这个函数挂在 handleAPI 最前面，若先校密钥，
+     所有公开接口（/api/works、/api/health…）都会被打成 401。 */
+  if (p.indexOf("/api/ai-action/") !== 0) return null;
   const secret = String(env.AI_BRIDGE_SECRET || "");
   if (secret.length < 32) return L.fail("AI 桥接密钥尚未配置", 503);
   if (!L.safeEqual(request.headers.get(BRIDGE_HEADER) || "", secret)) return L.fail("AI 桥接密钥无效", 401);
