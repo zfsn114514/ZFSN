@@ -192,12 +192,13 @@ function personaInput(raw, partial) {
   }
   if (!partial || body.description !== undefined) out.description = text(body.description, 500, "简介");
   if (!partial || body.avatar !== undefined) {
-    const avatar = text(body.avatar, 300, "头像");
-    if (avatar) {
-      if (/^data:|^javascript:|^vbscript:|^file:/i.test(avatar)) throw new Error("头像不支持内嵌 data URL");
-      if (/\.svg($|\?)/i.test(avatar)) throw new Error("头像不支持 SVG，请使用 PNG/JPEG/WebP");
-      if (!/^\/[\w\-./%]+$/.test(avatar) && !/^https:\/\//i.test(avatar)) throw new Error("头像必须是站内路径或 HTTPS 图片地址");
-    }
+    let avatar = text(body.avatar, 300, "头像");
+    /* 上传接口返回的是 media/works/... 这种相对路径，这里补上前导斜杠，
+       免得管理员每张头像都被「必须是站内路径」挡回去。 */
+    if (avatar && !/^(https?:|\/)/i.test(avatar) && /^[\w\-./%]+$/.test(avatar)) avatar = "/" + avatar.replace(/^\/+/, "");
+    if (/^data:|^javascript:|^vbscript:|^file:/i.test(avatar)) throw new Error("头像不支持内嵌 data URL");
+    if (/\.svg($|\?)/i.test(avatar)) throw new Error("头像不支持 SVG，请使用 PNG/JPEG/WebP");
+    if (avatar && !/^\/[\w\-./%]+$/.test(avatar) && !/^https:\/\//i.test(avatar)) throw new Error("头像必须是站内路径或 HTTPS 图片地址");
     out.avatar = avatar;
   }
   if (!partial || body.system_prompt !== undefined) {

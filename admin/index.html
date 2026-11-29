@@ -3190,7 +3190,9 @@ $("#pf-avatar-upload").addEventListener("change", function(){
   if (file.size > 2 * 1024 * 1024) { toast("头像不能超过 2MB", "bad"); return; }
   uploadFiles("image", [file], {}).then(function(data){
     if (!data.files || !data.files.length) throw new Error("头像上传失败");
-    $("#pf-avatar").value = data.files[0].path;
+    var p = String(data.files[0].path || "");
+if (p && !/^(https?:|\/)/i.test(p)) p = "/" + p.replace(/^\/+/, "");
+$("#pf-avatar").value = p;
     refreshPersonaAvatarPreview();
     toast("头像已上传，保存人格后生效");
   }).catch(function(e){ toast("头像上传失败：" + e.message, "bad"); });
