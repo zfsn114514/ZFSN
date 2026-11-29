@@ -630,7 +630,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      const stickerNote=sticker?`[用户发送了表情包：${sticker.name}]`:'';
      const baseContent=[content,stickerNote].filter(Boolean).join('\n\n')||(images.length?'请分析这些图片。':'');
      const userContentForModel=vision?baseContent+'\n\n[附图理解]\n'+vision:baseContent;
-     const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'');
+     const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
      const messages=[{role:'system',content:systemText}];
      for(const row of history){
        const previous=parseMeta(row.meta);

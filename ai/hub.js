@@ -111,7 +111,7 @@
       await API.health();
       await loadServerData();
       var voice = await voiceMe();
-      if (!voice.ok) throw new Error(voice.error || '请先登录 ZF 语音');
+      if (!voice.ok) throw new Error('尚未登录 ZF 语音，点右上角「登录 ZF 语音」去登录');
       await exchangeAssertion();
       if (!(options && options.quiet)) toast('已连接本地 AI 服务');
       await loadServerData();
@@ -601,7 +601,11 @@
       : 'Enter 发送 · Shift+Enter 换行';
     el['composer-hint'].textContent = state.files.length ? '图片会先上传给 VLM 识别，再交给 LLM 回答' : '支持粘贴或拖入图片，交给 VLM 识别；普通文字直接走 LLM';
     /* 已连上且认证成功时「连接 / 登录」就没用了，藏起来，别留个点不动的灰按钮。 */
-    if (el['ai-connect']) el['ai-connect'].hidden = Boolean(state.authenticated && state.online);
+    if (el['ai-connect']) {
+      el['ai-connect'].hidden = Boolean(state.authenticated && state.online);
+      /* 未认证时它就是登录入口，文案直接说清楚点它会发生什么。 */
+      if (!el['ai-connect'].hidden) el['ai-connect'].textContent = API.configured() ? '登录 ZF 语音' : '连接 / 登录';
+    }
     if (el['stop-button']) el['stop-button'].hidden = !state.generating;
   }
   async function uploadPendingFiles() {
@@ -882,8 +886,23 @@
   /* 清空按钮已移除，这里不再绑定 createConversation。 */
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
+  /* 未登录时点「连接 / 登录」直接送去 ZF 语音登录页，登录完带 next 回 AI Hub。
+     游客账号换不到 AI 凭证（服务端 403），在前端先挡住，别让他跳过去又被弹回来。 */
+  function gotoVoiceLogin() {
+    var next = location.pathname + location.search;
+    location.href = '/voice/login?next=' + encodeURIComponent(next);
+  }
+  async function connectOrLogin() {
+    if (!API.configured()) { showError('管理员尚未在后台配置本地 AI 网关地址'); return; }
+    var voice = await voiceMe();
+    if (!voice.ok) { gotoVoiceLogin(); return; }
+    var role = voice.user && voice.user.role;
+    if (role === 'guest') { showError('游客账号不能使用 AI Hub，请用有账号密码的正式账号登录 ZF 语音'); return; }
+    connectAI({ auto: false });
+  }
+
   /* 顶栏「连接 / 登录」同时承担手动重试与首次登录入口。 */
-  if (el['ai-connect']) el['ai-connect'].addEventListener('click', function () { connectAI({ auto: false }); });
+  if (el['ai-connect']) el['ai-connect'].addEventListener('click', function () { connectOrLogin(); });
   if (el['user-info']) {
     el['user-info'].addEventListener('click', function () {
       if (el['user-info'].disabled) return;
