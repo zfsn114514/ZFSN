@@ -49,7 +49,7 @@ function normalizeSettings(input){
 let settingsRefreshing=false;
 async function pullSettings(){
  const now=Date.now();
- const res=await fetch(settingsUrl,{headers:{accept:'application/json','x-ai-bridge-secret':secret},signal:AbortSignal.timeout(3500)});
+ const res=await fetch(settingsUrl,{headers:{accept:'application/json','x-ai-bridge-secret':secret},signal:AbortSignal.timeout(6000)});
  if(!res.ok)throw Error('站点配置接口 HTTP '+res.status);
  const data=await res.json();
  settingsCache=normalizeSettings(data&&data.settings);
