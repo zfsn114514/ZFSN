@@ -330,9 +330,12 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .persona-flags label{display:flex;gap:7px;align-items:center;cursor:pointer;letter-spacing:.02em;color:var(--text)}
 .persona-flags input{width:15px;height:15px;accent-color:var(--red);cursor:pointer}
 .tool-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
-.tool-grid label{display:flex;gap:7px;align-items:center;font-size:11.5px;color:var(--muted);cursor:pointer;letter-spacing:.02em}
+.tool-grid label{display:flex;gap:7px;align-items:flex-start;font-size:11.5px;color:var(--muted);cursor:pointer;letter-spacing:.02em}
 .tool-grid label:hover{color:var(--text)}
-.tool-grid input{width:14px;height:14px;accent-color:var(--red);cursor:pointer}
+.tool-grid input{width:14px;height:14px;margin-top:2px;accent-color:var(--red);cursor:pointer}
+.tool-grid .tool-text{display:grid;gap:1px;min-width:0}
+.tool-grid .tool-name{color:var(--text);font-size:11.5px;line-height:1.35}
+.tool-grid .tool-desc{color:#8b8598;font-size:10px;line-height:1.45}
 
 /* ── 多图缩略图网格 ── */
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;padding:12px}
@@ -3015,6 +3018,16 @@ function renderPersonaList(){
     list.appendChild(card);
   });
 }
+/* 网关工具 id → 中文名称与一句话说明；未收录的工具回退显示原始 id。 */
+var TOOL_ZH = {
+  search_local_images: { name: "搜索站内图库", desc: "按关键词检索站长收录的图片库" },
+  send_image_to_user: { name: "发送图片", desc: "把检索到的图片发给对方" },
+  search_stickers: { name: "搜索表情包", desc: "按情绪或关键词检索本机表情包" },
+  send_sticker: { name: "发送表情包", desc: "给对方发一张表情包" },
+  search_local_files: { name: "搜索用户文件", desc: "检索当前用户上传过的文件" },
+  get_file_info: { name: "查看文件信息", desc: "查看文件的类型与大小" },
+  get_system_status: { name: "查看系统状态", desc: "检查 AI 后端与素材索引状态" }
+};
 function renderToolChecks(selected){
   var box = $("#pf-tools");
   box.replaceChildren();
@@ -3027,12 +3040,23 @@ function renderToolChecks(selected){
   personaState.tools.forEach(function(tool){
     var toolName = typeof tool === "string" ? tool : String((tool && tool.name) || "");
     if (!toolName) return;
+    var zh = TOOL_ZH[toolName] || null;
+    var rawDesc = (tool && tool.description) || "";
     var label = document.createElement("label");
-    label.title = (tool && tool.description) || toolName;
+    label.title = zh ? (zh.name + "：" + zh.desc + "（" + toolName + "）") : (rawDesc || toolName);
     var cb = document.createElement("input");
     cb.type = "checkbox"; cb.value = toolName;
     cb.checked = selected.indexOf(toolName) >= 0;
-    label.append(cb, document.createTextNode(toolName));
+    var text = document.createElement("span");
+    text.className = "tool-text";
+    var nameEl = document.createElement("span");
+    nameEl.className = "tool-name";
+    nameEl.textContent = zh ? zh.name : toolName;
+    var descEl = document.createElement("small");
+    descEl.className = "tool-desc";
+    descEl.textContent = zh ? zh.desc : (rawDesc || "未收录的中文说明");
+    text.append(nameEl, descEl);
+    label.append(cb, text);
     box.appendChild(label);
   });
 }

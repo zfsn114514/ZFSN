@@ -14,7 +14,7 @@ const cfg=path.join(temp,'config.json'), dataDir=path.join(temp,'data');
 let chatCalls=0;const chatModels=[];const ollama=http.createServer(async(req,res)=>{let body='';for await(const c of req)body+=c;const b=JSON.parse(body);chatCalls++;chatModels.push(b.model);res.writeHead(200,{'content-type':'application/x-ndjson'});if(b.messages.at(-1).content==='use tool'&&chatCalls===1)res.end(JSON.stringify({message:{tool_calls:[{function:{name:'get_system_status',arguments:{}}}]},done:true})+'\n');else res.end(JSON.stringify({message:{content:'Local response'},done:false})+'\n'+JSON.stringify({message:{},done:true})+'\n');});
 await new Promise(r=>ollama.listen(0,'127.0.0.1',r));const ollamaUrl=`http://127.0.0.1:${ollama.address().port}`;
 await writeFile(cfg,JSON.stringify({host:'127.0.0.1',port,dataDir,bridgeSecret:secret,siteOrigin:'https://site.test',ollamaUrl,personas:[{id:'helper',name:'Helper',model:'test-model',systemPrompt:'help',toolPermissions:['get_system_status']}]}));
-const child=spawn(process.execPath,[path.join(root,'local-ai/server.mjs')],{env:{...process.env,ZFSN_AI_CONFIG:cfg},stdio:'ignore'});
+let child=spawn(process.execPath,[path.join(root,'local-ai/server.mjs')],{env:{...process.env,ZFSN_AI_CONFIG:cfg},stdio:'ignore'});
 const base=`http://127.0.0.1:${port}`;
 async function wait(){for(let i=0;i<60;i++){try{const r=await fetch(base+'/health');if(r.ok)return;}catch{} await new Promise(r=>setTimeout(r,100));}throw Error('server did not start');}
 try{
@@ -48,5 +48,12 @@ try{
  response=await fetch(base+`/api/conversations/${conv.id}/messages`,{headers:{cookie}});const attachMessages=await response.json();assert.equal(attachMessages.messages.length,1);const attachedUser=attachMessages.messages.find(x=>x.role==='user');assert.equal(attachedUser.attachments.length,1);assert.equal(attachedUser.attachments[0].file_id,uploaded.id);
  response=await fetch(base+`/api/conversations/${conv.id}/messages`,{method:'POST',headers:{origin:'https://site.test',cookie,'content-type':'application/json'},body:JSON.stringify({content:'use tool'})});assert.equal(response.status,200);const sse=await response.text();assert.match(sse,/event: tool_start/);assert.match(sse,/event: delta/);assert.equal(chatCalls,2,'tool call returns to Ollama for the final response');assert.equal(chatModels.at(-1),'helper-model','对话用上了人格自己的模型');
  response=await fetch(base+'/api/conversations',{method:'POST',headers:{origin:'https://evil.test',cookie,'content-type':'application/json'},body:JSON.stringify({persona_id:'helper'})});assert.equal(response.status,403,'mutations reject foreign origins');
- console.log('Local AI API: assertion one-time use, session, personas, persona admin (bridge secret, per-persona model), conversation ownership and Origin checks passed.');
+ /* 删掉 config.json 里种下的人格后重启，不能被种子重新插回来 */
+ response=await fetch(base+'/api/admin/personas/helper',{method:'DELETE',headers:{'x-ai-bridge-secret':secret}});assert.equal(response.status,200,'种子人格可以删除');
+ child.kill();await new Promise(r=>setTimeout(r,300));
+ child=spawn(process.execPath,[path.join(root,'local-ai/server.mjs')],{env:{...process.env,ZFSN_AI_CONFIG:cfg},stdio:'ignore'});
+ await wait();
+ response=await fetch(base+'/api/admin/personas',{headers:{'x-ai-bridge-secret':secret}});const afterRestart=await response.json();
+ assert.equal(afterRestart.personas.some(p=>p.id==='helper'),false,'删掉的人格重启后不会被 config.json 种子重新插回来');
+ console.log('Local AI API: assertion one-time use, session, personas, persona admin (bridge secret, per-persona model), deleted persona stays deleted, conversation ownership and Origin checks passed.');
 }finally{child.kill();ollama.close();await new Promise(r=>setTimeout(r,100));await rm(temp,{recursive:true,force:true});}

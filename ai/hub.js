@@ -232,6 +232,16 @@
       updateComposer();
     });
   }
+  /* 后台删掉/改了人格后，已经打开的页面不该一直显示旧名单：
+     回到页面（窗口 focus 或标签页重新可见）时静默拉一次人格列表。 */
+  function refreshPersonasQuietly() {
+    if (!API.configured() || !state.online || !state.authenticated) return;
+    API.personas().then(function (data) {
+      renderPersonas(safeArray(data, 'personas'));
+    }).catch(function () { /* 静默：刷新失败不值得打扰用户 */ });
+  }
+  window.addEventListener('focus', refreshPersonasQuietly);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshPersonasQuietly(); });
   function applyIdentity() {
     var authenticated = state.authenticated && state.session && state.session.authenticated === true;
     var user = authenticated ? state.session.user : null;
