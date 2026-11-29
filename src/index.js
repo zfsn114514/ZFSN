@@ -1595,7 +1595,7 @@ export default {
     headers.append("Vary", "Origin");
     if (allowed) {
       headers.set("Access-Control-Allow-Origin", origin);
-      headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE, OPTIONS");
+      headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, Range");
       headers.set("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Disposition");
       headers.set("Access-Control-Max-Age", "600");

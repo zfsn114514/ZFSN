@@ -10,6 +10,9 @@
      POST /api/admin/ai-settings          管理员保存
      POST /api/admin/ai-settings/models   拉取可用模型列表 / 测试连通
      GET  /api/ai/settings                本地网关只读（桥接密钥）
+     GET  /api/admin/ai-personas          管理员读取人格列表（转发到本地网关）
+     POST /api/admin/ai-personas          新建人格（转发）
+     PATCH/DELETE /api/admin/ai-personas/:id  修改 / 删除人格（转发）
    ══════════════════════════════════════════════════════════════ */
 
 import * as L from "./lib.js";
@@ -137,6 +140,75 @@ function publicView(settings, env) {
   };
 }
 
+/* ── 人格管理：Cloudflare 侧只做转发 ─────────────────────────────
+   人格数据在本地网关的 SQLite 里。浏览器既拿不到网关的管理员 Cookie，
+   也不该拿到桥接密钥，所以这里用 AI_BRIDGE_SECRET 做一次服务端调用，
+   页面只认管理员 Token。 */
+const PERSONA_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+async function gatewayCall(env, settings, pathname, method, body) {
+  const hub = normalizeHubUrl(settings.hubUrl || "");
+  if (!hub) throw new Error("还没填「本地 AI 网关地址」，先保存地址再来管理人格");
+  const secret = String(env.AI_BRIDGE_SECRET || "");
+  if (secret.length < 32) throw new Error("Cloudflare 还没配置 AI_BRIDGE_SECRET（至少 32 位），无法和网关通信");
+
+  const headers = { accept: "application/json", "x-ai-bridge-secret": secret };
+  if (body !== undefined) headers["content-type"] = "application/json";
+
+  let res;
+  try {
+    res = await fetch(hub + pathname, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (e) {
+    const hint = /^http:\/\/(127\.|localhost|\[::1\])/i.test(hub)
+      ? "网关填的是本机回环地址，Cloudflare 打不到，请换成公网 HTTPS 的 Tunnel 地址"
+      : "请确认网关进程已启动、地址可公网访问";
+    throw new Error("连不上本地 AI 网关（" + hub + "）：" + ((e && e.message) || "网络错误") + "；" + hint);
+  }
+  const data = await res.json().catch(function () { return null; });
+  if (!res.ok || !data || data.ok === false) {
+    throw new Error((data && data.error) || ("网关返回 HTTP " + res.status));
+  }
+  return data;
+}
+
+/** 人格字段的入口校验；partial=true 时只校验传了的字段（PATCH 用）。 */
+function personaInput(raw, partial) {
+  const body = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  function text(value, max, label) {
+    const s = String(value == null ? "" : value).trim();
+    if (s.length > max) throw new Error(label + "过长（上限 " + max + " 字符）");
+    return s;
+  }
+  if (!partial || body.name !== undefined) {
+    const name = text(body.name, 80, "人格名称");
+    if (!name) throw new Error("人格名称必填");
+    out.name = name;
+  }
+  if (!partial || body.description !== undefined) out.description = text(body.description, 500, "简介");
+  if (!partial || body.system_prompt !== undefined) {
+    const prompt = String(body.system_prompt == null ? "" : body.system_prompt).trim();
+    if (!prompt) throw new Error("System Prompt 必填");
+    if (prompt.length > 20000) throw new Error("System Prompt 过长（上限 20000 字符）");
+    out.system_prompt = prompt;
+  }
+  if (!partial || body.model !== undefined) out.model = normalizeModel(body.model, "人格模型", false);
+  if (!partial || body.public !== undefined) out.public = body.public !== false;
+  if (!partial || body.enabled !== undefined) out.enabled = body.enabled !== false;
+  if (body.tool_permissions !== undefined) {
+    if (!Array.isArray(body.tool_permissions)) throw new Error("工具权限格式不正确");
+    out.tool_permissions = body.tool_permissions
+      .filter(function (x) { return typeof x === "string" && x; })
+      .slice(0, 20);
+  }
+  return out;
+}
+
 /** 上游模型列表：OpenAI 兼容 GET /models，Ollama GET /api/tags。 */
 async function listModels(settings) {
   if (settings.provider === "off") throw new Error("尚未启用 AI 后端，先在后台保存一套配置");
@@ -175,6 +247,7 @@ export async function handleAISettings(request, env, ctx, url) {
   const p = url.pathname;
   const m = request.method.toUpperCase();
   const ip = L.clientIP(request);
+  const personaOne = p.match(/^\/api\/admin\/ai-personas\/([^/]+)$/);
 
   /* ── 公开只读：AI Hub 前端获取管理员配置的网关入口，不返回 Key ── */
   if (p === "/api/ai/hub-config" && m === "GET") {
@@ -200,7 +273,7 @@ export async function handleAISettings(request, env, ctx, url) {
     });
   }
 
-  if (p !== "/api/admin/ai-settings" && p !== "/api/admin/ai-settings/models") return null;
+  if (p !== "/api/admin/ai-settings" && p !== "/api/admin/ai-settings/models" && p !== "/api/admin/ai-personas" && !personaOne) return null;
   if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("未登录或会话已过期", 401);
 
   if (p === "/api/admin/ai-settings" && m === "GET") {
@@ -235,6 +308,52 @@ export async function handleAISettings(request, env, ctx, url) {
       return L.ok(result);
     } catch (e) {
       return L.fail((e && e.message) || "连接失败");
+    }
+  }
+
+  /* ── 人格管理：转发到本地网关 ────────────────────────────────── */
+  if (p === "/api/admin/ai-personas") {
+    if (m !== "GET" && m !== "POST") return L.fail("不支持的方法", 405);
+    const settings = await readAISettings(env);
+    if (m === "GET") {
+      try {
+        const data = await gatewayCall(env, settings, "/api/admin/personas", "GET");
+        return L.ok({
+          personas: Array.isArray(data.personas) ? data.personas : [],
+          tools: Array.isArray(data.tools) ? data.tools : []
+        });
+      } catch (e) {
+        return L.fail((e && e.message) || "人格服务不可用", 502);
+      }
+    }
+    let body;
+    try { body = await L.readJSON(request, 64 * 1024); } catch (_) { return L.fail("请求体格式错误"); }
+    let input;
+    try { input = personaInput(body, false); } catch (e) { return L.fail(e.message || "人格格式不正确"); }
+    try {
+      const data = await gatewayCall(env, settings, "/api/admin/personas", "POST", input);
+      return L.ok(data);
+    } catch (e) {
+      return L.fail((e && e.message) || "人格保存失败", 502);
+    }
+  }
+
+  if (personaOne) {
+    const id = personaOne[1];
+    if (!PERSONA_ID.test(id)) return L.fail("人格 ID 不合法", 400);
+    if (m !== "PATCH" && m !== "DELETE") return L.fail("不支持的方法", 405);
+    const settings = await readAISettings(env);
+    let input = {};
+    if (m === "PATCH") {
+      let body;
+      try { body = await L.readJSON(request, 64 * 1024); } catch (_) { return L.fail("请求体格式错误"); }
+      try { input = personaInput(body, true); } catch (e) { return L.fail(e.message || "人格格式不正确"); }
+    }
+    try {
+      const data = await gatewayCall(env, settings, "/api/admin/personas/" + encodeURIComponent(id), m, m === "PATCH" ? input : undefined);
+      return L.ok(data);
+    } catch (e) {
+      return L.fail((e && e.message) || "人格服务不可用", 502);
     }
   }
 

@@ -41,7 +41,7 @@ for (const origin of ['http://192.168.0.100:88', 'http://localhost:5500', 'http:
     }), {}, {});
     assert.equal(preflight.status, 204);
     assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /X-Admin-Token/);
-    assert.match(preflight.headers.get('Access-Control-Allow-Methods'), /PUT, DELETE/);
+    assert.match(preflight.headers.get('Access-Control-Allow-Methods'), /PUT.*DELETE/);
     const error = await worker.fetch(new Request(url.replace('health', 'nonexistent'), { headers: { Origin: origin } }), {}, {});
     assert.equal(error.status, 404);
     assert.equal(error.headers.get('Access-Control-Allow-Origin'), origin);

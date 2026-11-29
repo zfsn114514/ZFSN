@@ -3056,7 +3056,7 @@ function deletePersona(item){
 }
 $("#persona-refresh").addEventListener("click", function(){
   personaState.loaded = false;
-  loadPersonas(true).then(function(){ toast("人格列表已刷新"); });
+  loadPersonas(true);
 });
 $("#persona-add").addEventListener("click", function(){ openPersonaForm(null); });
 $("#persona-cancel").addEventListener("click", closePersonaForm);

@@ -7,8 +7,8 @@
   <meta name="description" content="ZFSN AI Hub — 本地 AI 工作空间">
   <title>AI Hub · ZFSN</title>
   <link rel="icon" href="/favicon-32.png">
-  <link rel="stylesheet" href="hub.css?v=20261129b">
-  <script defer src="hub.js?v=20261129b"></script>
+  <link rel="stylesheet" href="hub.css?v=20261129c">
+  <script defer src="hub.js?v=20261129c"></script>
 </head>
 <body>
   <a class="skip-link" href="#chat-main">跳到聊天内容</a>
@@ -26,7 +26,7 @@
     <div class="main-shell">
       <header class="topbar"><button class="icon-btn sidebar-open" id="sidebar-open" type="button" aria-label="打开侧栏" aria-controls="sidebar" aria-expanded="false">☰</button><div class="top-title"><span class="eyebrow">LOCAL WORKSPACE</span><h1>AI Hub</h1></div><span class="persona-chip" id="persona-chip" hidden></span><div class="service-status" id="service-status" role="status" aria-live="polite"><span class="status-dot pending" aria-hidden="true"></span><span id="service-label">尚未配置本地 AI 服务</span></div><button class="home-link" id="ai-connect" type="button">连接 / 登录</button><a class="home-link" href="/" aria-label="返回主页" title="返回主页">返回主页 <span aria-hidden="true">↗</span></a></header>
       <main id="chat-main" class="chat-main" tabindex="-1">
-        <section class="welcome" id="welcome" aria-labelledby="welcome-title"><div class="welcome-symbol" aria-hidden="true"><span>✳</span></div><p class="eyebrow">PRIVATE · LOCAL · YOURS</p><h2 id="welcome-title">你的本地 AI 工作空间</h2><p class="welcome-copy">服务连接后，会话、人格与消息将从本地 AI Server 加载。模型由站长在后台「AI 设置」里选择，对话内容会发往该接口。</p><div class="connection-card" id="connection-card" role="status"><span class="connection-icon" aria-hidden="true">⌁</span><div><b id="connection-title">尚未配置本地 AI 服务</b><p id="connection-detail">服务地址由管理员在后台「AI 设置」中配置。身份凭据仅用于本次兑换，不会保存。</p><button type="button" id="login-button" class="login-button">连接并登录</button></div></div><div class="welcome-hint"><span>↵</span> 明确发送后才会提交内容</div></section>
+        <section class="welcome" id="welcome" aria-labelledby="welcome-title"><div class="welcome-symbol" aria-hidden="true"><span>✳</span></div><p class="eyebrow">PRIVATE · LOCAL · YOURS</p><h2 id="welcome-title">你的本地 AI 工作空间</h2><p class="welcome-copy">服务连接后，会话、人格与消息将从本地 AI Server 加载。模型由站长在后台「AI 设置」里选择，对话内容会发往该接口。</p><div class="welcome-hint"><span>↵</span> 明确发送后才会提交内容</div></section>
         <section class="messages" id="messages" aria-label="会话消息" aria-live="polite" hidden></section>
         <div class="inline-error" id="inline-error" role="alert" hidden></div>
       </main>

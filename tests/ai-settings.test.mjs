@@ -121,4 +121,63 @@ assert.equal(res.status, 200);
 view = await res.json();
 assert.equal(view.hasKey, false);
 
-console.log('AI settings: admin auth, key masking, url rules, bridge secret, model list passed.');
+/* ── 人格管理代理 ─────────────────────────────────────────────
+   Cloudflare 只转发：鉴权走管理员 Token，网关那头用桥接密钥。
+   人格数据真正存在本地网关，所以这里全部 mock 掉 fetch。 */
+const calls = [];
+globalThis.fetch = async (url, init) => {
+  const method = (init && init.method) || 'GET';
+  calls.push({ url: String(url), method, headers: Object.assign({}, (init && init.headers) || {}), body: init && init.body });
+  const target = String(url);
+  const json = (value, status) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
+  if (target === 'https://ai.example.dpdns.org/api/admin/personas' && method === 'GET') {
+    return json({ personas: [{ id: 'helper', name: 'Helper', model: 'auto', public: true, enabled: true, tool_permissions: [], conversation_count: 0 }], tools: [{ name: 'send_sticker', description: 'send one sticker' }] }, 200);
+  }
+  if (target === 'https://ai.example.dpdns.org/api/admin/personas' && method === 'POST') {
+    return json({ ok: true, persona: { id: 'abcdef123456', name: '新人格' } }, 201);
+  }
+  if (target === 'https://ai.example.dpdns.org/api/admin/personas/helper') return json({ ok: true }, 200);
+  throw new Error('unexpected upstream call ' + target);
+};
+try {
+  res = await call('/api/admin/ai-personas');
+  assert.equal(res.status, 401, '人格接口同样要管理员会话');
+
+  res = await call('/api/admin/ai-personas', { token: ADMIN_TOKEN });
+  assert.equal(res.status, 200);
+  const personaList = await res.json();
+  assert.equal(personaList.personas[0].id, 'helper');
+  assert.equal(personaList.tools[0].name, 'send_sticker');
+  assert.equal(calls.at(-1).method, 'GET');
+  assert.equal(calls.at(-1).headers['x-ai-bridge-secret'], BRIDGE_SECRET, '转发时带上桥接密钥');
+  assert.equal(JSON.stringify(personaList).includes(BRIDGE_SECRET), false, '密钥不回传给浏览器');
+
+  res = await call('/api/admin/ai-personas', { method: 'POST', token: ADMIN_TOKEN, body: { name: '', system_prompt: 'x' } });
+  assert.equal(res.status, 400, '名称必填');
+
+  res = await call('/api/admin/ai-personas', { method: 'POST', token: ADMIN_TOKEN, body: { name: '新人格', system_prompt: '按这个风格说话', model: 'qwen2.5:7b', public: true, enabled: true, tool_permissions: ['send_sticker'] } });
+  assert.equal(res.status, 200);
+  assert.equal(JSON.parse(calls.at(-1).body).model, 'qwen2.5:7b', '每个人格可以单独指定模型');
+  assert.equal((await res.json()).persona.id, 'abcdef123456');
+
+  res = await call('/api/admin/ai-personas/helper', { method: 'PATCH', token: ADMIN_TOKEN, body: { model: 'deepseek-reasoner' } });
+  assert.equal(res.status, 200);
+  assert.equal(JSON.parse(calls.at(-1).body).model, 'deepseek-reasoner');
+  assert.equal(Object.keys(JSON.parse(calls.at(-1).body)).includes('system_prompt'), false, 'PATCH 只发改过的字段');
+
+  res = await call('/api/admin/ai-personas/helper', { method: 'DELETE', token: ADMIN_TOKEN });
+  assert.equal(res.status, 200);
+  assert.equal(calls.at(-1).method, 'DELETE');
+
+  res = await call('/api/admin/ai-personas/helper', { method: 'PUT', token: ADMIN_TOKEN });
+  assert.equal(res.status, 405);
+} finally { globalThis.fetch = realFetch; }
+
+res = await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', hubUrl: '', baseUrl: 'https://api.deepseek.com/v1', llmModel: 'deepseek-chat' } });
+assert.equal(res.status, 200);
+res = await call('/api/admin/ai-personas', { token: ADMIN_TOKEN });
+assert.equal(res.status, 502);
+assert.match((await res.json()).error, /网关地址/, '没填网关地址时给明确提示');
+await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', hubUrl: 'https://ai.example.dpdns.org' } });
+
+console.log('AI settings: admin auth, key masking, url rules, bridge secret, model list, persona proxy passed.');

@@ -121,30 +121,33 @@
   }
 
   function setBusy(active, label) {
-    if (el['login-button']) el['login-button'].disabled = active || state.busy.save;
     if (el['new-chat']) el['new-chat'].disabled = active || state.busy.newChat;
-    if (active && label && el['login-button']) el['login-button'].textContent = label;
-    else if (el['login-button']) el['login-button'].textContent = state.authenticated ? '重新连接' : '连接并登录';
+    if (el['ai-connect']) {
+      el['ai-connect'].disabled = active;
+      el['ai-connect'].title = active ? (label || '正在连接…') : '连接 / 登录本地 AI 服务';
+    }
   }
 
   var el = {};
-  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','new-chat','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','connection-title','connection-detail','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','login-button'].forEach(function (id) {
+  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','new-chat','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, save: false, newChat: false, bootstrap: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
   var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
      PDF/文本没有对应通道，传上去也只会 415，所以前端提前拦住。 */
   var ALLOWED_IMAGE = /^image\/(png|jpeg|webp)$/;
 
-  function setService(label, mode) {
-    el['service-label'].textContent = label;
-    var dot = el['service-status'].querySelector('.status-dot');
-    dot.className = 'status-dot ' + mode;
+  function setService(label, mode, detail) {
+    if (el['service-label']) el['service-label'].textContent = label;
+    var dot = el['service-status'] && el['service-status'].querySelector('.status-dot');
+    if (dot) dot.className = 'status-dot ' + mode;
     /* 窄屏只留状态点，完整文案挂到 title / aria-label，别丢信息。 */
-    el['service-status'].title = label;
-    el['service-status'].setAttribute('aria-label', label);
+    if (el['service-status']) {
+      el['service-status'].title = detail || label;
+      el['service-status'].setAttribute('aria-label', detail || label);
+    }
   }
   function showError(message) {
     el['inline-error'].textContent = message;
@@ -185,9 +188,7 @@
       state.online = false;
       state.authenticated = false;
       state.session = null;
-      setService('尚未配置本地 AI 服务', 'pending');
-      el['connection-title'].textContent = '尚未配置本地 AI 服务';
-      el['connection-detail'].textContent = '请管理员在后台「AI 设置」填写本地 AI 网关地址；已登录访客进入页面后会自动连接。';
+      setService('尚未配置本地 AI 服务', 'pending', '请管理员在后台「AI 设置」填写本地 AI 网关地址；已登录访客进入页面后会自动连接。');
       addPlaceholder(el['conversation-list'], '尚未连接本地服务，无法载入会话。');
       addPlaceholder(el['persona-list'], '尚未连接本地服务，无法载入人格。');
       el['history-state'].textContent = '等待连接';
@@ -200,13 +201,9 @@
     Promise.allSettled([API.health(), API.session(), API.personas(), API.conversations(), API.systemStatus()]).then(function (results) {
       if (results[0].status === 'fulfilled') {
         state.online = true; setService('在线', 'online');
-        el['connection-title'].textContent = '本地 AI 服务在线';
-        el['connection-detail'].textContent = '会话与人格数据来自服务端。身份登录状态仍需服务端会话接口确认。';
       } else {
         state.online = false; state.authenticated = false; state.session = null;
-        setService('离线', 'offline');
-        el['connection-title'].textContent = '本地 AI 服务不可用';
-        el['connection-detail'].textContent = results[0].reason && results[0].reason.message || '健康检查失败';
+        setService('离线', 'offline', '本地 AI 服务不可用：' + ((results[0].reason && results[0].reason.message) || '健康检查失败'));
       }
       if (results[1].status === 'fulfilled') {
         state.session = results[1].value;
@@ -218,9 +215,14 @@
       state.system = results[4].status === 'fulfilled' ? results[4].value : null;
       if (state.online && state.authenticated && state.system) {
         var providerName = { openai: 'OpenAI 兼容', ollama: '本机 Ollama', off: '未启用' }[state.system.provider] || state.system.provider || '未知';
-        if (state.system.settingsError) el['connection-detail'].textContent = '本地服务在线，但后台模型配置读取失败：' + state.system.settingsError;
-        else if (state.system.provider === 'off' || !state.system.llmModel) el['connection-detail'].textContent = '本地服务在线，但尚未配置可用 LLM 模型；请在后台「AI 设置」启用后端。';
-        else el['connection-detail'].textContent = '本地服务在线 · ' + providerName + (state.system.llmModel ? ' · ' + state.system.llmModel : '');
+        if (state.system.settingsError) {
+          setService('在线 · 模型配置异常', 'online', '本地服务在线，但后台模型配置读取失败：' + state.system.settingsError);
+        } else if (state.system.provider === 'off' || !state.system.llmModel) {
+          setService('在线 · 未配置模型', 'online', '本地服务在线，但尚未配置可用 LLM 模型；请在后台「AI 设置」启用后端。');
+        } else {
+          var modelText = '在线 · ' + providerName + (state.system.llmModel ? ' · ' + state.system.llmModel : '');
+          setService(modelText, 'online');
+        }
       }
       if (results[2].status === 'fulfilled') renderPersonas(safeArray(results[2].value, 'personas'));
       else { addPlaceholder(el['persona-list'], '人格加载失败：' + (results[2].reason.message || '服务错误')); el['persona-state'].textContent = '加载失败'; }
@@ -264,7 +266,14 @@
     }
     var fragment = document.createDocumentFragment();
     state.personas.forEach(function (persona) {
-      var b = button('✳  ' + persona.name, 'side-entry'); b.dataset.personaId = persona.id;
+      var b = button('', 'side-entry'); b.dataset.personaId = persona.id;
+      b.appendChild(document.createTextNode('✳  ' + persona.name));
+      /* 后台给每个人格单独配了模型时，这里标出来，方便一眼分辨。 */
+      var model = typeof persona.model === 'string' ? persona.model : '';
+      if (model && model.toLowerCase() !== 'auto') {
+        var tag = document.createElement('span'); tag.className = 'side-model'; tag.textContent = model;
+        b.appendChild(tag);
+      }
       b.setAttribute('aria-current', String(persona.id === state.personaId));
       b.addEventListener('click', function () { selectPersona(persona); });
       fragment.appendChild(b);
@@ -783,7 +792,8 @@
   el['new-chat'].addEventListener('click', createConversation);
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
-  if (el['login-button']) el['login-button'].addEventListener('click', function () { connectAI({ auto: false }); });
+  /* 顶栏「连接 / 登录」同时承担手动重试与首次登录入口。 */
+  if (el['ai-connect']) el['ai-connect'].addEventListener('click', function () { connectAI({ auto: false }); });
   if (el['user-info']) {
     el['user-info'].addEventListener('click', function () {
       if (el['user-info'].disabled) return;
