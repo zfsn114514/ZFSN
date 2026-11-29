@@ -30,8 +30,8 @@
   function safeCssUrl(u) {
     var s = String(u == null ? "" : u).trim();
     if (!s) return "";
-    // 本站头像：/api/voice/avatars/<32位hex>（用户 id 为 randomHex(16)）
-    if (/^\/api\/voice\/avatars\/[A-Za-z0-9._%~-]{1,80}$/.test(s)) return s;
+    // 本站头像：/api/voice/avatars/<32位hex>（用户 id 为 randomHex(16)），末尾可带 ?v= 缓存戳
+    if (/^\/api\/voice\/avatars\/[A-Za-z0-9._%~-]{1,80}(\?[A-Za-z0-9._~=&%-]{0,120})?$/.test(s)) return s;
     // 内联图片：只允许位图 + base64（data:image/svg 可执行脚本，一律拒绝）。
     // 长度上限放到 4MB base64，兼容「2MB 图片上限」的本地预览。
     if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]{1,4000000}$/.test(s)) return s;
@@ -187,9 +187,37 @@
       mic: state.mic, deaf: state.deaf, speaking: false, sharing: state.sharing
     };
   }
+  /* 成员单独音量持久化：按成员 id 存 0~200 的百分比，换频道 / 刷新后不丢。
+     上限 50 条，避免长期积累；只存音量，不存任何身份信息。 */
+  var VOL_KEY = "zf_voice_member_vol";
+  function loadMemberVolumes() {
+    try {
+      var o = JSON.parse(localStorage.getItem(VOL_KEY) || "null");
+      return (o && typeof o === "object") ? o : {};
+    } catch (_) { return {}; }
+  }
+  function saveMemberVolume(id, pct) {
+    try {
+      var o = loadMemberVolumes();
+      if (pct == null || Number(pct) === 100) delete o[id];
+      else o[id] = Math.max(0, Math.min(200, Number(pct) || 0));
+      var keys = Object.keys(o);
+      if (keys.length > 50) delete o[keys[0]];
+      localStorage.setItem(VOL_KEY, JSON.stringify(o));
+    } catch (_) { /* 隐私模式：不影响本次会话 */ }
+  }
+
   function channelById(id) {
     for (var i = 0; i < state.channels.length; i++) if (state.channels[i].id === id) return state.channels[i];
     return null;
+  }
+
+  /* 主题切换时同步浏览器状态栏颜色：浅色主题配浅色条，避免状态栏仍是深色。 */
+  function syncThemeMeta() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    var light = document.documentElement.getAttribute("data-theme") === "light";
+    meta.setAttribute("content", light ? "#f3f3f7" : "#07070b");
   }
   function visibleChannels() {
     return state.channels.filter(function (c) {
@@ -283,8 +311,10 @@
     $("#members-foot").textContent = ch ? (ch.name + " · " + (ch.descr || "")) : "选择频道查看成员";
     $("#member-list").innerHTML = list.map(function (m) {
       var mine = m.id === me().id;
+      var storedVol = loadMemberVolumes()[m.id];
       var vol = Math.round((state.transport && state.transport.memberVolumes[m.id] != null
-        ? state.transport.memberVolumes[m.id] : 1) * 100);
+        ? state.transport.memberVolumes[m.id]
+        : (storedVol != null ? storedVol / 100 : 1)) * 100);
       return '<li class="' + (m.speaking ? "speaking" : "") + '" data-member="' + esc(m.id) + '">' +
         avatarHTML(m) + '<span class="m-text"><strong>' + esc(m.name) + "</strong><small>" +
         (m.sharing ? "正在共享屏幕" : (m.speaking ? "正在说话" : (m.deaf ? "耳机已关闭" : "在线"))) +
@@ -416,8 +446,8 @@
     var m = me();
     var avatarUrl = safeCssUrl(m.avatarUrl);
     $("#me-name").textContent = m.name;
-    // 游客：隐藏「+」添加频道入口（后台接口同样会拒绝，这里只是不给无效入口）
-    ["#btn-add", "#btn-add-2"].forEach(function (sel) {
+    // 游客：隐藏「+」添加频道入口与邀请入口（后台接口同样会拒绝，这里只是不给无效入口）
+    ["#btn-add", "#btn-add-2", "#btn-invite"].forEach(function (sel) {
       var el = $(sel);
       if (el) el.hidden = isGuest();
     });
@@ -767,6 +797,8 @@
         var currentChannel = channelById(id);
         if (currentChannel && m.name) currentChannel.name = m.name;
         if (m.name) $("#room-name").textContent = m.name;
+        // 列表里暂时找不到该频道（异步时序）也把名字记到展开标记旁，避免渲染时回退旧名
+        if (m.name && !currentChannel) { state.expanded[id] = true; }
         renderChannels(); renderRoom();
       });
       room.on("settings", function (m) {
@@ -838,6 +870,11 @@
       if (cancelled()) { dispose(); return; }
       transport.setInputVolume(Number(localStorage.getItem("zf_voice_vol") || 100));
       transport.setDeaf(state.deaf);
+      // 回填上次保存的成员音量（成员列表还没渲染时先记在 transport 上，attach 时会读取）
+      var savedVols = loadMemberVolumes();
+      Object.keys(savedVols).forEach(function (mid) {
+        transport.memberVolumes[mid] = savedVols[mid] / 100;
+      });
       applyMic();
       startStats();
       startMemberWatch();
@@ -1111,6 +1148,7 @@
     $("#btn-theme").addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
       document.documentElement.setAttribute("data-theme", next);
+      syncThemeMeta();
       try { localStorage.setItem("zf_voice_theme", next); } catch (_) {}
       toast(next === "light" ? "已切换浅色主题" : "已切换深色主题");
     });
@@ -1253,7 +1291,9 @@
     $("#member-list").addEventListener("input", function (e) {
       var t = e.target;
       if (!t.matches("[data-vol]")) return;
-      if (state.transport) state.transport.setMemberVolume(t.getAttribute("data-vol"), Number(t.value));
+      var id = t.getAttribute("data-vol");
+      saveMemberVolume(id, Number(t.value));
+      if (state.transport) state.transport.setMemberVolume(id, Number(t.value));
     });
     $("#member-list").addEventListener("click", function (e) {
       var b = e.target.closest("[data-act]");
@@ -1641,6 +1681,7 @@
     try {
       var saved = localStorage.getItem("zf_voice_theme");
       if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+      syncThemeMeta();
       state.sounds = localStorage.getItem("zf_voice_sounds") !== "0";
       // 说话方式：新键 zf_voice_mode 优先，老用户只有 zf_voice_ptt（0/1）
       var savedMode = localStorage.getItem("zf_voice_mode");

@@ -14,7 +14,7 @@ const src = fs.readFileSync(path.join(root, 'assets/js/appearance.js'), 'utf-8')
 let cssBehavior = 'load'; // 'load' | 'fail' | 'slow'
 const cssRequests = [];   // 记录每次真实发起的 <link> 请求
 
-function makeEnv({ search = '', storedPref = null } = {}) {
+function makeEnv({ search = '', storedPref = null, themeMeta = null } = {}) {
   const listeners = {};
   const rootEl = {
     dataset: {},
@@ -35,9 +35,10 @@ function makeEnv({ search = '', storedPref = null } = {}) {
         else if (cssBehavior === 'fail') queueMicrotask(() => link.listeners.error && link.listeners.error(new Error('404')));
         // 'slow'：不 resolve，用于竞态验证
       },
+      querySelectorAll: () => [],
     },
     querySelectorAll: () => [],
-    querySelector: () => null,
+    querySelector: (sel) => (sel === 'meta[name="theme-assets"]' ? themeMeta : null),
     addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
     dispatchEvent(ev) { events.push(ev); return true; },
   };
@@ -195,4 +196,28 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   console.log('✓ storage 跨标签页同步正常');
 }
 
-console.log('\n全部通过：按需加载 / 缓存 / 竞态 / 失败回退 / 去重 / 预览 / 跨标签同步');
+// 10. 哈希清单：meta 提供哈希映射时，动态注入的是哈希文件名（保留 immutable 缓存）
+{
+  cssBehavior = 'load'; cssRequests.length = 0;
+  const env = makeEnv({
+    themeMeta: { content: '{"deepdive.css":"deepdive.79048109.css"}' }
+  });
+  await tick();
+  env.appearance.chooseTheme('deepdive');
+  await tick();
+  assert.ok(/deepdive\.79048109\.css$/.test(cssRequests[0]), '应使用 meta 清单里的哈希文件名: ' + cssRequests[0]);
+  console.log('✓ 主题包按哈希清单加载，保留长缓存');
+}
+
+// 11. 无清单时回退无哈希源文件（本地/测试环境）
+{
+  cssBehavior = 'load'; cssRequests.length = 0;
+  const env = makeEnv();
+  await tick();
+  env.appearance.chooseTheme('eldenring');
+  await tick();
+  assert.ok(/eldenring\.css$/.test(cssRequests[0]) && !/[0-9a-f]{8}\.css$/.test(cssRequests[0]), '回退无哈希路径: ' + cssRequests[0]);
+  console.log('✓ 无哈希清单时回退源文件路径');
+}
+
+console.log('\n全部通过：按需加载 / 缓存 / 竞态 / 失败回退 / 去重 / 预览 / 跨标签同步 / 哈希映射');

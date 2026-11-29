@@ -9,12 +9,42 @@
   var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring'];
 
   // 主题包：classic 由 app.css 兜底，无需额外加载；其余各对应一份独立 CSS。
+  // 哈希清单由 hash_assets.py 写入 <meta name="theme-assets">，保持 immutable 长缓存；
+  // 探测不到清单时回退无哈希源文件（本地/测试环境）。
   var themeStylesheets = {
     cyberpunk: 'assets/css/cyberpunk.css',
     nightcity: 'assets/css/nightcity.css',
     deepdive: 'assets/css/deepdive.css',
     eldenring: 'assets/css/eldenring.css'
   };
+
+  var hashPattern = /^(.*\/)([^/]+)\.([0-9a-f]{8})\.([^.]+)$/;
+  var assetMap = null;
+  function readAssetMap() {
+    if (assetMap !== null) return assetMap;
+    assetMap = {};
+    var meta = document.querySelector('meta[name="theme-assets"]');
+    if (meta && meta.content) {
+      try { assetMap = JSON.parse(meta.content) || {}; } catch (_) { assetMap = {}; }
+    }
+    return assetMap;
+  }
+  function resolveHref(href) {
+    var dir = href.slice(0, href.lastIndexOf('/') + 1);
+    var dot = href.lastIndexOf('.');
+    if (dot < 0) return href;
+    var stem = href.slice(dir.length, dot);
+    var ext = href.slice(dot + 1);
+    var hashed = readAssetMap()[stem + '.' + ext];
+    if (hashed) return dir + hashed;
+    // 兜底：从 head 已加载的同名哈希样式表取哈希（本地或清单缺失时）。
+    var links = document.head ? document.head.querySelectorAll('link[rel="stylesheet"]') : [];
+    for (var i = 0; i < links.length; i++) {
+      var m = hashPattern.exec(links[i].href || '');
+      if (m && m[2] === stem && m[4] === ext) return m[1] + m[2] + '.' + m[3] + '.' + m[4];
+    }
+    return href;
+  }
 
   function themeDefaults(theme) {
     if (theme === 'eldenring') return { theme: theme, accent: '#d8b46a', background: '#0a0805', motion: true };
@@ -39,9 +69,10 @@
   var activeLink = null; // 当前已挂载并生效的主题 <link>
 
   function loadThemeCss(theme) {
-    var href = themeStylesheets[theme];
-    if (!href) return Promise.resolve(null); // classic：基础主题，无需加载
+    var raw = themeStylesheets[theme];
+    if (!raw) return Promise.resolve(null); // classic：基础主题，无需加载
     if (cssCache[theme]) return cssCache[theme];
+    var href = resolveHref(raw);
     var promise = new Promise(function (resolve, reject) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';

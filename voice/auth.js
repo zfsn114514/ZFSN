@@ -34,6 +34,20 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  /* 与 voice.js / 后端共用同一份头像 URL 白名单：只允许本站头像路径或位图
+     base64；svg data URI、外链、javascript: 一律拒绝，挡不住 CSS 注入。 */
+  function safeCssUrl(u) {
+    var s = String(u == null ? "" : u).trim();
+    if (!s) return "";
+    if (/^\/api\/voice\/avatars\/[A-Za-z0-9._%~-]{1,80}(\?[A-Za-z0-9._~=&%-]{0,120})?$/.test(s)) return s;
+    if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]{1,4000000}$/.test(s)) return s;
+    return "";
+  }
+  function safeColor(c) {
+    var s = String(c == null ? "" : c).trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : "#7a1830";
+  }
+
   function on(name, fn) {
     (handlers[name] = handlers[name] || []).push(fn);
   }
@@ -43,6 +57,17 @@
     });
   }
 
+  function httpMessage(status, path) {
+    if (status === 401) return "登录状态已失效，请刷新页面重新登录";
+    if (status === 403) return "没有权限执行该操作（" + path + "）";
+    if (status === 404) return "接口不存在（" + path + "），可能是服务端版本过旧";
+    if (status === 409) return "操作冲突，请刷新后重试";
+    if (status === 413) return "上传内容过大";
+    if (status === 429) return "操作太频繁，请稍后再试";
+    if (status >= 500) return "服务器暂时不可用（" + status + "），请稍后重试";
+    return "请求失败（HTTP " + status + "，" + path + "）";
+  }
+
   async function request(path, opts) {
     opts = opts || {};
     var init = {
@@ -50,11 +75,26 @@
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" }
     };
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+    if (controller) init.signal = controller.signal;
     if (opts.body) init.body = JSON.stringify(opts.body);
-    var r = await fetch(BASE + path, init);
-    var d = await r.json().catch(function () { return {}; });
-    if (!r.ok || d.ok === false) {
-      var e = new Error(d.error || ("服务返回异常 (HTTP " + r.status + ")"));
+    var r;
+    try {
+      r = await fetch(BASE + path, init);
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      if (e && e.name === "AbortError") throw new Error("连接服务器超时（" + path + "），请检查网络后重试");
+      if (e && e.name === "TypeError") throw new Error("无法连接服务器（" + path + "）：网络中断或被浏览器拦截，请检查网络后重试");
+      throw e;
+    }
+    // 先读 text 再解析：错误响应可能是网关 HTML 错误页，直接 r.json() 会退化成空对象。
+    var raw = await r.text().catch(function () { return ""; });
+    var d = {};
+    if (raw) { try { d = JSON.parse(raw); } catch (_) { d = {}; } }
+    if (timer) clearTimeout(timer);
+    if (!r.ok || !d || d.ok === false) {
+      var e = new Error((d && d.error) || httpMessage(r.status, path));
       e.status = r.status;
       throw e;
     }
@@ -231,6 +271,8 @@
     try {
       var o = JSON.parse(localStorage.getItem(ME_CACHE) || "null");
       if (!o || !o.id || typeof o.displayName !== "string") return null;
+      // 缓存不含 role：缺省按普通用户处理，等 /me 返回后再覆盖为真实角色。
+      if (!o.role) o.role = "user";
       return o;
     } catch (_) { return null; }
   }
@@ -238,10 +280,12 @@
   function cacheUser(user) {
     try {
       if (!user) { localStorage.removeItem(ME_CACHE); return; }
-      // 只存展示字段，绝不缓存密码哈希、令牌或权限判断结果
+      // 只存展示字段，绝不缓存密码哈希、令牌或权限判断结果。
+      // role（管理员 / 游客）不进缓存：恢复动画期间按钮不得按旧角色渲染，
+      // 角色一律等 /api/voice/me 返回后再定。
       localStorage.setItem(ME_CACHE, JSON.stringify({
         id: user.id, username: user.username, displayName: user.displayName,
-        role: user.role, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl
+        avatarColor: user.avatarColor, avatarUrl: user.avatarUrl
       }));
       // 登录/刷新成功即刷新时间戳，作为 Cookie 标记丢失时的兜底线索
       localStorage.setItem(SEEN_KEY, String(Date.now()));
@@ -424,6 +468,11 @@
       var form = e.currentTarget;
       showError("");
       var p1 = $("#reg-pwd").value, p2 = $("#reg-pwd2").value;
+      if (!$("#reg-user").value.trim()) { showError("请填写用户名"); return; }
+      if (!$("#reg-name").value.trim()) { showError("请填写显示名称"); return; }
+      if (p1.length < 10 || p1.length > 128 || !/[a-zA-Z]/.test(p1) || !/[0-9]/.test(p1)) {
+        showError("密码至少 10 位，且需同时包含字母和数字"); return;
+      }
       if (p1 !== p2) { showError("两次输入的密码不一致"); return; }
       if (state.config.captchaEnabled !== false && state.config.captchaMode === "image" && !$("#reg-captcha").value.trim()) {
         showError("请填写图中的数字"); return;
@@ -534,15 +583,17 @@
       guest: guest,
       prepareGuest: prepareGuest
     },
-    /** 生成头像 HTML。user 来自 /api/voice/me，字段都已由服务端过滤。 */
+    /** 生成头像 HTML。user 来自 /api/voice/me，字段都已由服务端过滤；
+     *  URL / 颜色仍走前端白名单，避免复用方把不可信值拼进 style。 */
     avatarHTML: function (user, cls) {
       if (!user) return "";
-      var c = esc(user.avatarColor || "#7a1830");
+      var c = safeColor(user.avatarColor);
       var ch = esc(Array.from(String(user.displayName || "Z"))[0] || "Z");
-      if (user.avatarUrl) {
+      var url = safeCssUrl(user.avatarUrl);
+      if (url) {
         return '<span class="avatar ' + esc(cls || "") + '" style="background:' + c +
-          ';background-image:url(' + esc(user.avatarUrl) + ');background-size:cover;' +
-          'background-position:center" aria-hidden="true"></span>';
+          ';background-image:url(&quot;' + url +
+          '&quot;);background-size:cover;background-position:center" aria-hidden="true"></span>';
       }
       return '<span class="avatar ' + esc(cls || "") + '" style="background:' + c +
         '" aria-hidden="true">' + ch + "</span>";

@@ -76,7 +76,7 @@ export class VoiceRoomDO {
       id: ticket.u,
       name: ticket.n || "成员",
       color: ticket.color || C.avatarColorFor(ticket.u),
-      avatarUrl: ticket.avatarUrl || null,
+      avatarUrl: C.sanitizeAvatarUrl(ticket.avatarUrl),
       role: ticket.r || "user",
       mic: true, deaf: false, speaking: false, sharing: false,
       quality: "", publications: [],
@@ -125,7 +125,10 @@ export class VoiceRoomDO {
       }
       case "profile": {
         if (typeof msg.name === "string" && msg.name.trim() && msg.name.length <= 24) me.name = msg.name.trim();
-        if (typeof msg.avatarUrl === "string" && msg.avatarUrl.length <= 256) me.avatarUrl = msg.avatarUrl;
+        // avatarUrl 必须过白名单：只允许本站头像路径 / 位图 base64，
+        // 拒绝 svg data URI、外链与可注入 CSS 的任意字符串。
+        const safeAvatar = C.sanitizeAvatarUrl(msg.avatarUrl);
+        if (safeAvatar !== null) me.avatarUrl = safeAvatar;
         ws.serializeAttachment(me);
         this.broadcastMembers();
         return;
@@ -223,7 +226,7 @@ export class VoiceRoomDO {
       const prev = byId.get(m.id);
       if (prev && (prev.joinedAt || 0) > (m.joinedAt || 0)) return;
       byId.set(m.id, {
-        id: m.id, name: m.name, color: m.color, avatarUrl: m.avatarUrl,
+        id: m.id, name: m.name, color: m.color, avatarUrl: C.sanitizeAvatarUrl(m.avatarUrl),
         role: m.role, mic: m.mic, deaf: m.deaf, speaking: m.speaking,
         sharing: m.sharing, quality: m.quality,
         publications: m.publications || [], joinedAt: m.joinedAt

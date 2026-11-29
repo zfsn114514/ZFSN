@@ -23,15 +23,26 @@
   var API = "/api/voice";
 
   function post(path, body) {
-    return fetch(API + path, {
-      method: "POST", credentials: "same-origin",
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+    var init = {
+      method: "POST", credentials: "same-origin", signal: controller ? controller.signal : undefined,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {})
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
+    };
+    return fetch(API + path, init).then(function (r) {
+      return r.text().then(function (raw) {
+        var d = {};
+        if (raw) { try { d = JSON.parse(raw); } catch (_) { d = {}; } }
+        if (timer) clearTimeout(timer);
+        if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status + "（" + path + "）"));
         return d;
       });
+    }).catch(function (e) {
+      if (timer) clearTimeout(timer);
+      if (e && e.name === "AbortError") throw new Error("连接服务器超时（" + path + "），请检查网络后重试");
+      if (e && e.name === "TypeError") throw new Error("无法连接服务器（" + path + "）：网络中断或被浏览器拦截");
+      throw e;
     });
   }
 
@@ -118,6 +129,12 @@
       if (volNodes[i].el !== el) continue;
       try { volNodes[i].src.disconnect(); volNodes[i].gain.disconnect(); } catch (_) {}
       volNodes.splice(i, 1);
+    }
+    // 所有挂过音频图的元素都已移除后，关掉空闲的共享 AudioContext，
+    // 避免反复进出频道时节点与 context 一直挂着空转。
+    if (volNodes.length === 0 && volCtx) {
+      try { var p = volCtx.close(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
+      volCtx = null;
     }
   }
 
@@ -1320,6 +1337,7 @@
     this.localScreenTrack = null;
     this.qualityPending = {};
     this.deviceChangeHandler = null;
+    this._sdkPromise = null;
   }
   LiveKitTransport.prototype = Object.create(VoiceTransportBase.prototype);
   LiveKitTransport.prototype.constructor = LiveKitTransport;
@@ -1327,13 +1345,24 @@
 
   LiveKitTransport.prototype.loadSDK = function () {
     if (window.LivekitClient) return Promise.resolve(window.LivekitClient);
-    return new Promise(function (resolve, reject) {
+    // 缓存进行中的 Promise：并发两次加入自建频道时只插一次 <script>，
+    // 失败后清空缓存，允许下次重试。
+    if (this._sdkPromise) return this._sdkPromise;
+    var self = this;
+    this._sdkPromise = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/voice/vendor/livekit-client.umd.js?v=20261115a";
-      s.onload = function () { window.LivekitClient ? resolve(window.LivekitClient) : reject(new Error("自建频道组件加载失败")); };
-      s.onerror = function () { reject(new Error("自建频道组件加载失败，请检查 voice/vendor/livekit-client.umd.js")); };
+      s.src = "/voice/vendor/livekit-client.umd.js?v=20261129a";
+      s.onload = function () {
+        if (window.LivekitClient) resolve(window.LivekitClient);
+        else { self._sdkPromise = null; reject(new Error("自建频道组件加载失败")); }
+      };
+      s.onerror = function () {
+        self._sdkPromise = null;
+        reject(new Error("自建频道组件加载失败，请检查 voice/vendor/livekit-client.umd.js"));
+      };
       document.head.appendChild(s);
     });
+    return this._sdkPromise;
   };
   LiveKitTransport.prototype.connect = async function () {
     if (!this.join.selfHosted) throw new Error("该频道没有配置自建服务器");
@@ -1823,6 +1852,10 @@
     this.micStream = null; this.screenStream = null; this.processedStream = null;
     var self = this;
     Object.keys(this.elements).forEach(function (id) { self.detach(id); });
+    // 舞台固定元素 #screen-video 不属于 this.elements，单独回收其音量节点，
+    // 否则超过 100% 音量时挂上去的 GainNode/Source 会残留到下次共享。
+    var stage = document.getElementById("screen-video");
+    if (stage) dropElementVolume(stage);
     if (this.audioCtx) { try { await this.audioCtx.close(); } catch (_) {} }
     this.audioCtx = null;
     this.gain = null;

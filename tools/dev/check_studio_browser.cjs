@@ -77,7 +77,7 @@ const server=http.createServer(async(req,res)=>{
  await peer.locator('#visitor-theme-toggle').click();await peer.locator('.vt-option[data-theme=cyberpunk]').click();
  await page.waitForFunction(()=>document.documentElement.dataset.theme==='cyberpunk');await peer.close();
  const preview=await page.context().newPage();await preview.goto(base+'/?appearance-preview=1');await preview.waitForFunction(()=>window.ZFSNAppearance);assert.equal(await preview.locator('#visitor-theme-toggle').count(),0);
- await preview.evaluate(()=>ZFSNAppearance.apply(ZFSNAppearance.defaults('nightcity')));assert.equal(await preview.evaluate(()=>document.documentElement.dataset.theme),'nightcity');await preview.close();
+ await preview.evaluate(()=>ZFSNAppearance.apply(ZFSNAppearance.defaults('nightcity')));await preview.waitForFunction(()=>document.documentElement.dataset.theme==='nightcity');await preview.close();
  await page.locator('#visitor-theme-toggle').click();await page.locator('.vt-option[data-theme=default]').click();
  assert.equal(await page.evaluate(()=>ZFSNAppearance.preference()),null);assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'nightcity');
  await page.setViewportSize({width:390,height:844});await page.locator('#visitor-theme-toggle').click();

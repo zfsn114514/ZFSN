@@ -562,6 +562,18 @@ export function svgEscape(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
+/** 头像 URL 白名单：只允许本站头像路径，或位图 base64 data URI。
+ *  svg data URI 可携带脚本，一律拒绝；外链 / javascript: / css 注入值同样拒绝。
+ *  前后端共用同一份规则，防止信令广播里的 profile 消息带入任意 URL。 */
+export function sanitizeAvatarUrl(raw) {
+  const s = String(raw == null ? "" : raw).trim();
+  if (!s) return null;
+  // 本站头像路径，末尾可带 ?v= 缓存戳；query 只允许字母数字与常见分隔符。
+  if (/^\/api\/voice\/avatars\/[A-Za-z0-9._%~-]{1,80}(\?[A-Za-z0-9._~=&%-]{0,120})?$/.test(s)) return s;
+  if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]{1,4000000}$/.test(s)) return s;
+  return null;
+}
+
 /** 生成默认头像 SVG（圆形底 + 显示名首字）。 */
 export function defaultAvatarSVG(displayName, color) {
   const ch = Array.from(String(displayName || "Z"))[0] || "Z";

@@ -34,6 +34,7 @@
 import os
 import re
 import sys
+import json
 import hashlib
 import argparse
 
@@ -136,6 +137,29 @@ def main():
             if not args.dry_run and not args.check:
                 with open(hp, "w", encoding="utf-8", newline="") as f:
                     f.write(text)
+
+    # ── 回写主题包哈希清单（appearance.js 按需加载时拼哈希 URL） ──
+    theme_rels = ("assets/css/cyberpunk.css", "assets/css/nightcity.css",
+                   "assets/css/deepdive.css", "assets/css/eldenring.css")
+    theme_assets = {
+        os.path.basename(rel): os.path.basename(newrel)
+        for rel, newrel, _h in plan if rel in theme_rels
+    }
+    theme_meta = '<meta name="theme-assets" content="' + \
+        json.dumps(theme_assets, separators=(",", ":")) + '">'
+    for html in ("index.html",):
+        hp = os.path.join(root, html)
+        if not os.path.exists(hp):
+            continue
+        with open(hp, "r", encoding="utf-8") as f:
+            t = f.read()
+        t2 = re.sub(r'<meta name="theme-assets" content="[^"]*">',
+                    theme_meta.replace("\\", "\\\\"), t)
+        if t2 != t:
+            stale_html.append(html)
+            if not args.dry_run and not args.check:
+                with open(hp, "w", encoding="utf-8", newline="") as f:
+                    f.write(t2)
 
     if changes:
         print("HTML 引用更新：")
