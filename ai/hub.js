@@ -121,7 +121,7 @@
   }
 
   function setBusy(active, label) {
-    if (el['new-chat']) el['new-chat'].disabled = active || state.busy.newChat;
+    /* 「清空当前对话」按钮已移除：每人格固定一条对话，历史一直保留。 */
     if (el['ai-connect']) {
       el['ai-connect'].disabled = active;
       el['ai-connect'].title = active ? (label || '正在连接…') : '连接 / 登录本地 AI 服务';
@@ -129,7 +129,7 @@
   }
 
   var el = {};
-  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','new-chat','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
+  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
   var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
@@ -535,38 +535,6 @@
     if (code) { var pre2 = document.createElement('pre'), c2 = document.createElement('code'); c2.textContent = codeLines.join('\n'); pre2.appendChild(c2); fragment.appendChild(pre2); }
     flushParagraph(); flushList(); target.replaceChildren(fragment);
   }
-  async function createConversation() {
-    if (!API.configured() || !state.online) { toast('本地 AI 服务未连接'); return; }
-    if (!state.authenticated) { toast('请先使用 ZF 语音账号登录'); return; }
-    if (state.system && (state.system.provider === 'off' || !state.system.llmModel)) { toast('后台尚未配置可用 LLM 模型'); return; }
-    if (!state.personaId) { toast('请先选择一个可用人格'); return; }
-    if (state.generating) { toast('正在生成回复，稍后再清空'); return; }
-    if (state.conversationId && !window.confirm('清空与「' + (state.personaName || '该人格') + '」的对话？当前历史会被删除，不可恢复。')) return;
-    state.busy.newChat = true;
-    el['new-chat'].disabled = true;
-    try {
-      var old = state.conversationId;
-      if (old) {
-        await API.deleteConversation(old);
-        state.conversations = state.conversations.filter(function (item) { return item.id !== old; });
-        state.conversationId = null;
-      }
-      resetDraft();
-      el.messages.replaceChildren();
-      el.welcome.hidden = false; el.messages.hidden = true;
-      renderConversations(state.conversations);
-      var result = await API.createConversation({ persona_id: state.personaId });
-      var conversation = result && result.conversation ? result.conversation : result;
-      if (!conversation || typeof conversation.id !== 'string') throw new Error('服务端未返回有效会话 ID');
-      if (!conversation.persona_id) conversation.persona_id = state.personaId;
-      state.conversationId = conversation.id;
-      if (state.conversations.every(function (item) { return item.id !== conversation.id; })) state.conversations.unshift(conversation);
-      renderConversations(state.conversations);
-      await switchConversation(conversation.id, true);
-      toast('已清空当前对话');
-    } catch (error) { showError('清空失败：' + error.message); }
-    finally { state.busy.newChat = false; el['new-chat'].disabled = false; }
-  }
   /* 输入框随内容自动长高（上限约 6 行），写完长消息不用在小框里滚来滚去。 */
   function autoGrowInput() {
     var box = el['message-input'];
@@ -586,6 +554,9 @@
       : state.generating ? '正在生成…'
       : 'Enter 发送 · Shift+Enter 换行';
     el['composer-hint'].textContent = state.files.length ? '图片会先上传给 VLM 识别，再交给 LLM 回答' : '支持粘贴或拖入图片，交给 VLM 识别；普通文字直接走 LLM';
+    /* 已连上且认证成功时「连接 / 登录」就没用了，藏起来，别留个点不动的灰按钮。 */
+    if (el['ai-connect']) el['ai-connect'].hidden = Boolean(state.authenticated && state.online);
+    if (el['stop-button']) el['stop-button'].hidden = !state.generating;
   }
   async function uploadPendingFiles() {
     var uploaded = [];
@@ -633,6 +604,12 @@
   async function streamAssistant(userBubble, payload) {
     state.generating = true; setService('正在生成', 'generating'); updateComposer();
     el['stop-button'].hidden = false; el['stop-button'].disabled = false;
+    /* 兜底：流卡死（网络断了但没抛错）时最多等 150 秒，主动收尾，别让界面永远停在「正在生成」。 */
+    var watchdog = setTimeout(function () {
+      if (!state.generating) return;
+      try { if (state.controller) state.controller.abort(); } catch (_) {}
+      showError('生成超时，已中止。请检查本地 AI 网关或稍后重试。');
+    }, 150000);
     var assistant = appendMessage('assistant', ''); var received = '';
     var chatMain = document.getElementById('chat-main');
     var scrollPending = false;
@@ -666,6 +643,7 @@
       /* 出错时主动断开流，避免后台继续下载一个已经没人消费的响应。 */
       if (state.controller) { try { state.controller.abort(); } catch (_) {} }
     } finally {
+      clearTimeout(watchdog);
       state.controller = null; state.generating = false;
       setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline');
       el['stop-button'].hidden = true; el['stop-button'].disabled = true;
@@ -835,7 +813,7 @@
     });
   }
 
-  el['new-chat'].addEventListener('click', createConversation);
+  /* 清空按钮已移除，这里不再绑定 createConversation。 */
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
   /* 顶栏「连接 / 登录」同时承担手动重试与首次登录入口。 */

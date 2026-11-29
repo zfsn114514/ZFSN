@@ -58,3 +58,5 @@ body{height:100%;overflow:hidden}
 .sticker-more{width:100%;padding:6px;border:1px solid var(--hub-line);border-radius:8px;background:var(--hub-surface);color:var(--hub-muted);font-size:10px;cursor:pointer}
 .sticker-empty{grid-column:1/-1;padding:18px 0;text-align:center;color:var(--hub-muted);font-size:11px}
 @media(max-width:760px){.sticker-panel{left:10px;right:10px;max-height:230px}.sticker-grid{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}}
+
+#ai-connect[hidden],.stop-button[hidden]{display:none!important}
