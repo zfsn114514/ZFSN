@@ -325,11 +325,15 @@ async function proxyAiGateway(request, env, url, p) {
   }
 
   const out = new Headers();
-  ["content-type", "cache-control", "content-disposition", "location", "x-content-type-options"].forEach(function (name) {
+  ["content-type", "cache-control", "content-disposition", "location", "x-content-type-options", "accept-ranges", "content-range"].forEach(function (name) {
     const v = up.headers.get(name);
     if (v) out.set(name, v);
   });
   const cookies = up.headers.getSetCookie ? up.headers.getSetCookie() : [];
+  if (!cookies.length) {
+    const single = up.headers.get("set-cookie");
+    if (single) cookies.push(single);
+  }
   cookies.filter(function (c) { return c.indexOf(AI_GW_COOKIE + "=") === 0; }).forEach(function (c) {
     out.append("set-cookie", c);
   });
