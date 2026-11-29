@@ -493,6 +493,22 @@
     return /^\/voice\/login\/?$/.test(location.pathname);
   }
 
+  /** 登录后回跳的站内地址（?next=）：AI Hub 用它把未登录访客送来登录，
+      登录完直接回 /ai/。只接受本站路径，避免变成可被利用的开放跳转。 */
+  function loginNext() {
+    var raw = "";
+    try { raw = new URLSearchParams(location.search).get("next") || ""; } catch (_) { return ""; }
+    if (!raw || raw.length > 300) return "";
+    if (raw.charAt(0) !== "/" || raw.charAt(1) === "/" || raw.indexOf("\\") >= 0) return "";
+    if (/[\s\u0000-\u001f]/.test(raw)) return "";
+    try {
+      var target = new URL(raw, location.origin);
+      if (target.origin !== location.origin) return "";
+      if (/^\/voice\/login\/?$/.test(target.pathname)) return "";
+      return target.pathname + target.search + target.hash;
+    } catch (_) { return ""; }
+  }
+
   /** 登录页与应用页互斥：切视图前必须把弹窗收干净，
       否则 modal 会留在顶层挡住登录表单，看起来就像「关不掉、卡在登录页」。 */
   function closeAllDialogs() {
@@ -970,8 +986,8 @@
     VoiceAuth.on("message", function (t) { toast(t); });
     VoiceAuth.on("authed", function (user) {
       // 登录页登录成功后回到应用页（/voice/login → /voice），刷新、后退都不会
-      // 再落到登录页；已在应用页时只补一次引导数据。
-      if (onLoginPage()) { location.replace("/voice/"); return; }
+      // 再落到登录页；带 ?next= 的站内地址（AI Hub 的 /ai/）优先回那里。
+      if (onLoginPage()) { location.replace(loginNext() || "/voice/"); return; }
       // auth.js 已经拿到用户对象，再取一次引导数据保证频道列表最新
       bootstrap(user);
     });
@@ -1726,7 +1742,7 @@
       $("#app-view").hidden = true;
       var reason = params.get("reason");
       VoiceAuth.bootstrap().then(function (user) {
-        if (user) { location.replace("/voice/"); return; }
+        if (user) { location.replace(loginNext() || "/voice/"); return; }
         VoiceAuth.renderAvatarPreview();
         if (reason === "expired") toast("登录状态已过期，请重新登录");
         else if (reason === "error") toast("无法读取频道配置，请检查网络后重试");
