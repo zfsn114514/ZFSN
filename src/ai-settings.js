@@ -189,12 +189,20 @@ export async function handleAISiteAction(request, env, url) {
   if (!text) return L.fail("AI 评论内容不能为空", 400);
   const work = await env.DB.prepare("SELECT id FROM works WHERE id = ?").bind(workId).first();
   if (!work) return L.fail("作品不存在", 404);
+  /* ua 里记下人格 ID：人格改名后，旧评论的署名能精确改成新名字（见改人格那段）。 */
+  const pid = PERSONA_ID.test(String(body.persona_id || "")) ? String(body.persona_id) : "";
+  const ua = pid ? "ai-gateway:" + pid : "ai-gateway";
+  /* 人格头像：只收站内路径或 HTTPS，前端渲染时还会再校验一次。 */
+  let avatar = String(body.avatar || "").trim().slice(0, 300);
+  if (avatar && !/^(https?:|\/)/i.test(avatar) && /^[\w\-./%]+$/.test(avatar)) avatar = "/" + avatar.replace(/^\/+/, "");
+  if (/^data:|^javascript:|^vbscript:|^file:/i.test(avatar) || /\.svg($|\?)/i.test(avatar)) avatar = "";
+  if (avatar && !/^\/[\w\-./%]+$/.test(avatar) && !/^https:\/\//i.test(avatar)) avatar = "";
   const id = L.randomHex(8);
   const ts = L.now();
   await env.DB.prepare(
-    "INSERT INTO comments (id, work_id, name, text, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind(id, workId, name, text, aiIp, JSON.stringify(L.geoFields({})), "ai-gateway", ts, L.stamp(ts, "0")).run();
-  return L.ok({ item: { id, workId, name, text, source: "ai", time: L.stamp(ts, "0") } });
+    "INSERT INTO comments (id, work_id, name, text, avatar, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(id, workId, name, text, avatar, aiIp, JSON.stringify(L.geoFields({})), ua, ts, L.stamp(ts, "0")).run();
+  return L.ok({ item: { id, workId, name, text, avatar, source: "ai", time: L.stamp(ts, "0") } });
 }
 
 async function gatewayCall(env, settings, pathname, method, body) {
@@ -411,8 +419,33 @@ export async function handleAISettings(request, env, ctx, url) {
       try { body = await L.readJSON(request, 64 * 1024); } catch (_) { return L.fail("请求体格式错误"); }
       try { input = personaInput(body, true); } catch (e) { return L.fail(e.message || "人格格式不正确"); }
     }
+    /* 改名前后要对比：先把旧名取到手（网关改完就查不回来了）。 */
+    let oldName = "";
+    if (m === "PATCH" && input.name) {
+      try {
+        const list = await gatewayCall(env, settings, "/api/admin/personas", "GET");
+        const found = (Array.isArray(list.personas) ? list.personas : []).find((x) => String(x.id) === id);
+        if (found) oldName = String(found.name || "").trim();
+      } catch (_) { /* 取不到旧名就不做历史评论修正，改名本身照常 */ }
+    }
     try {
       const data = await gatewayCall(env, settings, "/api/admin/personas/" + encodeURIComponent(id), m, m === "PATCH" ? input : undefined);
+      /* 人格改名后，把他此前以 AI 身份留在作品下的评论署名一并换成新名字，
+         免得页面上旧评论还挂着旧名。-ua- 里存了人格 ID 精确匹配；
+         更早的数据没有 ID，按「AI 身份 + 旧名」兜底。 */
+      if (m === "PATCH" && input.name && oldName && oldName !== String(input.name).trim()) {
+        try {
+          const newName = String(input.name).trim().slice(0, MAX_AI_COMMENT_NAME);
+          await env.DB.prepare("UPDATE comments SET name = ? WHERE ua = ?").bind(newName, "ai-gateway:" + id).run();
+          await env.DB.prepare("UPDATE comments SET name = ? WHERE name = ? AND ua = ?").bind(newName, oldName, "ai-gateway").run();
+        } catch (_) { /* 署名修正失败不影响改名结果 */ }
+      }
+      /* 换头像后，页面上该人格的历史评论头像也一起换成新头像。 */
+      if (m === "PATCH" && input.avatar !== undefined) {
+        try {
+          await env.DB.prepare("UPDATE comments SET avatar = ? WHERE ua = ?").bind(String(input.avatar || ""), "ai-gateway:" + id).run();
+        } catch (_) { /* 头像回写失败不影响保存结果 */ }
+      }
       return L.ok(data);
     } catch (e) {
       return L.fail((e && e.message) || "人格服务不可用", 502);

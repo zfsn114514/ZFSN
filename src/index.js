@@ -1155,14 +1155,14 @@ async function handleAPI(request, env, ctx, url) {
       "SELECT ip, geo, ua, ts, time FROM likes WHERE work_id = ? ORDER BY ts DESC"
     ).bind(workId).all();
     const cm = await env.DB.prepare(
-      "SELECT id, name, text, ip, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts ASC"
+      "SELECT id, name, text, avatar, ip, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts ASC"
     ).bind(workId).all();
     return L.ok({
       likes: (lk.results || []).map((r) => ({
         ip: r.ip, geo: parseJSON(r.geo, {}), ts: Number(r.ts), time: r.time
       })),
       comments: (cm.results || []).map((r) => ({
-        id: r.id, name: r.name, text: r.text, ip: r.ip,
+        id: r.id, name: r.name, text: r.text, avatar: r.avatar || "", ip: r.ip,
         geo: parseJSON(r.geo, {}), ts: Number(r.ts), time: r.time
       }))
     });
@@ -1289,7 +1289,7 @@ async function handleAPI(request, env, ctx, url) {
       "SELECT ip FROM likes WHERE work_id = ?"
     ).bind(workId).all();
     const cm = await env.DB.prepare(
-      "SELECT id, name, text, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts DESC"
+      "SELECT id, name, text, avatar, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts DESC"
     ).bind(workId).all();
 
     // 相邻作品：排序口径必须和 GET /api/works 完全一致
@@ -1309,7 +1309,7 @@ async function handleAPI(request, env, ctx, url) {
       item: rowToWork(row),
       liked: (lk.results || []).some((r) => r.ip === ip),
       commentList: (cm.results || []).map((r) => ({
-        id: r.id, name: r.name, text: r.text,
+        id: r.id, name: r.name, text: r.text, avatar: r.avatar || "",
         ts: Number(r.ts), time: r.time,
         geo: parseJSON(r.geo, { region: "", country: "", province: "", city: "", isp: "" })
       })),
@@ -1511,7 +1511,7 @@ async function handleAPI(request, env, ctx, url) {
         "SELECT ip, geo, ua, ts, time FROM likes WHERE work_id = ? ORDER BY ts DESC"
       ).bind(w.id).all();
       const cm = await env.DB.prepare(
-        "SELECT id, name, text, ip, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts DESC"
+        "SELECT id, name, text, avatar, ip, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts DESC"
       ).bind(w.id).all();
       items.push({
         id: w.id,
@@ -1522,7 +1522,7 @@ async function handleAPI(request, env, ctx, url) {
           ip: r.ip, geo: parseJSON(r.geo, {}), ua: r.ua, ts: Number(r.ts), time: r.time
         })),
         commentList: (cm.results || []).map((r) => ({
-          id: r.id, name: r.name, text: r.text, ip: r.ip,
+          id: r.id, name: r.name, text: r.text, avatar: r.avatar || "", ip: r.ip,
           geo: parseJSON(r.geo, {}), ts: Number(r.ts), time: r.time
         }))
       });

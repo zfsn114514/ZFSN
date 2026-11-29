@@ -1940,9 +1940,15 @@
       .map(function(c, i){
         var initial = (c.name || "?").slice(0, 1).toUpperCase();
         var rg = (c.geo && c.geo.region) || "";
+        /* AI 人格评论带头像：只认可信来源（站内路径 / https），其余仍走首字母 */
+        var av = String(c.avatar || "").trim();
+        var avOk = av && (/^\/[\w\-./%]+$/.test(av) || /^https:\/\//i.test(av));
+        var avHtml = avOk
+          ? '<span class="av av-img"><img src="' + esc(av) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>'
+          : '<span class="av">' + esc(initial) + '</span>';
         return '<div class="wdc-item">' +
           '<header>' +
-            '<span class="av">' + esc(initial) + '</span>' +
+            avHtml +
             '<span class="nm">' + esc(c.name) + '</span>' +
             (rg ? '<span class="rg">' + geoIcon() + esc(rg) + '</span>' : '') +
             '<span class="no">#' + (list.length - i) + '</span>' +

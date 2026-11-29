@@ -1182,6 +1182,11 @@ img.pimg-on{filter:blur(0)}
   background:linear-gradient(140deg,var(--red),#7a0f22);
   border:1px solid rgba(255,255,255,.14);
 }
+/* AI 人格头像：有图时直接铺满圆形，不再显示首字母 */
+.wdc-item .av.av-img{overflow:hidden;padding:0;background:#1a1a22}
+.wdc-item .av.av-img img{
+  width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;
+}
 .wdc-item .nm{font-size:13px;font-weight:700;letter-spacing:.02em}
 .wdc-item .rg{
   display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:20px;

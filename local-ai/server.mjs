@@ -196,8 +196,13 @@ async function toolResult(name,args,user,emit,settings,persona){
   const id=String(args.work_id||'').trim();if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
   const text=String(args.text||'').trim();if(!text)throw Error('评论内容不能为空');if(text.length>300)throw Error('评论不能超过 300 字');
   const author=String((persona&&persona.name)||'AI').trim().slice(0,24)||'AI';
-  const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/comments',{name:author,text});
-  return {action:'comment',work_id:id,author,comment:(data.item||{}).text||text,comment_id:(data.item||{}).id||'',source:'ai'};
+  /* 带上 persona_id：站点把 -ua- 记成 ai-gateway:<id>，人格之后改名时能精准回改这条评论的署名。 */
+  const personaId=String((persona&&persona.id)||'').trim();
+  /* 带上人格头像：网页评论区按 avatar 渲染，不再只显示首字母。 */
+  let avatar=String((persona&&persona.avatar)||'').trim().slice(0,300);
+  if(avatar&&!/^(https?:|\/)/i.test(avatar)&&/^[\w\-./%]+$/.test(avatar))avatar='/'+avatar.replace(/^\/+/, '');
+  const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/comments',{name:author,text,persona_id:personaId,avatar});
+  return {action:'comment',work_id:id,author,comment:(data.item||{}).text||text,comment_id:(data.item||{}).id||'',avatar:data.item&&data.item.avatar||avatar,source:'ai'};
  }
  if(name==='site_list_works'){
   const limit=Math.min(Math.max(Number(args.limit)||10,1),30);

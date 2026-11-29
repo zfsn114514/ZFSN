@@ -15,7 +15,9 @@ import { handleAISettings, handleAISiteAction, normalizeAISettings, normalizeBas
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const chatId = '0123456789abcdef0123456789abcdef';
 const db = new DatabaseSync(':memory:');
-db.exec(fs.readFileSync(path.join(ROOT, 'schema/0001_init.sql'), 'utf8'));
+for (const file of fs.readdirSync(path.join(ROOT, 'schema')).filter((name) => name.endsWith('.sql')).sort()) {
+  db.exec(fs.readFileSync(path.join(ROOT, 'schema', file), 'utf8'));
+}
 
 const toBind = (v) => (v === undefined ? null : v);
 const DB = {
