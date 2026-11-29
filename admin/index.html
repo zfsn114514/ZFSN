@@ -940,7 +940,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <div class="fld">
             <label>工具权限</label>
             <div class="tool-grid" id="pf-tools"><span class="hint">正在读取网关工具列表…</span></div>
-            <div class="hint">只勾选这个允许调用的工具；全部不勾就是纯聊天人格。</div>
+            <div class="hint">「站内内容读取」是一个独立开关，勾选后 AI 可以浏览作品、读取留言并总结站内页面；其余工具按需单独勾选，全部不勾就是纯聊天人格。</div>
           </div>
           <div class="frow">
             <button class="btn primary" type="button" id="persona-save">保存人格</button>
@@ -3033,6 +3033,13 @@ var TOOL_ZH = {
   site_overview: { name: "站点内容总览", desc: "汇总作品与留言，便于总结整站内容" },
   site_read_page: { name: "读取网页正文", desc: "抓取站内页面文字交给模型总结" }
 };
+/* 「站内内容读取」作为一个独立技能：一个开关同时授权作品、留言、页面总结等 5 个工具。 */
+var SITE_GROUP = {
+  key: "site_content",
+  name: "站内内容读取",
+  desc: "允许 AI 浏览作品、读取留言、总结站内页面",
+  tools: ["site_list_works", "site_get_work", "site_list_messages", "site_overview", "site_read_page"]
+};
 function renderToolChecks(selected){
   var box = $("#pf-tools");
   box.replaceChildren();
@@ -3042,27 +3049,30 @@ function renderToolChecks(selected){
     box.appendChild(none);
     return;
   }
-  personaState.tools.forEach(function(tool){
-    var toolName = typeof tool === "string" ? tool : String((tool && tool.name) || "");
-    if (!toolName) return;
-    var zh = TOOL_ZH[toolName] || null;
-    var rawDesc = (tool && tool.description) || "";
+  var groupOn = SITE_GROUP.tools.some(function(n){ return selected.indexOf(n) >= 0; });
+  function addTool(toolName, rawDesc, zhName, zhDesc, value){
     var label = document.createElement("label");
-    label.title = zh ? (zh.name + "：" + zh.desc + "（" + toolName + "）") : (rawDesc || toolName);
+    label.title = zhName + "：" + zhDesc;
     var cb = document.createElement("input");
-    cb.type = "checkbox"; cb.value = toolName;
-    cb.checked = selected.indexOf(toolName) >= 0;
+    cb.type = "checkbox"; cb.value = value || toolName;
+    cb.checked = value ? groupOn : selected.indexOf(toolName) >= 0;
     var text = document.createElement("span");
     text.className = "tool-text";
     var nameEl = document.createElement("span");
-    nameEl.className = "tool-name";
-    nameEl.textContent = zh ? zh.name : toolName;
+    nameEl.className = "tool-name"; nameEl.textContent = zhName;
     var descEl = document.createElement("small");
-    descEl.className = "tool-desc";
-    descEl.textContent = zh ? zh.desc : (rawDesc || "未收录的中文说明");
+    descEl.className = "tool-desc"; descEl.textContent = zhDesc;
     text.append(nameEl, descEl);
     label.append(cb, text);
     box.appendChild(label);
+  }
+  addTool(SITE_GROUP.key, "", SITE_GROUP.name, SITE_GROUP.desc, "__site_group");
+  personaState.tools.forEach(function(tool){
+    var toolName = typeof tool === "string" ? tool : String((tool && tool.name) || "");
+    if (!toolName || SITE_GROUP.tools.indexOf(toolName) >= 0) return;
+    var zh = TOOL_ZH[toolName] || null;
+    var rawDesc = (tool && tool.description) || "";
+    addTool(toolName, rawDesc, zh ? zh.name : toolName, zh ? zh.desc : (rawDesc || "未收录的中文说明"));
   });
 }
 function updatePromptCount(){
@@ -3112,7 +3122,11 @@ $("#persona-cancel").addEventListener("click", closePersonaForm);
 $("#pf-prompt").addEventListener("input", updatePromptCount);
 $("#persona-save").addEventListener("click", function(){
   var btn = this;
-  var checkedTools = Array.prototype.map.call(document.querySelectorAll("#pf-tools input:checked"), function(el){ return el.value; });
+  var checkedTools = [];
+  Array.prototype.forEach.call(document.querySelectorAll("#pf-tools input:checked"), function(el){
+    if (el.value === "__site_group") checkedTools = checkedTools.concat(SITE_GROUP.tools);
+    else if (el.value) checkedTools.push(el.value);
+  });
   var body = {
     name: $("#pf-name").value.trim(),
     description: $("#pf-desc").value.trim(),
