@@ -240,6 +240,7 @@ const env = {
   GEO_SOURCE: "cf",
   TURNSTILE_SITE_KEY: "",
   VOICE_CAPTCHA_SECRET: "zf-voice-dev-only",
+  AI_BRIDGE_SECRET: process.env.AI_BRIDGE_SECRET || "",
   // 本地不配置 SFU / TURN / LiveKit 密钥：前端自动使用「本地直连降级模式」，
   // 可以用两台无头浏览器真实建立 WebRTC 通话，不需要任何外部凭据。
   VOICE_ROOM: {

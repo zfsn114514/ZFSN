@@ -5,19 +5,27 @@
      same-origin local AI service path only; blank means no network requests. */
   var API = {
     baseUrl: '',
-    storageKey: 'zfsn_ai_endpoint',
+    configuredHubUrl: '',
     endpoints: {
       health: '/health', exchange: '/auth/exchange', session: '/api/session', personas: '/api/personas',
       conversations: '/api/conversations', files: '/api/files', systemStatus: '/api/system/status'
     },
     setBaseUrl: function (value) {
       var parsed;
-      try { parsed = new URL(String(value).trim()); } catch (_) { throw new Error('请输入有效的 http 或 https 服务地址'); }
+      try { parsed = new URL(String(value).trim()); } catch (_) { throw new Error('AI 网关地址不是有效的 http 或 https 地址'); }
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('服务地址只允许 http 或 https');
       if (parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error('地址不能包含账号、密码、查询参数或片段');
       this.baseUrl = parsed.origin + parsed.pathname.replace(/\/+$/, '');
-      localStorage.setItem(this.storageKey, this.baseUrl);
       return this.baseUrl;
+    },
+    fetchHubConfig: async function () {
+      var response = await fetch('/api/ai/hub-config', { credentials: 'include', headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('AI 网关配置读取失败（HTTP ' + response.status + '）');
+      var body = await response.json().catch(function () { return {}; });
+      var hubUrl = String(body.hubUrl || '').trim();
+      this.configuredHubUrl = hubUrl;
+      if (hubUrl) this.setBaseUrl(hubUrl);
+      return body;
     },
     configured: function () { return typeof this.baseUrl === 'string' && this.baseUrl.trim().length > 0; },
     url: function (path) { return this.baseUrl.replace(/\/$/, '') + path; },
@@ -58,6 +66,7 @@
     personas: function () { return this.getJson(this.endpoints.personas); },
     conversations: function () { return this.getJson(this.endpoints.conversations); },
     systemStatus: function () { return this.getJson(this.endpoints.systemStatus); },
+    stickers: function (query, limit) { return this.getJson('/api/stickers?limit=' + encodeURIComponent(String(limit || 60)) + (query ? '&q=' + encodeURIComponent(query) : '')); },
     createConversation: async function (body) { return (await this.request(this.endpoints.conversations, jsonOptions('POST', body))).json(); },
     renameConversation: async function (id, title) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), jsonOptions('PATCH', { title: title }))).json(); },
     deleteConversation: async function (id) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), { method: 'DELETE', headers: { Accept: 'application/json' } })).json(); },
@@ -73,40 +82,34 @@
   }
   window.ZFSNAIHubAPI = API;
 
-  /* 刷新后恢复上次填过的服务地址：之前只写 localStorage 从不读回，
-     每次刷新都要重新输入一遍。校验交给 setBaseUrl，非法值直接丢弃。 */
-  (function restoreEndpoint() {
-    try {
-      var saved = localStorage.getItem(API.storageKey);
-      if (saved) API.setBaseUrl(saved);
-    } catch (_) { try { localStorage.removeItem(API.storageKey); } catch (_) {} }
-  })();
 
-  /* 连接 / 登录：地址来自页内表单，不再用 window.prompt / alert
-     （那套和页内表单是两套校验规则，且会被浏览器拦截弹窗）。 */
-  async function connectAI() {
+  async function voiceMe() {
+    return fetch('/api/voice/me', { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } })
+      .then(async function (response) { var body = null; try { body = await response.json(); } catch (_) {} return response.ok ? { ok: true, user: body && body.user } : { ok: false, error: body && body.error || 'ZF 语音账号未登录' }; })
+      .catch(function () { return { ok: false, error: '无法检查 ZF 语音账号状态' }; });
+  }
+
+  async function exchangeAssertion() {
+    var response = await fetch('/api/voice/ai-assertion', { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
+    var assertion = await response.json().catch(function () { return {}; });
+    if (!response.ok || !assertion.assertion) throw new Error(assertion.error || '请先登录 ZF 语音');
+    await API.request('/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ assertion: assertion.assertion }) });
+  }
+
+  /* 自动连接：管理员配置好网关地址后，已登录用户进入页面即兑换 AI 会话，
+     不再要求每个人手动填写地址或点击连接。 */
+  async function connectAI(options) {
     if (state.busy.connect) return;
-    var input = document.getElementById('server-url');
-    var value = input && input.value ? input.value.trim() : API.baseUrl;
-    if (!value) { showError('请先填写本地 AI 服务地址'); if (input) input.focus(); return; }
     state.busy.connect = true;
-    setBusy(true, '正在兑换身份凭据…');
+    setBusy(true, options && options.auto ? '正在自动连接…' : '正在兑换身份凭据…');
     clearError();
     try {
-      API.setBaseUrl(value);
-      if (input) input.value = API.baseUrl;
-    } catch (error) { state.busy.connect = false; setBusy(false); showError(error.message); if (input) input.focus(); return; }
-    try {
+      if (!API.configured()) throw new Error('管理员尚未在后台配置本地 AI 网关地址');
       await API.health();
-      var voice = await fetch('/api/voice/me', { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } })
-        .then(async function (response) { var body = null; try { body = await response.json(); } catch (_) {} return response.ok ? { ok: true, user: body && body.user } : { ok: false, error: body && body.error || 'ZF 语音账号未登录' }; })
-        .catch(function () { return { ok: false, error: '无法检查 ZF 语音账号状态' }; });
+      var voice = await voiceMe();
       if (!voice.ok) throw new Error(voice.error || '请先登录 ZF 语音');
-      var response = await fetch('/api/voice/ai-assertion', { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
-      var assertion = await response.json().catch(function () { return {}; });
-      if (!response.ok || !assertion.assertion) throw new Error(assertion.error || '请先登录 ZF 语音');
-      await API.request('/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ assertion: assertion.assertion }) });
-      toast('已连接本地 AI 服务');
+      await exchangeAssertion();
+      if (!(options && options.quiet)) toast('已连接本地 AI 服务');
       await loadServerData();
     } catch (error) {
       showError('连接或登录失败：' + (error.message || '请检查服务状态与 Tunnel 配置'));
@@ -118,37 +121,19 @@
   }
 
   function setBusy(active, label) {
-    el['login-button'].disabled = active || state.busy.save;
-    el['save-server'].disabled = active || state.busy.connect;
-    el['new-chat'].disabled = active || state.busy.newChat;
-    if (active && label) el['login-button'].textContent = label;
-    else el['login-button'].textContent = state.authenticated ? '重新连接' : '连接并登录';
-  }
-
-  /* 「保存地址」按钮：只保存并在保存后做一次健康检查，不做登录。 */
-  async function saveEndpoint(event) {
-    if (event) event.preventDefault();
-    if (state.busy.save) return;
-    var input = document.getElementById('server-url');
-    var value = input && input.value ? input.value.trim() : '';
-    state.busy.save = true;
-    clearError();
-    try {
-      API.setBaseUrl(value);
-      if (input) input.value = API.baseUrl;
-      toast('地址已保存，可点击“连接并登录”');
-      await loadServerData();
-    } catch (error) { showError(error.message); if (input) input.focus(); }
-    finally { state.busy.save = false; setBusy(false); }
+    if (el['login-button']) el['login-button'].disabled = active || state.busy.save;
+    if (el['new-chat']) el['new-chat'].disabled = active || state.busy.newChat;
+    if (active && label && el['login-button']) el['login-button'].textContent = label;
+    else if (el['login-button']) el['login-button'].textContent = state.authenticated ? '重新连接' : '连接并登录';
   }
 
   var el = {};
-  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','new-chat','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','connection-title','connection-detail','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','server-form','server-url','save-server','login-button'].forEach(function (id) {
+  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','new-chat','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','connection-title','connection-detail','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','login-button'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, save: false, newChat: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, save: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
-  var MAX_FILES = 4, MAX_SIZE = 8 * 1024 * 1024;
+  var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
      PDF/文本没有对应通道，传上去也只会 415，所以前端提前拦住。 */
   var ALLOWED_IMAGE = /^image\/(png|jpeg|webp)$/;
@@ -176,6 +161,25 @@
   function addPlaceholder(container, text) { var p = document.createElement('p'); p.className = 'side-placeholder'; p.textContent = text; container.replaceChildren(p); }
   function button(label, className) { var b = document.createElement('button'); b.type = 'button'; b.className = className || ''; b.textContent = label; return b; }
 
+  async function bootstrap() {
+    state.busy.bootstrap = true;
+    setBusy(true, '正在读取 AI 网关配置…');
+    try {
+      var config = await API.fetchHubConfig();
+      state.hubConfig = config;
+      await loadServerData();
+      if (API.configured() && state.online && !state.authenticated) {
+        await connectAI({ auto: true, quiet: true });
+      }
+    } catch (error) {
+      showError('AI Hub 初始化失败：' + (error.message || '配置读取失败'));
+      await loadServerData();
+    } finally {
+      state.busy.bootstrap = false;
+      setBusy(false);
+    }
+  }
+
   function loadServerData() {
     if (!API.configured()) {
       state.online = false;
@@ -183,7 +187,7 @@
       state.session = null;
       setService('尚未配置本地 AI 服务', 'pending');
       el['connection-title'].textContent = '尚未配置本地 AI 服务';
-      el['connection-detail'].textContent = '在下方填写本地 AI 服务地址后点「保存地址」，再用 ZF 语音账号连接登录。';
+      el['connection-detail'].textContent = '请管理员在后台「AI 设置」填写本地 AI 网关地址；已登录访客进入页面后会自动连接。';
       addPlaceholder(el['conversation-list'], '尚未连接本地服务，无法载入会话。');
       addPlaceholder(el['persona-list'], '尚未连接本地服务，无法载入人格。');
       el['history-state'].textContent = '等待连接';
@@ -212,6 +216,12 @@
         state.authenticated = false;
       }
       state.system = results[4].status === 'fulfilled' ? results[4].value : null;
+      if (state.online && state.authenticated && state.system) {
+        var providerName = { openai: 'OpenAI 兼容', ollama: '本机 Ollama', off: '未启用' }[state.system.provider] || state.system.provider || '未知';
+        if (state.system.settingsError) el['connection-detail'].textContent = '本地服务在线，但后台模型配置读取失败：' + state.system.settingsError;
+        else if (state.system.provider === 'off' || !state.system.llmModel) el['connection-detail'].textContent = '本地服务在线，但尚未配置可用 LLM 模型；请在后台「AI 设置」启用后端。';
+        else el['connection-detail'].textContent = '本地服务在线 · ' + providerName + (state.system.llmModel ? ' · ' + state.system.llmModel : '');
+      }
       if (results[2].status === 'fulfilled') renderPersonas(safeArray(results[2].value, 'personas'));
       else { addPlaceholder(el['persona-list'], '人格加载失败：' + (results[2].reason.message || '服务错误')); el['persona-state'].textContent = '加载失败'; }
       if (results[3].status === 'fulfilled') renderConversations(safeArray(results[3].value, 'conversations'));
@@ -383,7 +393,7 @@
       var meta = item.meta && typeof item.meta === 'object' ? item.meta : {};
       var images = Array.isArray(item.attachments) ? item.attachments : (Array.isArray(meta.images) ? meta.images : []);
       var attachments = images.map(function (img) {
-        return { file_id: img.file_id || img.id, id: img.id || img.file_id, name: img.name, mime: img.mime, url: img.url || '/api/files/' + (img.file_id || img.id) + '?download=1' };
+        return { kind: img.kind || '', file_id: img.file_id || img.id, id: img.id || img.file_id, name: img.name, mime: img.mime, url: img.url || '/api/files/' + (img.file_id || img.id) + '?download=1' };
       });
       var bubble = appendMessage(item.role, item.content, item.id, attachments);
       if (meta.vision) appendVisionNote(bubble, meta.vision);
@@ -406,7 +416,9 @@
       if (attachment.mime && attachment.mime.indexOf('image/') === 0 && (attachment.url || attachmentId)) {
         var img = document.createElement('img');
         img.src = attachment.url ? API.url(attachment.url) : API.url('/api/files/' + encodeURIComponent(attachmentId) + '?download=1');
-        img.alt = attachment.name || '附件'; img.loading = 'lazy'; strip.appendChild(img);
+        img.alt = attachment.name || '附件'; img.loading = 'lazy';
+        if (attachment.kind === 'sticker' || (attachment.url && attachment.url.indexOf('/api/stickers/') === 0)) img.className = 'message-sticker';
+        strip.appendChild(img);
       } else {
         var chip = document.createElement('span'); chip.className = 'message-file'; chip.textContent = '▤ ' + (attachment.name || '附件'); strip.appendChild(chip);
       }
@@ -482,6 +494,7 @@
   async function createConversation() {
     if (!API.configured() || !state.online) { toast('本地 AI 服务未连接'); return; }
     if (!state.authenticated) { toast('请先使用 ZF 语音账号登录'); return; }
+    if (state.system && (state.system.provider === 'off' || !state.system.llmModel)) { toast('后台尚未配置可用 LLM 模型'); return; }
     if (!state.personaId) { toast('请先选择一个可用人格'); return; }
     if (state.generating || !confirmDiscard()) return;
     state.busy.newChat = true;
@@ -506,12 +519,14 @@
     box.style.height = Math.min(box.scrollHeight, 168) + 'px';
     box.style.overflowY = box.scrollHeight > 168 ? 'auto' : 'hidden';
   }
+  function modelUnavailable() { return state.system && (state.system.provider === 'off' || !state.system.llmModel); }
   function updateComposer() {
-    var enabled = state.online && state.authenticated && Boolean(state.conversationId) && !state.generating;
+    var enabled = state.online && state.authenticated && Boolean(state.conversationId) && !state.generating && !modelUnavailable();
     el['message-input'].disabled = !enabled;
     el['send-button'].disabled = !enabled || (!el['message-input'].value.trim() && state.files.length === 0);
     el['input-note'].textContent = !state.online ? '服务未连接 · 暂不可发送'
       : !state.authenticated ? '请先登录 · 暂不可发送'
+      : modelUnavailable() ? '后台尚未配置可用 LLM 模型'
       : !state.conversationId ? '请先创建或选择会话'
       : state.generating ? '正在生成…'
       : 'Enter 发送 · Shift+Enter 换行';
@@ -536,7 +551,7 @@
     return uploaded;
   }
   async function sendMessage() {
-    if (!state.online || !state.authenticated || !state.conversationId || state.generating) return;
+    if (!state.online || !state.authenticated || !state.conversationId || state.generating || modelUnavailable()) return;
     var content = el['message-input'].value.trim(); if (!content && !state.files.length) return;
     state.controller = new AbortController();
     var uploaded = [];
@@ -546,6 +561,21 @@
       showError(error.message); state.controller = null; updateComposer(); return;
     }
     var userContent = content; el['message-input'].value = ''; autoGrowInput(); var userBubble = appendMessage('user', userContent || '（图片）', null, uploaded); clearError();
+    await streamAssistant(userBubble, { content: userContent, persona_id: state.personaId, attachments: uploaded });
+  }
+
+  /* 发一张表情包：不配文字，服务端记进 meta.sticker，AI 知道对方发的是哪张。 */
+  async function sendSticker(sticker) {
+    if (!state.online || !state.authenticated || !state.conversationId || state.generating || modelUnavailable()) { toast('连上 AI 服务后才能发表情'); return; }
+    closeStickerPanel();
+    state.controller = new AbortController();
+    var bubble = appendMessage('user', '', null, [{ kind: 'sticker', name: sticker.name, mime: sticker.mime, url: sticker.url }]);
+    var emptyBody = bubble.body.querySelector('.message-body'); if (emptyBody) emptyBody.remove();
+    clearError();
+    await streamAssistant(bubble, { content: '', persona_id: state.personaId, sticker_id: sticker.id });
+  }
+
+  async function streamAssistant(userBubble, payload) {
     state.generating = true; setService('正在生成', 'generating'); updateComposer();
     el['stop-button'].hidden = false; el['stop-button'].disabled = false;
     var assistant = appendMessage('assistant', ''); var received = '';
@@ -561,7 +591,7 @@
       });
     }
     try {
-      var response = await API.send(state.conversationId, { content: userContent, persona_id: state.personaId, attachments: uploaded }, state.controller.signal);
+      var response = await API.send(state.conversationId, payload, state.controller.signal);
       if (!response.body) throw new Error('服务端未提供 SSE 流');
       await parseSSE(response.body, function (event) {
         if (event.type === 'delta' && typeof event.content === 'string') {
@@ -571,6 +601,7 @@
         else if (event.type === 'vision' && event.summary) appendVisionNote(userBubble, event.summary);
         else if (event.type === 'tool_start') setService('正在执行工具', 'generating');
         else if (event.type === 'image') addImagesToBubble(assistant, [{ url: event.url, name: event.name || '本地图片', mime: 'image/*' }]);
+        else if (event.type === 'sticker') addImagesToBubble(assistant, [{ kind: 'sticker', url: event.url, name: event.name || '表情包', mime: event.mime || 'image/gif' }]);
         else if (event.type === 'error') throw new Error(textOf(event.message) || '生成失败');
       });
     } catch (error) {
@@ -622,6 +653,7 @@
             }
             if ((eventName === 'tool_start' || eventName === 'tool') && parsed.type === undefined) parsed.type = 'tool_start';
             if (eventName === 'image' && parsed.type === undefined) parsed.type = 'image';
+            if (eventName === 'sticker' && parsed.type === undefined) parsed.type = 'sticker';
             /* 服务端每 15 秒一个心跳，避免中间层掐断静默连接；前端不需要响应。
                这里只能 continue：return 会直接终止整条流。 */
             if (eventName === 'ping') continue;
@@ -674,9 +706,7 @@
   el['new-chat'].addEventListener('click', createConversation);
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
-  if (el['server-form']) el['server-form'].addEventListener('submit', saveEndpoint);
-  if (el['save-server']) el['save-server'].addEventListener('click', saveEndpoint);
-  if (el['login-button']) el['login-button'].addEventListener('click', connectAI);
+  if (el['login-button']) el['login-button'].addEventListener('click', function () { connectAI({ auto: false }); });
   if (el['user-info']) {
     el['user-info'].addEventListener('click', function () {
       if (el['user-info'].disabled) return;
@@ -701,6 +731,5 @@
   window.addEventListener('beforeunload', function () { if (state.controller) state.controller.abort(); objectUrls.forEach(function (url) { URL.revokeObjectURL(url); }); clearTimeout(state.toastTimer); });
   autoGrowInput();
   /* 把恢复出来的地址回填到输入框，否则用户看不到当前连的是哪台服务。 */
-  if (el['server-url'] && API.baseUrl) el['server-url'].value = API.baseUrl;
-  updateComposer(); loadServerData();
+  updateComposer(); bootstrap();
 })();

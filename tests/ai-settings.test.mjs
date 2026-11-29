@@ -55,10 +55,11 @@ assert.throws(() => normalizeAISettings({ provider: 'openai', baseUrl: 'https://
 let res = await call('/api/admin/ai-settings');
 assert.equal(res.status, 401, '没有管理员会话不能读');
 
-res = await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-secret-1234', llmModel: 'deepseek-chat', vlmModel: 'qwen-vl-max' } });
+res = await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', hubUrl: 'https://ai.example.dpdns.org', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-secret-1234', llmModel: 'deepseek-chat', vlmModel: 'qwen-vl-max' } });
 assert.equal(res.status, 200);
 let view = await res.json();
 assert.equal(view.provider, 'openai');
+assert.equal(view.hubUrl, 'https://ai.example.dpdns.org');
 assert.equal(view.hasKey, true);
 assert.equal(view.keyHint, '1234');
 assert.equal(view.updated.length, 19, '保存时写入时间戳');
@@ -80,6 +81,15 @@ assert.equal(view.provider, 'off');
 assert.equal(view.baseUrl, 'https://api.deepseek.com/v1', '关闭时保留地址与模型');
 assert.equal(view.hasKey, true, '关闭时保留 Key');
 
+/* ── 公开网关入口：不返回 Key，只给前端连接地址 ───────────── */
+res = await call('/api/ai/hub-config');
+assert.equal(res.status, 200);
+const hubConfig = await res.json();
+assert.equal(hubConfig.hubUrl, 'https://ai.example.dpdns.org');
+assert.equal(hubConfig.provider, 'off');
+assert.equal(hubConfig.configured, false);
+assert.equal(JSON.stringify(hubConfig).includes('sk-secret'), false);
+
 /* ── 网关桥接接口 ─────────────────────────────────────────── */
 res = await call('/api/ai/settings', { bridge: 'wrong' });
 assert.equal(res.status, 401);
@@ -88,6 +98,7 @@ assert.equal(res.status, 401, '没有密钥头直接拒绝');
 res = await call('/api/ai/settings', { bridge: BRIDGE_SECRET });
 assert.equal(res.status, 200);
 const bridged = await res.json();
+assert.equal(bridged.settings.hubUrl, 'https://ai.example.dpdns.org');
 assert.equal(bridged.settings.apiKey, 'sk-secret-1234', '网关能读到完整 Key');
 assert.equal(bridged.settings.llmModel, 'deepseek-chat');
 

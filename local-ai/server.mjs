@@ -25,6 +25,44 @@ if(!db.prepare('PRAGMA table_info(users)').all().some(x=>x.name==='username'))db
 if(!db.prepare('PRAGMA table_info(personas)').all().some(x=>x.name==='tool_permissions'))db.exec("ALTER TABLE personas ADD COLUMN tool_permissions TEXT NOT NULL DEFAULT '[]'");
 if(!db.prepare('PRAGMA table_info(messages)').all().some(x=>x.name==='meta'))db.exec("ALTER TABLE messages ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
 for(const p of (config.personas||[])) db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').run(String(p.id),String(p.name),String(p.description||''),String(p.systemPrompt||''),String(p.model||'auto'),p.public===false?0:1,p.enabled===false?0:1,JSON.stringify(Array.isArray(p.toolPermissions)?p.toolPermissions:[]));
+
+/* ══ 表情包索引 ═══════════════════════════════════════════════════
+   config.stickerDirs 指向本机表情包目录（可多个），递归索引所有子目录，
+   子目录名当作情绪标签（happy / sad / angry …），文件名进搜索词。 */
+db.exec(`CREATE TABLE IF NOT EXISTS stickers(id TEXT PRIMARY KEY,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,path TEXT NOT NULL,emotion TEXT NOT NULL,mtime INTEGER NOT NULL,tags TEXT NOT NULL DEFAULT '',pack TEXT NOT NULL DEFAULT '');`);
+const stickerRoots=(Array.isArray(config.stickerDirs)?config.stickerDirs:[]).map(x=>path.resolve(String(x)));
+const stickerPack=String(config.stickerPack||'kipfel');
+const STICKER_MIME={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.bmp':'image/bmp'};
+async function reindexStickers(){
+ let count=0;
+ for(const root of stickerRoots){
+  const walk=async(dir,rel)=>{
+   let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{return;}
+   for(const ent of entries){
+    const full=path.resolve(dir,ent.name);
+    if(ent.isSymbolicLink())continue;
+    if(ent.isDirectory()){await walk(full,rel?rel+'/'+ent.name:ent.name);continue;}
+    if(!ent.isFile())continue;
+    const ext=path.extname(ent.name).toLowerCase(),mime=STICKER_MIME[ext];if(!mime)continue;
+    const s=await stat(full).catch(()=>null);if(!s||s.size>30*1024*1024)continue;
+    const id=createHash('sha256').update(full+'|'+s.size+'|'+s.mtimeMs).digest('hex').slice(0,32);
+    const emotion=(rel||'meme').split('/')[0]||'meme';
+    const tags=(emotion+' '+ent.name.slice(0,ent.name.length-ext.length).replace(/[_\-]+/g,' ')).toLowerCase();
+    db.prepare('INSERT INTO stickers(id,name,mime,size,path,emotion,mtime,tags,pack) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,mime=excluded.mime,size=excluded.size,path=excluded.path,emotion=excluded.emotion,mtime=excluded.mtime,tags=excluded.tags').run(id,ent.name,mime,s.size,full,emotion,s.mtimeMs,tags,stickerPack);
+    count++;
+   }
+  };
+  await walk(root,'');
+ }
+ return count;
+}
+/* 已存在的人格里补上表情包工具，老部署不用重新建人格。 */
+for(const row of db.prepare('SELECT id,tool_permissions FROM personas').all()){
+ const perms=parseJsonArray(row.tool_permissions);
+ let changed=false;
+ for(const t of ['search_stickers','send_sticker']) if(!perms.includes(t)){perms.push(t);changed=true;}
+ if(changed)db.prepare('UPDATE personas SET tool_permissions=? WHERE id=?').run(JSON.stringify(perms),row.id);
+}
 const secret=config.bridgeSecret||'';
 const activeGenerations=new Map();
 
@@ -84,17 +122,21 @@ function requireProvider(settings){
 }
 
 const toolDefinitions=[
- {type:'function',function:{name:'search_local_images',description:'Search administrator-indexed local images by filename/tags.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
- {type:'function',function:{name:'send_image_to_user',description:'Return one indexed local image to the current user by indexed file ID.',parameters:{type:'object',properties:{file_id:{type:'string'}},required:['file_id']}}},
+ {type:'function',function:{name:'search_local_images',description:'Search administrator-indexed local images (photos / generated art) by filename or tags.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
+ {type:'function',function:{name:'send_image_to_user',description:'Send one indexed local image to the current user by file_id returned from search_local_images.',parameters:{type:'object',properties:{file_id:{type:'string'}},required:['file_id']}}},
+ {type:'function',function:{name:'search_stickers',description:'Search the local sticker pack (表情包/梗图) by emotion or keywords. Emotions include happy, sad, angry, confused, shy, afraid, sleep, sneering, surprised, action, meme. Use send_sticker afterwards.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
+ {type:'function',function:{name:'send_sticker',description:'Send one sticker to the current user. Pass sticker_id from search_stickers. Use it when a short emotional reaction fits; one sticker at a time, never spam.',parameters:{type:'object',properties:{sticker_id:{type:'string'}},required:['sticker_id']}}},
  {type:'function',function:{name:'search_local_files',description:'Search files uploaded by the current user.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
  {type:'function',function:{name:'get_file_info',description:'Get metadata for a file uploaded by the current user.',parameters:{type:'object',properties:{file_id:{type:'string'}},required:['file_id']}}},
- {type:'function',function:{name:'get_system_status',description:'Check the configured AI backend and image index availability.',parameters:{type:'object',properties:{},required:[]}}}
+ {type:'function',function:{name:'get_system_status',description:'Check the configured AI backend and image/sticker index availability.',parameters:{type:'object',properties:{},required:[]}}}
 ];
 function toolResult(name,args,user,emit,settings){
  if(!args||typeof args!=='object'||Array.isArray(args))throw Error('工具参数必须是对象');
- if(name==='get_system_status')return {provider:settings.provider,llmModel:settings.llmModel,vlmModel:settings.vlmModel||null,indexedImages:db.prepare('SELECT COUNT(*) AS n FROM local_images').get().n};
+ if(name==='get_system_status')return {provider:settings.provider,llmModel:settings.llmModel,vlmModel:settings.vlmModel||null,indexedImages:db.prepare('SELECT COUNT(*) AS n FROM local_images').get().n,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n,stickerDirs:stickerRoots.length};
  if(name==='search_local_images'){const q=String(args.query||'').trim().slice(0,160).toLowerCase();if(!q)return {images:[]};const terms=q.split(/\s+/).slice(0,8);const rows=db.prepare('SELECT id,name,size,tags FROM local_images').all().filter(x=>terms.every(t=>(x.name+' '+x.tags).toLowerCase().includes(t))).slice(0,10);return {images:rows.map(x=>({file_id:x.id,name:x.name,size:x.size}))};}
  if(name==='send_image_to_user'){const id=String(args.file_id||'');if(!/^[a-f0-9]{32}$/.test(id))throw Error('图片 ID 无效');const row=db.prepare('SELECT id,name FROM local_images WHERE id=?').get(id);if(!row)throw Error('图片未索引或不可访问');emit('image',{id:row.id,name:row.name,url:'/api/images/'+row.id});return {sent:true,file_id:row.id,name:row.name};}
+ if(name==='search_stickers'){const q=String(args.query||'').trim().slice(0,160);const all=db.prepare('SELECT id,name,emotion,tags FROM stickers').all();const terms=stickerTerms(q);let rows=terms.length?all.filter(x=>terms.every(t=>(x.name+' '+x.tags+' '+x.emotion).toLowerCase().includes(t))):all;if(!rows.length&&terms.length)rows=all.filter(x=>terms.some(t=>(x.name+' '+x.tags+' '+x.emotion).toLowerCase().includes(t)));return {count:rows.length,stickers:rows.slice(0,12).map(x=>({sticker_id:x.id,name:x.name,emotion:x.emotion}))};}
+ if(name==='send_sticker'){let id=String(args.sticker_id||args.id||'').trim().replace(/[^a-f0-9]/gi,'').toLowerCase();let row=id.length===32?db.prepare('SELECT id,name,emotion,mime FROM stickers WHERE id=?').get(id):null;if(!row){const k=String(args.emotion||args.name||args.query||'').trim().slice(0,80);if(k){const terms=stickerTerms(k);const cands=db.prepare('SELECT id,name,emotion,mime,tags FROM stickers').all().filter(x=>terms.every(t=>(x.name+' '+x.tags+' '+x.emotion).toLowerCase().includes(t)));if(cands.length)row=cands[Math.floor(Math.random()*cands.length)];}}if(!row)throw Error('没有找到匹配的表情包，请先用 search_stickers 搜索并带上它返回的 sticker_id');emit('sticker',{id:row.id,name:row.name,emotion:row.emotion,mime:row.mime,url:'/api/stickers/'+row.id});return {sent:true,sticker_id:row.id,name:row.name};}
  if(name==='search_local_files'){const q=String(args.query||'').trim().slice(0,160).toLowerCase();if(!q)return {files:[]};return {files:db.prepare('SELECT id,name,mime,size FROM files WHERE user_id=? AND lower(name) LIKE ? LIMIT 10').all(user.id,'%'+q+'%')};}
  if(name==='get_file_info'){const id=String(args.file_id||'');const f=db.prepare('SELECT id,name,mime,size,created_at FROM files WHERE id=? AND user_id=?').get(id,user.id);if(!f)throw Error('文件不存在或无权访问');return f;}
  throw Error('未注册该工具');
@@ -107,6 +149,10 @@ const readJson=req=>new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+
 const readBuffer=(req,limit)=>new Promise((resolve,reject)=>{const chunks=[];let size=0;req.on('data',c=>{size+=c.length;if(size>limit){reject(Error('文件超过大小限制'));req.destroy();return;}chunks.push(c);});req.on('end',()=>resolve(Buffer.concat(chunks)));req.on('error',reject);});
 const b64=s=>Buffer.from(s,'base64url').toString('utf8');
 const parseMeta=s=>{try{const v=JSON.parse(s||'{}');return v&&typeof v==='object'?v:{};}catch{return {};}};
+function parseJsonArray(s){try{const v=JSON.parse(s||'[]');return Array.isArray(v)?v:[];}catch{return [];}}
+/* 中文情绪词映射到表情包目录名，模型说「开心」也能搜到 happy。 */
+const STICKER_ALIASES={开心:'happy',高兴:'happy',快乐:'happy',好笑:'happy',笑:'happy',难过:'sad',伤心:'sad',悲伤:'sad',委屈:'sad',生气:'angry',愤怒:'angry',火大:'angry',疑惑:'confused',困惑:'confused',问号:'confused',害羞:'shy',羞涩:'害羞',害怕:'afraid',恐惧:'afraid',困:'sleep',睡觉:'sleep',困了:'sleep',累:'sleep',嘲讽:'sneering',鄙视:'sneering',无语:'sneering',嫌弃:'sneering',惊讶:'surprised',震惊:'surprised',吃惊:'surprised',动作:'action',抱抱:'action',贴贴:'action',梗图:'meme',表情:'meme'};
+function stickerTerms(q){return String(q||'').toLowerCase().split(/\s+/).filter(Boolean).map(t=>STICKER_ALIASES[t]||t);}
 function assertion(token){if(!secret||typeof token!=='string')return null;const p=token.split('.');if(p.length!==3)return null;const data=p[0]+'.'+p[1],sig=createHmac('sha256',secret).update(data).digest();let got;try{got=Buffer.from(p[2],'base64url');}catch{return null;}if(got.length!==sig.length||!timingSafeEqual(got,sig))return null;try{const h=JSON.parse(b64(p[0])),v=JSON.parse(b64(p[1]));if(h.alg!=='HS256'||v.aud!=='zfsn-local-ai'||!v.sub||!v.jti||v.exp*1000<Date.now()||v.exp*1000>Date.now()+120000)return null;return v;}catch{return null;}}
 function session(req){const t=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('zfsn_ai_sid='))?.slice(12);if(!t)return null;const hash=createHash('sha256').update(decodeURIComponent(t)).digest('hex');const row=db.prepare('SELECT u.id,u.name,u.role,s.exp FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?').get(hash);return row&&row.exp>Date.now()?{...row,hash}:null;}
 
@@ -221,7 +267,10 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  if(req.method==='GET'&&url.pathname==='/api/session'){const u=session(req);return u?json(res,200,{ok:true,authenticated:true,user:{id:u.id,name:u.name,role:u.role,username:u.username||''}}):json(res,401,{error:'需要登录'});}
  const u=session(req);if(!u)return json(res,401,{error:'需要登录'});
  if(req.method==='GET'&&url.pathname==='/api/personas')return json(res,200,{personas:db.prepare('SELECT id,name,description,model FROM personas WHERE public=1 AND enabled=1').all()});
- if(req.method==='GET'&&url.pathname==='/api/system/status'){const s=await getSettings();return json(res,200,{provider:s.provider,llmModel:s.llmModel||null,vlmModel:s.vlmModel||null,settingsError:settingsError||null,imageRoots:(config.imageDirs||[]).length});}
+ if(req.method==='GET'&&url.pathname==='/api/system/status'){const s=await getSettings();return json(res,200,{provider:s.provider,llmModel:s.llmModel||null,vlmModel:s.vlmModel||null,settingsError:settingsError||null,imageRoots:(config.imageDirs||[]).length,stickerDirs:stickerRoots.length,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n});}
+ if(req.method==='GET'&&url.pathname==='/api/stickers'){const q=String(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,80);const limit=Math.max(1,Math.min(120,Number(url.searchParams.get('limit'))||60)),offset=Math.max(0,Number(url.searchParams.get('offset'))||0);let rows=db.prepare('SELECT id,name,mime,size,emotion,tags FROM stickers ORDER BY emotion,name').all();if(q){const terms=q.split(/\s+/).filter(Boolean).slice(0,6);rows=rows.filter(x=>terms.every(t=>(x.emotion+' '+x.tags+' '+x.name).toLowerCase().includes(t)));}const total=rows.length;return json(res,200,{total,dirs:stickerRoots.length,stickers:rows.slice(offset,offset+limit).map(x=>({id:x.id,name:x.name,mime:x.mime,size:x.size,emotion:x.emotion,url:'/api/stickers/'+x.id}))});}
+ if(req.method==='POST'&&url.pathname==='/api/admin/stickers/reindex'){if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});const n=await reindexStickers();return json(res,200,{ok:true,indexed:n,dirs:stickerRoots.length});}
+ const stickerOne=url.pathname.match(/^\/api\/stickers\/([a-f0-9]{32})$/);if(stickerOne&&req.method==='GET'){const row=db.prepare('SELECT * FROM stickers WHERE id=?').get(stickerOne[1]);if(!row)return json(res,404,{error:'表情包未索引'});const real=path.resolve(row.path);if(!stickerRoots.some(dir=>real.startsWith(dir+path.sep)))return json(res,403,{error:'表情包目录授权已失效'});const data=await readFile(real).catch(()=>null);if(!data)return json(res,404,{error:'表情包文件已丢失'});res.writeHead(200,{'content-type':row.mime,'content-length':data.length,'x-content-type-options':'nosniff','cache-control':'private, max-age=3600'});return res.end(data);}
  if(req.method==='GET'&&url.pathname==='/api/images/search'){const q=String(url.searchParams.get('q')||'').trim().slice(0,160);if(!q)return json(res,400,{error:'请填写搜索词'});const terms=q.toLowerCase().split(/\s+/).filter(Boolean).slice(0,8);let rows=db.prepare('SELECT id,name,size,mtime,tags FROM local_images').all();rows=rows.filter(x=>terms.every(t=>(x.name+' '+x.tags).toLowerCase().includes(t))).slice(0,50).map(x=>({id:x.id,name:x.name,size:x.size,mtime:x.mtime,tags:x.tags,thumbnail:`/api/images/${x.id}`}));return json(res,200,{images:rows});}
  const imageId=url.pathname.match(/^\/api\/images\/([a-f0-9]+)$/);if(imageId&&req.method==='GET'){const image=db.prepare('SELECT * FROM local_images WHERE id=?').get(imageId[1]);if(!image)return json(res,404,{error:'图片未索引'});const allowed=(config.imageDirs||[]).map(x=>path.resolve(x));const real=path.resolve(image.path);if(!allowed.some(dir=>real.startsWith(dir+path.sep)))return json(res,403,{error:'图片目录授权已失效'});const data=await readFile(real);const ext=path.extname(real).toLowerCase(),mime={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.avif':'image/avif'}[ext];if(!mime)return json(res,415,{error:'不支持的图片类型'});res.writeHead(200,{'content-type':mime,'content-length':data.length,'content-disposition':`inline; filename*=UTF-8''${encodeURIComponent(image.name)}`,'x-content-type-options':'nosniff','cache-control':'private, no-store'});return res.end(data);}
  if(req.method==='POST'&&url.pathname==='/api/files'){
@@ -263,7 +312,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  }
  const m=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)\/messages$/);if(m){
   const c=db.prepare('SELECT * FROM conversations WHERE id=? AND user_id=?').get(m[1],u.id);if(!c)return json(res,404,{error:'会话不存在'});
-  if(req.method==='GET')return json(res,200,{messages:db.prepare('SELECT id,role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id).map(x=>{const meta=parseMeta(x.meta),imgs=Array.isArray(meta.images)?meta.images:[];return {...x,attachments:imgs.map(img=>({file_id:img.id,name:img.name,mime:img.mime,url:'/api/files/'+img.id+'?download=1'}))};})});
+  if(req.method==='GET')return json(res,200,{messages:db.prepare('SELECT id,role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id).map(x=>{const meta=parseMeta(x.meta),imgs=Array.isArray(meta.images)?meta.images:[];const list=imgs.map(img=>({file_id:img.id,name:img.name,mime:img.mime,url:'/api/files/'+img.id+'?download=1'}));if(meta.sticker&&meta.sticker.id)list.push({kind:'sticker',file_id:meta.sticker.id,name:meta.sticker.name,mime:meta.sticker.mime||'image/gif',url:'/api/stickers/'+meta.sticker.id});return {...x,attachments:list};})});
   if(req.method==='POST'){
    let settings;try{settings=requireProvider(await getSettings());}catch(e){return json(res,503,{error:e.message});}
    const b=await readJson(req),content=String(b.content||'').trim();
@@ -278,15 +327,24 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      if(f.size>8*1024*1024)return json(res,413,{error:'图片超过 8 MB，请先压缩'});
      images.push({id:f.id,name:f.name,mime:f.mime,bytes:await readFile(f.disk_path)});
    }
-   if(!content&&!images.length)return json(res,400,{error:'消息为空或过长'});
+   let sticker=null;
+   const stickerId=String(b.sticker_id||'').trim();
+   if(stickerId){
+     if(!/^[a-f0-9]{32}$/.test(stickerId))return json(res,400,{error:'表情包 ID 无效'});
+     const row=db.prepare('SELECT id,name,mime FROM stickers WHERE id=?').get(stickerId);
+     if(!row)return json(res,400,{error:'表情包未索引或不可访问'});
+     sticker={id:row.id,name:row.name,mime:row.mime};
+   }
+   if(!content&&!images.length&&!sticker)return json(res,400,{error:'消息为空或过长'});
    const persona=db.prepare('SELECT * FROM personas WHERE id=? AND enabled=1').get(c.persona_id);if(!persona)return json(res,400,{error:'人格不可用'});
    const history=db.prepare('SELECT role,content,meta FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 40').all(c.id).reverse();
    const userMsg={id:randomBytes(12).toString('hex'),role:'user',content,created_at:Date.now()};
    const meta={};if(images.length){meta.images=images.map(x=>({id:x.id,name:x.name,mime:x.mime}));}
+   if(sticker)meta.sticker=sticker;
    db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(userMsg.id,c.id,'user',content,userMsg.created_at,JSON.stringify(meta));
    res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','x-accel-buffering':'no'});const emit=(event,data)=>res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
    const abort=new AbortController();activeGenerations.set(c.id,abort);res.on('close',()=>{if(!res.writableEnded)abort.abort();});
-   let answer='',pendingDelta='',deltaTimer=null;
+   let answer='',pendingDelta='',deltaTimer=null,stickersSent=0;
    /* 逐 token 发 SSE 时，公网链路（CF 边缘 → 本机）每个 chunk 都要走一趟，
       短回答也会被拉成二十多秒。攒 120ms 再发，往返次数降一个量级。 */
    const flushDelta=()=>{if(deltaTimer){clearTimeout(deltaTimer);deltaTimer=null;}if(!pendingDelta)return;const chunk=pendingDelta;pendingDelta='';if(!res.writableEnded)emit('delta',{content:chunk});};
@@ -303,13 +361,16 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      }
      const perms=JSON.parse(persona.tool_permissions||'[]');
      const tools=toolDefinitions.filter(t=>perms.includes(t.function.name));
-     const baseContent=content||'请分析这些图片。';
+     const stickerNote=sticker?`[用户发送了表情包：${sticker.name}]`:'';
+     const baseContent=[content,stickerNote].filter(Boolean).join('\n\n')||(images.length?'请分析这些图片。':'');
      const userContentForModel=vision?baseContent+'\n\n[附图理解]\n'+vision:baseContent;
-     const messages=[{role:'system',content:persona.system_prompt}];
+     const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。':'');
+     const messages=[{role:'system',content:systemText}];
      for(const row of history){
        const previous=parseMeta(row.meta);
        let text=row.content;
        if(row.role==='user'&&previous.vision)text=text+'\n\n[附图理解]\n'+previous.vision;
+       if(row.role==='user'&&previous.sticker&&previous.sticker.name)text=(text?text+'\n\n':'')+`[用户发送了表情包：${previous.sticker.name}]`;
        messages.push({role:row.role,content:text});
      }
      messages.push({role:'user',content:userContentForModel});
@@ -320,7 +381,8 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        messages.push({role:'assistant',content:result.text,tool_calls:result.calls});
        for(const call of result.calls){
          const name=call.name,args=call.arguments||{};emit('tool_start',{name});
-         let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=toolResult(name,args,u,emit,settings);}catch(e){result2={error:e.message};}
+         if(name==='send_sticker'&&stickersSent>=2){messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify({error:'本消息已发过表情包，不要再发'})});continue;}
+         let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=toolResult(name,args,u,emit,settings);if(name==='send_sticker')stickersSent++;}catch(e){console.error('[local-ai] tool failed',name,JSON.stringify(args).slice(0,200),e.message);result2={error:e.message};}
          messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify(result2)});
        }
      }
@@ -332,4 +394,5 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  const stop=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)\/stop$/);if(stop&&req.method==='POST'){const c=db.prepare('SELECT id FROM conversations WHERE id=? AND user_id=?').get(stop[1],u.id);if(!c)return json(res,404,{error:'会话不存在'});activeGenerations.get(c.id)?.abort();return json(res,200,{ok:true});}
  json(res,404,{error:'Not found'});
  }catch(e){console.error('[local-ai]',e.message);if(!res.headersSent)json(res,400,{error:e.message||'请求失败'});}});
+reindexStickers().then(n=>console.log('[local-ai] stickers indexed:',n)).catch(e=>console.error('[local-ai] sticker index failed:',e.message));
 server.listen(port,host,()=>console.log(`ZFSN Local AI listening on http://${host}:${port}; data: ${dataDir}`));

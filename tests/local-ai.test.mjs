@@ -31,6 +31,8 @@ try{
  const form=new FormData();form.append('file',new Blob([Buffer.from([137,80,78,71,13,10,26,10,1,2,3])],{type:'image/png'}),'tiny.png');
  response=await fetch(base+'/api/files',{method:'POST',headers:{origin:'https://site.test',cookie},body:form});assert.equal(response.status,201);const uploaded=(await response.json()).file;
  response=await fetch(base+'/api/files/'+uploaded.id,{headers:{cookie}});assert.equal((await response.json()).file.name,'tiny.png');
+ const pdfForm=new FormData();pdfForm.append('file',new Blob([Buffer.from('%PDF-1.4\n%test')],{type:'application/pdf'}),'note.pdf');
+ response=await fetch(base+'/api/files',{method:'POST',headers:{origin:'https://site.test',cookie},body:pdfForm});assert.equal(response.status,415,'non-image attachment is rejected before chat');
  response=await fetch(base+'/api/files/'+uploaded.id);assert.equal(response.status,401,'file access requires a session');
  response=await fetch(base+`/api/conversations/${conv.id}/messages`,{method:'POST',headers:{origin:'https://site.test',cookie,'content-type':'application/json'},body:JSON.stringify({content:'看图',attachments:[{file_id:uploaded.id,name:'tiny.png',mime:'image/png'}]})});assert.equal(response.status,200);const attachSse=await response.text();assert.match(attachSse,/event: vision_start/);
  response=await fetch(base+`/api/conversations/${conv.id}/messages`,{headers:{cookie}});const attachMessages=await response.json();assert.equal(attachMessages.messages.length,1);const attachedUser=attachMessages.messages.find(x=>x.role==='user');assert.equal(attachedUser.attachments.length,1);assert.equal(attachedUser.attachments[0].file_id,uploaded.id);

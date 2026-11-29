@@ -30,6 +30,7 @@ try {
       sendReady: !!send,
       stopReady: !!stop,
       formDefaultPrevented: prevented,
+      inputReadOnly: input ? input.readOnly : null,
       apiExists: !!window.ZFSNAIHubAPI,
       online: !!(window.ZFSNAIHubAPI && window.ZFSNAIHubAPI.baseUrl),
       messageCount: document.querySelectorAll('.message').length,

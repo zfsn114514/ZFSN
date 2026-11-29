@@ -21,7 +21,7 @@ const MAX_KEY = 300;
 const BRIDGE_HEADER = "x-ai-bridge-secret";
 
 export function aiDefaults() {
-  return { provider: "off", baseUrl: "", llmModel: "", vlmModel: "", apiKey: "", updated: "" };
+  return { provider: "off", baseUrl: "", llmModel: "", vlmModel: "", apiKey: "", hubUrl: "", updated: "" };
 }
 
 /* 本机 / 内网地址允许 http；公网必须 https（Key 会在请求头里明文传输）。 */
@@ -53,6 +53,18 @@ export function normalizeBaseUrl(raw, provider) {
   if (provider === "openai") pathname = pathname.replace(/\/chat\/completions$/i, "");
   if (provider === "ollama") pathname = pathname.replace(/\/api\/(chat|generate|tags|embeddings)$/i, "");
   return u.origin + pathname;
+}
+
+function normalizeHubUrl(raw) {
+  const s = String(raw == null ? "" : raw).trim();
+  if (!s) return "";
+  if (s.length > MAX_URL) throw new Error("AI 网关地址过长（上限 " + MAX_URL + " 字符）");
+  let u;
+  try { u = new URL(s); } catch (_) { throw new Error("AI 网关地址格式不正确，需要以 http:// 或 https:// 开头"); }
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("AI 网关地址只允许 http 或 https");
+  if (u.username || u.password || u.search || u.hash) throw new Error("AI 网关地址不能包含账号、密码、查询参数或 # 片段");
+  if (u.protocol === "http:" && !isLocalHost(u.hostname)) throw new Error("公网 AI 网关必须使用 https；http 只允许本机或内网地址");
+  return u.origin + u.pathname.replace(/\/+$/, "");
 }
 
 function normalizeModel(value, label, required) {
@@ -87,6 +99,7 @@ export function normalizeAISettings(input, prev) {
   /* 关闭状态下也保留地址与模型，方便重新启用；按原来那套协议规整。 */
   const proto = provider === "off" ? (base.provider === "ollama" ? "ollama" : "openai") : provider;
   const baseUrl = normalizeBaseUrl(raw.baseUrl !== undefined ? raw.baseUrl : base.baseUrl, proto);
+  const hubUrl = normalizeHubUrl(raw.hubUrl !== undefined ? raw.hubUrl : base.hubUrl);
   const llmModel = normalizeModel(raw.llmModel !== undefined ? raw.llmModel : base.llmModel, "LLM 模型", false);
   const vlmModel = normalizeModel(raw.vlmModel !== undefined ? raw.vlmModel : base.vlmModel, "VLM 模型", false);
 
@@ -95,7 +108,7 @@ export function normalizeAISettings(input, prev) {
     if (!llmModel) throw new Error("LLM 模型必填");
   }
 
-  return { provider, baseUrl, llmModel, vlmModel, apiKey, updated: String(base.updated || "") };
+  return { provider, baseUrl, hubUrl, llmModel, vlmModel, apiKey, updated: String(base.updated || "") };
 }
 
 export async function readAISettings(env) {
@@ -113,6 +126,7 @@ function publicView(settings, env) {
   return {
     provider: settings.provider,
     baseUrl: settings.baseUrl,
+    hubUrl: settings.hubUrl || "",
     llmModel: settings.llmModel,
     vlmModel: settings.vlmModel,
     hasKey: !!key,
@@ -162,6 +176,12 @@ export async function handleAISettings(request, env, ctx, url) {
   const m = request.method.toUpperCase();
   const ip = L.clientIP(request);
 
+  /* ── 公开只读：AI Hub 前端获取管理员配置的网关入口，不返回 Key ── */
+  if (p === "/api/ai/hub-config" && m === "GET") {
+    const s = await readAISettings(env);
+    return L.ok({ hubUrl: normalizeHubUrl(s.hubUrl || ""), provider: s.provider, configured: s.provider !== "off" && !!s.llmModel });
+  }
+
   /* ── 本地 AI 网关只读：拿到含 Key 的完整配置 ───────────────── */
   if (p === "/api/ai/settings" && m === "GET") {
     const secret = String(env.AI_BRIDGE_SECRET || "");
@@ -173,7 +193,7 @@ export async function handleAISettings(request, env, ctx, url) {
     return L.json({
       ok: true,
       settings: {
-        provider: s.provider, baseUrl: s.baseUrl,
+        provider: s.provider, baseUrl: s.baseUrl, hubUrl: s.hubUrl || "",
         llmModel: s.llmModel, vlmModel: s.vlmModel,
         apiKey: s.apiKey, updated: s.updated
       }
