@@ -14,9 +14,9 @@ import { appearanceDefaults, validateAppearance } from "./appearance.js";
 import { handleAISettings, readAISettings, handleAISiteAction } from "./ai-settings.js";
 // ZF语音（阶段 2 起）。独立模块、独立路由前缀，未命中时返回 null，
 // 不影响 handleAPI 的任何既有分支。
-import { handleVoiceAPI } from "./voice-auth.js";
+import { handleVoiceAPI, currentUser } from "./voice-auth.js";
 import { handleVoiceRealtime } from "./voice-realtime.js";
-import { verifyRoomTicket } from "./voice-core.js";
+import { verifyRoomTicket, publicUser } from "./voice-core.js";
 import { handleGalleryAPI, photoAccessible } from "./gallery.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
@@ -109,6 +109,7 @@ function rowToMessage(r) {
     ip: r.ip || "",
     geo: parseJSON(r.geo, {}),
     ua: r.ua || "",
+    avatar: r.avatar || "",
     images: parseJSON(r.images, []),
     voices: parseJSON(r.voices, []),
     deleted: !!r.deleted
@@ -867,6 +868,25 @@ async function handleAPI(request, env, ctx, url) {
     return L.json(await L.lookupGeo(request, env));
   }
 
+  /* ── 当前身份：站点评论 / 留言表单据此锁定名字与头像 ──────────
+     复用 ZF语音 的登录 Cookie（HttpOnly、同源），只回公开字段，
+     没登录就返回 user: null，前端照旧让访客自己填名字。 */
+  if (p === "/api/me" && method === "GET") {
+    const row = await currentUser(env, request).catch(() => null);
+    if (!row) return L.ok({ user: null });
+    const u = publicUser(row);
+    return L.ok({
+      user: {
+        id: u.id,
+        name: u.displayName || u.username || "",
+        username: u.username || "",
+        role: u.role || "user",
+        avatar: u.avatarUrl || "",
+        avatarColor: u.avatarColor || ""
+      }
+    });
+  }
+
   /* ══ 留言 ══ */
 
   // Turnstile sitekey 下发：前端据此决定是否渲染人机验证 widget。
@@ -902,7 +922,16 @@ async function handleAPI(request, env, ctx, url) {
       );
     }
 
-    const name = L.clean(body.name, MAX_NAME);
+    /* 已登录（ZF语音）的用户：名字和头像一律用账号身份，前端表单只展示不可编辑，
+       这里再做一次兜底，避免有人绕过前端自己填别人的名字。 */
+    const me = await currentUser(env, request).catch(() => null);
+    const mePub = me ? publicUser(me) : null;
+    let name = L.clean(body.name, MAX_NAME);
+    let avatar = "";
+    if (mePub) {
+      name = L.clean(mePub.displayName || mePub.username || "", MAX_NAME) || name;
+      avatar = mePub.avatarUrl || "";
+    }
     const text = L.clean(body.text, MAX_TEXT);
     if (!name) return L.fail("请填写名字");
     if (!text) return L.fail("请填写留言内容");
@@ -966,10 +995,10 @@ async function handleAPI(request, env, ctx, url) {
     }
 
     await env.DB.prepare(
-      "INSERT INTO messages (id, name, text, ts, time, ip, geo, ua, images, voices, deleted) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"
+      "INSERT INTO messages (id, name, text, avatar, ts, time, ip, geo, ua, images, voices, deleted) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"
     ).bind(
-      id, name, text, ts, L.stamp(ts, tz), ip,
+      id, name, text, avatar, ts, L.stamp(ts, tz), ip,
       JSON.stringify(L.geoFields(geo)), L.clean(ua, 160),
       JSON.stringify(images), JSON.stringify(voices)
     ).run();
@@ -984,7 +1013,7 @@ async function handleAPI(request, env, ctx, url) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(L.rateClean(env));
 
     const item = {
-      id, name, text, ts, time: L.stamp(ts, tz), ip,
+      id, name, text, avatar, ts, time: L.stamp(ts, tz), ip,
       geo: L.geoFields(geo), ua: L.clean(ua, 160),
       images, voices, deleted: false
     };
@@ -1221,7 +1250,15 @@ async function handleAPI(request, env, ctx, url) {
 
     let body;
     try { body = await L.readJSON(request); } catch (_) { return L.fail("请求体格式错误"); }
-    const name = L.clean(body.name, MAX_NAME);
+    /* 已登录用户：署名与头像强制取账号身份（前端把名字输入框锁成只读展示）。 */
+    const me = await currentUser(env, request).catch(() => null);
+    const mePub = me ? publicUser(me) : null;
+    let name = L.clean(body.name, MAX_NAME);
+    let avatar = "";
+    if (mePub) {
+      name = L.clean(mePub.displayName || mePub.username || "", MAX_NAME) || name;
+      avatar = mePub.avatarUrl || "";
+    }
     const text = L.clean(body.text, 300);
     if (!name) return L.fail("请填写名字");
     if (!text) return L.fail("请填写评论内容");
@@ -1234,15 +1271,15 @@ async function handleAPI(request, env, ctx, url) {
     const id = L.randomHex(8);
     const ts = L.now();
     await env.DB.prepare(
-      "INSERT INTO comments (id, work_id, name, text, ip, geo, ua, ts, time) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    ).bind(id, workId, name, text, ip, JSON.stringify(L.geoFields(geo)),
+      "INSERT INTO comments (id, work_id, name, text, avatar, ip, geo, ua, ts, time) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, workId, name, text, avatar, ip, JSON.stringify(L.geoFields(geo)),
       L.clean(ua, 160), ts, L.stamp(ts, tz)).run();
 
     if (ctx && ctx.waitUntil) ctx.waitUntil(L.rateClean(env));
     return L.ok({
       item: {
-        id, workId, name, text, ip, geo: L.geoFields(geo),
+        id, workId, name, text, avatar, ip, geo: L.geoFields(geo),
         ts, time: L.stamp(ts, tz)
       }
     });

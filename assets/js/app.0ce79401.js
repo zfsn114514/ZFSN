@@ -414,7 +414,7 @@
   var wipe = $("#wipe");
   var pages = {
     home: $("#page-home"), works: $("#page-works"), work: $("#page-work"),
-    bili: $("#page-bili"), steam: $("#page-steam"), guest: $("#page-guest")
+    gallery: $("#page-gallery"), bili: $("#page-bili"), steam: $("#page-steam"), guest: $("#page-guest")
   };
   var navBtns = $$(".nav button");
   var current = "home";
@@ -1862,7 +1862,8 @@
           '<span class="c" id="wdc-count">' + (cmts.length ? cmts.length + " 条评论" : "还没有人评论") + '</span>' +
         '</div>' +
         '<div class="wdc-form">' +
-          '<div class="row"><input id="wdc-name" type="text" maxlength="24" placeholder="你的名字"></div>' +
+          '<div class="idbar" id="wdc-id" hidden></div>' +
+          '<div class="row" id="wdc-name-row"><input id="wdc-name" type="text" maxlength="24" placeholder="你的名字"></div>' +
           '<textarea id="wdc-text" rows="3" maxlength="800" placeholder="说点什么…（会显示你的大致归属地）"></textarea>' +
           '<div class="ft">' +
             '<button class="btn primary sm" id="wdc-send">发表评论</button>' +
@@ -1941,6 +1942,8 @@
     });
 
     renderWorkComments(cmts);
+    ensureMe();
+    applyIdentity();
   }
 
   function renderWorkComments(list){
@@ -1973,9 +1976,46 @@
       }).join("");
   }
 
+  /* ── 登录身份：已登录 ZF语音 的访客，留言/评论名字与头像锁成账号身份 ──
+     Cookie 是 HttpOnly 的同源会话，前端只读 /api/me 拿公开字段；
+     服务端写入时还会再覆盖一次，防止绕过前端填别人的名字。 */
+  var ME = null, meReady = false;
+  function ensureMe(){
+    if (meReady || ensureMe.busy) return;
+    ensureMe.busy = true;
+    api("/api/me").then(function(d){ ME = (d && d.user) || null; })
+      .catch(function(){ ME = null; })
+      .then(function(){ meReady = true; ensureMe.busy = false; applyIdentity(); });
+  }
+  function identityCard(){
+    if (!ME) return "";
+    var av = String(ME.avatar || "");
+    var okAv = av && (/^\/[\w\-./%]+$/.test(av) || /^https:\/\//i.test(av));
+    var initial = (ME.name || "?").slice(0, 1).toUpperCase();
+    return '<span class="idav' + (okAv ? ' idav-img' : '') + '"' +
+        (okAv ? '' : ' style="background:' + esc(ME.avatarColor || "#ff2d4a") + '"') + '>' +
+        (okAv ? '<img src="' + esc(av) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : esc(initial)) +
+      '</span>' +
+      '<span class="idnm">' + esc(ME.name) + '</span>' +
+      '<span class="idtag">已登录 ZF语音</span>';
+  }
+  function applyIdentity(){
+    var box = $("#wdc-id"), row = $("#wdc-name-row"), nameEl = $("#wdc-name");
+    if (box){ box.innerHTML = identityCard(); box.hidden = !ME; }
+    if (row) row.hidden = !!ME;
+    if (nameEl && ME) nameEl.value = ME.name;
+    var gbox = $("#gmme"), grow = $("#gmname-row"), gnameEl = $("#gmname");
+    var gfield = $("#gmme-field");
+    if (gbox){ gbox.innerHTML = identityCard(); }
+    if (gfield) gfield.hidden = !ME;
+    if (grow) grow.hidden = !!ME;
+    if (gnameEl && ME) gnameEl.value = ME.name;
+  }
+
   function sendWorkComment(workId){
     var nameEl = $("#wdc-name"), textEl = $("#wdc-text"), msg = $("#wdc-msg");
-    var name = (nameEl.value || "").trim();
+    ensureMe();
+    var name = ME ? ME.name : (nameEl.value || "").trim();
     var text = (textEl.value || "").trim();
     if (!name){ msg.textContent = "请填写名字"; msg.className = "msg err"; return; }
     if (!text){ msg.textContent = "请填写评论内容"; msg.className = "msg err"; return; }
@@ -3016,6 +3056,12 @@
     var loc = (m.geo && m.geo.region) || "";
     var imgs = Array.isArray(m.images) ? m.images : [];
     var voices = Array.isArray(m.voices) ? m.voices : [];
+    /* 已登录用户留言带头像，其余保持首字母 */
+    var mav = String(m.avatar || "").trim();
+    var mavOk = mav && (/^\/[\w\-./%]+$/.test(mav) || /^https:\/\//i.test(mav));
+    var avHtml = mavOk
+      ? '<span class="av av-img"><img src="' + esc(mav) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>'
+      : '<span class="av">' + esc(initial) + '</span>';
 
     var attachHtml = "";
     if (imgs.length){
@@ -3036,7 +3082,7 @@
 
     d.innerHTML =
       '<header>' +
-        '<span class="av">' + esc(initial) + '</span>' +
+        avHtml +
         '<span class="who">' + esc(m.name) + '</span>' +
         (loc ? '<span class="loc">' + geoIcon() + esc(loc) + '</span>' : '') +
         '<span class="when">' + esc(m.time || "") + '</span>' +
@@ -3242,6 +3288,8 @@
     gmerr.textContent = "";
     gmask.classList.add("on");
     document.body.classList.add("locked");
+    ensureMe();
+    applyIdentity();
     // 「我的位置」平时推迟加载；弹窗打开时若还没结果就立刻补拉
     if (!myGeo) loadMyGeo();
     // Turnstile：首次打开弹窗才拉取 sitekey + 渲染 widget（未配置则零开销）
@@ -3431,7 +3479,8 @@
   }
 
   gsubmit.addEventListener("click", function(){
-    var name = gname.value.trim();
+    ensureMe();
+    var name = ME ? ME.name : gname.value.trim();
     var text = gtext.value.trim();
     gmerr.innerHTML = "";
     if (!name){ gmerr.textContent = "请填写名字"; gname.focus(); return; }
@@ -3530,6 +3579,7 @@
   /* 暴露给独立模块（弹幕等）使用 */
   window.ZFSN = window.ZFSN || {};
   window.ZFSN.api = api;
+  window.ZFSN.openPrivatePin = function(msg){ pinOpen(msg); };
   window.ZFSN.getBase = function(){ return API_BASE; };
 
   function loadAppearance(){
