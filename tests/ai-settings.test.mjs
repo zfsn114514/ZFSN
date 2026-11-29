@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { handleAISettings, normalizeAISettings, normalizeBaseUrl } from '../src/ai-settings.js';
+import { handleAISettings, handleAISiteAction, normalizeAISettings, normalizeBaseUrl } from '../src/ai-settings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const chatId = '0123456789abcdef0123456789abcdef';
@@ -33,6 +33,8 @@ const DB = {
 const ADMIN_TOKEN = 'test-admin-token-' + 'a'.repeat(20);
 db.prepare('INSERT INTO sessions (token, ip, ua, exp, at) VALUES (?, ?, ?, ?, ?)')
   .run(ADMIN_TOKEN, '127.0.0.1', 'test', Date.now() + 3600000, '2026-11-29 10:00:00');
+db.prepare('INSERT INTO works (id, title, descr, link, cover, tag, images, video, files, ord, ts, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  .run('work123456', '测试作品', '说明', '', '', '', '[]', '', '[]', 0, Date.now(), '2026-11-29 10:00:00');
 const BRIDGE_SECRET = 'bridge-' + 'b'.repeat(40);
 const env = { DB, AI_BRIDGE_SECRET: BRIDGE_SECRET, TZ_OFFSET: 8 };
 
@@ -44,6 +46,7 @@ const req = (pathname, { method = 'GET', body, token, bridge } = {}) => {
   return new Request('https://site.test' + pathname, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 };
 const call = (pathname, opts) => handleAISettings(req(pathname, opts), env, {}, new URL('https://site.test' + pathname));
+const callAction = (pathname, opts) => handleAISiteAction(req(pathname, opts), env, new URL('https://site.test' + pathname));
 
 /* ── 校验函数 ─────────────────────────────────────────────── */
 assert.equal(normalizeBaseUrl('https://api.deepseek.com/v1/', 'openai'), 'https://api.deepseek.com/v1');
@@ -201,6 +204,31 @@ try {
   assert.equal(chatDetail.persona.name, 'Helper');
   assert.equal(JSON.stringify(chatDetail).includes(BRIDGE_SECRET), false, '聊天详情也不回传密钥');
 } finally { globalThis.fetch = realFetch; }
+
+/* ── AI 网关站点写操作：只认桥接密钥，评论署名由网关人格名带入 ── */
+res = await callAction('/api/ai-action/works/work123456/like', { method: 'POST', body: {} });
+assert.equal(res.status, 401, '错误桥接密钥不能点赞');
+res = await callAction('/api/ai-action/works/work123456/like', { method: 'POST', bridge: BRIDGE_SECRET, body: {} });
+assert.equal(res.status, 200);
+let action = await res.json();
+assert.equal(action.source, 'ai');
+assert.equal(action.liked, true);
+
+res = await callAction('/api/ai-action/works/work123456/comments', { method: 'POST', bridge: BRIDGE_SECRET, body: { name: '性压抑小妹妹', text: '这张作品氛围很安静。' } });
+assert.equal(res.status, 200);
+action = await res.json();
+assert.equal(action.item.name, '性压抑小妹妹', '评论显示人格名');
+assert.equal(action.item.text, '这张作品氛围很安静。');
+assert.equal(action.item.source, 'ai');
+
+res = await callAction('/api/ai-action/works/work123456/comments', { method: 'POST', bridge: BRIDGE_SECRET, body: { name: '', text: '没有署名' } });
+assert.equal(res.status, 400, '空署名被拒绝');
+
+res = await callAction('/api/ai-action/works/notexist/comments', { method: 'POST', bridge: BRIDGE_SECRET, body: { name: 'AI', text: '找不到作品' } });
+assert.equal(res.status, 404, '不存在作品不能评论');
+
+res = await callAction('/api/ai-action/works/work123456/delete', { method: 'POST', bridge: BRIDGE_SECRET });
+assert.equal(res, null, '未注册的 AI 操作路径返回 null，交给普通 API 路由');
 
 res = await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', hubUrl: '', baseUrl: 'https://api.deepseek.com/v1', llmModel: 'deepseek-chat' } });
 assert.equal(res.status, 200);

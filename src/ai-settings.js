@@ -156,20 +156,21 @@ export async function handleAISiteAction(request, env, url) {
   if (secret.length < 32) return L.fail("AI 桥接密钥尚未配置", 503);
   if (!L.safeEqual(request.headers.get(BRIDGE_HEADER) || "", secret)) return L.fail("AI 桥接密钥无效", 401);
   const action = String(request.headers.get(AI_ACTION_HEADER) || "");
-  const mLike = p.match(/^\/api\/ai-action\/works\/([a-f0-9]{8,32})\/like$/);
-  const mComment = p.match(/^\/api\/ai-action\/works\/([a-f0-9]{8,32})\/comments$/);
-  if (!(mLike || mComment) || action !== "site_work_action") return null;
+  const mLike = p.match(/^\/api\/ai-action\/works\/([A-Za-z0-9]{8,32})\/like$/);
+  const mComment = p.match(/^\/api\/ai-action\/works\/([A-Za-z0-9]{8,32})\/comments$/);
+  if (!(mLike || mComment)) return null;
 
   let body;
   try { body = await L.readJSON(request, 4096); } catch (_) { return L.fail("请求体格式错误", 400); }
   const workId = (mLike || mComment)[1];
 
+  const aiIp = "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8);
   if (mLike) {
-    const existing = await env.DB.prepare("SELECT id FROM likes WHERE work_id = ? AND ip = ?").bind(workId, "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8)).first();
-    if (existing) await env.DB.prepare("DELETE FROM likes WHERE id = ?").bind(existing.id).run();
+    const existing = await env.DB.prepare("SELECT work_id FROM likes WHERE work_id = ? AND ip = ?").bind(workId, aiIp).first();
+    if (existing) await env.DB.prepare("DELETE FROM likes WHERE work_id = ? AND ip = ?").bind(workId, aiIp).run();
     else await env.DB.prepare(
       "INSERT INTO likes (work_id, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(workId, "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8), JSON.stringify(L.geoFields({})), "ai-gateway", L.now(), L.stamp(L.now(), "0")).run();
+    ).bind(workId, aiIp, JSON.stringify(L.geoFields({})), "ai-gateway", L.now(), L.stamp(L.now(), "0")).run();
     const cnt = await env.DB.prepare("SELECT COUNT(*) AS c FROM likes WHERE work_id = ?").bind(workId).first();
     return L.ok({ liked: !existing, likes: cnt ? cnt.c : 0, source: "ai" });
   }
@@ -184,7 +185,7 @@ export async function handleAISiteAction(request, env, url) {
   const ts = L.now();
   await env.DB.prepare(
     "INSERT INTO comments (id, work_id, name, text, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind(id, workId, name, text, "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8), JSON.stringify(L.geoFields({})), "ai-gateway", ts, L.stamp(ts, "0")).run();
+  ).bind(id, workId, name, text, aiIp, JSON.stringify(L.geoFields({})), "ai-gateway", ts, L.stamp(ts, "0")).run();
   return L.ok({ item: { id, workId, name, text, source: "ai", time: L.stamp(ts, "0") } });
 }
 

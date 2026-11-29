@@ -64,3 +64,12 @@ body{height:100%;overflow:hidden}
 @media(max-width:760px){.sticker-panel{left:10px;right:10px;max-height:230px}.sticker-grid{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}}
 
 #ai-connect[hidden],.stop-button[hidden]{display:none!important}
+
+/* 消息时间 / 表格 / 链接可点 */
+#ai-hub .msg-time{display:block;margin-top:7px;color:var(--hub-muted);font-size:10px;letter-spacing:.03em}
+#ai-hub .message.user .msg-time{text-align:right}
+#ai-hub .message-body table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12.5px;display:block;overflow-x:auto}
+#ai-hub .message-body th,#ai-hub .message-body td{border:1px solid var(--hub-line2);padding:6px 9px;text-align:left;vertical-align:top}
+#ai-hub .message-body th{background:rgba(255,255,255,.06);font-weight:600}
+#ai-hub .message-body a{color:#dcc9ff;text-decoration:underline;text-underline-offset:2px}
+#ai-hub .message-body a:hover{color:#f0e8ff}

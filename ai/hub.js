@@ -70,6 +70,7 @@
     conversations: function () { return this.getJson(this.endpoints.conversations); },
     systemStatus: function () { return this.getJson(this.endpoints.systemStatus); },
     stickers: function (query, limit) { return this.getJson('/api/stickers?limit=' + encodeURIComponent(String(limit || 60)) + (query ? '&q=' + encodeURIComponent(query) : '')); },
+    images: function (query) { return this.getJson('/api/images/search?q=' + encodeURIComponent(String(query || ''))); },
     createConversation: async function (body) { return (await this.request(this.endpoints.conversations, jsonOptions('POST', body))).json(); },
     renameConversation: async function (id, title) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), jsonOptions('PATCH', { title: title }))).json(); },
     deleteConversation: async function (id) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), { method: 'DELETE', headers: { Accept: 'application/json' } })).json(); },
@@ -471,12 +472,12 @@
         var segments = splitAssistantSegments(item.content);
         if (!segments.length) segments = [''];
         segments.forEach(function (segment, index) {
-          var bubble = appendMessage('assistant', segment, item.id, index === segments.length - 1 ? attachments : null);
+          var bubble = appendMessage('assistant', segment, item.id, index === segments.length - 1 ? attachments : null, item.created_at);
           if (meta.vision && index === 0) appendVisionNote(bubble, meta.vision);
         });
         return;
       }
-      var bubble = appendMessage(item.role, item.content, item.id, attachments);
+      var bubble = appendMessage(item.role, item.content, item.id, attachments, item.created_at);
       if (meta.vision) appendVisionNote(bubble, meta.vision);    });
   }
   /* 图片理解摘要：贴在该条用户消息下面，明确表示"模型看到的是这段描述"。 */
@@ -519,7 +520,7 @@
     return String(content || '').split(SEGMENT_MARK).map(function (part) { return part.replace(/^\s+|\s+$/g, ''); }).filter(function (part) { return part.length > 0; });
   }
 
-  function appendMessage(role, content, messageId, attachments) {
+  function appendMessage(role, content, messageId, attachments, timestamp) {
     var article = document.createElement('article'); article.className = 'message ' + role;
     var avatar = document.createElement('span'); avatar.className = 'message-avatar';
     if (role === 'user') {
@@ -536,21 +537,52 @@
     var text = document.createElement('div'); text.className = 'message-body';
     renderSafeMarkdown(text, content);
     body.appendChild(text);
+    if (timestamp) appendTime(body, timestamp);
     article.append(avatar, body); el.messages.appendChild(article); return { article: article, body: body, text: text };
+  }
+  /* 消息时间：今年的省略年份，只到分钟 */
+  function formatMessageTime(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    if (isNaN(d.getTime())) return '';
+    var now = new Date(), pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    var day = (d.getFullYear() === now.getFullYear() ? pad(d.getMonth() + 1) + '-' + pad(d.getDate()) : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()));
+    return day + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function appendTime(body, ts) {
+    if (!body || body.querySelector('.msg-time')) return;
+    var time = document.createElement('time'); time.className = 'msg-time';
+    var d = new Date(Number(ts));
+    if (!isNaN(d.getTime())) time.dateTime = d.toISOString();
+    time.textContent = formatMessageTime(ts);
+    body.appendChild(time);
   }
   function renderSafeMarkdown(target, source) {
     /* No HTML parsing: HTML supplied by either party is always literal text. */
     var lines = String(source).split(/\r?\n/), fragment = document.createDocumentFragment(), paragraph = [];
-    var code = false, codeLines = [], lang = '';
+    var code = false, codeLines = [], lang = '', skipTo = -1;
     function inline(text, node) {
-      var re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g, last = 0, match;
+      var re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\((?:https?:\/\/|mailto:)[^)\s]+\)|(?:^|[\s(])(?:https?:\/\/|mailto:)[^\s<>"'）)]+)/g, last = 0, match;
       while ((match = re.exec(text))) {
-        node.appendChild(document.createTextNode(text.slice(last, match.index)));
-        var token = match[0], out;
+        var raw = match[0], leading = '';
+        if (/^[\s(]/.test(raw) && /^(?:https?:|mailto:)/i.test(raw.slice(1))) { leading = raw.charAt(0); raw = raw.slice(1); }
+        node.appendChild(document.createTextNode(text.slice(last, match.index) + leading));
+        var token = raw, out;
         if (token[0] === '`') { out = document.createElement('code'); out.textContent = token.slice(1, -1); }
         else if (token.slice(0, 2) === '**') { out = document.createElement('strong'); out.textContent = token.slice(2, -2); }
         else if (token[0] === '*') { out = document.createElement('em'); out.textContent = token.slice(1, -1); }
-        else { out = document.createTextNode(token.slice(1, token.indexOf(']('))); }
+        else if (token[0] === '[') {
+          /* [文字](url) → 可点链接；非 http/https/mailto 的只显示文字，不生成 javascript: 之类 */
+          var close = token.indexOf(']('), label = token.slice(1, close), href = token.slice(close + 2, -1);
+          if (/^(https?:\/\/|mailto:)/i.test(href)) {
+            out = document.createElement('a'); out.href = href; out.textContent = label || href;
+            out.target = '_blank'; out.rel = 'noopener noreferrer';
+          } else {
+            out = document.createTextNode(label + '（' + href + '）');
+          }
+        } else {
+          out = document.createElement('a'); out.href = token; out.textContent = token;
+          out.target = '_blank'; out.rel = 'noopener noreferrer';
+        }
         node.appendChild(out); last = re.lastIndex;
       }
       node.appendChild(document.createTextNode(text.slice(last)));
@@ -559,10 +591,33 @@
     /* 列表是模型输出里最常见的结构，之前整段塞进 <p>，换行全丢。 */
     var list = null, listTag = '';
     function flushList() { if (list) { fragment.appendChild(list); list = null; listTag = ''; } }
-    lines.forEach(function (line) {
+    lines.forEach(function (line, index) {
+      if (skipTo > index) return;
       var fence = /^```([^`]*)$/.exec(line);
       if (fence) { if (!code) { flushParagraph(); flushList(); code = true; lang = fence[1]; } else { var pre = document.createElement('pre'), c = document.createElement('code'); c.textContent = codeLines.join('\n'); if (lang) c.dataset.language = lang.slice(0, 24); pre.appendChild(c); fragment.appendChild(pre); code = false; codeLines = []; lang = ''; } return; }
       if (code) { codeLines.push(line); return; }
+      /* Markdown 表格：表头行 + 分隔行（|---|）开头才算表格，避免把普通竖线文字误判 */
+      if (/^\s*\|.*\|\s*$/.test(line) && index + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*\s*$/.test(lines[index + 1]) && lines[index + 1].indexOf('-') >= 0) {
+        var rows = [], j = index;
+        while (j < lines.length && /^\s*\|.*\|\s*$/.test(lines[j])) { rows.push(lines[j]); j++; }
+        skipTo = j;
+        flushParagraph(); flushList();
+        var table = document.createElement('table'), head = null;
+        rows.forEach(function (row, ri) {
+          if (ri === 1) return; /* 分隔行 */
+          var cells = row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
+          var tr = document.createElement('tr');
+          if (ri === 0) head = document.createElement('thead'), head.appendChild(tr);
+          cells.forEach(function (cellText) {
+            var cell = document.createElement(ri === 0 ? 'th' : 'td');
+            inline(cellText.trim(), cell); tr.appendChild(cell);
+          });
+          if (ri !== 0) table.appendChild(tr);
+        });
+        if (head) table.insertBefore(head, table.firstChild);
+        fragment.appendChild(table);
+        return;
+      }
       var heading = /^(#{1,3})\s+(.+)$/.exec(line);
       if (heading) { flushParagraph(); flushList(); var h = document.createElement('h' + heading[1].length); inline(heading[2], h); fragment.appendChild(h); return; }
       var bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
@@ -659,6 +714,7 @@
   }
 
   async function streamAssistant(userBubble, payload) {
+    var startedAt = Date.now();
     state.generating = true; setService('正在生成', 'generating'); updateComposer();
     el['stop-button'].hidden = false; el['stop-button'].disabled = false;
     /* 兜底：流卡死（网络断了但没抛错）时最多等 150 秒，主动收尾，别让界面永远停在「正在生成」。 */
@@ -713,13 +769,24 @@
       /* 模型最后多写了一个分隔符，会留下一条空气泡；没内容没附件就删掉。 */
       if (bubbles.length > 1 && !received.trim() && !assistant.body.querySelector('.message-attachments')) assistant.article.remove();
     } catch (error) {
-      if (error.name !== 'AbortError') showError((anyText ? '连接中断，已保留已收到的部分内容。' : '发送失败：') + (error.message || '连接中断'));
-      /* 一个字都没收到就失败/中止时，移除那些空的气泡，别留空白 AI 框。 */
-      if (!anyText && !hasMedia) bubbles.forEach(function (item) { if (item.article.parentNode) item.article.remove(); });
+      var interrupted = error.name !== 'AbortError';
+      if (interrupted) {
+        /* 断线自动重连：服务端在客户端断开后仍会继续生成并写库（不再 abort），
+           这里轮询消息接口，等本轮 assistant 消息落库后整体重绘。 */
+        var recovered = await recoverAfterDrop(startedAt, anyText);
+        if (recovered) { clearError(); }
+        else {
+          showError((anyText ? '连接中断，已保留已收到的部分内容。' : '发送失败：') + (error.message || '连接中断') + '。可以再发一次。');
+          if (!anyText && !hasMedia) bubbles.forEach(function (item) { if (item.article.parentNode) item.article.remove(); });
+        }
+      } else if (!anyText && !hasMedia) {
+        bubbles.forEach(function (item) { if (item.article.parentNode) item.article.remove(); });
+      }
       /* 出错时主动断开流，避免后台继续下载一个已经没人消费的响应。 */
       if (state.controller) { try { state.controller.abort(); } catch (_) {} }
     } finally {
       clearTimeout(watchdog);
+      bubbles.forEach(function (item) { if (item.article.parentNode) appendTime(item.body, Date.now()); });
       state.controller = null; state.generating = false;
       setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline');
       el['stop-button'].hidden = true; el['stop-button'].disabled = true;
@@ -732,8 +799,31 @@
       updateComposer();
     }
   }
-  async function parseSSE(stream, onEvent) {
-    var reader = stream.getReader(), decoder = new TextDecoder(), buffer = '';
+  /* 断线重连：轮询本轮回复是否已落库，成功后整体重绘消息区 */
+  async function recoverAfterDrop(startedAt, prevText) {
+    if (!state.online || !state.conversationId) return false;
+    setService('连接中断，正在重连…', 'pending');
+    for (var i = 0; i < 6; i++) {
+      await new Promise(function (resolve) { setTimeout(resolve, 1200 + i * 700); });
+      try {
+        var data = await API.messages(state.conversationId);
+        var list = safeArray(data, 'messages');
+        var fresh = null;
+        for (var k = list.length - 1; k >= 0; k--) {
+          if (list[k] && list[k].role === 'assistant' && Number(list[k].created_at) >= startedAt - 2000) { fresh = list[k]; break; }
+        }
+        if (fresh && String(fresh.content || '').length > String(prevText || '').length) {
+          el.messages.replaceChildren();
+          renderMessages(list);
+          setService(state.online ? '在线' : '离线', 'online');
+          toast('连接中断，已自动恢复回复');
+          return true;
+        }
+      } catch (_) { /* 服务端还在生成，下一轮再试 */ }
+    }
+    return false;
+  }
+  async function parseSSE(stream, onEvent) {    var reader = stream.getReader(), decoder = new TextDecoder(), buffer = '';
     try {
       while (true) {
         var part = await reader.read();
@@ -887,6 +977,90 @@
       cell.addEventListener('click', function () { sendSticker(sticker); });
       stickerGrid.appendChild(cell);
     });
+  }
+
+  /* ── 本地图片库面板 ─────────────────────────────────────────
+     和表情面板同款样式：搜 /api/images/search，点一张直接把 image_id 发给后端。 */
+  var imageState = { open: false, query: '', items: [], loading: false };
+  var imagePanel = null, imageButton = null, imageGrid = null, imageSearch = null, imageTimer = null;
+  function buildImagePanel() {
+    if (imagePanel) return;
+    imageButton = button('🖼', 'icon-btn sticker-toggle'); imageButton.type = 'button';
+    imageButton.title = '本地图片'; imageButton.setAttribute('aria-label', '从本机图片库选图');
+    imageButton.setAttribute('aria-expanded', 'false');
+    var toolsBar = el['composer-wrap'].querySelector('.composer-tools');
+    if (toolsBar) toolsBar.insertBefore(imageButton, toolsBar.querySelector('.composer-hint'));
+
+    imagePanel = document.createElement('div'); imagePanel.className = 'sticker-panel'; imagePanel.hidden = true;
+    var head = document.createElement('div'); head.className = 'sticker-panel-head';
+    imageSearch = document.createElement('input'); imageSearch.type = 'search'; imageSearch.className = 'sticker-search';
+    imageSearch.placeholder = '搜本机图片库，如 壁纸 / 猫 / 截图';
+    head.appendChild(imageSearch);
+    imageGrid = document.createElement('div'); imageGrid.className = 'sticker-grid';
+    imagePanel.append(head, imageGrid);
+    el['composer-wrap'].appendChild(imagePanel);
+
+    imageButton.addEventListener('click', function () { imageState.open ? closeImagePanel() : openImagePanel(); });
+    imageSearch.addEventListener('input', function () {
+      clearTimeout(imageTimer);
+      imageTimer = setTimeout(function () { imageState.query = imageSearch.value.trim(); loadImages(); }, 260);
+    });
+    document.addEventListener('click', function (event) {
+      if (!imageState.open) return;
+      if (imagePanel.contains(event.target) || imageButton.contains(event.target)) return;
+      closeImagePanel();
+    });
+  }
+  function openImagePanel() {
+    buildImagePanel();
+    if (!state.online || !state.authenticated) { toast('连上 AI 服务后才能用本地图片'); return; }
+    if (stickerState.open) closeStickerPanel();
+    imageState.open = true; imagePanel.hidden = false; imageButton.setAttribute('aria-expanded', 'true');
+    loadImages();
+  }
+  function closeImagePanel() {
+    if (!imagePanel) return;
+    imageState.open = false; imagePanel.hidden = true;
+    if (imageButton) imageButton.setAttribute('aria-expanded', 'false');
+  }
+  async function loadImages() {
+    if (!imagePanel || imageState.loading) return;
+    imageState.loading = true;
+    imageGrid.replaceChildren();
+    try {
+      var data = await API.images(imageState.query);
+      var page = safeArray(data, 'images').map(function (item) {
+        return { id: item.id, name: item.name, url: item.thumbnail || ('/api/images/' + item.id) };
+      });
+      imageState.items = page;
+      renderImageGrid(page);
+      if (!page.length) {
+        var empty = document.createElement('p'); empty.className = 'sticker-empty';
+        empty.textContent = imageState.query ? '没有匹配的图片，换个词试试' : '本机图片库还没索引到图片（可在后台重新索引）';
+        imageGrid.appendChild(empty);
+      }
+    } catch (error) { showError('图片库加载失败：' + error.message); }
+    finally { imageState.loading = false; }
+  }
+  function renderImageGrid(items) {
+    items.forEach(function (image) {
+      var cell = button('', 'sticker-item'); cell.type = 'button';
+      cell.title = image.name;
+      var img = document.createElement('img'); img.src = API.url(image.url); img.alt = image.name; img.loading = 'lazy';
+      cell.appendChild(img);
+      cell.addEventListener('click', function () { sendLocalImage(image); });
+      imageGrid.appendChild(cell);
+    });
+  }
+  /* 直接把本地图片当附件发出去，不重复上传一份到 files */
+  async function sendLocalImage(image) {
+    if (!state.online || !state.authenticated || !state.conversationId || state.generating || modelUnavailable()) { toast('连上 AI 服务后才能发图'); return; }
+    closeImagePanel();
+    state.controller = new AbortController();
+    var bubble = appendMessage('user', '', null, [{ kind: 'image', name: image.name, mime: 'image/*', url: image.url }], Date.now());
+    var emptyBody = bubble.body.querySelector('.message-body'); if (emptyBody) emptyBody.remove();
+    clearError();
+    await streamAssistant(bubble, { content: '', persona_id: state.personaId, image_id: image.id });
   }
 
   /* 清空按钮已移除，这里不再绑定 createConversation。 */
