@@ -703,6 +703,83 @@
   function openSidebar() { state.sidebarReturnFocus = document.activeElement; el.sidebar.classList.add('is-open'); el['sidebar-scrim'].hidden = false; el['sidebar-open'].setAttribute('aria-expanded', 'true'); el['sidebar-close'].focus(); }
   function closeSidebar() { el.sidebar.classList.remove('is-open'); el['sidebar-scrim'].hidden = true; el['sidebar-open'].setAttribute('aria-expanded', 'false'); if (state.sidebarReturnFocus && state.sidebarReturnFocus.focus) state.sidebarReturnFocus.focus(); }
 
+  /* ── 表情面板 ────────────────────────────────────────────────
+     连上网关后用 /api/stickers 拉本机表情包，点一张就作为消息发出去。 */
+  var stickerState = { open: false, query: '', offset: 0, total: 0, items: [], loading: false };
+  var stickerPanel = null, stickerButton = null, stickerGrid = null, stickerSearch = null, stickerMore = null, stickerSearchTimer = null;
+  function buildStickerPanel() {
+    if (stickerPanel) return;
+    stickerButton = button('🙂', 'icon-btn sticker-toggle'); stickerButton.type = 'button';
+    stickerButton.title = '表情包'; stickerButton.setAttribute('aria-label', '选择表情包');
+    stickerButton.setAttribute('aria-expanded', 'false');
+    var toolsBar = el['composer-wrap'].querySelector('.composer-tools');
+    if (toolsBar) toolsBar.insertBefore(stickerButton, toolsBar.querySelector('.composer-hint'));
+
+    stickerPanel = document.createElement('div'); stickerPanel.className = 'sticker-panel'; stickerPanel.hidden = true;
+    var head = document.createElement('div'); head.className = 'sticker-panel-head';
+    stickerSearch = document.createElement('input'); stickerSearch.type = 'search'; stickerSearch.className = 'sticker-search';
+    stickerSearch.placeholder = '搜情绪或关键词，如 开心 / 猫';
+    head.appendChild(stickerSearch);
+    stickerGrid = document.createElement('div'); stickerGrid.className = 'sticker-grid';
+    var foot = document.createElement('div'); foot.className = 'sticker-panel-foot';
+    stickerMore = button('加载更多', 'sticker-more'); stickerMore.type = 'button';
+    foot.appendChild(stickerMore);
+    stickerPanel.append(head, stickerGrid, foot);
+    el['composer-wrap'].appendChild(stickerPanel);
+
+    stickerButton.addEventListener('click', function () { stickerState.open ? closeStickerPanel() : openStickerPanel(); });
+    stickerSearch.addEventListener('input', function () {
+      clearTimeout(stickerSearchTimer);
+      stickerSearchTimer = setTimeout(function () { stickerState.query = stickerSearch.value.trim(); loadStickers(true); }, 220);
+    });
+    stickerMore.addEventListener('click', function () { loadStickers(false); });
+    document.addEventListener('click', function (event) {
+      if (!stickerState.open) return;
+      if (stickerPanel.contains(event.target) || stickerButton.contains(event.target)) return;
+      closeStickerPanel();
+    });
+  }
+  function openStickerPanel() {
+    buildStickerPanel();
+    if (!state.online || !state.authenticated) { toast('连上 AI 服务后才能用表情包'); return; }
+    stickerState.open = true; stickerPanel.hidden = false; stickerButton.setAttribute('aria-expanded', 'true');
+    loadStickers(true);
+  }
+  function closeStickerPanel() {
+    if (!stickerPanel) return;
+    stickerState.open = false; stickerPanel.hidden = true; if (stickerButton) stickerButton.setAttribute('aria-expanded', 'false');
+  }
+  async function loadStickers(reset) {
+    if (!stickerPanel || stickerState.loading) return;
+    if (reset) { stickerState.offset = 0; stickerState.items = []; stickerGrid.replaceChildren(); stickerMore.hidden = true; }
+    stickerState.loading = true;
+    try {
+      var data = await API.stickers(stickerState.query, 60);
+      var page = safeArray(data, 'stickers').map(function (s) { return { id: s.id, name: s.name, mime: s.mime, url: s.url, emotion: s.emotion }; });
+      stickerState.total = Number(data && data.total) || page.length;
+      stickerState.items = stickerState.items.concat(page);
+      stickerState.offset += page.length;
+      renderStickerGrid(page);
+      if (!stickerState.items.length) {
+        var empty = document.createElement('p'); empty.className = 'sticker-empty';
+        empty.textContent = stickerState.query ? '没有匹配的表情，换个词试试' : '还没有索引到表情包';
+        stickerGrid.appendChild(empty);
+      }
+      stickerMore.hidden = stickerState.total <= stickerState.items.length;
+    } catch (error) { showError('表情包加载失败：' + error.message); }
+    finally { stickerState.loading = false; }
+  }
+  function renderStickerGrid(items) {
+    items.forEach(function (sticker) {
+      var cell = button('', 'sticker-item'); cell.type = 'button';
+      cell.title = sticker.name + (sticker.emotion ? ' · ' + sticker.emotion : '');
+      var img = document.createElement('img'); img.src = API.url(sticker.url); img.alt = sticker.name; img.loading = 'lazy';
+      cell.appendChild(img);
+      cell.addEventListener('click', function () { sendSticker(sticker); });
+      stickerGrid.appendChild(cell);
+    });
+  }
+
   el['new-chat'].addEventListener('click', createConversation);
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
