@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile, readdir, stat, unlink } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync, backup } from 'node:sqlite';
@@ -138,10 +139,80 @@ const toolDefinitions=[
  {type:'function',function:{name:'send_sticker',description:'Send one sticker to the current user. Pass sticker_id from search_stickers. Use it when a short emotional reaction fits; one sticker at a time, never spam.',parameters:{type:'object',properties:{sticker_id:{type:'string'}},required:['sticker_id']}}},
  {type:'function',function:{name:'search_local_files',description:'Search files uploaded by the current user.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
  {type:'function',function:{name:'get_file_info',description:'Get metadata for a file uploaded by the current user.',parameters:{type:'object',properties:{file_id:{type:'string'}},required:['file_id']}}},
- {type:'function',function:{name:'get_system_status',description:'Check the configured AI backend and image/sticker index availability.',parameters:{type:'object',properties:{},required:[]}}}
+ {type:'function',function:{name:'get_system_status',description:'Check the configured AI backend and image/sticker index availability.',parameters:{type:'object',properties:{},required:[]}}},
+ {type:'function',function:{name:'site_list_works',description:'List published works on the personal website. Optional keyword filters title/description/tag. Use it when the user asks what works exist, what was published, or wants a summary of the portfolio.',parameters:{type:'object',properties:{query:{type:'string',description:'Optional keyword to match title/description/tag.'},limit:{type:'integer',description:'How many works to return, 1-30, default 10.'}},required:[]}}},
+ {type:'function',function:{name:'site_get_work',description:'Get one published work by work_id: description, tag, media count, like/comment counts and public comments. work_id comes from site_list_works.',parameters:{type:'object',properties:{work_id:{type:'string'}},required:['work_id']}}},
+ {type:'function',function:{name:'site_list_messages',description:'Read the latest public guestbook messages on the personal website. Use it when the user asks what visitors said, recent feedback, or wants messages summarized.',parameters:{type:'object',properties:{limit:{type:'integer',description:'How many messages to return, 1-30, default 10.'}},required:[]}}},
+ {type:'function',function:{name:'site_overview',description:'One-call digest of the personal website: total published works, latest works and latest guestbook messages, suitable for summarizing the whole site content.',parameters:{type:'object',properties:{},required:[]}}},
+ {type:'function',function:{name:'site_read_page',description:'Fetch a page on the personal website and return its readable text (scripts/styles removed). Only same-site paths such as / or /llms.txt are allowed. Use it to summarize a page.',parameters:{type:'object',properties:{path:{type:'string',description:'Same-site path or full URL on the configured site origin.'}},required:['path']}}}
 ];
-function toolResult(name,args,user,emit,settings){
+/* 站内内容读取：直接调用站点公开接口，只取公开数据，不带 IP / 地理位置等访客隐私。 */
+function siteBase(){return String(config.siteOrigin||'').replace(/\/+$/,'');}
+async function siteGetJson(path,timeoutMs){
+ const base=siteBase();if(!base)throw Error('网关未配置 siteOrigin（local-ai/config.json 里的站点地址）');
+ const res=await fetch(base+path,{headers:{accept:'application/json'},signal:AbortSignal.timeout(Number(timeoutMs)||8000)});
+ if(!res.ok)throw Error('站点接口 HTTP '+res.status);
+ return res.json();
+}
+function siteUrl(path){const base=siteBase();return base?base+String(path||''):String(path||'');}
+function htmlToText(html){
+ return String(html||'')
+  .replace(/<script[\s\S]*?<\/script>/gi,' ')
+  .replace(/<style[\s\S]*?<\/style>/gi,' ')
+  .replace(/<!--[\s\S]*?-->/g,' ')
+  .replace(/<\/(p|div|li|h\d|tr|br|section|article)>/gi,'\n')
+  .replace(/<br\s*\/?>/gi,'\n')
+  .replace(/<[^>]+>/g,' ')
+  .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'")
+  .replace(/[ \t\r\f\v]+/g,' ')
+  .replace(/\n\s*\n+/g,'\n\n')
+  .trim();
+}
+
+async function toolResult(name,args,user,emit,settings){
  if(!args||typeof args!=='object'||Array.isArray(args))throw Error('工具参数必须是对象');
+ if(name==='site_list_works'){
+  const limit=Math.min(Math.max(Number(args.limit)||10,1),30);
+  const q=String(args.query||'').trim().toLowerCase();
+  const data=await siteGetJson('/api/works');
+  let items=(Array.isArray(data.items)?data.items:[]).map(w=>({id:w.id,title:w.title,desc:String(w.desc||'').slice(0,300),tag:w.tag||'',time:w.time||'',likes:Number(w.like_count)||0,comments:Number(w.comment_count)||0,images:(w.images||[]).length,video:w.video?'有视频':'',url:siteUrl('/#work/'+w.id)}));
+  if(q)items=items.filter(x=>(x.title+' '+x.desc+' '+x.tag).toLowerCase().includes(q));
+  return {site:siteUrl('/'),total:items.length,works:items.slice(0,limit),hint:'想了解单件作品再调用 site_get_work（用上面的 id）。'};
+ }
+ if(name==='site_get_work'){
+  const id=String(args.work_id||'').trim();
+  if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
+  const data=await siteGetJson('/api/works/'+encodeURIComponent(id));
+  const w=data.item||{};
+  return {work:{id:w.id,title:w.title,desc:w.desc||'',tag:w.tag||'',time:w.time||'',link:w.link||'',images:w.images||[],video:w.video||'',files:(w.files||[]).length,likes:Number(w.like_count)||0,comments:Number(w.comment_count)||0,url:siteUrl('/#work/'+w.id)},comments:(Array.isArray(data.commentList)?data.commentList:[]).slice(0,20).map(c=>({name:c.name,text:String(c.text||'').slice(0,300),time:c.time||''}))};
+ }
+ if(name==='site_list_messages'){
+  const limit=Math.min(Math.max(Number(args.limit)||10,1),30);
+  const data=await siteGetJson('/api/messages?limit='+limit);
+  return {total:Number(data.count)||0,messages:(Array.isArray(data.items)?data.items:[]).slice(0,limit).map(m=>({name:m.name,text:String(m.text||'').slice(0,400),time:m.time||'',images:(m.images||[]).length,voices:(m.voices||[]).length}))};
+ }
+ if(name==='site_overview'){
+  const [works,messages]=await Promise.all([siteGetJson('/api/works'),siteGetJson('/api/messages?limit=10')]);
+  const list=Array.isArray(works.items)?works.items:[];
+  return {site:siteUrl('/'),worksTotal:list.length,latestWorks:list.slice(0,10).map(w=>({id:w.id,title:w.title,desc:String(w.desc||'').slice(0,120),tag:w.tag||'',time:w.time||''})),messagesTotal:Number(messages.count)||0,latestMessages:(Array.isArray(messages.items)?messages.items:[]).slice(0,10).map(m=>({name:m.name,text:String(m.text||'').slice(0,200),time:m.time||''})),pages:{home:siteUrl('/'),works:siteUrl('/#works'),guest:siteUrl('/#guest')},hint:'这是整站公开内容摘要，可直接据此总结，不要编造没有出现在数据里的作品或留言。'};
+ }
+ if(name==='site_read_page'){
+  const raw=String(args.path||'').trim();
+  if(!raw)throw Error('请提供站内路径，例如 / 或 /llms.txt');
+  let target;
+  if(/^https?:/i.test(raw)){target=raw;}
+  else{if(!raw.startsWith('/'))throw Error('路径必须以 / 开头');target=siteBase()+raw;}
+  const base=siteBase();if(!base)throw Error('网关未配置 siteOrigin');
+  let u;try{u=new URL(target);}catch(_){throw Error('页面地址无效');}
+  if(u.origin!==new URL(base).origin)throw Error('只允许读取本站页面');
+  if(u.pathname.startsWith('/api/'))throw Error('不允许读取接口地址');
+  const res=await fetch(u.href,{headers:{accept:'text/html,text/plain'},signal:AbortSignal.timeout(8000)});
+  if(!res.ok)throw Error('页面 HTTP '+res.status);
+  const type=String(res.headers.get('content-type')||'');
+  if(!/text\/html|text\/plain|application\/xml/.test(type))throw Error('该地址不是网页文本（'+type+'）');
+  const text=htmlToText(await res.text()).slice(0,5000);
+  return {url:u.href,chars:text.length,text,hint:text?'可直接据此总结页面内容；若内容为空说明页面靠脚本渲染。':'没有提取到正文'};
+ }
  if(name==='get_system_status')return {provider:settings.provider,llmModel:settings.llmModel,vlmModel:settings.vlmModel||null,indexedImages:db.prepare('SELECT COUNT(*) AS n FROM local_images').get().n,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n,stickerDirs:stickerRoots.length};
  if(name==='search_local_images'){const q=String(args.query||'').trim().slice(0,160).toLowerCase();if(!q)return {images:[]};const terms=q.split(/\s+/).slice(0,8);const rows=db.prepare('SELECT id,name,size,tags FROM local_images').all().filter(x=>terms.every(t=>(x.name+' '+x.tags).toLowerCase().includes(t))).slice(0,10);return rows.length?{images:rows.map(x=>({file_id:x.id,name:x.name,size:x.size})),hint:'要发给对方就立刻调用 send_image_to_user，file_id 用上面第一张的。'}:{images:[],hint:'没有命中，换更短的关键词（如 街道 / VRChat / 插画）再搜一次。'};}
  if(name==='send_image_to_user'){let id=String(args.file_id||args.id||'').trim().replace(/[^a-f0-9]/gi,'').toLowerCase();let row=id.length===32?db.prepare('SELECT id,name,path FROM local_images WHERE id=?').get(id):null;if(!row){const k=String(args.name||args.query||args.keyword||'').trim();if(k){const terms=k.toLowerCase().split(/\s+/).slice(0,6),all=db.prepare('SELECT id,name,path FROM local_images').all();row=all.find(x=>terms.every(t=>x.name.toLowerCase().includes(t)))||all.find(x=>terms.some(t=>x.name.toLowerCase().includes(t)))||null;}}if(!row)throw Error('没有找到图片，请先用 search_local_images 搜索，再把返回的 file_id 原样传入');const ext=String(row.path.split('.').pop()||'').toLowerCase();const mime=ext==='png'?'image/png':ext==='webp'?'image/webp':ext==='gif'?'image/gif':ext==='avif'?'image/avif':'image/jpeg';emit('image',{id:row.id,name:row.name,mime,url:'/api/images/'+row.id});return {sent:true,file_id:row.id,name:row.name};}
@@ -348,6 +419,31 @@ async function handlePersonaAdmin(req,res,url){
  return json(res,405,{error:'不支持的方法'});
 }
 
+/* 本机图库索引：按 路径+大小+修改时间 生成稳定 id；重建时顺手清掉已经不存在的文件。
+   imageDirs 里随便丢图，重启网关或后台点一次重建就能被 AI 搜到。 */
+async function reindexImages(){
+ const roots=(config.imageDirs||[]).map(x=>path.resolve(x));
+ if(!roots.length)throw Error('尚未配置 imageDirs');
+ let count=0;const seen=new Set();
+ const walk=async dir=>{
+  let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{return;}
+  for(const ent of entries){
+   const full=path.resolve(dir,ent.name);
+   if(ent.isSymbolicLink())continue;
+   if(ent.isDirectory()){await walk(full);continue;}
+   if(!ent.isFile()||!/\.(png|jpe?g|webp|avif)$/i.test(ent.name))continue;
+   const s=await stat(full);if(s.size>25*1024*1024)continue;
+   const id=createHash('sha256').update(full+'|'+s.size+'|'+s.mtimeMs).digest('hex').slice(0,32);
+   const tags=ent.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');
+   db.prepare('INSERT INTO local_images VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,size=excluded.size,path=excluded.path,mtime=excluded.mtime,tags=excluded.tags').run(id,ent.name,s.size,full,s.mtimeMs,tags);
+   seen.add(id);count++;
+  }
+ };
+ for(const dir of roots)await walk(dir);
+ for(const row of db.prepare('SELECT id,path FROM local_images').all())if(!seen.has(row.id)&&!existsSync(row.path))db.prepare('DELETE FROM local_images WHERE id=?').run(row.id);
+ return count;
+}
+
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${host}:${port}`);try{
  const origin=req.headers.origin;
  const allowedOrigins=[config.siteOrigin,...Array.isArray(config.devOrigins)?config.devOrigins:[]].filter(Boolean);
@@ -399,7 +495,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  }
  const fileMatch=url.pathname.match(/^\/api\/files\/([a-f0-9]+)$/);if(fileMatch&&req.method==='GET'){const f=db.prepare('SELECT * FROM files WHERE id=? AND user_id=?').get(fileMatch[1],u.id);if(!f)return json(res,404,{error:'文件不存在'});if(url.searchParams.get('download')==='1'){const data=await readFile(f.disk_path);res.writeHead(200,{'content-type':f.mime,'content-length':data.length,'content-disposition':`attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,'x-content-type-options':'nosniff','cache-control':'private, no-store'});return res.end(data);}return json(res,200,{file:{id:f.id,name:f.name,mime:f.mime,size:f.size,created_at:f.created_at}});}
  if(url.pathname==='/api/admin/images/reindex'&&req.method==='POST'){
-   if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});const roots=(config.imageDirs||[]).map(x=>path.resolve(x));if(!roots.length)return json(res,400,{error:'尚未配置 imageDirs'});let count=0;const walk=async dir=>{let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{return;}for(const ent of entries){const full=path.resolve(dir,ent.name);if(ent.isSymbolicLink())continue;if(ent.isDirectory()){await walk(full);continue;}if(!ent.isFile()||! /\.(png|jpe?g|webp|avif)$/i.test(ent.name))continue;const s=await stat(full);if(s.size>25*1024*1024)continue;const id=createHash('sha256').update(full+'|'+s.size+'|'+s.mtimeMs).digest('hex').slice(0,32),tags=ent.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');db.prepare('INSERT INTO local_images VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,size=excluded.size,path=excluded.path,mtime=excluded.mtime,tags=excluded.tags').run(id,ent.name,s.size,full,s.mtimeMs,tags);count++;}};for(const dir of roots)await walk(dir);return json(res,200,{ok:true,indexed:count});
+   if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});try{const n=await reindexImages();return json(res,200,{ok:true,indexed:n});}catch(e){return json(res,400,{error:e.message});}
  }
  if(req.method==='GET'&&url.pathname==='/api/conversations')return json(res,200,{conversations:db.prepare('SELECT id,persona_id,title,created_at,updated_at FROM conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(u.id)});
  if(req.method==='POST'&&url.pathname==='/api/conversations'){
@@ -505,7 +601,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        for(const call of result.calls){
          const name=call.name,args=call.arguments||{};emit('tool_start',{name});
          if(name==='send_sticker'&&stickersSent>=2){messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify({error:'本消息已发过表情包，不要再发'})});continue;}
-         let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=toolResult(name,args,u,emitRec,settings);if(name==='send_sticker')stickersSent++;}catch(e){console.error('[local-ai] tool failed',name,JSON.stringify(args).slice(0,200),e.message);result2={error:e.message};}
+         let result2;try{if(!tools.some(t=>t.function.name===name))throw Error('人格未授权此工具');result2=await toolResult(name,args,u,emitRec,settings);if(name==='send_sticker')stickersSent++;}catch(e){console.error('[local-ai] tool failed',name,JSON.stringify(args).slice(0,200),e.message);result2={error:e.message};}
          messages.push({role:'tool',tool_call_id:call.id,name,content:JSON.stringify(result2)});
  if(name==='search_local_images'&&Array.isArray(result2.images)&&result2.images.length)lastImage=result2.images[0];
  if(name==='search_stickers'&&Array.isArray(result2.stickers)&&result2.stickers.length)lastSticker=result2.stickers[0];
@@ -524,4 +620,5 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  json(res,404,{error:'Not found'});
  }catch(e){console.error('[local-ai]',e.message);if(!res.headersSent)json(res,400,{error:e.message||'请求失败'});}});
 reindexStickers().then(n=>console.log('[local-ai] stickers indexed:',n)).catch(e=>console.error('[local-ai] sticker index failed:',e.message));
+if((config.imageDirs||[]).length)reindexImages().then(n=>console.log('[local-ai] images indexed:',n)).catch(e=>console.error('[local-ai] image index failed:',e.message));
 server.listen(port,host,()=>console.log(`ZFSN Local AI listening on http://${host}:${port}; data: ${dataDir}`));

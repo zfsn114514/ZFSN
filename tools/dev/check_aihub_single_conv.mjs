@@ -68,10 +68,10 @@ await new Promise((r) => setTimeout(r, 800));
 
 /* 1. 打开页面自动落到第一个人格的对话 */
 const auto = await tab.evaluate(`JSON.stringify({
-  welcomeHidden: document.getElementById('welcome').hidden,
+  welcomeHidden: !!(document.getElementById('welcome')||{}).hidden,
   firstMsg: (document.querySelector('#messages .message-body') || {}).textContent || '',
   deleted: (window.__deleted || []).slice(),
-  historyVisible: !document.querySelector('#conversation-list').closest('.side-section').hidden,
+  historyVisible: (function(){ var list=document.querySelector('#conversation-list'); var section=list&&list.closest?list.closest('.side-section'):null; return section? !section.hidden : false; })(),
   personaCount: document.querySelectorAll('#persona-list .side-entry').length
 })`);
 const autoObj = JSON.parse(auto);
