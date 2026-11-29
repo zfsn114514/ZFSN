@@ -332,7 +332,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     if (!env.AI_BRIDGE_SECRET || env.AI_BRIDGE_SECRET.length < 32) return err("AI 身份桥接尚未配置", 503);
     const user = await currentUser(env, request);
     if (!user || user.status !== "active") return err("需要有效的 ZF 语音账号", 401);
-    if (user.role !== "admin" && user.role !== "user") return err("游客账号不能登录 AI Hub", 403);
+    if (!["admin", "user", "guest"].includes(user.role)) return err("当前账号不能登录 AI Hub", 403);
     if (!(await guard(env, ["voice:ai-assertion:" + user.id], 20, 60 * 1000))) return err("身份验证过于频繁，请稍后再试", 429);
     const enc = value => btoa(unescape(encodeURIComponent(value))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     const header = enc(JSON.stringify({ alg: "HS256", typ: "JWT" }));

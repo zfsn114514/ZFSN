@@ -93,10 +93,22 @@ try {
   let res = await call("POST", "/api/voice/ai-assertion");
   assert.equal(res.status, 401);
 
-  /* 游客：被 AI Hub 登录策略拒绝。 */
+  /* 游客：AI Hub 允许进入；兑换后网关会话保留 guest 角色。 */
   const guest = await seedUser("guest", "guest_user");
   res = await call("POST", "/api/voice/ai-assertion", undefined, { cookie: "zf_voice_sid=" + guest.token });
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 200);
+  const guestAssertion = (await json(res)).assertion;
+  let guestExchange = await fetch(base + "/auth/exchange", {
+    method: "POST",
+    headers: { origin: "https://site.test", "content-type": "application/json" },
+    body: JSON.stringify({ assertion: guestAssertion })
+  });
+  assert.equal(guestExchange.status, 200);
+  const guestCookie = guestExchange.headers.get("set-cookie").split(";")[0];
+  let guestSession = await (await fetch(base + "/api/session", { headers: { cookie: guestCookie } })).json();
+  assert.equal(guestSession.authenticated, true);
+  assert.equal(guestSession.user.id, guest.id);
+  assert.equal(guestSession.user.role, "guest");
 
   /* 禁用用户：拒绝。 */
   const disabled = await seedUser("user", "disabled_user", "disabled");

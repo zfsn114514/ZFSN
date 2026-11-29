@@ -303,8 +303,16 @@ function transcriptOf(rows){
 }
 async function compressHistory(settings,model,rows,previous){
  const prompt='把下面这段聊天压缩成不超过 300 字的中文摘要，保留：用户是谁及其偏好、关键事实与结论、未完成的事项、AI 承诺过的事。不要评价、不要客套，直接输出摘要正文。\n\n'+(previous?('【已有摘要】\n'+previous+'\n\n'):'')+'【新增对话】\n'+transcriptOf(rows);
+ const signal=AbortSignal.timeout(90000);
+ /* ollama 走原生 /api/chat，其他 provider 走 OpenAI 兼容端点。 */
+ if(settings.provider==='ollama'){
+  const res=await fetch(settings.baseUrl+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal,body:JSON.stringify({model,stream:false,messages:[{role:'user',content:prompt}],options:{temperature:0.2,num_predict:400}})});
+  if(!res.ok){const t=await res.text().catch(()=>'');throw Error('摘要上游 HTTP '+res.status+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,120):''));}
+  const data=await res.json();
+  return String((data.message&&data.message.content)||'').trim().replace(/\s+/g,' ').slice(0,600);
+ }
  const headers={'content-type':'application/json'};if(settings.apiKey)headers.authorization='Bearer '+settings.apiKey;
- const res=await fetch(settings.baseUrl+'/chat/completions',{method:'POST',headers,signal:AbortSignal.timeout(90000),body:JSON.stringify({model,stream:false,messages:[{role:'user',content:prompt}],max_tokens:400,temperature:0.2})});
+ const res=await fetch(settings.baseUrl+'/chat/completions',{method:'POST',headers,signal,body:JSON.stringify({model,stream:false,messages:[{role:'user',content:prompt}],max_tokens:400,temperature:0.2})});
  if(!res.ok){const t=await res.text().catch(()=>'');throw Error('摘要上游 HTTP '+res.status+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,120):''));}
  const data=await res.json(),msg=(data.choices&&data.choices[0]&&data.choices[0].message)||{};
  return String(msg.content||'').trim().replace(/\s+/g,' ').slice(0,600);
