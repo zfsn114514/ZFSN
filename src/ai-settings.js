@@ -170,12 +170,17 @@ export async function handleAISiteAction(request, env, url) {
   const aiIp = "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8);
   if (mLike) {
     const existing = await env.DB.prepare("SELECT work_id FROM likes WHERE work_id = ? AND ip = ?").bind(workId, aiIp).first();
-    if (existing) await env.DB.prepare("DELETE FROM likes WHERE work_id = ? AND ip = ?").bind(workId, aiIp).run();
-    else await env.DB.prepare(
-      "INSERT INTO likes (work_id, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(workId, aiIp, JSON.stringify(L.geoFields({})), "ai-gateway", L.now(), L.stamp(L.now(), "0")).run();
+    let liked = true, already = false;
+    if (existing) {
+      /* AI 点赞是“确保已点赞”，重复调用不会取消，避免 AI 二次点赞把赞点掉。 */
+      already = true;
+    } else {
+      await env.DB.prepare(
+        "INSERT INTO likes (work_id, ip, geo, ua, ts, time) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(workId, aiIp, JSON.stringify(L.geoFields({})), "ai-gateway", L.now(), L.stamp(L.now(), "0")).run();
+    }
     const cnt = await env.DB.prepare("SELECT COUNT(*) AS c FROM likes WHERE work_id = ?").bind(workId).first();
-    return L.ok({ liked: !existing, likes: cnt ? cnt.c : 0, source: "ai" });
+    return L.ok({ liked, already, likes: cnt ? cnt.c : 0, source: "ai" });
   }
 
   const name = L.clean(body.name, MAX_AI_COMMENT_NAME);

@@ -214,6 +214,14 @@ let action = await res.json();
 assert.equal(action.source, 'ai');
 assert.equal(action.liked, true);
 
+/* 重复点赞必须是幂等的：第二次不能把赞取消掉 */
+res = await callAction('/api/ai-action/works/work123456/like', { method: 'POST', bridge: BRIDGE_SECRET, body: {} });
+assert.equal(res.status, 200);
+action = await res.json();
+assert.equal(action.liked, true, '重复点赞仍返回已点赞');
+assert.equal(action.already, true, '重复点赞标记 already');
+assert.equal(action.likes, 1, '重复点赞后计数保持 1，不能被取消');
+
 res = await callAction('/api/ai-action/works/work123456/comments', { method: 'POST', bridge: BRIDGE_SECRET, body: { name: '性压抑小妹妹', text: '这张作品氛围很安静。' } });
 assert.equal(res.status, 200);
 action = await res.json();
