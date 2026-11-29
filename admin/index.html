@@ -235,6 +235,31 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .fld input::placeholder,.fld textarea::placeholder{color:#3f3f4d}
 .fld .hint{font-size:10.5px;color:var(--dim);margin-top:6px;letter-spacing:.04em}
 
+/* ── 模型搜索选择框 ── */
+.pick{position:relative}
+.pick input{padding-right:42px}
+.pick-btn{
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;padding:0;border:0;border-radius:7px;
+  background:rgba(255,255,255,.06);color:var(--muted);font-size:12px;line-height:1;cursor:pointer;
+  transition:background .2s,color .2s;
+}
+.pick-btn:hover{color:var(--text);background:rgba(255,255,255,.13)}
+.pick-list{
+  position:absolute;z-index:12;left:0;right:0;top:calc(100% + 4px);
+  max-height:264px;overflow:auto;margin:0;padding:4px;list-style:none;
+  border:1px solid var(--line2);border-radius:10px;background:#0b0b12;
+  box-shadow:0 16px 40px rgba(0,0,0,.55);
+}
+.pick-list li{
+  padding:8px 11px;border-radius:7px;color:var(--text);font-size:12.5px;
+  cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pick-list li:hover,.pick-list li[aria-selected="true"]{background:rgba(255,45,74,.14)}
+.pick-list li mark{background:none;color:#ff8a99;font-weight:600}
+.pick-list .pick-empty{padding:9px 11px;color:var(--dim);font-size:11.5px;cursor:default}
+.pick-list .pick-empty:hover{background:none}
+
 /* ── 图片上传区 ── */
 .drop{
   position:relative;border-radius:12px;cursor:pointer;overflow:hidden;
@@ -780,6 +805,11 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 
       <div class="form" style="max-width:860px">
         <h3>后端接口</h3>
+        <div class="fld">
+          <label for="ai-hub-url">本地 AI 网关地址</label>
+          <input id="ai-hub-url" placeholder="https://ai.example.dpdns.org 或 http://127.0.0.1:8787" autocomplete="off" spellcheck="false">
+          <div class="hint">管理员统一配置后，所有已登录访客进入 AI Hub 会自动连接；前端不再要求每个人填写地址。</div>
+        </div>
         <div class="grid2">
           <div class="fld">
             <label for="ai-provider">后端类型</label>
@@ -806,16 +836,23 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
         <div class="grid2">
           <div class="fld">
             <label for="ai-llm">LLM 模型（文字对话）</label>
-            <input id="ai-llm" list="ai-model-list" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
-            <div class="hint">AI Hub 的普通聊天都用这个模型。</div>
+            <div class="pick" data-pick>
+              <input id="ai-llm" placeholder="搜索模型，如 qwen / deepseek" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ai-llm-list">
+              <button type="button" class="pick-btn" tabindex="-1" aria-label="展开 LLM 模型列表" data-pick-toggle>▾</button>
+              <ul class="pick-list" id="ai-llm-list" role="listbox" aria-label="LLM 模型候选" hidden></ul>
+            </div>
+            <div class="hint">点箭头展开全部，或直接输入关键词筛选；列表来自「测试连接 / 拉取模型」。</div>
           </div>
           <div class="fld">
             <label for="ai-vlm">VLM 模型（看图理解）</label>
-            <input id="ai-vlm" list="ai-model-list" placeholder="qwen-vl-max（留空则关闭看图）" autocomplete="off" spellcheck="false">
+            <div class="pick" data-pick>
+              <input id="ai-vlm" placeholder="搜索模型，留空则关闭看图" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ai-vlm-list">
+              <button type="button" class="pick-btn" tabindex="-1" aria-label="展开 VLM 模型列表" data-pick-toggle>▾</button>
+              <ul class="pick-list" id="ai-vlm-list" role="listbox" aria-label="VLM 模型候选" hidden></ul>
+            </div>
             <div class="hint">用户发图片时先用它描述画面，再交给 LLM 回答。</div>
           </div>
         </div>
-        <datalist id="ai-model-list"></datalist>
 
         <div class="frow">
           <button class="btn primary" id="ai-save">保存</button>
@@ -2582,7 +2619,7 @@ var aiLoaded = false, aiLoading = null;
 function syncAIProvider(){
   var p = $("#ai-provider").value;
   var off = p === "off";
-  ["#ai-base-url", "#ai-key", "#ai-llm", "#ai-vlm"].forEach(function(s){ $(s).disabled = off; });
+  ["#ai-hub-url", "#ai-base-url", "#ai-key", "#ai-llm", "#ai-vlm"].forEach(function(s){ $(s).disabled = off; });
   $("#ai-test").disabled = off;
   $("#ai-base-url").placeholder = p === "ollama" ? "http://127.0.0.1:11434" : "https://api.deepseek.com/v1";
   $("#ai-base-hint").textContent = p === "ollama"
@@ -2591,6 +2628,7 @@ function syncAIProvider(){
 }
 function fillAISettings(d){
   $("#ai-provider").value = d.provider || "off";
+  $("#ai-hub-url").value = d.hubUrl || "";
   $("#ai-base-url").value = d.baseUrl || "";
   $("#ai-llm").value = d.llmModel || "";
   $("#ai-vlm").value = d.vlmModel || "";
@@ -2615,6 +2653,7 @@ function loadAISettings(){
 function aiRequestBody(){
   var body = {
     provider: $("#ai-provider").value,
+    hubUrl: $("#ai-hub-url").value.trim(),
     baseUrl: $("#ai-base-url").value.trim(),
     llmModel: $("#ai-llm").value.trim(),
     vlmModel: $("#ai-vlm").value.trim()
@@ -2623,6 +2662,92 @@ function aiRequestBody(){
   if (key) body.apiKey = key;
   return body;
 }
+/* ── 模型搜索选择框：LLM / VLM 各一个，共用「拉取模型」的结果 ── */
+var aiModelNames = [];
+var aiPickers = [];
+function createModelPicker(wrap){
+  var input = wrap.querySelector("input");
+  var list = wrap.querySelector(".pick-list");
+  var toggle = wrap.querySelector(".pick-btn");
+  var active = -1, shown = [];
+
+  function close(){
+    if (list.hidden) return;
+    list.hidden = true; active = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function setActive(i){
+    var lis = list.querySelectorAll('li[role="option"]');
+    if (!lis.length) return;
+    active = Math.max(0, Math.min(lis.length - 1, i));
+    for (var k = 0; k < lis.length; k++) lis[k].setAttribute("aria-selected", String(k === active));
+    input.setAttribute("aria-activedescendant", lis[active].id);
+    lis[active].scrollIntoView({ block: "nearest" });
+  }
+  function choose(name){
+    input.value = name; close(); input.focus();
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function render(){
+    var q = input.value.trim(), lq = q.toLowerCase();
+    shown = aiModelNames.filter(function(name){ return !lq || name.toLowerCase().indexOf(lq) >= 0; });
+    list.replaceChildren();
+    if (!aiModelNames.length) {
+      var empty = document.createElement("li");
+      empty.className = "pick-empty";
+      empty.textContent = "还没有模型列表，先点下方「测试连接 / 拉取模型」。";
+      list.appendChild(empty);
+    } else if (!shown.length) {
+      var none = document.createElement("li");
+      none.className = "pick-empty";
+      none.textContent = "没有匹配「" + q + "」的模型，可以直接手输。";
+      list.appendChild(none);
+    } else {
+      shown.forEach(function(name, i){
+        var li = document.createElement("li");
+        li.id = list.id + "-opt-" + i;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", "false");
+        var at = lq ? name.toLowerCase().indexOf(lq) : -1;
+        if (at >= 0) {
+          li.appendChild(document.createTextNode(name.slice(0, at)));
+          var mark = document.createElement("mark");
+          mark.textContent = name.slice(at, at + q.length);
+          li.appendChild(mark);
+          li.appendChild(document.createTextNode(name.slice(at + q.length)));
+        } else {
+          li.textContent = name;
+        }
+        li.addEventListener("mousedown", function(event){ event.preventDefault(); choose(name); });
+        list.appendChild(li);
+      });
+    }
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  input.addEventListener("focus", render);
+  input.addEventListener("click", render);
+  input.addEventListener("input", render);
+  input.addEventListener("keydown", function(event){
+    if (event.key === "ArrowDown") { event.preventDefault(); if (list.hidden) render(); else setActive(active + 1); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); if (!list.hidden) setActive(active - 1); }
+    else if (event.key === "Enter") { if (!list.hidden && active >= 0 && shown[active]) { event.preventDefault(); choose(shown[active]); } }
+    else if (event.key === "Escape" || event.key === "Tab") { close(); }
+  });
+  input.addEventListener("blur", function(){ setTimeout(close, 150); });
+  toggle.addEventListener("mousedown", function(event){ event.preventDefault(); });
+  toggle.addEventListener("click", function(){ if (list.hidden) { input.focus(); render(); } else close(); });
+  document.addEventListener("click", function(event){ if (!wrap.contains(event.target)) close(); });
+  return { close: close };
+}
+$$("[data-pick]").forEach(function(wrap){ aiPickers.push(createModelPicker(wrap)); });
+function setAIModels(models){
+  aiModelNames = (models || []).map(String).filter(Boolean);
+  aiPickers.forEach(function(p){ p.close(); });
+}
+
 $("#ai-provider").addEventListener("change", syncAIProvider);
 $("#ai-save").addEventListener("click", function(){
   var btn = this; btn.disabled = true;
@@ -2641,10 +2766,9 @@ $("#ai-test").addEventListener("click", function(){
   $("#ai-msg").className = "msg"; $("#ai-msg").textContent = "正在连接…";
   api("/api/admin/ai-settings/models", { method: "POST", body: JSON.stringify(aiRequestBody()) })
     .then(function(d){
-      var list = $("#ai-model-list"); list.replaceChildren();
-      (d.models || []).forEach(function(id){ var o = document.createElement("option"); o.value = id; list.appendChild(o); });
+      setAIModels(d.models || []);
       $("#ai-msg").className = "msg ok";
-      $("#ai-msg").textContent = "连接成功：" + (d.models || []).length + " 个模型（" + d.latencyMs + " ms）";
+      $("#ai-msg").textContent = "连接成功：" + (d.models || []).length + " 个模型（" + d.latencyMs + " ms）—— 点模型输入框右侧箭头可搜索选择";
     })
     .catch(function(e){
       $("#ai-msg").className = "msg bad";
