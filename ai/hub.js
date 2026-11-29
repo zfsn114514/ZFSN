@@ -136,7 +136,7 @@
   ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
   var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
@@ -248,10 +248,20 @@
   }
   window.addEventListener('focus', refreshPersonasQuietly);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshPersonasQuietly(); });
+  function currentPersona() { return state.personas.find(function (p) { return p.id === state.personaId; }) || null; }
+  function avatarLabel(name) { var v = String(name || 'AI'); return v.trim() ? Array.from(v)[0] : 'AI'; }
+  function avatarUrl(src) {
+    var v = String(src || '').trim();
+    if (!v) return '';
+    if (/^(https?:|blob:)/i.test(v)) return v;
+    return v.replace(/^\/+/, '/');
+  }
   function applyIdentity() {
     var authenticated = state.authenticated && state.session && state.session.authenticated === true;
     var user = authenticated ? state.session.user : null;
     var uname = user ? String(user.name || user.displayName || user.username || '') : '';
+    var persona = currentPersona();
+    state.personaAvatar = persona && persona.avatar ? String(persona.avatar) : '';
     el['identity-state'].textContent = authenticated ? (uname ? '已认证：' + uname : '服务端会话已认证') : '身份登录服务尚未连接或未认证';
     el['identity-dot'].className = 'status-dot ' + (authenticated ? 'online' : 'offline');
     el['user-info'].disabled = !authenticated;
@@ -280,10 +290,21 @@
       var picked = state.personas.find(function (p) { return p.id === state.personaId; });
       state.personaName = picked ? picked.name : '';
     }
+    var activePersona = currentPersona();
+    state.personaAvatar = activePersona && activePersona.avatar ? String(activePersona.avatar) : '';
     var fragment = document.createDocumentFragment();
     state.personas.forEach(function (persona) {
       var b = button('', 'side-entry'); b.dataset.personaId = persona.id;
-      b.appendChild(document.createTextNode('✳  ' + persona.name));
+      var av = document.createElement('span'); av.className = 'persona-avatar';
+      if (persona.avatar) {
+        var avImg = document.createElement('img'); avImg.src = avatarUrl(persona.avatar); avImg.alt = ''; avImg.loading = 'lazy';
+        avImg.onerror = function () { this.replaceWith(document.createTextNode(avatarLabel(persona.name))); };
+        av.appendChild(avImg);
+      } else {
+        av.textContent = avatarLabel(persona.name);
+      }
+      var label = document.createElement('span'); label.className = 'persona-entry-name'; label.textContent = persona.name;
+      b.append(av, label);
       /* 后台给每个人格单独配了模型时，这里标出来，方便一眼分辨。 */
       var model = typeof persona.model === 'string' ? persona.model : '';
       if (model && model.toLowerCase() !== 'auto') {
@@ -367,6 +388,7 @@
     if (!confirmDiscard()) return;
     state.personaId = persona.id;
     state.personaName = persona.name;
+    state.personaAvatar = persona.avatar ? String(persona.avatar) : '';
     resetDraft();
     renderPersonas(state.personas);
     applyIdentity();
@@ -416,6 +438,7 @@
     if (target && typeof target.persona_id === 'string' && target.persona_id !== state.personaId) {
       state.personaId = target.persona_id;
       state.personaName = '';
+      state.personaAvatar = '';
       renderPersonas(state.personas);
       applyIdentity();
     }
@@ -483,7 +506,15 @@
   }
   function appendMessage(role, content, messageId, attachments) {
     var article = document.createElement('article'); article.className = 'message ' + role;
-    var avatar = document.createElement('span'); avatar.className = 'message-avatar'; avatar.textContent = role === 'user' ? '你' : 'AI';
+    var avatar = document.createElement('span'); avatar.className = 'message-avatar';
+    if (role === 'user') {
+      avatar.textContent = '你';
+    } else if (state.personaAvatar) {
+      var avImg = document.createElement('img'); avImg.src = avatarUrl(state.personaAvatar); avImg.alt = ''; avImg.onerror = function () { this.replaceWith(document.createTextNode(avatarLabel(state.personaName))); };
+      avatar.appendChild(avImg);
+    } else {
+      avatar.textContent = avatarLabel(state.personaName);
+    }
     var body = document.createElement('div'); body.className = 'message-content';
     var strip = attachmentStrip(attachments);
     if (strip) body.appendChild(strip);

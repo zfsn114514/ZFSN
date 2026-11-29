@@ -314,6 +314,13 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .persona-card{padding:14px 16px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
 .persona-card.off{opacity:.58}
 .pc-top{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.pc-avatar{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.06);color:var(--red-soft);font-weight:700;overflow:hidden}
+.pc-avatar img{width:100%;height:100%;object-fit:cover}
+.persona-avatar-row{display:flex;align-items:center;gap:12px}
+.persona-avatar-preview{width:52px;height:52px;flex:0 0 52px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06);color:var(--muted);font-size:12px}
+.persona-avatar-preview img{width:100%;height:100%;object-fit:cover}
+.persona-avatar-row input{flex:1}
+.persona-avatar-upload{flex:0 0 auto}
 .pc-name{font-size:13.5px;font-weight:600;letter-spacing:.02em}
 .pc-badges{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .pc-badge{padding:2px 8px;border-radius:999px;font-size:10px;letter-spacing:.06em;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
@@ -965,6 +972,15 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <div class="fld">
             <label for="pf-desc">简介</label>
             <input id="pf-desc" maxlength="500" placeholder="一句话说明这个人的定位（显示在 AI Hub 人格列表）" autocomplete="off">
+          </div>
+          <div class="fld">
+            <label for="pf-avatar">头像图片地址</label>
+            <div class="persona-avatar-row">
+              <div id="pf-avatar-preview" class="persona-avatar-preview">无头像</div>
+              <input id="pf-avatar" maxlength="300" placeholder="/media/…、https://…，支持 PNG/JPEG/WebP" autocomplete="off">
+              <label class="btn sm persona-avatar-upload">上传头像<input type="file" id="pf-avatar-upload" accept="image/png,image/jpeg,image/webp" hidden></label>
+            </div>
+            <div class="hint">可上传图片自动填入站内路径，也可填写 HTTPS 图片链接；留空使用默认字母头像。不支持 SVG。</div>
           </div>
           <div class="fld">
             <label for="pf-prompt">System Prompt *</label>
@@ -3056,13 +3072,20 @@ function renderPersonaList(){
     card.className = "persona-card" + (item.enabled ? "" : " off");
 
     var top = document.createElement("div"); top.className = "pc-top";
+    var avatar = document.createElement("div"); avatar.className = "pc-avatar";
+    if (item.avatar) {
+      var avImg = document.createElement("img"); avImg.src = mUrl(item.avatar); avImg.alt = String(item.name || "人格头像"); avImg.loading = "lazy"; avImg.onerror = function(){ this.replaceWith(document.createTextNode(Array.from(String(item.name || "?"))[0])); };
+      avatar.appendChild(avImg);
+    } else {
+      avatar.textContent = Array.from(String(item.name || "?"))[0];
+    }
     var name = document.createElement("div"); name.className = "pc-name"; name.textContent = String(item.name || "未命名");
     var badges = document.createElement("div"); badges.className = "pc-badges";
     badges.appendChild(personaBadge("模型 · " + personaModelLabel(item), "model"));
     badges.appendChild(personaBadge(item.public ? "公开" : "仅自己", item.public ? "pub" : "private"));
     if (!item.enabled) badges.appendChild(personaBadge("已停用", "off"));
     if (item.conversation_count) badges.appendChild(personaBadge(item.conversation_count + " 个会话"));
-    top.append(name, badges);
+    top.append(avatar, name, badges);
     card.appendChild(top);
 
     if (item.description) {
@@ -3147,6 +3170,31 @@ function renderToolChecks(selected){
 function updatePromptCount(){
   $("#pf-prompt-count").textContent = $("#pf-prompt").value.length + " / 20000";
 }
+function refreshPersonaAvatarPreview(){
+  var preview = $("#pf-avatar-preview");
+  var value = $("#pf-avatar").value.trim();
+  preview.replaceChildren();
+  if (!value) { preview.textContent = "无头像"; return; }
+  var img = document.createElement("img");
+  img.src = mUrl(value);
+  img.alt = "人格头像预览";
+  img.onerror = function(){ preview.replaceChildren(document.createTextNode("裂图")); };
+  preview.appendChild(img);
+}
+$("#pf-avatar").addEventListener("input", refreshPersonaAvatarPreview);
+$("#pf-avatar-upload").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  this.value = "";
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast("头像只支持 PNG、JPEG 或 WebP", "bad"); return; }
+  if (file.size > 2 * 1024 * 1024) { toast("头像不能超过 2MB", "bad"); return; }
+  uploadFiles("image", [file], {}).then(function(data){
+    if (!data.files || !data.files.length) throw new Error("头像上传失败");
+    $("#pf-avatar").value = data.files[0].path;
+    refreshPersonaAvatarPreview();
+    toast("头像已上传，保存人格后生效");
+  }).catch(function(e){ toast("头像上传失败：" + e.message, "bad"); });
+});
 function openPersonaForm(item){
   item = item || null;
   personaState.editing = item ? item.id : null;
@@ -3155,6 +3203,8 @@ function openPersonaForm(item){
   $("#pf-desc").value = item ? String(item.description || "") : "";
   $("#pf-prompt").value = item ? String(item.system_prompt || "") : "";
   $("#pf-model").value = item && item.model && String(item.model).toLowerCase() !== "auto" ? item.model : "";
+  $("#pf-avatar").value = item ? String(item.avatar || "") : "";
+  refreshPersonaAvatarPreview();
   $("#pf-public").checked = item ? !!item.public : true;
   $("#pf-enabled").checked = item ? !!item.enabled : true;
   renderToolChecks(item && Array.isArray(item.tool_permissions) ? item.tool_permissions : []);
@@ -3201,6 +3251,7 @@ $("#persona-save").addEventListener("click", function(){
     description: $("#pf-desc").value.trim(),
     system_prompt: $("#pf-prompt").value.trim(),
     model: $("#pf-model").value.trim(),
+    avatar: $("#pf-avatar").value.trim(),
     public: $("#pf-public").checked,
     enabled: $("#pf-enabled").checked,
     tool_permissions: checkedTools

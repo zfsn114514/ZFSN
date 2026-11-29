@@ -132,7 +132,7 @@ globalThis.fetch = async (url, init) => {
   const target = String(url);
   const json = (value, status) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
   if (target === 'https://ai.example.dpdns.org/api/admin/personas' && method === 'GET') {
-    return json({ personas: [{ id: 'helper', name: 'Helper', model: 'auto', public: true, enabled: true, tool_permissions: [], conversation_count: 0 }], tools: [{ name: 'send_sticker', description: 'send one sticker' }] }, 200);
+    return json({ personas: [{ id: 'helper', name: 'Helper', model: 'auto', avatar: '/assets/helper.png', public: true, enabled: true, tool_permissions: [], conversation_count: 0 }], tools: [{ name: 'send_sticker', description: 'send one sticker' }] }, 200);
   }
   if (target === 'https://ai.example.dpdns.org/api/admin/personas' && method === 'POST') {
     return json({ ok: true, persona: { id: 'abcdef123456', name: '新人格' } }, 201);
@@ -162,14 +162,19 @@ try {
   res = await call('/api/admin/ai-personas', { method: 'POST', token: ADMIN_TOKEN, body: { name: '', system_prompt: 'x' } });
   assert.equal(res.status, 400, '名称必填');
 
-  res = await call('/api/admin/ai-personas', { method: 'POST', token: ADMIN_TOKEN, body: { name: '新人格', system_prompt: '按这个风格说话', model: 'qwen2.5:7b', public: true, enabled: true, tool_permissions: ['send_sticker'] } });
+  res = await call('/api/admin/ai-personas', { method: 'POST', token: ADMIN_TOKEN, body: { name: '新人格', system_prompt: '按这个风格说话', model: 'qwen2.5:7b', avatar: 'https://cdn.example.com/new.webp', public: true, enabled: true, tool_permissions: ['send_sticker'] } });
   assert.equal(res.status, 200);
   assert.equal(JSON.parse(calls.at(-1).body).model, 'qwen2.5:7b', '每个人格可以单独指定模型');
+  assert.equal(JSON.parse(calls.at(-1).body).avatar, 'https://cdn.example.com/new.webp', '头像地址会转发到网关');
   assert.equal((await res.json()).persona.id, 'abcdef123456');
 
-  res = await call('/api/admin/ai-personas/helper', { method: 'PATCH', token: ADMIN_TOKEN, body: { model: 'deepseek-reasoner' } });
+  res = await call('/api/admin/ai-personas', { method: 'POST', token: ADMIN_TOKEN, body: { name: '坏头像', system_prompt: '按这个风格说话', avatar: 'data:image/png;base64,AAA=' } });
+  assert.equal(res.status, 400, 'Worker 入口拒绝 data URL 头像');
+
+  res = await call('/api/admin/ai-personas/helper', { method: 'PATCH', token: ADMIN_TOKEN, body: { model: 'deepseek-reasoner', avatar: '/assets/helper.jpg' } });
   assert.equal(res.status, 200);
   assert.equal(JSON.parse(calls.at(-1).body).model, 'deepseek-reasoner');
+  assert.equal(JSON.parse(calls.at(-1).body).avatar, '/assets/helper.jpg');
   assert.equal(Object.keys(JSON.parse(calls.at(-1).body)).includes('system_prompt'), false, 'PATCH 只发改过的字段');
 
   res = await call('/api/admin/ai-personas/helper', { method: 'DELETE', token: ADMIN_TOKEN });

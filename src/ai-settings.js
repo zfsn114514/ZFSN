@@ -191,6 +191,15 @@ function personaInput(raw, partial) {
     out.name = name;
   }
   if (!partial || body.description !== undefined) out.description = text(body.description, 500, "简介");
+  if (!partial || body.avatar !== undefined) {
+    const avatar = text(body.avatar, 300, "头像");
+    if (avatar) {
+      if (/^data:|^javascript:|^vbscript:|^file:/i.test(avatar)) throw new Error("头像不支持内嵌 data URL");
+      if (/\.svg($|\?)/i.test(avatar)) throw new Error("头像不支持 SVG，请使用 PNG/JPEG/WebP");
+      if (!/^\/[\w\-./%]+$/.test(avatar) && !/^https:\/\//i.test(avatar)) throw new Error("头像必须是站内路径或 HTTPS 图片地址");
+    }
+    out.avatar = avatar;
+  }
   if (!partial || body.system_prompt !== undefined) {
     const prompt = String(body.system_prompt == null ? "" : body.system_prompt).trim();
     if (!prompt) throw new Error("System Prompt 必填");

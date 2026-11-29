@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,user_id TEXT NOT NU
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at INTEGER NOT NULL,meta TEXT NOT NULL DEFAULT '{}',FOREIGN KEY(conversation_id) REFERENCES conversations(id));`);
 if(!db.prepare('PRAGMA table_info(users)').all().some(x=>x.name==='username'))db.exec("ALTER TABLE users ADD COLUMN username TEXT NOT NULL DEFAULT ''");
 if(!db.prepare('PRAGMA table_info(personas)').all().some(x=>x.name==='tool_permissions'))db.exec("ALTER TABLE personas ADD COLUMN tool_permissions TEXT NOT NULL DEFAULT '[]'");
+if(!db.prepare('PRAGMA table_info(personas)').all().some(x=>x.name==='avatar'))db.exec("ALTER TABLE personas ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
 if(!db.prepare('PRAGMA table_info(messages)').all().some(x=>x.name==='meta'))db.exec("ALTER TABLE messages ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
 /* ══ 种子人格只在空库时导入一次 ═══════════════════════════════════
    以前是无条件 ON CONFLICT DO NOTHING，结果站长在后台删掉的人格，
@@ -32,7 +33,7 @@ if(!db.prepare('PRAGMA table_info(messages)').all().some(x=>x.name==='meta'))db.
 db.exec("CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT NOT NULL)");
 if(!db.prepare("SELECT v FROM meta WHERE k='personas_seeded'").get()){
  if(!db.prepare('SELECT COUNT(*) AS n FROM personas').get().n){
-  for(const p of (config.personas||[])) db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').run(String(p.id),String(p.name),String(p.description||''),String(p.systemPrompt||''),String(p.model||'auto'),p.public===false?0:1,p.enabled===false?0:1,JSON.stringify(Array.isArray(p.toolPermissions)?p.toolPermissions:[]));
+  for(const p of (config.personas||[])) db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,avatar,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').run(String(p.id),String(p.name),String(p.description||''),String(p.systemPrompt||''),String(p.model||'auto'),String(p.avatar||''),p.public===false?0:1,p.enabled===false?0:1,JSON.stringify(Array.isArray(p.toolPermissions)?p.toolPermissions:[]));
   /* 首次建库时给种子人格补上表情包工具；之后一律以后台勾选为准。 */
   for(const row of db.prepare('SELECT id,tool_permissions FROM personas').all()){
    const perms=parseJsonArray(row.tool_permissions);
@@ -358,6 +359,17 @@ function cleanToolPerms(v){
  if(!Array.isArray(v))return [];
  return toolDefinitions.map(t=>t.function.name).filter(n=>v.includes(n));
 }
+function cleanAvatar(v){
+ const s=String(v==null?'':v).trim();
+ if(!s)return '';
+ if(s.length>300)throw Error('头像地址过长（上限 300 字符）');
+ if(/[\u0000-\u001f\u007f<>\\`'"]/.test(s))throw Error('头像地址包含非法字符');
+ /* 只接受站内相对路径或 https 图片地址；SVG 可内嵌脚本，不允许作为头像。 */
+ if(!/^\/[\w\-./%]+$/.test(s)&&!/^https:\/\//i.test(s))throw Error('头像必须是站内路径或 HTTPS 图片地址');
+ if(/^data:|^javascript:|^vbscript:|^file:/i.test(s))throw Error('头像不支持内嵌 data URL');
+ if(/\.svg($|\?)/i.test(s))throw Error('头像不支持 SVG，请使用 PNG/JPEG/WebP');
+ return s;
+}
 function personaFields(body,partial){
  const raw=body&&typeof body==='object'&&!Array.isArray(body)?body:{},out={};
  if(!partial||raw.name!==undefined){
@@ -374,6 +386,7 @@ function personaFields(body,partial){
   out.system_prompt=prompt;
  }
  if(!partial||raw.model!==undefined)out.model=cleanModelName(raw.model);
+ if(!partial||raw.avatar!==undefined)out.avatar=cleanAvatar(raw.avatar);
  if(!partial||raw.public!==undefined)out.public=(raw.public===false||raw.public===0||raw.public==='false')?0:1;
  if(!partial||raw.enabled!==undefined)out.enabled=(raw.enabled===false||raw.enabled===0||raw.enabled==='false')?0:1;
  if(raw.tool_permissions!==undefined)out.tool_permissions=JSON.stringify(cleanToolPerms(raw.tool_permissions));
@@ -385,15 +398,15 @@ async function handlePersonaAdmin(req,res,url){
  if(!((session(req)||{}).role==='admin'||bridgeOk(req)))return json(res,403,{error:'需要管理员权限'});
  if(url.pathname==='/api/admin/personas'){
   if(req.method==='GET'){
-   const personas=db.prepare('SELECT id,name,description,system_prompt,model,public,enabled,tool_permissions FROM personas ORDER BY name').all()
+   const personas=db.prepare('SELECT id,name,description,system_prompt,model,avatar,public,enabled,tool_permissions FROM personas ORDER BY name').all()
     .map(p=>({...p,public:!!p.public,enabled:!!p.enabled,tool_permissions:parseJsonArray(p.tool_permissions),conversation_count:personaConversationCount(p.id)}));
    return json(res,200,{personas,tools:toolDefinitions.map(t=>({name:t.function.name,description:t.function.description}))});
   }
   if(req.method==='POST'){
    let f;try{f=personaFields(await readJson(req),false);}catch(e){return json(res,400,{error:e.message});}
    const id=randomBytes(12).toString('hex');
-   db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?)').run(id,f.name,f.description,f.system_prompt,f.model,f.public,f.enabled,f.tool_permissions);
-   return json(res,201,{ok:true,persona:{id,name:f.name,model:f.model,description:f.description}});
+   db.prepare('INSERT INTO personas(id,name,description,system_prompt,model,avatar,public,enabled,tool_permissions) VALUES(?,?,?,?,?,?,?,?,?)').run(id,f.name,f.description,f.system_prompt,f.model,f.avatar||'',f.public,f.enabled,f.tool_permissions);
+   return json(res,201,{ok:true,persona:{id,name:f.name,model:f.model,avatar:f.avatar||'',description:f.description}});
   }
   return json(res,405,{error:'不支持的方法'});
  }
@@ -404,9 +417,9 @@ async function handlePersonaAdmin(req,res,url){
   if(!current)return json(res,404,{error:'人格不存在'});
   let f;try{f=personaFields(await readJson(req),true);}catch(e){return json(res,400,{error:e.message});}
   const next={...current,...f};
-  db.prepare('UPDATE personas SET name=?,description=?,system_prompt=?,model=?,public=?,enabled=?,tool_permissions=? WHERE id=?')
-   .run(next.name,next.description,next.system_prompt,next.model,Number(next.public)?1:0,Number(next.enabled)?1:0,next.tool_permissions,id);
-  return json(res,200,{ok:true,persona:{id,name:next.name,model:next.model,description:next.description,public:Number(next.public)?1:0,enabled:Number(next.enabled)?1:0,tool_permissions:parseJsonArray(next.tool_permissions)}});
+  db.prepare('UPDATE personas SET name=?,description=?,system_prompt=?,model=?,avatar=?,public=?,enabled=?,tool_permissions=? WHERE id=?')
+   .run(next.name,next.description,next.system_prompt,next.model,next.avatar||'',Number(next.public)?1:0,Number(next.enabled)?1:0,next.tool_permissions,id);
+  return json(res,200,{ok:true,persona:{id,name:next.name,model:next.model,avatar:next.avatar||'',description:next.description,public:Number(next.public)?1:0,enabled:Number(next.enabled)?1:0,tool_permissions:parseJsonArray(next.tool_permissions)}});
  }
  if(req.method==='DELETE'){
   /* 人格删掉后它的会话永远不可用了，顺手清掉，别在用户历史里留死条目。 */
@@ -514,7 +527,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  if(url.pathname==='/api/admin/personas'||url.pathname.startsWith('/api/admin/personas/'))return handlePersonaAdmin(req,res,url);
  if(url.pathname==='/api/admin/conversations'||url.pathname.startsWith('/api/admin/conversations/'))return handleAdminConversations(req,res,url);
  const u=session(req);if(!u)return json(res,401,{error:'需要登录'});
- if(req.method==='GET'&&url.pathname==='/api/personas')return json(res,200,{personas:db.prepare('SELECT id,name,description,model FROM personas WHERE public=1 AND enabled=1').all()});
+ if(req.method==='GET'&&url.pathname==='/api/personas')return json(res,200,{personas:db.prepare('SELECT id,name,description,model,avatar FROM personas WHERE public=1 AND enabled=1').all()});
  if(req.method==='GET'&&url.pathname==='/api/system/status'){const s=await getSettings();return json(res,200,{provider:s.provider,llmModel:s.llmModel||null,vlmModel:s.vlmModel||null,settingsError:settingsError||null,imageRoots:(config.imageDirs||[]).length,stickerDirs:stickerRoots.length,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n});}
  if(req.method==='GET'&&url.pathname==='/api/stickers'){const q=String(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,80);const limit=Math.max(1,Math.min(120,Number(url.searchParams.get('limit'))||60)),offset=Math.max(0,Number(url.searchParams.get('offset'))||0);let rows=db.prepare('SELECT id,name,mime,size,emotion,tags FROM stickers ORDER BY emotion,name').all();if(q){const terms=q.split(/\s+/).filter(Boolean).slice(0,6);rows=rows.filter(x=>terms.every(t=>(x.emotion+' '+x.tags+' '+x.name).toLowerCase().includes(t)));}const total=rows.length;return json(res,200,{total,dirs:stickerRoots.length,stickers:rows.slice(offset,offset+limit).map(x=>({id:x.id,name:x.name,mime:x.mime,size:x.size,emotion:x.emotion,url:'/api/stickers/'+x.id}))});}
  if(req.method==='POST'&&url.pathname==='/api/admin/stickers/reindex'){if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});const n=await reindexStickers();return json(res,200,{ok:true,indexed:n,dirs:stickerRoots.length});}
