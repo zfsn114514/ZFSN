@@ -89,7 +89,7 @@
 
   async function voiceMe() {
     return fetch('/api/voice/me', { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } })
-      .then(async function (response) { var body = null; try { body = await response.json(); } catch (_) {} return response.ok ? { ok: true, user: body && body.user } : { ok: false, error: body && body.error || 'ZF 语音账号未登录' }; })
+      .then(async function (response) { var body = null; try { body = await response.json(); } catch (_) {} /* 站点这个接口未登录也回 200，必须看 user 是否为空 */ return response.ok && body && body.user ? { ok: true, user: body.user } : { ok: false, error: body && body.error || 'ZF 语音账号未登录' }; })
       .catch(function () { return { ok: false, error: '无法检查 ZF 语音账号状态' }; });
   }
 
@@ -177,6 +177,10 @@
       state.hubConfig = config;
       await loadServerData();
       if (API.configured() && state.online && !state.authenticated) {
+        /* 没登录 ZF 语音就直接送去登录页，登录完带 ?next= 回 AI Hub；
+           之前只看 /api/voice/me 的 HTTP 200，会把“未登录”误判成已登录。 */
+        var voice = await voiceMe();
+        if (!voice.ok) { gotoVoiceLogin(); return; }
         await connectAI({ auto: true, quiet: true });
       }
     } catch (error) {
@@ -596,13 +600,14 @@
       var fence = /^```([^`]*)$/.exec(line);
       if (fence) { if (!code) { flushParagraph(); flushList(); code = true; lang = fence[1]; } else { var pre = document.createElement('pre'), c = document.createElement('code'); c.textContent = codeLines.join('\n'); if (lang) c.dataset.language = lang.slice(0, 24); pre.appendChild(c); fragment.appendChild(pre); code = false; codeLines = []; lang = ''; } return; }
       if (code) { codeLines.push(line); return; }
-      /* Markdown 表格：表头行 + 分隔行（|---|）开头才算表格，避免把普通竖线文字误判 */
-      if (/^\s*\|.*\|\s*$/.test(line) && index + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*\s*$/.test(lines[index + 1]) && lines[index + 1].indexOf('-') >= 0) {
+      /* Markdown 表格：当前行含 | 且下一行是分隔行（|---|）才认，避免把普通竖线文字误判。
+         兼容不带首尾竖线的写法：`项目 | 状态`。 */
+      if (line.indexOf('|') >= 0 && index + 1 < lines.length && /^[\s|:-]+$/.test(lines[index + 1].trim()) && lines[index + 1].indexOf('-') >= 0 && lines[index + 1].indexOf('|') >= 0) {
         var rows = [], j = index;
-        while (j < lines.length && /^\s*\|.*\|\s*$/.test(lines[j])) { rows.push(lines[j]); j++; }
+        while (j < lines.length && lines[j].indexOf('|') >= 0 && lines[j].trim()) { rows.push(lines[j]); j++; }
         skipTo = j;
         flushParagraph(); flushList();
-        var table = document.createElement('table'), head = null;
+        var table = document.createElement('table'), head = null, tbody = document.createElement('tbody');
         rows.forEach(function (row, ri) {
           if (ri === 1) return; /* 分隔行 */
           var cells = row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
@@ -612,9 +617,10 @@
             var cell = document.createElement(ri === 0 ? 'th' : 'td');
             inline(cellText.trim(), cell); tr.appendChild(cell);
           });
-          if (ri !== 0) table.appendChild(tr);
+          if (ri !== 0) tbody.appendChild(tr);
         });
-        if (head) table.insertBefore(head, table.firstChild);
+        if (head) table.appendChild(head);
+        if (tbody.childNodes.length) table.appendChild(tbody);
         fragment.appendChild(table);
         return;
       }
@@ -1069,7 +1075,7 @@
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
   /* 未登录时点「连接 / 登录」直接送去 ZF 语音登录页，登录完带 next 回 AI Hub。
-     游客账号换不到 AI 凭证（服务端 403），在前端先挡住，别让他跳过去又被弹回来。 */
+     游客账号也可以进入 AI Hub；站点写操作工具仍由服务端按 admin 角色拦截。 */
   function gotoVoiceLogin() {
     var next = location.pathname + location.search;
     location.href = '/voice/login?next=' + encodeURIComponent(next);
@@ -1078,8 +1084,6 @@
     if (!API.configured()) { showError('管理员尚未在后台配置本地 AI 网关地址'); return; }
     var voice = await voiceMe();
     if (!voice.ok) { gotoVoiceLogin(); return; }
-    var role = voice.user && voice.user.role;
-    if (role === 'guest') { showError('游客账号不能使用 AI Hub，请用有账号密码的正式账号登录 ZF 语音'); return; }
     connectAI({ auto: false });
   }
 
@@ -1090,7 +1094,7 @@
       if (el['user-info'].disabled) return;
       var user = (state.session && state.session.user) || {};
       var name = user.name || user.displayName || user.username || user.id || '已认证';
-      window.alert('本地 AI 身份\n\n昵称：' + name + '\n角色：' + (user.role === 'admin' ? '管理员' : user.role === 'user' ? '普通用户' : String(user.role || '用户')) + '\nID：' + user.id);
+      window.alert('本地 AI 身份\n\n昵称：' + name + '\n角色：' + (user.role === 'admin' ? '管理员' : user.role === 'user' ? '普通用户' : user.role === 'guest' ? '游客' : String(user.role || '用户')) + '\nID：' + user.id);
     });
   }
   el['send-button'].addEventListener('click', sendMessage);
@@ -1108,6 +1112,8 @@
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && el.sidebar.classList.contains('is-open')) closeSidebar(); });
   window.addEventListener('beforeunload', function () { if (state.controller) state.controller.abort(); objectUrls.forEach(function (url) { URL.revokeObjectURL(url); }); clearTimeout(state.toastTimer); });
   autoGrowInput();
+  /* 表情包 / 本地图片两个面板的入口按钮是运行时建出来的，这里先挂上。 */
+  try { buildStickerPanel(); buildImagePanel(); } catch (err) { console.warn('[ai-hub] panel init failed', err); }
   /* 把恢复出来的地址回填到输入框，否则用户看不到当前连的是哪台服务。 */
   updateComposer(); bootstrap();
 })();
