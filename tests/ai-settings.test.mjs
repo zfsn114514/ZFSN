@@ -182,6 +182,13 @@ try {
   assert.equal(JSON.parse(calls.at(-1).body).avatar, '/assets/helper.jpg');
   assert.equal(Object.keys(JSON.parse(calls.at(-1).body)).includes('system_prompt'), false, 'PATCH 只发改过的字段');
 
+  /* 人格改名后，他此前以 AI 身份留在作品下的评论署名要一起改掉 */
+  db.prepare("INSERT INTO comments (id, work_id, name, text, ip, geo, ua, ts, time, avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run('cmtrename01', 'work123456', 'Helper', '改名前的旧评论', 'ai:secret', '{}', 'ai-gateway', Date.now(), '2026-11-29 10:00:00', '');
+  res = await call('/api/admin/ai-personas/helper', { method: 'PATCH', token: ADMIN_TOKEN, body: { name: '新名字' } });
+  assert.equal(res.status, 200);
+  assert.equal(db.prepare("SELECT name FROM comments WHERE id = 'cmtrename01'").get().name, '新名字', '改名后历史 AI 评论署名同步更新');
+
   res = await call('/api/admin/ai-personas/helper', { method: 'DELETE', token: ADMIN_TOKEN });
   assert.equal(res.status, 200);
   assert.equal(calls.at(-1).method, 'DELETE');
@@ -230,6 +237,11 @@ action = await res.json();
 assert.equal(action.item.name, '性压抑小妹妹', '评论显示人格名');
 assert.equal(action.item.text, '这张作品氛围很安静。');
 assert.equal(action.item.source, 'ai');
+
+/* AI 评论把人偏 ID 记进 ua，人格以后改名时能精确找到这些评论 */
+res = await callAction('/api/ai-action/works/work123456/comments', { method: 'POST', bridge: BRIDGE_SECRET, body: { name: 'Z酱', text: '带人格 ID 的评论', persona_id: 'helper' } });
+assert.equal(res.status, 200);
+assert.equal(db.prepare("SELECT ua FROM comments WHERE text = '带人格 ID 的评论'").get().ua, 'ai-gateway:helper', 'ua 里记下人格 ID');
 
 res = await callAction('/api/ai-action/works/work123456/comments', { method: 'POST', bridge: BRIDGE_SECRET, body: { name: '', text: '没有署名' } });
 assert.equal(res.status, 400, '空署名被拒绝');
