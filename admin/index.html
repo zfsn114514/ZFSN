@@ -554,6 +554,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <button data-tab="work">作品管理</button>
       <button data-tab="about">关于我</button>
       <button data-tab="appearance">站点设置</button>
+      <button data-tab="ai">AI 设置</button>
       <button data-tab="inter">作品互动</button>
       <button data-tab="net">部署自检</button>
       <button data-tab="sec">安全设置</button>
@@ -764,6 +765,65 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <p id="appearance-status" role="status" class="appearance-hint">正在读取已保存的设置…</p>
         </div>
         <div class="appearance-preview"><div><strong>实时预览</strong><span>未保存的修改仅作用于下方预览</span></div><iframe id="appearance-preview" title="前台外观实时预览" src="about:blank"></iframe></div>
+      </div>
+    </div>
+
+    <!-- ── AI 设置（后端接口 + LLM / VLM 模型） ── -->
+    <div class="pane" id="pane-ai">
+      <div class="ph">
+        <div>
+          <h2>AI 设置</h2>
+          <div class="desc">决定 AI Hub 用哪个后端、哪个 LLM / VLM 模型 · 本地网关一分钟内自动同步</div>
+        </div>
+        <a class="btn" href="../ai/" target="_blank" rel="noopener">打开 AI Hub ↗</a>
+      </div>
+
+      <div class="form" style="max-width:860px">
+        <h3>后端接口</h3>
+        <div class="grid2">
+          <div class="fld">
+            <label for="ai-provider">后端类型</label>
+            <select id="ai-provider">
+              <option value="off">关闭（不生成回答）</option>
+              <option value="openai">OpenAI 兼容接口</option>
+              <option value="ollama">本机 Ollama</option>
+            </select>
+            <div class="hint">OpenAI 兼容可接 DeepSeek、火山方舟、硅基流动、OpenAI 等；Ollama 走本机 /api/chat。</div>
+          </div>
+          <div class="fld">
+            <label for="ai-base-url">接口地址</label>
+            <input id="ai-base-url" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+            <div class="hint" id="ai-base-hint">填到 /v1 或根路径即可，不要带 /chat/completions。</div>
+          </div>
+        </div>
+        <div class="fld">
+          <label for="ai-key">API Key</label>
+          <input id="ai-key" type="password" placeholder="留空表示不修改已保存的 Key" autocomplete="new-password" spellcheck="false">
+          <div class="hint">Key 存在 Cloudflare D1，只有本地 AI 网关能凭桥接密钥读取；浏览器永远拿不到明文。</div>
+        </div>
+
+        <div class="settings-divider">模型</div>
+        <div class="grid2">
+          <div class="fld">
+            <label for="ai-llm">LLM 模型（文字对话）</label>
+            <input id="ai-llm" list="ai-model-list" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+            <div class="hint">AI Hub 的普通聊天都用这个模型。</div>
+          </div>
+          <div class="fld">
+            <label for="ai-vlm">VLM 模型（看图理解）</label>
+            <input id="ai-vlm" list="ai-model-list" placeholder="qwen-vl-max（留空则关闭看图）" autocomplete="off" spellcheck="false">
+            <div class="hint">用户发图片时先用它描述画面，再交给 LLM 回答。</div>
+          </div>
+        </div>
+        <datalist id="ai-model-list"></datalist>
+
+        <div class="frow">
+          <button class="btn primary" id="ai-save">保存</button>
+          <button class="btn" id="ai-test">测试连接 / 拉取模型</button>
+          <span class="msg" id="ai-msg" style="flex:1;text-align:right"></span>
+        </div>
+        <div class="hint" id="ai-status">正在读取已保存的配置…</div>
+        <div class="hint" id="ai-bridge"></div>
       </div>
     </div>
 
@@ -1167,6 +1227,7 @@ $$(".tabs button").forEach(function(b){
     if (b.dataset.tab === "net") runNetCheck();
     if (b.dataset.tab === "inter") loadInteractions();
     if (b.dataset.tab === "about" && !ABOUT_LOADED) loadAbout();
+    if (b.dataset.tab === "ai") loadAISettings();
   });
 });
 
@@ -2514,6 +2575,84 @@ $("#site-background-upload").addEventListener("change",function(){
   uploadFiles("image",[file],{}).then(function(data){if(!data.files||!data.files.length)throw new Error("背景上传失败");$("#site-background-image").value=data.files[0].path;appearanceDirty=true;previewAppearance();$("#appearance-status").textContent="背景已上传，请保存并应用。";}).catch(function(error){$("#appearance-status").textContent=error.message;});
 });
 $("#site-edit-about").addEventListener("click",function(){$('.tabs button[data-tab=about]').click();});
+/* ══ AI 设置 ══
+   provider / baseUrl / Key / LLM / VLM 都存在 D1，本地 AI 网关用桥接密钥读。
+   这里只负责编辑；Key 永远不回显，只显示尾号。 */
+var aiLoaded = false, aiLoading = null;
+function syncAIProvider(){
+  var p = $("#ai-provider").value;
+  var off = p === "off";
+  ["#ai-base-url", "#ai-key", "#ai-llm", "#ai-vlm"].forEach(function(s){ $(s).disabled = off; });
+  $("#ai-test").disabled = off;
+  $("#ai-base-url").placeholder = p === "ollama" ? "http://127.0.0.1:11434" : "https://api.deepseek.com/v1";
+  $("#ai-base-hint").textContent = p === "ollama"
+    ? "本机 Ollama 地址；Cloudflare 无法直连检测，保存后到 AI Hub 实测最快。"
+    : "填到 /v1 或根路径即可，不要带 /chat/completions。";
+}
+function fillAISettings(d){
+  $("#ai-provider").value = d.provider || "off";
+  $("#ai-base-url").value = d.baseUrl || "";
+  $("#ai-llm").value = d.llmModel || "";
+  $("#ai-vlm").value = d.vlmModel || "";
+  $("#ai-key").value = "";
+  $("#ai-key").placeholder = d.hasKey ? ("已保存（尾号 " + d.keyHint + "），留空不修改") : "sk-…（本机服务可留空）";
+  $("#ai-status").textContent = d.updated ? ("上次保存：" + d.updated) : "尚未保存过 AI 后端配置。";
+  $("#ai-bridge").textContent = d.bridgeConfigured
+    ? "本地网关桥接密钥已配置：AI Hub 会在一分钟内同步这里的配置。"
+    : "注意：Cloudflare 还没有 AI_BRIDGE_SECRET，本地网关目前只会读自己的 config.json。";
+  syncAIProvider();
+}
+function loadAISettings(){
+  if (aiLoaded || aiLoading) return aiLoading;
+  aiLoading = api("/api/admin/ai-settings").then(function(d){ fillAISettings(d); aiLoaded = true; })
+    .catch(function(e){
+      $("#ai-status").textContent = "读取失败：" + e.message;
+      if (/登录|会话/.test(e.message)) backToLogin();
+    })
+    .finally(function(){ aiLoading = null; });
+  return aiLoading;
+}
+function aiRequestBody(){
+  var body = {
+    provider: $("#ai-provider").value,
+    baseUrl: $("#ai-base-url").value.trim(),
+    llmModel: $("#ai-llm").value.trim(),
+    vlmModel: $("#ai-vlm").value.trim()
+  };
+  var key = $("#ai-key").value.trim();
+  if (key) body.apiKey = key;
+  return body;
+}
+$("#ai-provider").addEventListener("change", syncAIProvider);
+$("#ai-save").addEventListener("click", function(){
+  var btn = this; btn.disabled = true;
+  $("#ai-msg").className = "msg"; $("#ai-msg").textContent = "";
+  api("/api/admin/ai-settings", { method: "POST", body: JSON.stringify(aiRequestBody()) })
+    .then(function(d){ aiLoaded = true; fillAISettings(d); toast("AI 配置已保存"); })
+    .catch(function(e){
+      $("#ai-msg").className = "msg bad";
+      $("#ai-msg").textContent = "保存失败：" + e.message;
+      if (/登录|会话/.test(e.message)) backToLogin();
+    })
+    .finally(function(){ btn.disabled = false; });
+});
+$("#ai-test").addEventListener("click", function(){
+  var btn = this; btn.disabled = true;
+  $("#ai-msg").className = "msg"; $("#ai-msg").textContent = "正在连接…";
+  api("/api/admin/ai-settings/models", { method: "POST", body: JSON.stringify(aiRequestBody()) })
+    .then(function(d){
+      var list = $("#ai-model-list"); list.replaceChildren();
+      (d.models || []).forEach(function(id){ var o = document.createElement("option"); o.value = id; list.appendChild(o); });
+      $("#ai-msg").className = "msg ok";
+      $("#ai-msg").textContent = "连接成功：" + (d.models || []).length + " 个模型（" + d.latencyMs + " ms）";
+    })
+    .catch(function(e){
+      $("#ai-msg").className = "msg bad";
+      $("#ai-msg").textContent = "连接失败：" + e.message;
+    })
+    .finally(function(){ btn.disabled = $("#ai-provider").value === "off"; });
+});
+
 var studio=ZFSNAdminStudio({
   api:api, upload:function(file){return uploadFiles("image",[file],{});}, url:mUrl, open:openWorkForm, refresh:loadWorks, toast:toast,
   read:function(){return {id:editingId,title:$("#w-title").value,tag:$("#w-tag").value,desc:$("#w-desc").value,images:IMGS.slice(),video:VIDEOP,cover:IMGS[0]||VIDEO_COVER||"",files:FILES.slice(),link:$("#w-link").value,order:Number($("#w-order").value)||0,private:$("#w-private").checked?1:0};},

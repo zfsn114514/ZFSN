@@ -325,6 +325,26 @@ export async function handleVoiceAPI(request, env, ctx, url) {
   const ip = L.clientIP(request) || "local";
   const settings = await getSettings(env);
 
+  // Short lived identity assertion for the separately hosted local AI service.
+  // It contains no chat data and is signed only when the Worker secret is configured.
+  if (p === "/api/voice/ai-assertion" && m === "POST") {
+    if (!originOK(request)) return err("请求来源不合法", 403);
+    if (!env.AI_BRIDGE_SECRET || env.AI_BRIDGE_SECRET.length < 32) return err("AI 身份桥接尚未配置", 503);
+    const user = await currentUser(env, request);
+    if (!user || user.status !== "active") return err("需要有效的 ZF 语音账号", 401);
+    if (user.role !== "admin" && user.role !== "user") return err("游客账号不能登录 AI Hub", 403);
+    if (!(await guard(env, ["voice:ai-assertion:" + user.id], 20, 60 * 1000))) return err("身份验证过于频繁，请稍后再试", 429);
+    const enc = value => btoa(unescape(encodeURIComponent(value))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const header = enc(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+    const payload = enc(JSON.stringify({ sub: user.id, name: user.display_name, username: user.username, role: user.role, aud: "zfsn-local-ai", iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+60, jti: L.randomHex(16) }));
+    const data = header + "." + payload;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AI_BRIDGE_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
+    let binary = ""; sig.forEach(b => binary += String.fromCharCode(b));
+    await audit(env, ctx, request, user.username, "ai.identity.assertion", user.id, {});
+    return ok({ assertion: data + "." + btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_") });
+  }
+
   /* ── 公开：前端配置 ───────────────────────────────────────── */
   if (p === "/api/voice/config" && m === "GET") {
     const captchaEnabled = settings.captchaEnabled !== false;

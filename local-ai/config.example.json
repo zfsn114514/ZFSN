@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 8787,
+  "dataDir": "D:/ZFSN-AI-data",
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "model": "llama3.2",
+  "vlmModel": "",
+  "bridgeSecret": "replace-with-a-long-random-secret",
+  "siteOrigin": "https://www.zfsnnb.dpdns.org",
+  "imageDirs": []
+}

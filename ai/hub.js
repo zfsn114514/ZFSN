@@ -1,0 +1,687 @@
+(function () {
+  'use strict';
+
+  /* All HTTP access lives here. Set baseUrl to an explicitly configured,
+     same-origin local AI service path only; blank means no network requests. */
+  var API = {
+    baseUrl: '',
+    storageKey: 'zfsn_ai_endpoint',
+    endpoints: {
+      health: '/health', exchange: '/auth/exchange', session: '/api/session', personas: '/api/personas',
+      conversations: '/api/conversations', files: '/api/files', systemStatus: '/api/system/status'
+    },
+    setBaseUrl: function (value) {
+      var parsed;
+      try { parsed = new URL(String(value).trim()); } catch (_) { throw new Error('请输入有效的 http 或 https 服务地址'); }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('服务地址只允许 http 或 https');
+      if (parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error('地址不能包含账号、密码、查询参数或片段');
+      this.baseUrl = parsed.origin + parsed.pathname.replace(/\/+$/, '');
+      localStorage.setItem(this.storageKey, this.baseUrl);
+      return this.baseUrl;
+    },
+    configured: function () { return typeof this.baseUrl === 'string' && this.baseUrl.trim().length > 0; },
+    url: function (path) { return this.baseUrl.replace(/\/$/, '') + path; },
+    request: async function (path, options) {
+      if (!this.configured()) throw new Error('尚未配置本地 AI 服务');
+      var opts = Object.assign({ credentials: 'include' }, options || {});
+      /* 普通请求 12 秒超时；上传给 60 秒；SSE 由调用方传自己的 signal，
+         超时交给 stop 按钮控制。timeoutMs 只对这里的定时器生效。 */
+      var timeoutMs = opts.timeoutMs == null ? 12000 : Number(opts.timeoutMs);
+      var timer = null;
+      if (!opts.signal && timeoutMs > 0) {
+        var controller = new AbortController();
+        opts.signal = controller.signal;
+        timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+      }
+      delete opts.timeoutMs;
+      var response;
+      try { response = await fetch(this.url(path), opts); }
+      catch (error) {
+        if (timer) clearTimeout(timer);
+        if (error && error.name === 'AbortError') throw new Error('本地服务请求超时（12 秒）：' + path);
+        if (error instanceof TypeError) throw new Error('无法连接本地 AI Server：网络或 CORS/OPTIONS 失败，请检查服务运行状态和预检配置');
+        throw error;
+      }
+      if (timer) clearTimeout(timer);
+      if (!response.ok) {
+        var detail = ''; try { var body = await response.clone().json(); detail = typeof body.error === 'string' ? ': ' + body.error : typeof body.message === 'string' ? ': ' + body.message : ''; } catch (_) {}
+        if (response.status === 401 || response.status === 403) throw new Error('本地 AI 会话未认证或已过期（HTTP ' + response.status + '）' + detail);
+        if (response.status === 404 && path === this.endpoints.exchange) throw new Error('本地服务尚未实现 /auth/exchange（HTTP 404）');
+        throw new Error('本地服务请求失败（HTTP ' + response.status + '）' + detail);
+      }
+      return response;
+    },
+    exchange: function (assertion) { return this.request(this.endpoints.exchange, jsonOptions('POST', { assertion: assertion })); },
+    getJson: async function (path) { return (await this.request(path, { headers: { Accept: 'application/json' } })).json(); },
+    health: function () { return this.getJson(this.endpoints.health); },
+    session: function () { return this.getJson(this.endpoints.session); },
+    personas: function () { return this.getJson(this.endpoints.personas); },
+    conversations: function () { return this.getJson(this.endpoints.conversations); },
+    systemStatus: function () { return this.getJson(this.endpoints.systemStatus); },
+    createConversation: async function (body) { return (await this.request(this.endpoints.conversations, jsonOptions('POST', body))).json(); },
+    renameConversation: async function (id, title) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), jsonOptions('PATCH', { title: title }))).json(); },
+    deleteConversation: async function (id) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), { method: 'DELETE', headers: { Accept: 'application/json' } })).json(); },
+    messages: async function (id) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id) + '/messages', { headers: { Accept: 'application/json' } })).json(); },
+    send: function (id, payload, signal) { return this.request(this.endpoints.conversations + '/' + encodeURIComponent(id) + '/messages', jsonOptions('POST', payload, signal, 'text/event-stream')); },
+    stop: async function (id) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id) + '/stop', jsonOptions('POST', {}))).json(); },
+    upload: async function (file, signal) { var form = new FormData(); form.append('file', file); return (await this.request(this.endpoints.files, { method: 'POST', body: form, signal: signal, timeoutMs: 60000 })).json(); },
+    fileInfo: async function (id) { return (await this.request(this.endpoints.files + '/' + encodeURIComponent(id), { headers: { Accept: 'application/json' } })).json(); },
+    fileBlob: async function (id) { return (await this.request(this.endpoints.files + '/' + encodeURIComponent(id) + '?download=1', { headers: { Accept: '*/*' } })).blob(); }
+  };
+  function jsonOptions(method, body, signal, accept) {
+    return { method: method, headers: { 'Content-Type': 'application/json', Accept: accept || 'application/json' }, body: JSON.stringify(body), signal: signal };
+  }
+  window.ZFSNAIHubAPI = API;
+
+  /* 刷新后恢复上次填过的服务地址：之前只写 localStorage 从不读回，
+     每次刷新都要重新输入一遍。校验交给 setBaseUrl，非法值直接丢弃。 */
+  (function restoreEndpoint() {
+    try {
+      var saved = localStorage.getItem(API.storageKey);
+      if (saved) API.setBaseUrl(saved);
+    } catch (_) { try { localStorage.removeItem(API.storageKey); } catch (_) {} }
+  })();
+
+  /* 连接 / 登录：地址来自页内表单，不再用 window.prompt / alert
+     （那套和页内表单是两套校验规则，且会被浏览器拦截弹窗）。 */
+  async function connectAI() {
+    if (state.busy.connect) return;
+    var input = document.getElementById('server-url');
+    var value = input && input.value ? input.value.trim() : API.baseUrl;
+    if (!value) { showError('请先填写本地 AI 服务地址'); if (input) input.focus(); return; }
+    state.busy.connect = true;
+    setBusy(true, '正在兑换身份凭据…');
+    clearError();
+    try {
+      API.setBaseUrl(value);
+      if (input) input.value = API.baseUrl;
+    } catch (error) { state.busy.connect = false; setBusy(false); showError(error.message); if (input) input.focus(); return; }
+    try {
+      await API.health();
+      var voice = await fetch('/api/voice/me', { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } })
+        .then(async function (response) { var body = null; try { body = await response.json(); } catch (_) {} return response.ok ? { ok: true, user: body && body.user } : { ok: false, error: body && body.error || 'ZF 语音账号未登录' }; })
+        .catch(function () { return { ok: false, error: '无法检查 ZF 语音账号状态' }; });
+      if (!voice.ok) throw new Error(voice.error || '请先登录 ZF 语音');
+      var response = await fetch('/api/voice/ai-assertion', { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
+      var assertion = await response.json().catch(function () { return {}; });
+      if (!response.ok || !assertion.assertion) throw new Error(assertion.error || '请先登录 ZF 语音');
+      await API.request('/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ assertion: assertion.assertion }) });
+      toast('已连接本地 AI 服务');
+      await loadServerData();
+    } catch (error) {
+      showError('连接或登录失败：' + (error.message || '请检查服务状态与 Tunnel 配置'));
+      await loadServerData();
+    } finally {
+      state.busy.connect = false;
+      setBusy(false);
+    }
+  }
+
+  function setBusy(active, label) {
+    el['login-button'].disabled = active || state.busy.save;
+    el['save-server'].disabled = active || state.busy.connect;
+    el['new-chat'].disabled = active || state.busy.newChat;
+    if (active && label) el['login-button'].textContent = label;
+    else el['login-button'].textContent = state.authenticated ? '重新连接' : '连接并登录';
+  }
+
+  /* 「保存地址」按钮：只保存并在保存后做一次健康检查，不做登录。 */
+  async function saveEndpoint(event) {
+    if (event) event.preventDefault();
+    if (state.busy.save) return;
+    var input = document.getElementById('server-url');
+    var value = input && input.value ? input.value.trim() : '';
+    state.busy.save = true;
+    clearError();
+    try {
+      API.setBaseUrl(value);
+      if (input) input.value = API.baseUrl;
+      toast('地址已保存，可点击“连接并登录”');
+      await loadServerData();
+    } catch (error) { showError(error.message); if (input) input.focus(); }
+    finally { state.busy.save = false; setBusy(false); }
+  }
+
+  var el = {};
+  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','new-chat','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','connection-title','connection-detail','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','server-form','server-url','save-server','login-button'].forEach(function (id) {
+    el[id] = document.getElementById(id);
+  });
+  var state = { online: false, authenticated: false, session: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, save: false, newChat: false } };
+  var objectUrls = new Set();
+  var MAX_FILES = 4, MAX_SIZE = 8 * 1024 * 1024;
+  /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
+     PDF/文本没有对应通道，传上去也只会 415，所以前端提前拦住。 */
+  var ALLOWED_IMAGE = /^image\/(png|jpeg|webp)$/;
+
+  function setService(label, mode) {
+    el['service-label'].textContent = label;
+    var dot = el['service-status'].querySelector('.status-dot');
+    dot.className = 'status-dot ' + mode;
+    /* 窄屏只留状态点，完整文案挂到 title / aria-label，别丢信息。 */
+    el['service-status'].title = label;
+    el['service-status'].setAttribute('aria-label', label);
+  }
+  function showError(message) {
+    el['inline-error'].textContent = message;
+    el['inline-error'].hidden = false;
+  }
+  function clearError() { el['inline-error'].textContent = ''; el['inline-error'].hidden = true; }
+  function toast(message) {
+    el.toast.textContent = message; el.toast.hidden = false;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { el.toast.hidden = true; }, 2800);
+  }
+  function safeArray(value, key) { return Array.isArray(value) ? value : value && Array.isArray(value[key]) ? value[key] : []; }
+  function textOf(value) { return typeof value === 'string' ? value : ''; }
+  function addPlaceholder(container, text) { var p = document.createElement('p'); p.className = 'side-placeholder'; p.textContent = text; container.replaceChildren(p); }
+  function button(label, className) { var b = document.createElement('button'); b.type = 'button'; b.className = className || ''; b.textContent = label; return b; }
+
+  function loadServerData() {
+    if (!API.configured()) {
+      state.online = false;
+      state.authenticated = false;
+      state.session = null;
+      setService('尚未配置本地 AI 服务', 'pending');
+      el['connection-title'].textContent = '尚未配置本地 AI 服务';
+      el['connection-detail'].textContent = '在下方填写本地 AI 服务地址后点「保存地址」，再用 ZF 语音账号连接登录。';
+      addPlaceholder(el['conversation-list'], '尚未连接本地服务，无法载入会话。');
+      addPlaceholder(el['persona-list'], '尚未连接本地服务，无法载入人格。');
+      el['history-state'].textContent = '等待连接';
+      el['persona-state'].textContent = '等待连接';
+      applyIdentity();
+      updateComposer();
+      return;
+    }
+    setService('连接中…', 'pending');
+    Promise.allSettled([API.health(), API.session(), API.personas(), API.conversations(), API.systemStatus()]).then(function (results) {
+      if (results[0].status === 'fulfilled') {
+        state.online = true; setService('在线', 'online');
+        el['connection-title'].textContent = '本地 AI 服务在线';
+        el['connection-detail'].textContent = '会话与人格数据来自服务端。身份登录状态仍需服务端会话接口确认。';
+      } else {
+        state.online = false; state.authenticated = false; state.session = null;
+        setService('离线', 'offline');
+        el['connection-title'].textContent = '本地 AI 服务不可用';
+        el['connection-detail'].textContent = results[0].reason && results[0].reason.message || '健康检查失败';
+      }
+      if (results[1].status === 'fulfilled') {
+        state.session = results[1].value;
+        state.authenticated = !!(state.session && state.session.authenticated === true);
+      } else {
+        state.session = null;
+        state.authenticated = false;
+      }
+      state.system = results[4].status === 'fulfilled' ? results[4].value : null;
+      if (results[2].status === 'fulfilled') renderPersonas(safeArray(results[2].value, 'personas'));
+      else { addPlaceholder(el['persona-list'], '人格加载失败：' + (results[2].reason.message || '服务错误')); el['persona-state'].textContent = '加载失败'; }
+      if (results[3].status === 'fulfilled') renderConversations(safeArray(results[3].value, 'conversations'));
+      else { addPlaceholder(el['conversation-list'], '会话加载失败：' + (results[3].reason.message || '服务错误')); el['history-state'].textContent = '加载失败'; }
+      applyIdentity();
+      updateComposer();
+    });
+  }
+  function applyIdentity() {
+    var authenticated = state.authenticated && state.session && state.session.authenticated === true;
+    var user = authenticated ? state.session.user : null;
+    var uname = user ? String(user.name || user.displayName || user.username || '') : '';
+    el['identity-state'].textContent = authenticated ? (uname ? '已认证：' + uname : '服务端会话已认证') : '身份登录服务尚未连接或未认证';
+    el['identity-dot'].className = 'status-dot ' + (authenticated ? 'online' : 'offline');
+    el['user-info'].disabled = !authenticated;
+    var avatar = document.querySelector('.identity-card .avatar');
+    if (avatar) avatar.textContent = uname ? Array.from(uname)[0] : '?';
+    var lock = el['user-info'] && el['user-info'].querySelector('.lock-note');
+    if (lock) lock.textContent = authenticated ? String(user.role || '已连接') : '未连接';
+    if (el['persona-chip']) {
+      el['persona-chip'].hidden = !authenticated || !state.personaName;
+      el['persona-chip'].textContent = state.personaName ? '人格 · ' + state.personaName : '';
+    }
+  }
+  function renderPersonas(items) {
+    state.personas = items.filter(function (persona) { return persona && typeof persona.id === 'string' && typeof persona.name === 'string'; });
+    el['persona-state'].textContent = state.personas.length ? String(state.personas.length) + ' 个' : '无可用人格';
+    if (!state.personas.length) {
+      addPlaceholder(el['persona-list'], '服务端未提供可用人格。');
+      state.personaId = null;
+      state.personaName = '';
+      return;
+    }
+    if (!state.personaId || !state.personas.some(function (p) { return p.id === state.personaId; })) {
+      state.personaId = state.personas[0].id;
+      state.personaName = state.personas[0].name;
+    } else {
+      var picked = state.personas.find(function (p) { return p.id === state.personaId; });
+      state.personaName = picked ? picked.name : '';
+    }
+    var fragment = document.createDocumentFragment();
+    state.personas.forEach(function (persona) {
+      var b = button('✳  ' + persona.name, 'side-entry'); b.dataset.personaId = persona.id;
+      b.setAttribute('aria-current', String(persona.id === state.personaId));
+      b.addEventListener('click', function () { selectPersona(persona); });
+      fragment.appendChild(b);
+    });
+    el['persona-list'].replaceChildren(fragment);
+    applyIdentity();
+  }
+  function renderConversations(items) {
+    state.conversations = items.filter(function (conversation) { return conversation && typeof conversation.id === 'string'; });
+    el['history-state'].textContent = state.conversations.length ? String(state.conversations.length) + ' 条' : '暂无会话';
+    if (!state.conversations.length) { addPlaceholder(el['conversation-list'], '服务端尚无会话记录。'); return; }
+    var fragment = document.createDocumentFragment();
+    state.conversations.forEach(function (conversation) {
+      var row = document.createElement('div'); row.className = 'side-row';
+      var b = button('◷  ' + (textOf(conversation.title) || '未命名会话'), 'side-entry'); b.dataset.conversationId = conversation.id;
+      b.setAttribute('aria-current', String(conversation.id === state.conversationId));
+      b.addEventListener('click', function () { switchConversation(conversation.id); });
+      var act = document.createElement('button'); act.type = 'button'; act.className = 'side-action';
+      act.textContent = '⋯'; act.setAttribute('aria-label', '管理会话：' + (textOf(conversation.title) || '未命名会话'));
+      act.addEventListener('click', function (event) { event.stopPropagation(); openConversationActions(conversation, row); });
+      row.append(b, act); fragment.appendChild(row);
+    });
+    el['conversation-list'].replaceChildren(fragment);
+  }
+  /* 会话改名 / 删除：改名走内联输入框，不弹 prompt；删除保留二次确认。 */
+  function openConversationActions(conversation, row) {
+    if (row.querySelector('.conv-actions')) return;
+    var box = document.createElement('div'); box.className = 'conv-actions';
+    var rename = button('改名', 'conv-action'); rename.addEventListener('click', function () { startRename(conversation, row, box); });
+    var del = button('删除', 'conv-action danger'); del.addEventListener('click', function () { removeConversation(conversation.id); });
+    box.append(rename, del); row.appendChild(box);
+  }
+  function startRename(conversation, row, box) {
+    var input = document.createElement('input');
+    input.type = 'text'; input.maxLength = 60; input.className = 'conv-rename';
+    input.value = textOf(conversation.title) || '未命名会话';
+    box.replaceChildren(input);
+    input.focus(); input.select();
+    var done = false;
+    async function commit() {
+      if (done) return; done = true;
+      var title = input.value.trim();
+      if (!title || title === conversation.title) { renderConversations(state.conversations); return; }
+      try {
+        var result = await API.renameConversation(conversation.id, title);
+        conversation.title = (result && result.conversation && result.conversation.title) || title;
+        toast('已改名');
+      } catch (error) { showError('改名失败：' + error.message); }
+      renderConversations(state.conversations);
+    }
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); commit(); }
+      else if (event.key === 'Escape') { done = true; renderConversations(state.conversations); }
+    });
+    input.addEventListener('blur', commit);
+  }
+  async function removeConversation(id) {
+    var item = state.conversations.filter(function (c) { return c.id === id; })[0];
+    if (!window.confirm('删除会话「' + ((item && item.title) || '未命名') + '」？消息将一并删除，不可恢复。')) return;
+    try {
+      await API.deleteConversation(id);
+      state.conversations = state.conversations.filter(function (c) { return c.id !== id; });
+      if (state.conversationId === id) {
+        state.conversationId = null; el.welcome.hidden = false; el.messages.hidden = true; el.messages.replaceChildren();
+        if (state.conversations[0]) await switchConversation(state.conversations[0].id, true);
+      }
+      renderConversations(state.conversations); updateComposer(); toast('会话已删除');
+    } catch (error) { showError('删除失败：' + error.message); }
+  }
+  function hasDraft() { return el['message-input'].value.trim().length > 0 || state.files.length > 0; }
+  function confirmDiscard() { return !hasDraft() || window.confirm('当前输入或附件尚未发送。切换后会丢弃，是否继续？'); }
+  async function selectPersona(persona) {
+    if (state.generating || !confirmDiscard()) return;
+    state.personaId = persona.id; resetDraft();
+    renderPersonas(state.personas);
+    state.personaName = persona.name;
+    applyIdentity();
+    if (state.conversationId) await switchConversation(state.conversationId, true);
+    updateComposer();
+  }
+  async function switchConversation(id, force) {
+    if (!force && (state.generating || !confirmDiscard())) return;
+    if (!force) resetDraft();
+    state.conversationId = id; clearError();
+    /* 会话在服务端绑定的是某个具体人格，切过去时同步过来，避免用 A 人格
+       的会话继续按 B 人格发消息。 */
+    var target = state.conversations.filter(function (c) { return c.id === id; })[0];
+    if (target && typeof target.persona_id === 'string' && target.persona_id !== state.personaId) {
+      state.personaId = target.persona_id;
+      state.personaName = '';
+      renderPersonas(state.personas);
+      applyIdentity();
+    }
+    el['conversation-list'].querySelectorAll('.side-entry').forEach(function (item) { item.setAttribute('aria-current', String(item.dataset.conversationId === id)); });
+    el.welcome.hidden = true; el.messages.hidden = false; el.messages.replaceChildren();
+    setService('载入会话…', 'pending');
+    try { var data = await API.messages(id); renderMessages(safeArray(data, 'messages')); setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline'); }
+    catch (error) { showError('会话消息读取失败：' + error.message); setService('会话读取失败', 'offline'); }
+    updateComposer();
+  }
+  function renderMessages(messages) {
+    el.messages.replaceChildren();
+    messages.forEach(function (item) {
+      if (!item || (item.role !== 'user' && item.role !== 'assistant') || typeof item.content !== 'string') return;
+      /* 服务端把附件存在 meta.images（[{id,name,mime}]），没有 url；
+         这里补成可渲染的图片地址，并带上 VLM 摘要。 */
+      var meta = item.meta && typeof item.meta === 'object' ? item.meta : {};
+      var images = Array.isArray(item.attachments) ? item.attachments : (Array.isArray(meta.images) ? meta.images : []);
+      var attachments = images.map(function (img) {
+        return { file_id: img.file_id || img.id, id: img.id || img.file_id, name: img.name, mime: img.mime, url: img.url || '/api/files/' + (img.file_id || img.id) + '?download=1' };
+      });
+      var bubble = appendMessage(item.role, item.content, item.id, attachments);
+      if (meta.vision) appendVisionNote(bubble, meta.vision);
+    });
+  }
+  /* 图片理解摘要：贴在该条用户消息下面，明确表示"模型看到的是这段描述"。 */
+  function appendVisionNote(bubble, summary) {
+    if (!bubble || !summary) return;
+    var note = document.createElement('p'); note.className = 'vision-note';
+    note.textContent = '图片理解：' + String(summary).slice(0, 400);
+    (bubble.body || bubble).appendChild(note);
+  }
+  /* 图片区：一条消息可带多张缩略图；工具发图也复用这里，避免另开空消息。 */
+  function attachmentStrip(attachments) {
+    var list = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
+    if (!list.length) return null;
+    var strip = document.createElement('div'); strip.className = 'message-attachments';
+    list.forEach(function (attachment) {
+      var attachmentId = attachment.file_id || attachment.id;
+      if (attachment.mime && attachment.mime.indexOf('image/') === 0 && (attachment.url || attachmentId)) {
+        var img = document.createElement('img');
+        img.src = attachment.url ? API.url(attachment.url) : API.url('/api/files/' + encodeURIComponent(attachmentId) + '?download=1');
+        img.alt = attachment.name || '附件'; img.loading = 'lazy'; strip.appendChild(img);
+      } else {
+        var chip = document.createElement('span'); chip.className = 'message-file'; chip.textContent = '▤ ' + (attachment.name || '附件'); strip.appendChild(chip);
+      }
+    });
+    return strip;
+  }
+  function addImagesToBubble(bubble, attachments) {
+    var strip = attachmentStrip(attachments);
+    if (!bubble || !strip) return;
+    var existing = bubble.body.querySelector('.message-attachments');
+    if (existing) { while (strip.firstChild) existing.appendChild(strip.firstChild); return; }
+    bubble.body.insertBefore(strip, bubble.body.firstChild);
+  }
+  function appendMessage(role, content, messageId, attachments) {
+    var article = document.createElement('article'); article.className = 'message ' + role;
+    var avatar = document.createElement('span'); avatar.className = 'message-avatar'; avatar.textContent = role === 'user' ? '你' : 'AI';
+    var body = document.createElement('div'); body.className = 'message-content';
+    var strip = attachmentStrip(attachments);
+    if (strip) body.appendChild(strip);
+    var text = document.createElement('div'); text.className = 'message-body';
+    renderSafeMarkdown(text, content);
+    body.appendChild(text);
+    if (role === 'assistant' && messageId) {
+      var tools = document.createElement('div'); tools.className = 'message-tools';
+      var copy = button('复制'); copy.addEventListener('click', function () { navigator.clipboard.writeText(content).then(function () { toast('已复制'); }).catch(function () { toast('复制不可用'); }); }); tools.appendChild(copy);
+      body.appendChild(tools);
+    }
+    article.append(avatar, body); el.messages.appendChild(article); return { article: article, body: body, text: text };
+  }
+  function renderSafeMarkdown(target, source) {
+    /* No HTML parsing: HTML supplied by either party is always literal text. */
+    var lines = String(source).split(/\r?\n/), fragment = document.createDocumentFragment(), paragraph = [];
+    var code = false, codeLines = [], lang = '';
+    function inline(text, node) {
+      var re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g, last = 0, match;
+      while ((match = re.exec(text))) {
+        node.appendChild(document.createTextNode(text.slice(last, match.index)));
+        var token = match[0], out;
+        if (token[0] === '`') { out = document.createElement('code'); out.textContent = token.slice(1, -1); }
+        else if (token.slice(0, 2) === '**') { out = document.createElement('strong'); out.textContent = token.slice(2, -2); }
+        else if (token[0] === '*') { out = document.createElement('em'); out.textContent = token.slice(1, -1); }
+        else { out = document.createTextNode(token.slice(1, token.indexOf(']('))); }
+        node.appendChild(out); last = re.lastIndex;
+      }
+      node.appendChild(document.createTextNode(text.slice(last)));
+    }
+    function flushParagraph() { if (!paragraph.length) return; var p = document.createElement('p'); inline(paragraph.join(' '), p); fragment.appendChild(p); paragraph = []; }
+    /* 列表是模型输出里最常见的结构，之前整段塞进 <p>，换行全丢。 */
+    var list = null, listTag = '';
+    function flushList() { if (list) { fragment.appendChild(list); list = null; listTag = ''; } }
+    lines.forEach(function (line) {
+      var fence = /^```([^`]*)$/.exec(line);
+      if (fence) { if (!code) { flushParagraph(); flushList(); code = true; lang = fence[1]; } else { var pre = document.createElement('pre'), c = document.createElement('code'); c.textContent = codeLines.join('\n'); if (lang) c.dataset.language = lang.slice(0, 24); pre.appendChild(c); fragment.appendChild(pre); code = false; codeLines = []; lang = ''; } return; }
+      if (code) { codeLines.push(line); return; }
+      var heading = /^(#{1,3})\s+(.+)$/.exec(line);
+      if (heading) { flushParagraph(); flushList(); var h = document.createElement('h' + heading[1].length); inline(heading[2], h); fragment.appendChild(h); return; }
+      var bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
+      var ordered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
+      if (bullet || ordered) {
+        flushParagraph();
+        var tag = bullet ? 'ul' : 'ol';
+        if (!list || listTag !== tag) { flushList(); list = document.createElement(tag); listTag = tag; }
+        var li = document.createElement('li'); inline((bullet || ordered)[1], li); list.appendChild(li);
+        return;
+      }
+      flushList();
+      if (!line.trim()) flushParagraph();
+      else paragraph.push(line);
+    });
+    if (code) { var pre2 = document.createElement('pre'), c2 = document.createElement('code'); c2.textContent = codeLines.join('\n'); pre2.appendChild(c2); fragment.appendChild(pre2); }
+    flushParagraph(); flushList(); target.replaceChildren(fragment);
+  }
+  async function createConversation() {
+    if (!API.configured() || !state.online) { toast('本地 AI 服务未连接'); return; }
+    if (!state.authenticated) { toast('请先使用 ZF 语音账号登录'); return; }
+    if (!state.personaId) { toast('请先选择一个可用人格'); return; }
+    if (state.generating || !confirmDiscard()) return;
+    state.busy.newChat = true;
+    el['new-chat'].disabled = true;
+    try {
+      var result = await API.createConversation({ persona_id: state.personaId });
+      /* 后端返回 {conversation:{id,...}}，早期版本直接返回 {id,...}；两种都兼容。 */
+      var conversation = result && result.conversation ? result.conversation : result;
+      if (!conversation || typeof conversation.id !== 'string') throw new Error('服务端未返回有效会话 ID');
+      state.conversationId = conversation.id; resetDraft();
+      if (state.conversations.every(function (item) { return item.id !== conversation.id; })) state.conversations.unshift(conversation);
+      renderConversations(state.conversations);
+      /* 建完就切进去：否则消息区还停留在上一个会话的内容，看起来像"新建没生效"。 */
+      await switchConversation(conversation.id, true);
+    } catch (error) { showError('无法新建会话：' + error.message); }
+    finally { state.busy.newChat = false; el['new-chat'].disabled = false; }
+  }
+  /* 输入框随内容自动长高（上限约 6 行），写完长消息不用在小框里滚来滚去。 */
+  function autoGrowInput() {
+    var box = el['message-input'];
+    box.style.height = 'auto';
+    box.style.height = Math.min(box.scrollHeight, 168) + 'px';
+    box.style.overflowY = box.scrollHeight > 168 ? 'auto' : 'hidden';
+  }
+  function updateComposer() {
+    var enabled = state.online && state.authenticated && Boolean(state.conversationId) && !state.generating;
+    el['message-input'].disabled = !enabled;
+    el['send-button'].disabled = !enabled || (!el['message-input'].value.trim() && state.files.length === 0);
+    el['input-note'].textContent = !state.online ? '服务未连接 · 暂不可发送'
+      : !state.authenticated ? '请先登录 · 暂不可发送'
+      : !state.conversationId ? '请先创建或选择会话'
+      : state.generating ? '正在生成…'
+      : 'Enter 发送 · Shift+Enter 换行';
+    el['composer-hint'].textContent = state.files.length ? '图片会先上传给 VLM 识别，再交给 LLM 回答' : '支持粘贴或拖入图片，交给 VLM 识别；普通文字直接走 LLM';
+  }
+  async function uploadPendingFiles() {
+    var uploaded = [];
+    for (var i = 0; i < state.files.length; i++) {
+      var item = state.files[i];
+      if (item.uploaded && item.remote) { uploaded.push(item.remote); continue; }
+      item.uploadState = 'uploading'; renderAttachments();
+      try {
+        var result = await API.upload(item.file, state.controller && state.controller.signal);
+        if (!result || !result.file || typeof result.file.id !== 'string') throw new Error('上传响应缺少文件 ID');
+        item.remote = { file_id: result.file.id, id: result.file.id, name: result.file.name, mime: result.file.mime, size: result.file.size, url: '/api/files/' + result.file.id + '?download=1' };
+        item.uploaded = true; item.uploadState = 'done'; uploaded.push(item.remote);
+      } catch (error) {
+        item.uploadState = 'error'; renderAttachments();
+        throw new Error('附件「' + item.file.name + '」上传失败：' + error.message);
+      }
+    }
+    return uploaded;
+  }
+  async function sendMessage() {
+    if (!state.online || !state.authenticated || !state.conversationId || state.generating) return;
+    var content = el['message-input'].value.trim(); if (!content && !state.files.length) return;
+    state.controller = new AbortController();
+    var uploaded = [];
+    try {
+      if (state.files.length) uploaded = await uploadPendingFiles();
+    } catch (error) {
+      showError(error.message); state.controller = null; updateComposer(); return;
+    }
+    var userContent = content; el['message-input'].value = ''; autoGrowInput(); var userBubble = appendMessage('user', userContent || '（图片）', null, uploaded); clearError();
+    state.generating = true; setService('正在生成', 'generating'); updateComposer();
+    el['stop-button'].hidden = false; el['stop-button'].disabled = false;
+    var assistant = appendMessage('assistant', ''); var received = '';
+    var chatMain = document.getElementById('chat-main');
+    var scrollPending = false;
+    /* 每个 token 都 scrollTo 会触发大量重排；每帧最多滚一次。 */
+    function scrollToBottom() {
+      if (scrollPending) return;
+      scrollPending = true;
+      requestAnimationFrame(function () {
+        scrollPending = false;
+        if (chatMain) chatMain.scrollTop = chatMain.scrollHeight;
+      });
+    }
+    try {
+      var response = await API.send(state.conversationId, { content: userContent, persona_id: state.personaId, attachments: uploaded }, state.controller.signal);
+      if (!response.body) throw new Error('服务端未提供 SSE 流');
+      await parseSSE(response.body, function (event) {
+        if (event.type === 'delta' && typeof event.content === 'string') {
+          received += event.content; renderSafeMarkdown(assistant.text, received); scrollToBottom();
+        }
+        else if (event.type === 'vision_start') setService('正在理解图片…', 'generating');
+        else if (event.type === 'vision' && event.summary) appendVisionNote(userBubble, event.summary);
+        else if (event.type === 'tool_start') setService('正在执行工具', 'generating');
+        else if (event.type === 'image') addImagesToBubble(assistant, [{ url: event.url, name: event.name || '本地图片', mime: 'image/*' }]);
+        else if (event.type === 'error') throw new Error(textOf(event.message) || '生成失败');
+      });
+    } catch (error) {
+      if (error.name !== 'AbortError') showError((received ? '连接中断，已保留已收到的部分内容。' : '发送失败：') + (error.message || '连接中断'));
+      /* 一个字都没收到就失败/中止时，移除那个空的气泡，别留个空白 AI 框。 */
+      if (!received && assistant.article.parentNode) assistant.article.remove();
+      /* 出错时主动断开流，避免后台继续下载一个已经没人消费的响应。 */
+      if (state.controller) { try { state.controller.abort(); } catch (_) {} }
+    } finally {
+      state.controller = null; state.generating = false;
+      setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline');
+      el['stop-button'].hidden = true; el['stop-button'].disabled = true;
+      /* 发完消息后服务端 updated_at 变了，重排会话列表让它排到最前；
+         失败不影响聊天，用 .catch 静默处理即可。 */
+      if (state.online) API.conversations().then(function (data) {
+        renderConversations(safeArray(data, 'conversations'));
+      }).catch(function () {});
+      clearAttachments();
+      updateComposer();
+    }
+  }
+  async function parseSSE(stream, onEvent) {
+    var reader = stream.getReader(), decoder = new TextDecoder(), buffer = '';
+    try {
+      while (true) {
+        var part = await reader.read();
+        if (part.done) break;
+        buffer += decoder.decode(part.value, { stream: true });
+        var boundary;
+        while ((boundary = buffer.search(/\r?\n\r?\n/)) !== -1) {
+          var chunk = buffer.slice(0, boundary); var sep = /^\r?\n\r?\n/.exec(buffer.slice(boundary))[0]; buffer = buffer.slice(boundary + sep.length);
+          var data = [], eventName = 'message';
+          chunk.split(/\r?\n/).forEach(function (line) { if (line.indexOf('data:') === 0) data.push(line.slice(5).replace(/^ /, '')); else if (line.indexOf('event:') === 0) eventName = line.slice(6).trim(); });
+          if (data.length) {
+            var parsed;
+            try { parsed = JSON.parse(data.join('\n')); } catch (_) { throw new Error('SSE 数据格式错误'); }
+            if (!parsed || typeof parsed !== 'object') parsed = {};
+            if (eventName === 'end' || eventName === 'done' || parsed.type === 'end' || parsed.type === 'done') return;
+            /* 本地服务发的是命名事件（event: token / error / tool_start），
+               而渲染侧只看 payload.type。这里把事件名翻成 type，否则 token
+               会被当成未知类型丢掉 —— 表现就是"AI 回复永远是空白"。 */
+            if (eventName === 'token' || eventName === 'delta' || eventName === 'message') {
+              if (parsed.type === undefined) parsed.type = 'delta';
+              if (typeof parsed.content !== 'string' && typeof parsed.delta === 'string') parsed.content = parsed.delta;
+            }
+            if (eventName === 'error') {
+              parsed.type = 'error';
+              if (!parsed.message && typeof parsed.error === 'string') parsed.message = parsed.error;
+            }
+            if ((eventName === 'tool_start' || eventName === 'tool') && parsed.type === undefined) parsed.type = 'tool_start';
+            if (eventName === 'image' && parsed.type === undefined) parsed.type = 'image';
+            /* 服务端每 15 秒一个心跳，避免中间层掐断静默连接；前端不需要响应。
+               这里只能 continue：return 会直接终止整条流。 */
+            if (eventName === 'ping') continue;
+            if (eventName === 'vision_start' && parsed.type === undefined) parsed.type = 'vision_start';
+            if (eventName === 'vision' && parsed.type === undefined) parsed.type = 'vision';
+            onEvent(parsed);
+          }
+        }
+      }
+      if (buffer.trim()) throw new Error('SSE 流意外结束');
+    } finally { reader.releaseLock(); }
+  }
+  async function stopGeneration() {
+    if (!state.generating || !state.conversationId) return;
+    if (state.controller) state.controller.abort();
+    try { await API.stop(state.conversationId); } catch (error) { showError('停止请求未确认：' + error.message); }
+  }
+  function formatSize(bytes) { return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB'; }
+  function enqueueFiles(files) {
+    Array.from(files).forEach(function (file) {
+      if (state.files.length >= MAX_FILES) { toast('最多暂存 ' + MAX_FILES + ' 个附件'); return; }
+      /* 后端 /messages 只接受图片附件并交给 VLM；PDF/文本传上去会被 415 拒绝，
+         这里提前拦，别让用户白等一次上传。 */
+      if (!ALLOWED_IMAGE.test(file.type)) { toast('对话附件只支持 PNG / JPEG / WebP 图片'); return; }
+      if (file.size > MAX_SIZE) { toast(file.name + ' 超过 ' + Math.round(MAX_SIZE / 1024 / 1024) + ' MB 限制'); return; }
+      var item = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), file: file, url: file.type.indexOf('image/') === 0 ? URL.createObjectURL(file) : '', uploaded: false, uploadState: 'pending', remote: null };
+      if (item.url) objectUrls.add(item.url); state.files.push(item);
+    });
+    renderAttachments(); updateComposer();
+  }
+  function renderAttachments() {
+    el['attachment-strip'].replaceChildren(); el['attachment-strip'].hidden = !state.files.length;
+    state.files.forEach(function (item) {
+      var chip = document.createElement('div'); chip.className = 'attachment-chip';
+      if (item.url) { var img = document.createElement('img'); img.src = item.url; img.alt = ''; chip.appendChild(img); }
+      else { var icon = document.createElement('span'); icon.className = 'file-icon'; icon.textContent = '▤'; chip.appendChild(icon); }
+      var name = document.createElement('span'); name.className = 'attachment-name'; name.textContent = item.file.name + ' · ' + formatSize(item.file.size); chip.appendChild(name);
+      var status = document.createElement('span'); status.className = 'attachment-status'; status.textContent = item.uploadState === 'uploading' ? '上传中…' : item.uploadState === 'done' ? '已准备' : item.uploadState === 'error' ? '上传失败' : '待发送时上传'; chip.appendChild(status);
+      var remove = button('×', 'attachment-remove'); remove.setAttribute('aria-label', '移除 ' + item.file.name); remove.addEventListener('click', function () { removeFile(item.id); }); chip.appendChild(remove);
+      el['attachment-strip'].appendChild(chip);
+    });
+  }
+  function removeFile(id) { var i = state.files.findIndex(function (f) { return f.id === id; }); if (i < 0) return; if (state.files[i].url) { URL.revokeObjectURL(state.files[i].url); objectUrls.delete(state.files[i].url); } state.files.splice(i, 1); renderAttachments(); updateComposer(); }
+  function clearAttachments() { state.files.forEach(function (item) { if (item.url) { URL.revokeObjectURL(item.url); objectUrls.delete(item.url); } }); state.files = []; renderAttachments(); }
+  /* 切会话/换人格时把草稿连同输入框高度一起复位。 */
+  function resetDraft() { el['message-input'].value = ''; autoGrowInput(); clearAttachments(); }
+  function openSidebar() { state.sidebarReturnFocus = document.activeElement; el.sidebar.classList.add('is-open'); el['sidebar-scrim'].hidden = false; el['sidebar-open'].setAttribute('aria-expanded', 'true'); el['sidebar-close'].focus(); }
+  function closeSidebar() { el.sidebar.classList.remove('is-open'); el['sidebar-scrim'].hidden = true; el['sidebar-open'].setAttribute('aria-expanded', 'false'); if (state.sidebarReturnFocus && state.sidebarReturnFocus.focus) state.sidebarReturnFocus.focus(); }
+
+  el['new-chat'].addEventListener('click', createConversation);
+  /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
+     表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
+  if (el['server-form']) el['server-form'].addEventListener('submit', saveEndpoint);
+  if (el['save-server']) el['save-server'].addEventListener('click', saveEndpoint);
+  if (el['login-button']) el['login-button'].addEventListener('click', connectAI);
+  if (el['user-info']) {
+    el['user-info'].addEventListener('click', function () {
+      if (el['user-info'].disabled) return;
+      var user = (state.session && state.session.user) || {};
+      var name = user.name || user.displayName || user.username || user.id || '已认证';
+      window.alert('本地 AI 身份\n\n昵称：' + name + '\n角色：' + (user.role === 'admin' ? '管理员' : user.role === 'user' ? '普通用户' : String(user.role || '用户')) + '\nID：' + user.id);
+    });
+  }
+  el['send-button'].addEventListener('click', sendMessage);
+  el['stop-button'].addEventListener('click', stopGeneration);
+  el['message-input'].addEventListener('input', function () { autoGrowInput(); updateComposer(); });
+  el['message-input'].addEventListener('keydown', function (event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); sendMessage(); } });
+  el['file-input'].addEventListener('change', function () { enqueueFiles(el['file-input'].files); el['file-input'].value = ''; });
+  el['message-input'].addEventListener('paste', function (event) { var files = Array.from(event.clipboardData && event.clipboardData.items || []).filter(function (item) { return item.kind === 'file' && item.type.indexOf('image/') === 0; }).map(function (item) { return item.getAsFile(); }).filter(Boolean); if (files.length) { enqueueFiles(files); toast('图片已加入附件队列，发送时将上传到本地服务。'); } });
+  var dragDepth = 0;
+  el['composer-wrap'].addEventListener('dragenter', function (event) { if (!event.dataTransfer || !Array.from(event.dataTransfer.types || []).includes('Files')) return; event.preventDefault(); dragDepth++; el['composer-wrap'].classList.add('is-dragging'); });
+  el['composer-wrap'].addEventListener('dragover', function (event) { if (event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files')) event.preventDefault(); });
+  el['composer-wrap'].addEventListener('dragleave', function () { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) el['composer-wrap'].classList.remove('is-dragging'); });
+  el['composer-wrap'].addEventListener('drop', function (event) { event.preventDefault(); dragDepth = 0; el['composer-wrap'].classList.remove('is-dragging'); enqueueFiles(event.dataTransfer.files); });
+  el['sidebar-open'].addEventListener('click', openSidebar); el['sidebar-close'].addEventListener('click', closeSidebar); el['sidebar-scrim'].addEventListener('click', closeSidebar);
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && el.sidebar.classList.contains('is-open')) closeSidebar(); });
+  window.addEventListener('beforeunload', function () { if (state.controller) state.controller.abort(); objectUrls.forEach(function (url) { URL.revokeObjectURL(url); }); clearTimeout(state.toastTimer); });
+  autoGrowInput();
+  /* 把恢复出来的地址回填到输入框，否则用户看不到当前连的是哪台服务。 */
+  if (el['server-url'] && API.baseUrl) el['server-url'].value = API.baseUrl;
+  updateComposer(); loadServerData();
+})();

@@ -139,6 +139,13 @@ TZ_OFFSET = 8
 #   ipapi  —— 回落到 ip-api.com（中文省/市更全，但有 45 次/分钟限流）
 GEO_SOURCE = "cf"
 
+# ══ AI 后端（本地 AI Hub）═════════════════════════════════════════
+# 后台「AI 设置」标签页把接口地址、Key、LLM/VLM 模型存进 D1（config 表，k = ai_api）。
+# 本地 local-ai 网关用 AI_BRIDGE_SECRET 调 GET /api/ai/settings 读取同一份配置。
+#   AI_BRIDGE_SECRET  保密值，用 `npx wrangler secret put AI_BRIDGE_SECRET` 配置，
+#                     必须与 local-ai/config.json 里的 bridgeSecret 完全一致（≥32 位）。
+#                     未配置时后台会提示「网关密钥尚未配置」，对话仍可用本机 config.json 兜底。
+
 # ══ ZF语音 密钥（阶段 2）══════════════════════════════════════════
 # 下列三项都是保密值，**不要写在这个文件里**，用 `npx wrangler secret put <名字>`：
 #   TURNSTILE_SECRET_KEY   后台把人机验证切到 Turnstile 时必须配置；

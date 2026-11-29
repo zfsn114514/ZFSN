@@ -17,6 +17,11 @@ tools/migrate/*.sql
 tools/migrate/.kv-plan.tsv
 
 # ── Worker 开发依赖与本地状态 ──────────────────────────────────
+local-ai/config.json
+local-ai/*.sqlite*
+local-ai/*.db*
+local-ai/uploads/
+local-ai/logs/
 # node_modules 几千个文件，提交上去既没意义又污染仓库；
 # .wrangler 是 wrangler dev 的本地模拟状态（含 D1/KV 的本地副本）。
 # （部署本身不需要这两个目录 —— Worker 代码零第三方依赖。）

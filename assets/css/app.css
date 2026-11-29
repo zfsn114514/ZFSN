@@ -44,8 +44,13 @@ svg:not([width]){width:1em;height:1em;flex:0 0 auto}
 [hidden]{display:none!important}
 /* 艾尔登法环主题的页脚状态条图例：默认隐藏，仅该主题显示（见 eldenring.css） */
 .er-hud{display:none}
-html{scroll-behavior:smooth}
-html,body{height:100%}
+/* 根元素自己也要有底色：body 背景只铺满它自己的盒子，一旦内容比 body 高
+   （或浏览器橡皮筋回弹），露出来的就是 html 的默认白色 —— 这就是「页面
+   四周/底部发白」的来源。color-scheme:dark 同时把滚动条、下拉框、overscroll
+   区域切成深色，避免右侧出现一条白色滚动条。 */
+html{scroll-behavior:smooth;background:var(--bg);color-scheme:dark;min-height:100%}
+/* 不再固定 body 高度：height:100% 会让 body 只有一屏高，长页面滚出 body
+   之后背景就断了。这里只要求最小一屏高，实际高度由内容撑开。 */
 body{
   background:var(--bg);
   color:var(--text);
