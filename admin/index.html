@@ -2753,7 +2753,7 @@ function createModelPicker(wrap){
   var input = wrap.querySelector("input");
   var list = wrap.querySelector(".pick-list");
   var toggle = wrap.querySelector(".pick-btn");
-  var active = -1, shown = [];
+  var active = -1, shown = [], mute = false;
 
   function close(){
     if (list.hidden) return;
@@ -2770,12 +2770,15 @@ function createModelPicker(wrap){
     lis[active].scrollIntoView({ block: "nearest" });
   }
   function choose(name){
-    input.value = name; close(); input.focus();
+    input.value = name; close();
+    mute = true; input.focus();
+    setTimeout(function(){ mute = false; }, 160);
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  function render(){
-    var q = input.value.trim(), lq = q.toLowerCase();
-    shown = aiModelNames.filter(function(name){ return !lq || name.toLowerCase().indexOf(lq) >= 0; });
+  /* all=true 展开全部候选（点箭头/聚焦已选中的值）；否则按当前关键词过滤 */
+  function render(all){
+    var q = all ? "" : input.value.trim(), lq = q.toLowerCase();
+    shown = all ? aiModelNames.slice() : aiModelNames.filter(function(name){ return !lq || name.toLowerCase().indexOf(lq) >= 0; });
     list.replaceChildren();
     if (!aiModelNames.length) {
       var empty = document.createElement("li");
@@ -2803,28 +2806,40 @@ function createModelPicker(wrap){
         } else {
           li.textContent = name;
         }
-        li.addEventListener("mousedown", function(event){ event.preventDefault(); choose(name); });
+        /* pointerdown 比 mousedown 更稳：触屏、笔、触摸板都走同一条路径 */
+        li.addEventListener("pointerdown", function(event){ event.preventDefault(); choose(name); });
         list.appendChild(li);
       });
     }
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
   }
+  function openAll(){
+    if (mute) return;
+    input.focus();
+    render(true);
+  }
+  /* 聚焦/点击输入框：值是空的，或者正好等于某个模型名（说明是"已选中"），就展开全部 */
+  function expandOnFocus(){
+    if (mute) return;
+    var v = input.value.trim();
+    render(!v || aiModelNames.indexOf(v) >= 0);
+  }
 
-  input.addEventListener("focus", render);
-  input.addEventListener("click", render);
-  input.addEventListener("input", render);
+  input.addEventListener("focus", expandOnFocus);
+  input.addEventListener("click", expandOnFocus);
+  input.addEventListener("input", function(){ render(false); });
   input.addEventListener("keydown", function(event){
-    if (event.key === "ArrowDown") { event.preventDefault(); if (list.hidden) render(); else setActive(active + 1); }
+    if (event.key === "ArrowDown") { event.preventDefault(); if (list.hidden) render(!input.value.trim()); else setActive(active + 1); }
     else if (event.key === "ArrowUp") { event.preventDefault(); if (!list.hidden) setActive(active - 1); }
     else if (event.key === "Enter") { if (!list.hidden && active >= 0 && shown[active]) { event.preventDefault(); choose(shown[active]); } }
     else if (event.key === "Escape" || event.key === "Tab") { close(); }
   });
   input.addEventListener("blur", function(){ setTimeout(close, 150); });
   toggle.addEventListener("mousedown", function(event){ event.preventDefault(); });
-  toggle.addEventListener("click", function(){ if (list.hidden) { input.focus(); render(); } else close(); });
+  toggle.addEventListener("click", function(){ if (list.hidden) openAll(); else close(); });
   document.addEventListener("click", function(event){ if (!wrap.contains(event.target)) close(); });
-  return { close: close };
+  return { close: close, open: openAll };
 }
 $$("[data-pick]").forEach(function(wrap){ aiPickers.push(createModelPicker(wrap)); });
 function setAIModels(models){
@@ -2835,6 +2850,11 @@ function setAIModels(models){
     datalist.replaceChildren();
     aiModelNames.forEach(function(name){ var option = document.createElement("option"); option.value = name; datalist.appendChild(option); });
     personaModelHint();
+  }
+  /* 拉取成功后直接把候选摊开，省得再去点一次输入框 */
+  if (aiModelNames.length && aiPickers[0]) {
+    var aiPane = $("#pane-ai");
+    if (aiPane && aiPane.classList.contains("on")) aiPickers[0].open();
   }
 }
 

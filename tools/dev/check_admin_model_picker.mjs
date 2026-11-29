@@ -76,7 +76,7 @@ check("匹配片段被高亮", filtered.marks === 3, filtered.marks + " 处");
 const byClick = await tab.evaluate(`(function(){
   var list = document.getElementById('ai-llm-list');
   var input = document.getElementById('ai-llm');
-  list.querySelectorAll('li[role="option"]')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  list.querySelectorAll('li[role="option"]')[1].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
   return { value: input.value, hidden: list.hidden };
 })()`);
 check("点击候选写入输入框并收起", byClick.value === 'qwen2.5vl:3b' && byClick.hidden === true, JSON.stringify(byClick));
@@ -89,6 +89,22 @@ const byKey = await tab.evaluate(`(function(){
   return { value: input.value, hidden: document.getElementById('ai-llm-list').hidden };
 })()`);
 check("方向键 + 回车可选中", byKey.value === 'qwen2.5:3b' && byKey.hidden === true, JSON.stringify(byKey));
+
+/* 回归：输入框里是完整模型名时，点箭头应摊开全部候选（曾经会按旧值过滤成 1 条） */
+const expandAll = await tab.evaluate(`(async function(){
+  var wrap = document.querySelector('[data-pick]');
+  var input = wrap.querySelector('input');
+  var list = wrap.querySelector('.pick-list');
+  var toggle = wrap.querySelector('.pick-btn');
+  input.focus();
+  input.value = 'qwen2.5:3b';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (!list.hidden) { toggle.click(); await new Promise(function (r) { setTimeout(r, 220); }); }
+  toggle.click();
+  await new Promise(function (r) { setTimeout(r, 120); });
+  return { hidden: list.hidden, n: list.querySelectorAll('li[role="option"]').length };
+})()`);
+check("已选中值时点箭头能摊开全部候选", expandAll.hidden === false && expandAll.n === 5, JSON.stringify(expandAll));
 
 const noMatch = await tab.evaluate(`(function(){
   var input = document.getElementById('ai-vlm');
@@ -103,7 +119,7 @@ const vlmPick = await tab.evaluate(`(function(){
   var input = document.getElementById('ai-vlm');
   input.value = 'vl'; input.dispatchEvent(new Event('input', { bubbles: true }));
   var li = document.getElementById('ai-vlm-list').querySelector('li[role="option"]');
-  li.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  li.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
   return { value: input.value };
 })()`);
 check("VLM 选择框独立可用", vlmPick.value === 'qwen2.5vl:3b', vlmPick.value);
@@ -125,5 +141,6 @@ const failed = results.filter((r) => !r.pass).length;
 console.log("\n结果：" + (results.length - failed) + "/" + results.length + " 通过");
 await browser.close();
 process.exit(failed ? 1 : 0);
+
 
 
