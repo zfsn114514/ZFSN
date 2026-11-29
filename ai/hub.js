@@ -70,7 +70,6 @@
     conversations: function () { return this.getJson(this.endpoints.conversations); },
     systemStatus: function () { return this.getJson(this.endpoints.systemStatus); },
     stickers: function (query, limit) { return this.getJson('/api/stickers?limit=' + encodeURIComponent(String(limit || 60)) + (query ? '&q=' + encodeURIComponent(query) : '')); },
-    images: function (query) { return this.getJson('/api/images/search?q=' + encodeURIComponent(String(query || ''))); },
     createConversation: async function (body) { return (await this.request(this.endpoints.conversations, jsonOptions('POST', body))).json(); },
     renameConversation: async function (id, title) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), jsonOptions('PATCH', { title: title }))).json(); },
     deleteConversation: async function (id) { return (await this.request(this.endpoints.conversations + '/' + encodeURIComponent(id), { method: 'DELETE', headers: { Accept: 'application/json' } })).json(); },
@@ -730,6 +729,13 @@
       showError('生成超时，已中止。请检查本地 AI 网关或稍后重试。');
     }, 150000);
     var assistant = appendMessage('assistant', ''); var received = ''; var bubbles = [assistant]; var anyText = ''; var hasMedia = false;
+    /* 等第一个字期间，在气泡里放三点波浪；首字一到就撤掉。 */
+    var typing = null;
+    (function () {
+      typing = document.createElement('span'); typing.className = 'typing-wave'; typing.setAttribute('aria-label', 'AI 正在回复');
+      for (var i = 0; i < 3; i++) typing.appendChild(document.createElement('i'));
+      assistant.text.appendChild(typing);
+    })();
     /* 收到 [[SEP]] 就收尾当前气泡、另起一条；还没收到标记时继续往当前气泡里长。 */
     function consumeSegments() {
       for (var guard = 0; guard < 12; guard++) {
@@ -763,6 +769,7 @@
       if (!response.body) throw new Error('服务端未提供 SSE 流');
       await parseSSE(response.body, function (event) {
         if (event.type === 'delta' && typeof event.content === 'string') {
+          if (typing) { typing.remove(); typing = null; }
           received += event.content; anyText += event.content; consumeSegments(); scrollToBottom();
         }
         else if (event.type === 'vision_start') setService('正在理解图片…', 'generating');
@@ -987,90 +994,6 @@
     });
   }
 
-  /* ── 本地图片库面板 ─────────────────────────────────────────
-     和表情面板同款样式：搜 /api/images/search，点一张直接把 image_id 发给后端。 */
-  var imageState = { open: false, query: '', items: [], loading: false };
-  var imagePanel = null, imageButton = null, imageGrid = null, imageSearch = null, imageTimer = null;
-  function buildImagePanel() {
-    if (imagePanel) return;
-    imageButton = button('🖼', 'icon-btn sticker-toggle'); imageButton.type = 'button';
-    imageButton.title = '本地图片'; imageButton.setAttribute('aria-label', '从本机图片库选图');
-    imageButton.setAttribute('aria-expanded', 'false');
-    var toolsBar = el['composer-wrap'].querySelector('.composer-tools');
-    if (toolsBar) toolsBar.insertBefore(imageButton, toolsBar.querySelector('.composer-hint'));
-
-    imagePanel = document.createElement('div'); imagePanel.className = 'sticker-panel'; imagePanel.hidden = true;
-    var head = document.createElement('div'); head.className = 'sticker-panel-head';
-    imageSearch = document.createElement('input'); imageSearch.type = 'search'; imageSearch.className = 'sticker-search';
-    imageSearch.placeholder = '搜本机图片库，如 壁纸 / 猫 / 截图';
-    head.appendChild(imageSearch);
-    imageGrid = document.createElement('div'); imageGrid.className = 'sticker-grid';
-    imagePanel.append(head, imageGrid);
-    el['composer-wrap'].appendChild(imagePanel);
-
-    imageButton.addEventListener('click', function () { imageState.open ? closeImagePanel() : openImagePanel(); });
-    imageSearch.addEventListener('input', function () {
-      clearTimeout(imageTimer);
-      imageTimer = setTimeout(function () { imageState.query = imageSearch.value.trim(); loadImages(); }, 260);
-    });
-    document.addEventListener('click', function (event) {
-      if (!imageState.open) return;
-      if (imagePanel.contains(event.target) || imageButton.contains(event.target)) return;
-      closeImagePanel();
-    });
-  }
-  function openImagePanel() {
-    buildImagePanel();
-    if (!state.online || !state.authenticated) { toast('连上 AI 服务后才能用本地图片'); return; }
-    if (stickerState.open) closeStickerPanel();
-    imageState.open = true; imagePanel.hidden = false; imageButton.setAttribute('aria-expanded', 'true');
-    loadImages();
-  }
-  function closeImagePanel() {
-    if (!imagePanel) return;
-    imageState.open = false; imagePanel.hidden = true;
-    if (imageButton) imageButton.setAttribute('aria-expanded', 'false');
-  }
-  async function loadImages() {
-    if (!imagePanel || imageState.loading) return;
-    imageState.loading = true;
-    imageGrid.replaceChildren();
-    try {
-      var data = await API.images(imageState.query);
-      var page = safeArray(data, 'images').map(function (item) {
-        return { id: item.id, name: item.name, url: item.thumbnail || ('/api/images/' + item.id) };
-      });
-      imageState.items = page;
-      renderImageGrid(page);
-      if (!page.length) {
-        var empty = document.createElement('p'); empty.className = 'sticker-empty';
-        empty.textContent = imageState.query ? '没有匹配的图片，换个词试试' : '本机图片库还没索引到图片（可在后台重新索引）';
-        imageGrid.appendChild(empty);
-      }
-    } catch (error) { showError('图片库加载失败：' + error.message); }
-    finally { imageState.loading = false; }
-  }
-  function renderImageGrid(items) {
-    items.forEach(function (image) {
-      var cell = button('', 'sticker-item'); cell.type = 'button';
-      cell.title = image.name;
-      var img = document.createElement('img'); img.src = API.url(image.url); img.alt = image.name; img.loading = 'lazy';
-      cell.appendChild(img);
-      cell.addEventListener('click', function () { sendLocalImage(image); });
-      imageGrid.appendChild(cell);
-    });
-  }
-  /* 直接把本地图片当附件发出去，不重复上传一份到 files */
-  async function sendLocalImage(image) {
-    if (!state.online || !state.authenticated || !state.conversationId || state.generating || modelUnavailable()) { toast('连上 AI 服务后才能发图'); return; }
-    closeImagePanel();
-    state.controller = new AbortController();
-    var bubble = appendMessage('user', '', null, [{ kind: 'image', name: image.name, mime: 'image/*', url: image.url }], Date.now());
-    var emptyBody = bubble.body.querySelector('.message-body'); if (emptyBody) emptyBody.remove();
-    clearError();
-    await streamAssistant(bubble, { content: '', persona_id: state.personaId, image_id: image.id });
-  }
-
   /* 清空按钮已移除，这里不再绑定 createConversation。 */
   /* 页内表单之前完全没绑事件，「保存地址」是 type=submit，点一下就走
      表单默认提交、整页刷新。这里拦住默认提交，改为保存地址。 */
@@ -1112,8 +1035,8 @@
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && el.sidebar.classList.contains('is-open')) closeSidebar(); });
   window.addEventListener('beforeunload', function () { if (state.controller) state.controller.abort(); objectUrls.forEach(function (url) { URL.revokeObjectURL(url); }); clearTimeout(state.toastTimer); });
   autoGrowInput();
-  /* 表情包 / 本地图片两个面板的入口按钮是运行时建出来的，这里先挂上。 */
-  try { buildStickerPanel(); buildImagePanel(); } catch (err) { console.warn('[ai-hub] panel init failed', err); }
+  /* 表情包面板入口按钮是运行时建出来的，这里先挂上。 */
+  try { buildStickerPanel(); } catch (err) { console.warn('[ai-hub] panel init failed', err); }
   /* 把恢复出来的地址回填到输入框，否则用户看不到当前连的是哪台服务。 */
   updateComposer(); bootstrap();
 })();
