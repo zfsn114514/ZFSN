@@ -248,6 +248,7 @@ export async function handleAISettings(request, env, ctx, url) {
   const m = request.method.toUpperCase();
   const ip = L.clientIP(request);
   const personaOne = p.match(/^\/api\/admin\/ai-personas\/([^/]+)$/);
+  const chatOne = p.match(/^\/api\/admin\/ai-conversations\/([a-f0-9]{16,32})$/);
 
   /* ── 公开只读：AI Hub 前端获取管理员配置的网关入口，不返回 Key ── */
   if (p === "/api/ai/hub-config" && m === "GET") {
@@ -273,7 +274,7 @@ export async function handleAISettings(request, env, ctx, url) {
     });
   }
 
-  if (p !== "/api/admin/ai-settings" && p !== "/api/admin/ai-settings/models" && p !== "/api/admin/ai-personas" && !personaOne) return null;
+  if (p !== "/api/admin/ai-settings" && p !== "/api/admin/ai-settings/models" && p !== "/api/admin/ai-personas" && p !== "/api/admin/ai-conversations" && !personaOne && !chatOne) return null;
   if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("未登录或会话已过期", 401);
 
   if (p === "/api/admin/ai-settings" && m === "GET") {
@@ -354,6 +355,32 @@ export async function handleAISettings(request, env, ctx, url) {
       return L.ok(data);
     } catch (e) {
       return L.fail((e && e.message) || "人格服务不可用", 502);
+    }
+  }
+
+  /* ── AI 会话浏览：只读，转发到本地网关 ─────────────────────── */
+  if (p === "/api/admin/ai-conversations" && m === "GET") {
+    const settings = await readAISettings(env);
+    try {
+      const data = await gatewayCall(env, settings, "/api/admin/conversations", "GET");
+      return L.ok({ conversations: Array.isArray(data.conversations) ? data.conversations : [] });
+    } catch (e) {
+      return L.fail((e && e.message) || "会话服务不可用", 502);
+    }
+  }
+
+  if (chatOne) {
+    if (m !== "GET") return L.fail("不支持的方法", 405);
+    const settings = await readAISettings(env);
+    try {
+      const data = await gatewayCall(env, settings, "/api/admin/conversations/" + chatOne[1], "GET");
+      return L.ok({
+        conversation: data.conversation || null,
+        persona: data.persona || null,
+        messages: Array.isArray(data.messages) ? data.messages : []
+      });
+    } catch (e) {
+      return L.fail((e && e.message) || "会话服务不可用", 502);
     }
   }
 

@@ -48,6 +48,11 @@ try{
  response=await fetch(base+`/api/conversations/${conv.id}/messages`,{headers:{cookie}});const attachMessages=await response.json();assert.equal(attachMessages.messages.length,1);const attachedUser=attachMessages.messages.find(x=>x.role==='user');assert.equal(attachedUser.attachments.length,1);assert.equal(attachedUser.attachments[0].file_id,uploaded.id);
  response=await fetch(base+`/api/conversations/${conv.id}/messages`,{method:'POST',headers:{origin:'https://site.test',cookie,'content-type':'application/json'},body:JSON.stringify({content:'use tool'})});assert.equal(response.status,200);const sse=await response.text();assert.match(sse,/event: tool_start/);assert.match(sse,/event: delta/);assert.equal(chatCalls,2,'tool call returns to Ollama for the final response');assert.equal(chatModels.at(-1),'helper-model','对话用上了人格自己的模型');
  response=await fetch(base+'/api/conversations',{method:'POST',headers:{origin:'https://evil.test',cookie,'content-type':'application/json'},body:JSON.stringify({persona_id:'helper'})});assert.equal(response.status,403,'mutations reject foreign origins');
+ /* 管理员能在后台浏览访客会话：列表给摘要，详情给消息，但不暴露附件直链 */
+ response=await fetch(base+'/api/admin/conversations',{headers:{'x-ai-bridge-secret':secret}});assert.equal(response.status,200,'管理员会话列表');const chats=await response.json();const mine=chats.conversations.find(c=>c.id===conv.id);assert(mine,'列表里能看到这个会话');assert.equal(mine.user_name,'Test');assert.equal(mine.persona_name,'Helper 2');assert(mine.message_count>=1,'统计了消息数');
+ response=await fetch(base+'/api/admin/conversations/'+conv.id,{headers:{'x-ai-bridge-secret':secret}});assert.equal(response.status,200,'管理员会话详情');const chatDetail=await response.json();assert.equal(chatDetail.conversation.id,conv.id);assert(chatDetail.messages.some(m=>m.role==='user'),'能看到对话内容');assert.equal(JSON.stringify(chatDetail).includes('/files/'),false,'详情里不给附件直链');
+ response=await fetch(base+'/api/admin/conversations/'+conv.id);assert.equal(response.status,403,'没有管理员会话或密钥看不了聊天记录');
+ response=await fetch(base+'/api/admin/conversations/'+conv.id,{headers:{origin:'https://evil.test','x-ai-bridge-secret':secret}});assert.equal(response.status,200,'密钥请求不受 Origin 限制');
  /* 删掉 config.json 里种下的人格后重启，不能被种子重新插回来 */
  response=await fetch(base+'/api/admin/personas/helper',{method:'DELETE',headers:{'x-ai-bridge-secret':secret}});assert.equal(response.status,200,'种子人格可以删除');
  child.kill();await new Promise(r=>setTimeout(r,300));
@@ -55,5 +60,5 @@ try{
  await wait();
  response=await fetch(base+'/api/admin/personas',{headers:{'x-ai-bridge-secret':secret}});const afterRestart=await response.json();
  assert.equal(afterRestart.personas.some(p=>p.id==='helper'),false,'删掉的人格重启后不会被 config.json 种子重新插回来');
- console.log('Local AI API: assertion one-time use, session, personas, persona admin (bridge secret, per-persona model), deleted persona stays deleted, conversation ownership and Origin checks passed.');
+ console.log('Local AI API: assertion one-time use, session, personas, persona admin (bridge secret, per-persona model), deleted persona stays deleted, admin conversation browsing, conversation ownership and Origin checks passed.');
 }finally{child.kill();ollama.close();await new Promise(r=>setTimeout(r,100));await rm(temp,{recursive:true,force:true});}

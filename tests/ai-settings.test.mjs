@@ -13,6 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleAISettings, normalizeAISettings, normalizeBaseUrl } from '../src/ai-settings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const chatId = '0123456789abcdef0123456789abcdef';
 const db = new DatabaseSync(':memory:');
 db.exec(fs.readFileSync(path.join(ROOT, 'schema/0001_init.sql'), 'utf8'));
 
@@ -137,6 +138,12 @@ globalThis.fetch = async (url, init) => {
     return json({ ok: true, persona: { id: 'abcdef123456', name: '新人格' } }, 201);
   }
   if (target === 'https://ai.example.dpdns.org/api/admin/personas/helper') return json({ ok: true }, 200);
+  if (target === 'https://ai.example.dpdns.org/api/admin/conversations') {
+    return json({ ok: true, conversations: [{ id: chatId, persona_id: 'helper', user_id: 'u1', user_name: 'Test', persona_name: 'Helper', message_count: 2, updated_at: 1764400000000, last_user_message: 'hi' }] }, 200);
+  }
+  if (target === 'https://ai.example.dpdns.org/api/admin/conversations/' + chatId) {
+    return json({ ok: true, conversation: { id: chatId, user_id: 'u1', user_name: 'Test' }, persona: { id: 'helper', name: 'Helper', model: 'auto' }, messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }] }, 200);
+  }
   throw new Error('unexpected upstream call ' + target);
 };
 try {
@@ -171,6 +178,23 @@ try {
 
   res = await call('/api/admin/ai-personas/helper', { method: 'PUT', token: ADMIN_TOKEN });
   assert.equal(res.status, 405);
+
+  res = await call('/api/admin/ai-conversations');
+  assert.equal(res.status, 401, '聊天记录接口要管理员会话');
+  res = await call('/api/admin/ai-conversations', { token: ADMIN_TOKEN });
+  assert.equal(res.status, 200);
+  const chatList = await res.json();
+  assert.equal(chatList.conversations[0].id, chatId);
+  assert.equal(chatList.conversations[0].user_name, 'Test');
+  assert.equal(calls.at(-1).url, 'https://ai.example.dpdns.org/api/admin/conversations', '转发到网关的只读会话接口');
+  assert.equal(calls.at(-1).headers['x-ai-bridge-secret'], BRIDGE_SECRET);
+
+  res = await call('/api/admin/ai-conversations/' + chatId, { token: ADMIN_TOKEN });
+  assert.equal(res.status, 200);
+  const chatDetail = await res.json();
+  assert.equal(chatDetail.messages.length, 2);
+  assert.equal(chatDetail.persona.name, 'Helper');
+  assert.equal(JSON.stringify(chatDetail).includes(BRIDGE_SECRET), false, '聊天详情也不回传密钥');
 } finally { globalThis.fetch = realFetch; }
 
 res = await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', hubUrl: '', baseUrl: 'https://api.deepseek.com/v1', llmModel: 'deepseek-chat' } });
@@ -180,4 +204,4 @@ assert.equal(res.status, 502);
 assert.match((await res.json()).error, /网关地址/, '没填网关地址时给明确提示');
 await call('/api/admin/ai-settings', { method: 'POST', token: ADMIN_TOKEN, body: { provider: 'openai', hubUrl: 'https://ai.example.dpdns.org' } });
 
-console.log('AI settings: admin auth, key masking, url rules, bridge secret, model list, persona proxy passed.');
+console.log('AI settings: admin auth, key masking, url rules, bridge secret, model list, persona proxy, chat proxy passed.');

@@ -444,6 +444,42 @@ async function reindexImages(){
  return count;
 }
 
+/* ══ 管理员查看 AI 会话 ══════════════════════════════════════════
+   站长在 /admin →「AI 会话」里看所有用户在 AI Hub 里聊了什么。
+   同样允许管理员会话或站点后台的桥接请求；只读，不改数据。
+   附件只返回文件名/摘要：图片接口要用户自己的会话，管理员不该绕过。 */
+async function handleAdminConversations(req,res,url){
+ if(!((session(req)||{}).role==='admin'||bridgeOk(req)))return json(res,403,{error:'需要管理员权限'});
+ if(url.pathname==='/api/admin/conversations'){
+  if(req.method!=='GET')return json(res,405,{error:'不支持的方法'});
+  const rows=db.prepare(`SELECT c.id,c.persona_id,c.title,c.user_id,c.created_at,c.updated_at,
+   u.name AS user_name,u.username,
+   (SELECT name FROM personas WHERE id=c.persona_id) AS persona_name,
+   (SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id) AS message_count,
+   (SELECT content FROM messages m WHERE m.conversation_id=c.id AND m.role='user' ORDER BY m.created_at DESC LIMIT 1) AS last_user_message,
+   (SELECT content FROM messages m WHERE m.conversation_id=c.id AND m.role='assistant' ORDER BY m.created_at DESC LIMIT 1) AS last_assistant_message
+   FROM conversations c LEFT JOIN users u ON u.id=c.user_id ORDER BY c.updated_at DESC LIMIT 300`).all();
+  return json(res,200,{conversations:rows.map(r=>({...r,last_user_message:String(r.last_user_message||'').slice(0,140),last_assistant_message:String(r.last_assistant_message||'').slice(0,140)}))});
+ }
+ const one=url.pathname.match(/^\/api\/admin\/conversations\/([a-f0-9]{16,32})$/);
+ if(!one||req.method!=='GET')return json(res,404,{error:'Not found'});
+ const conv=db.prepare('SELECT c.*,u.name AS user_name,u.username FROM conversations c LEFT JOIN users u ON u.id=c.user_id WHERE c.id=?').get(one[1]);
+ if(!conv)return json(res,404,{error:'会话不存在'});
+ const persona=db.prepare('SELECT id,name,model FROM personas WHERE id=?').get(conv.persona_id)||null;
+ const messages=db.prepare('SELECT role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(conv.id).map(m=>{
+  const meta=parseMeta(m.meta);
+  return {
+   role:m.role,
+   content:String(m.content||''),
+   created_at:m.created_at,
+   images:(Array.isArray(meta.images)?meta.images:[]).map(img=>({id:img.id,name:img.name,mime:img.mime})),
+   sticker:meta.sticker&&meta.sticker.name?{name:meta.sticker.name}:null,
+   vision:String(meta.vision||'')
+  };
+ });
+ return json(res,200,{conversation:{id:conv.id,persona_id:conv.persona_id,title:conv.title,user_id:conv.user_id,user_name:conv.user_name||'',username:conv.username||'',created_at:conv.created_at,updated_at:conv.updated_at},persona,messages});
+}
+
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${host}:${port}`);try{
  const origin=req.headers.origin;
  const allowedOrigins=[config.siteOrigin,...Array.isArray(config.devOrigins)?config.devOrigins:[]].filter(Boolean);
@@ -476,6 +512,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  if(req.method==='POST'&&url.pathname==='/auth/exchange'){if(!originAllowed)return json(res,403,{error:'Origin 不允许'});const body=await readJson(req),v=assertion(body.assertion);if(!v)return json(res,401,{error:'ZF 语音身份凭据无效或已过期'});try{db.prepare('INSERT INTO used_assertions VALUES(?,?)').run(v.jti,v.exp*1000);}catch{return json(res,401,{error:'身份凭据已使用'});}db.prepare('INSERT INTO users(id,name,role,created_at,username) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,role=excluded.role,username=excluded.username').run(v.sub,String(v.name||v.username||''),String(v.role||'user'),Date.now(),String(v.username||''));const token=randomBytes(32).toString('base64url');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),v.sub,Date.now()+86400000);const secure=req.headers['x-forwarded-proto']==='https'||req.socket.encrypted;res.setHeader('set-cookie',`zfsn_ai_sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secure?'; Secure':''}`);return json(res,200,{ok:true,user:{id:v.sub,name:v.name||'',role:v.role||'user'}});}
  if(req.method==='GET'&&url.pathname==='/api/session'){const u=session(req);return u?json(res,200,{ok:true,authenticated:true,user:{id:u.id,name:u.name,role:u.role,username:u.username||''}}):json(res,401,{error:'需要登录'});}
  if(url.pathname==='/api/admin/personas'||url.pathname.startsWith('/api/admin/personas/'))return handlePersonaAdmin(req,res,url);
+ if(url.pathname==='/api/admin/conversations'||url.pathname.startsWith('/api/admin/conversations/'))return handleAdminConversations(req,res,url);
  const u=session(req);if(!u)return json(res,401,{error:'需要登录'});
  if(req.method==='GET'&&url.pathname==='/api/personas')return json(res,200,{personas:db.prepare('SELECT id,name,description,model FROM personas WHERE public=1 AND enabled=1').all()});
  if(req.method==='GET'&&url.pathname==='/api/system/status'){const s=await getSettings();return json(res,200,{provider:s.provider,llmModel:s.llmModel||null,vlmModel:s.vlmModel||null,settingsError:settingsError||null,imageRoots:(config.imageDirs||[]).length,stickerDirs:stickerRoots.length,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n});}
