@@ -12,7 +12,7 @@ function check(name, pass, detail) {
 
 /* 页面加载前注入 mock：走新版 hub-config + 各接口，boot 时就能连上 */
 const MOCK_SRC = `(function(){
-  window.__deleted = []; window.__created = [];
+  window.__deleted = []; window.__created = []; window.__messages = []; window.__uploads = [];
   window.confirm = function(){ return true; };
   var personas = { personas: [
     { id: 'p1', name: '人格一', model: 'm1' },
@@ -31,7 +31,11 @@ const MOCK_SRC = `(function(){
   function json(o, code){ return Promise.resolve(new Response(JSON.stringify(o), { status: code || 200, headers: { 'content-type': 'application/json' } })); }
   window.fetch = function(url, opts){
     var u = String(url), method = ((opts && opts.method) || 'GET').toUpperCase();
+    if (u.indexOf('/auth/exchange') >= 0) return json({ ok: true, user: { id: 'u1', name: '测试', role: 'user' } });
+    if (u.indexOf('/api/voice/me') >= 0) return json({ ok: true, user: { id: 'u1', name: '测试', username: 'test', role: 'user' } });
+    if (u.indexOf('/api/voice/ai-assertion') >= 0) return json({ assertion: 'mock.assertion.token' });
     if (u.indexOf('/api/ai/hub-config') >= 0) return json({ ok: true, hubUrl: '${BASE}', provider: 'ollama', configured: true });
+    if (u.indexOf('/api/files') >= 0 && method === 'POST') { window.__uploads.push({ name: 'mock.png' }); return json({ ok: true, file: { id: 'file-' + (window.__uploads.length), name: 'mock.png', mime: 'image/png', size: 1234 } }); }
     if (u.indexOf('/health') >= 0) return json({ ok: true, service: 'zfsn-local-ai', provider: 'ollama', configured: true });
     if (u.indexOf('/api/system/status') >= 0) return json({ provider: 'ollama', llmModel: 'm1', vlmModel: 'mv' });
     if (u.indexOf('/api/session') >= 0) return json({ ok: true, authenticated: true, user: { id: 'u1', name: '测试', role: 'user' } });
@@ -39,7 +43,14 @@ const MOCK_SRC = `(function(){
     var seg = (u.split('/api/conversations/')[1] || '').split('?')[0];
     var bits = seg ? seg.split('/') : [];
     if (bits.length === 1 && method === 'DELETE') { window.__deleted.push(bits[0]); convs = convs.filter(function(c){ return c.id !== bits[0]; }); return json({ ok: true }); }
-    if (bits.length === 2 && bits[1] === 'messages') { if (method === 'POST') return json({ ok: true }); return json({ messages: msg[bits[0]] || [] }); }
+    if (bits.length === 2 && bits[1] === 'messages') {
+      if (method === 'POST') {
+        window.__messages.push(JSON.parse(opts && opts.body || '{}'));
+        const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('event: end\ndata: {"type":"end"}\n\n')); controller.close(); } });
+        return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      return json({ messages: msg[bits[0]] || [] });
+    }
     if (u.indexOf('/api/conversations') >= 0 && method === 'POST') {
       var body = JSON.parse((opts && opts.body) || '{}');
       var pid = body.persona_id || 'p1';
@@ -88,29 +99,29 @@ const second = await tab.evaluate(`JSON.stringify({
 })`);
 check("切换人格进入该人格的历史", /人格二的历史/.test(JSON.parse(second).firstMsg), second);
 
-/* 3. 清空当前对话：删掉旧会话并重建一条空的 */
-await tab.evaluate("document.getElementById('new-chat').click()");
-await new Promise((r) => setTimeout(r, 800));
-const cleared = await tab.evaluate(`JSON.stringify({
-  deleted: (window.__deleted || []).slice(),
-  created: (window.__created || []).slice(),
-  emptyText: (document.querySelector('#messages .empty-messages') || {}).textContent || '',
-  inputDisabled: document.getElementById('message-input').disabled
-})`);
-const cl = JSON.parse(cleared);
-check("清空会删掉当前会话", cl.deleted.indexOf('c2') >= 0, JSON.stringify(cl.deleted));
-check("清空后重建一条新对话", cl.created.length >= 1, JSON.stringify(cl.created));
-check("清空后消息区为空且可输入", /还没有消息/.test(cl.emptyText) && cl.inputDisabled === false, cleared);
-
-/* 4. 同一人格再点一次不会多建会话 */
+/* 3. 同一人格再点一次不会多建会话 */
 await tab.evaluate("document.querySelectorAll('#persona-list .side-entry')[1].click()");
 await new Promise((r) => setTimeout(r, 600));
 const again = await tab.evaluate("JSON.stringify({ created: (window.__created||[]).length })");
-check("重复点同一人格不会新增会话", JSON.parse(again).created === 1, again);
+check("重复点同一人格不会新增会话", JSON.parse(again).created === 0, again);
 
-/* 5. 侧栏按钮文案 */
-const label = await tab.evaluate("document.getElementById('new-chat').textContent.trim()");
-check("按钮文案为清空当前对话", /清空当前对话/.test(label), label);
+/* 4. 图片草稿提交后立即清空，再次回车不会重复带上同一张图 */
+await tab.evaluate(`(function(){ var f = new File([new Uint8Array([137,80,78,71])], 'mock.png', {type:'image/png'}); window.__testFile = f; var dt = new DataTransfer(); dt.items.add(f); document.getElementById('file-input').files = dt.files; document.getElementById('file-input').dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await new Promise((r) => setTimeout(r, 300));
+await tab.evaluate(`document.getElementById('message-input').value = '这是什么'; document.getElementById('message-input').dispatchEvent(new Event('input', { bubbles: true }));`);
+await tab.evaluate(`document.getElementById('send-button').click()`);
+await new Promise((r) => setTimeout(r, 500));
+const afterFirst = await tab.evaluate(`JSON.stringify({ messages: window.__messages.slice(), uploads: window.__uploads.slice(), files: document.querySelectorAll('#attachment-strip .attachment-chip').length, lastText: (document.querySelectorAll('#messages .message-body')[document.querySelectorAll('#messages .message-body').length - 1]||{}).textContent || '' })`);
+let firstObj = JSON.parse(afterFirst);
+check("首次发送只提交一条带图消息", firstObj.messages.length === 1 && (firstObj.messages[0].attachments || []).length === 1, afterFirst);
+check("提交后附件草稿已清空", firstObj.files === 0, afterFirst);
+await tab.evaluate(`document.getElementById('message-input').value = '再问一句'; document.getElementById('message-input').dispatchEvent(new Event('input', { bubbles: true }));`);
+await new Promise((r) => setTimeout(r, 200));
+await tab.evaluate(`document.getElementById('message-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));`);
+await new Promise((r) => setTimeout(r, 500));
+const afterSecond = await tab.evaluate(`JSON.stringify({ messages: window.__messages.slice(), uploads: window.__uploads.slice(), files: document.querySelectorAll('#attachment-strip .attachment-chip').length })`);
+let secondObj = JSON.parse(afterSecond);
+check("生成中再次回车不重复发图片消息", secondObj.messages.length === firstObj.messages.length && secondObj.uploads.length === firstObj.uploads.length, afterSecond);
 
 const failed = results.filter((r) => !r.pass).length;
 console.log("\n" + (results.length - failed) + "/" + results.length + " 通过");

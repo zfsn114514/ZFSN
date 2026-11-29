@@ -132,7 +132,7 @@
   ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
   var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
@@ -546,7 +546,7 @@
   function updateComposer() {
     var enabled = state.online && state.authenticated && Boolean(state.conversationId) && !state.generating && !modelUnavailable();
     el['message-input'].disabled = !enabled;
-    el['send-button'].disabled = !enabled || (!el['message-input'].value.trim() && state.files.length === 0);
+    el['send-button'].disabled = !enabled || state.sending || (!el['message-input'].value.trim() && state.files.length === 0);
     el['input-note'].textContent = !state.online ? '服务未连接 · 暂不可发送'
       : !state.authenticated ? '请先登录 · 暂不可发送'
       : modelUnavailable() ? '后台尚未配置可用 LLM 模型'
@@ -569,6 +569,7 @@
         if (!result || !result.file || typeof result.file.id !== 'string') throw new Error('上传响应缺少文件 ID');
         item.remote = { file_id: result.file.id, id: result.file.id, name: result.file.name, mime: result.file.mime, size: result.file.size, url: '/api/files/' + result.file.id + '?download=1' };
         item.uploaded = true; item.uploadState = 'done'; uploaded.push(item.remote);
+        renderAttachments();
       } catch (error) {
         item.uploadState = 'error'; renderAttachments();
         throw new Error('附件「' + item.file.name + '」上传失败：' + error.message);
@@ -577,17 +578,23 @@
     return uploaded;
   }
   async function sendMessage() {
-    if (!state.online || !state.authenticated || !state.conversationId || state.generating || modelUnavailable()) return;
+    if (!state.online || !state.authenticated || !state.conversationId || state.generating || state.sending || modelUnavailable()) return;
     var content = el['message-input'].value.trim(); if (!content && !state.files.length) return;
-    state.controller = new AbortController();
+    state.sending = true; state.controller = new AbortController();
+    updateComposer();
     var uploaded = [];
+    var pendingFiles = state.files.slice();
     try {
-      if (state.files.length) uploaded = await uploadPendingFiles();
+      if (pendingFiles.length) uploaded = await uploadPendingFiles();
     } catch (error) {
-      showError(error.message); state.controller = null; updateComposer(); return;
+      showError(error.message); state.controller = null; state.sending = false; updateComposer(); return;
     }
-    var userContent = content; el['message-input'].value = ''; autoGrowInput(); var userBubble = appendMessage('user', userContent || '（图片）', null, uploaded); clearError();
+    var userContent = content;
+    /* 消息一旦提交就先清掉草稿和附件，避免流还没结束时再次回车，把同一批图片重复发出。 */
+    el['message-input'].value = ''; autoGrowInput(); clearAttachments();
+    var userBubble = appendMessage('user', userContent || '（图片）', null, uploaded); clearError();
     await streamAssistant(userBubble, { content: userContent, persona_id: state.personaId, attachments: uploaded });
+    state.sending = false;
   }
 
   /* 发一张表情包：不配文字，服务端记进 meta.sticker，AI 知道对方发的是哪张。 */
