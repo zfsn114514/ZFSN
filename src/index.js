@@ -17,6 +17,7 @@ import { handleAISettings, readAISettings, handleAISiteAction } from "./ai-setti
 import { handleVoiceAPI } from "./voice-auth.js";
 import { handleVoiceRealtime } from "./voice-realtime.js";
 import { verifyRoomTicket } from "./voice-core.js";
+import { handleGalleryAPI, serveGalleryPhoto } from "./gallery.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
 
@@ -383,7 +384,11 @@ const worker = {
         if (res) return res;
         return L.fail("接口不存在", 404);
       }
-      if (p.indexOf("/media/") === 0) return await handleMedia(request, env, url);
+      if (p.indexOf("/media/gallery/") === 0) {
+    const photoMatch = /^\/media\/gallery\/([A-Za-z0-9]{8,32})(?:\/[^/]+)?$/.exec(p);
+    if (photoMatch) return await serveGalleryPhoto(request, env, photoMatch[1], canSeePrivate);
+  }
+  if (p.indexOf("/media/") === 0) return await handleMedia(request, env, url);
       // RSS 订阅源。放在 Worker 而不是静态文件：
       // 作品是存在 D1 里、可以随时在后台增删的，静态 feed 一发布就过期了。
       // 由 Worker 每次现读 D1 生成，新作品立刻能被订阅者看到。
@@ -624,6 +629,9 @@ async function handleAPI(request, env, ctx, url) {
      放在最前面：桥接接口没有管理员会话，必须走自己的密钥校验。 */
   const aiRes = await handleAISettings(request, env, ctx, url);
   if (aiRes) return aiRes;
+
+  const galleryRes = await handleGalleryAPI(request, env, ctx, url, canSeePrivate);
+  if (galleryRes) return galleryRes;
   const aiActionRes = await handleAISiteAction(request, env, url);
   if (aiActionRes) return aiActionRes;
 
