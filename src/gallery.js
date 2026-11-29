@@ -166,6 +166,11 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
   const tz = Number(env.TZ_OFFSET || 8);
   const ip = L.clientIP(request);
 
+  /* 不是图库接口就立刻让路。
+     ⚠ 这里必须先按路径分流：下面「非 GET 一律要求管理员」是图库自己的写保护，
+     少了这一步会把站点其它所有 POST（留言 / 评论 / 点赞 / 统计）一起拦成 401。 */
+  if (p.indexOf("/api/gallery/") !== 0 && p.indexOf("/api/admin/gallery") !== 0) return null;
+
   /* ── 公开读：分类 ── */
   if (p === "/api/gallery/categories" && method === "GET") {
     const rs = await env.DB.prepare("SELECT * FROM gallery_categories ORDER BY ord ASC, ts DESC").all();
