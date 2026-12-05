@@ -399,6 +399,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .card.minecraft svg{color:#6fe3c8}
 .card.board{--c:rgba(255,90,110,.20);--c2:rgba(255,90,110,.30)}
 .card.board svg{color:#ff8194}
+/* 本地文件工具箱（fizzdoc）：青绿，和画板区分开 */
+.card.fizzdoc{--c:rgba(56,214,170,.20);--c2:rgba(56,214,170,.30)}
+.card.fizzdoc svg{color:#5de3b8}
 /* 打字练习：跟主题色走，图标用中性银白 */
 .card.typing{--c:rgba(255,45,74,.20);--c2:rgba(255,45,74,.28)}
 .card.typing svg{color:var(--silver)}

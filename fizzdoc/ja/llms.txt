@@ -1,0 +1,149 @@
+# Fizzdoc (日本語)
+
+> Fizzdocは、PDF、写真、音声、Word、Excel、PowerPointを扱う、無料でオープンソースのファイルツール集で、すべてWebブラウザの中だけで動きます。PDFの処理にはqpdf、pdf.js、pdf-libの各エンジン、文字認識にはTesseract、音声の文字起こしにはWhisper、背景削除にはAIモデルのBiRefNetを使い、すべてお使いの端末の中で行うため、サーバーに何かがアップロードされることはありません。
+
+ブラウザで使える無料ツール。PDFの編集と変換、写真の編集、AIによる背景削除、コラージュ作成、音声の文字起こしができます。ファイルのアップロードも会員登録も不要です。
+
+- https://fizzdoc.com/ja/
+- GitHub: https://github.com/kingrishabdugar/fizzdoc
+
+## どのツールも、標準でプライバシー重視
+
+### PDFツール
+
+- [PDF結合](https://fizzdoc.com/ja/merge-pdf/): ブラウザの中で複数のPDFファイルを1つに結合します。ファイルは何もアップロードされず、フォームのフィールドやリンクも残ります。無料で、会員登録は不要、オープンソースです。 (PDF 結合 無料; PDF 1つにまとめる; PDF 結合 アップロード不要; スキャン PDF 結合; PDF 結合 スマホ)
+- [PDF分割](https://fizzdoc.com/ja/split-pdf/): ブラウザの中でPDFからページを抽出します。「1-3, 8」のようにページの範囲を指定でき、ファイルは端末の外に出ません。無料、会員登録不要、オープンソースです。 (PDF 分割 無料; PDF ページごと 分割; PDF 1ページだけ 取り出す; PDF 大きいファイル 分割; PDF 分割 ソフト不要)
+- [PDF回転](https://fizzdoc.com/ja/rotate-pdf/): PDFのすべてのページ、または選んだページを90°、180°、270°回転して保存します。ブラウザの中で動き、ファイルはアップロードされません。無料で使えます。 (PDF 回転 保存; PDF 横向き 直す; PDF 1ページだけ 回転; PDF 90度 回転; PDF 回転 無料)
+- [PDFページ削除](https://fizzdoc.com/ja/delete-pdf-pages/): ブラウザの中でPDFから不要なページを削除します。削除するページを入力するだけで、ファイルがアップロードされることはなく、端末の外に出ません。無料で使え、会員登録は不要、オープンソースです。 (PDF ページ 削除; PDF 白紙ページ 削除; PDF ページ 削除 ソフト不要; PDF 最後のページ 削除; PDF ページ 削除 無料)
+- [PDFパスワード解除](https://fizzdoc.com/ja/unlock-pdf/): 開く権利のあるPDFから、パスワードを外したコピーを保存します。復号はお使いの端末の中だけで行われ、ファイルもパスワードもアップロードされません。無料で、会員登録は不要です。 (PDF パスワード 解除; PDF ロック解除 無料; 明細 PDF パスワード 解除; PDF パスワード 毎回 入力 不要; PDF 印刷 制限 解除)
+- [Aadhaar PDFパスワード解除](https://fizzdoc.com/ja/unlock-aadhaar-pdf/): e-AadhaarのPDFのパスワードを無料で解除します。パスワードを1回入力するだけで、どこでも開けるコピーを保存できます。Aadhaarがアップロードされることはありません。 (Aadhaar PDF パスワード; Aadhaar パスワード 解除; Aadhaarカード PDF パスワードなしで開く; Aadhaar PDF ロック解除 無料; マスクAadhaar PDF パスワード)
+- [e-PAN PDFパスワード解除](https://fizzdoc.com/ja/unlock-pan-card-pdf/): e-PANカードのPDFのパスワードを無料で解除し、生年月日を入力しなくても開けるようにします。処理はブラウザの中で行われ、PANがアップロードされることはありません。 (PANカード PDF パスワード; PANカード パスワード 解除; NSDL PANカード パスワード; PANカード PDF 開けない; UTIITSL PANカード パスワード)
+- [銀行明細PDFパスワード解除](https://fizzdoc.com/ja/unlock-bank-statement-pdf/): 銀行やクレジットカードの明細PDFのパスワードを無料で解除します。ローンやビザ、税の申告で提出するときに使えます。処理はブラウザの中で行われ、アップロードされません。 (銀行明細 PDF パスワード 解除; クレジットカード 明細 PDF ロック解除; ローン 提出 明細 パスワード 解除; 電子明細 パスワード 外す; 明細 PDF パスワードなし)
+- [ITR PDFパスワード解除](https://fizzdoc.com/ja/unlock-itr-pdf/): ITR-V受領書のPDFのパスワードを無料で解除し、PANと生年月日を入力しなくても開けるようにします。ブラウザの中で動くので、ファイルは何もアップロードされません。 (ITR-V パスワード; ITR 受領書 PDF パスワード; フォーム16 PDF パスワード 解除; ITR PDF 開けない; 所得税 PDF ロック解除)
+- [PDF保護](https://fizzdoc.com/ja/protect-pdf/): ブラウザの中で、PDFにAES-256暗号化のパスワードを設定します。ファイルもパスワードも端末の外に出ず、アップロードもされません。無料で使え、会員登録は不要です。 (PDF パスワード 設定; PDF 暗号化 AES-256; PDF 保護 無料; PDF パスワード 設定 ソフト不要; PDF メール 送る前 パスワード)
+- [PDFメタデータ削除](https://fizzdoc.com/ja/remove-pdf-metadata/): 共有する前に、PDFに隠れた作成者、タイトル、作成アプリ、XMPデータなどのメタデータを削除します。ブラウザの中で動き、何もアップロードされません。無料で使え、会員登録は不要です。 (PDF 作成者 削除; PDF メタデータ 削除 共有前; PDF 隠しデータ 削除; PDF XMP 削除; PDF 匿名化)
+- [JPGをPDFに変換](https://fizzdoc.com/ja/jpg-to-pdf/): JPG、PNG、WebPなどの画像を、ブラウザの中で1つのPDFに変換します。写真はアップロードされず、端末の外に出ません。無料で、透かしなし、会員登録も不要です。 (JPG PDF 変換 無料; 写真 PDF 変換; 複数 画像 PDF まとめる; JPG PDF 変換 スマホ; 写真 PDF 作成)
+- [PDFをJPGに変換](https://fizzdoc.com/ja/pdf-to-jpg/): PDFの各ページを、ブラウザの中で高画質のJPG画像に変換します。何もアップロードされず、複数ページは1つのZIPファイルにまとめてダウンロードできます。無料で、会員登録も不要です。 (PDF JPG 変換 無料; PDF 画像 変換 保存; PDF JPG 高画質; PDF 1ページ 画像 抜き出し; PDF JPG 変換 スマホ)
+- [PDF圧縮](https://fizzdoc.com/ja/compress-pdf/): ブラウザの中で、大きすぎる画像を再圧縮してPDFのファイルサイズを減らします。文字は選択でき、鮮明なままです。ファイルは何もアップロードされません。無料で使え、オープンソースです。 (PDF 圧縮 無料; PDF 圧縮 画質 そのまま; PDF 軽くする メール 添付; PDF 容量 削減 提出用; スキャン PDF 圧縮)
+- [PDF編集](https://fizzdoc.com/ja/edit-pdf/): ブラウザの中でPDFの文字を、元のフォントのまま編集します。行をクリックして書き換えたり、文字を追加したり白塗りしたりできます。アップロード不要、無料、会員登録不要です。 (PDF 編集 無料; PDF 文字 書き換え; PDF テキスト 追加; PDF 同じフォント 編集; PDF 編集 登録不要)
+- [PDF黒塗り](https://fizzdoc.com/ja/redact-pdf/): PDFの名前、番号、署名、写真を黒く塗りつぶし、完全に消えた状態のコピーを保存します。ブラウザの中で動き、ファイルは何もアップロードされません。無料で使え、会員登録は不要です。 (PDF 黒塗り; PDF 個人情報 隠す; PDF 墨消し 無料; PDF 機密情報 消す; PDF 名前 黒塗り)
+- [PDFのスキャン風加工](https://fizzdoc.com/ja/pdf-to-scanned-pdf/): PDFを画像だけのスキャン風PDFにします。カラー、白黒、本物のスキャナーで取り込んだような仕上がりから選べます。ブラウザの中で動き、アップロードなし。無料です。 (PDF スキャン風 加工; PDF 画像化 無料; PDF 画像のみ 変換; PDF 白黒 スキャン 加工; PDF 文字コピー 防止)
+- [PDF OCR](https://fizzdoc.com/ja/ocr-pdf/): ブラウザの中で動く英語のOCRで、スキャンしたPDFを検索やコピーのできるドキュメントにします。ページの画質は変わらず、何もアップロードされません。無料で使え、会員登録は不要です。 (PDF OCR 無料; スキャン PDF 検索可能; スキャン PDF 文字 コピー; スキャン PDF テキスト化; PDF OCR アップロード不要)
+- [PDFをWordに変換](https://fizzdoc.com/ja/pdf-to-word/): PDFを、編集できるWordドキュメントにブラウザの中で変換します。見出し、段落、改ページはそのまま残ります。何もアップロードされません。無料、会員登録不要です。 (PDF Word 変換 無料; PDF Word 編集; PDF DOCX 変換; PDF Word 変換 見出し そのまま; PDF Word 変換 スマホ)
+- [PDFをPowerPointに変換](https://fizzdoc.com/ja/pdf-to-powerpoint/): PDFを、1ページが1枚の鮮明なスライドになるPowerPointプレゼンテーションに、ブラウザの中で変換します。何もアップロードされません。無料のオープンソースです。 (PDF PowerPoint 変換 無料; PDF パワポ 変換; PDF スライド 変換; PDF プレゼン 資料 変換; PDF Google スライド 変換)
+- [PDFをテキストに変換](https://fizzdoc.com/ja/pdf-to-text/): PDFの文字を、正しい読み順のままプレーンテキストの.txtファイルにブラウザの中で抽出します。何もアップロードされません。無料、会員登録不要、オープンソースです。 (PDF テキスト 抽出; PDF テキスト 全文 コピー; PDF TXT 変換 無料; PDF テキスト 変換; PDF 文字 取り出す)
+- [PDFをMarkdownに変換](https://fizzdoc.com/ja/pdf-to-markdown/): 見出しやリストを検出して、PDFをMarkdownに変換します。ドキュメント、メモ、AIツールにそのまま使えます。ブラウザの中で動き、アップロードなし。無料です。 (PDF Markdown 変換; PDF MD 変換 無料; PDF Notion Obsidian 取り込み; PDF 見出し リスト 抽出; PDF ChatGPT 読み込み 変換)
+- [テキストをPDFに変換](https://fizzdoc.com/ja/text-to-pdf/): プレーンテキストファイルを、読みやすいPDFにブラウザの中で変換します。ヒンディー語などの文字を含め、すべての言語に対応しています。無料で、アップロードもありません。 (テキスト PDF 変換 無料; TXT PDF 変換; メモ PDF 保存; 日本語 テキスト PDF 変換; テキストファイル PDF 作成)
+- [MarkdownをPDFに変換](https://fizzdoc.com/ja/markdown-to-pdf/): Markdownを、見出し、リスト、表、コードブロックを含む書式の整ったPDFに、ブラウザの中で変換します。何もアップロードされません。無料のオープンソースです。 (Markdown PDF 変換; md pdf 変換 無料; README PDF 変換; マークダウン PDF 変換; Markdown 表 PDF 出力)
+- [ファイルを開く](https://fizzdoc.com/ja/view/): PDF、Word、Excel、CSV、画像、テキスト、Markdownのファイルを、ブラウザの中で無料で開いて読めます。アップロードも会員登録もアプリのインストールも不要です。 (ファイル ビューア オンライン; PDF 開く オンライン; docx ビューア; Excel ファイル 開く オンライン; ファイル 閲覧 アップロード不要)
+- [PDFページ番号追加](https://fizzdoc.com/ja/add-page-numbers-to-pdf/): ブラウザの中でPDFにページ番号を追加します。位置、開始番号、「10ページ中1ページ」の形式を選べます。ファイルはアップロードされません。無料で、会員登録も不要です。 (PDF ページ番号 付ける; PDF ページ番号 追加 無料; PDF ページ番号 振る; 論文 PDF ページ番号; PDF フッター ページ番号)
+- [PDF透かし追加](https://fizzdoc.com/ja/watermark-pdf/): PDFのすべてのページに、CONFIDENTIALやDRAFTなどの透かし文字をブラウザの中で追加します。不透明度も選べます。ファイルはアップロードされません。無料です。 (PDF 透かし 追加; PDF 透かし 無料; PDF 透かし 文字 入れる; PDF ウォーターマーク 追加; PDF 透かし CONFIDENTIAL)
+- [PDFをPNGに変換](https://fizzdoc.com/ja/pdf-to-png/): PDFの各ページを、くっきりした劣化のないPNG画像にブラウザの中で変換します。複数ページはZIPにまとめてダウンロードできます。ファイルのアップロードは不要で、無料です。 (PDF PNG 変換 無料; PDF ページ 画像 劣化なし; PDF スライド 画像 きれい; PDF スライド PNG 保存; PDF PNG 変換)
+- [PDFページの取り出し](https://fizzdoc.com/ja/extract-pdf-pages/): PDFから必要なページだけを抜き出して、新しいファイルにします。「2, 5-7」のようにページを入力するだけ。リンクとフォームの入力欄は残り、アップロードもありません。無料です。 (PDF ページ 抽出 無料; PDF 1ページ だけ 保存; PDF ページ 取り出す; PDF ページ コピー; PDF 特定のページ 抜き出し)
+- [PDFページ並べ替え](https://fizzdoc.com/ja/reorder-pdf-pages/): 希望の順番を「3, 1-2, 4-」のように入力して、PDFのページを並べ替えます。ブラウザの中で処理するので、ファイルはアップロードされません。無料で、会員登録も不要です。 (PDF ページ 並べ替え; PDF ページ 順番 入れ替え; PDF ページ 移動; PDF ページ 並び替え 無料; PDF ページ 順序 変更)
+- [PNGをPDFに変換](https://fizzdoc.com/ja/png-to-pdf/): PNGのスクリーンショットや画像を、ブラウザの中で1つのPDFにまとめます。1画像につき1ページで、画質もそのまま。アップロードは不要で、無料、透かしもありません。 (PNG PDF 変換 無料; スクリーンショット PDF 変換; PNG 複数 PDF まとめる; 画像 PDF 劣化なし; PNG PDF 変換 スマホ)
+- [Document Scanner](https://fizzdoc.com/ja/document-scanner/): Scan paper documents from your camera or photos into a clean multi-page PDF with perspective fix and filters. Free, offline, no upload. (free document scanner online; photo to pdf scanner no upload; scan paper to pdf in browser; perspective crop document pdf; camscanner alternative free)
+
+### Wordツール
+
+- [メモ帳](https://fizzdoc.com/ja/notepad/): 無料のオンラインメモ帳。プレーンテキストや Markdown で書き、入力しながらプレビューを確認し、PDF・HTML・.md で保存できます。メモはブラウザ内だけに保存。登録不要です。 (オンラインメモ帳 無料; Markdown エディタ プレビュー; 自動保存 メモ帳; 登録不要 テキストエディタ オンライン; メモを書いて PDF 保存)
+- [WordをPDFに変換](https://fizzdoc.com/ja/word-to-pdf/): WordのドキュメントをPDFに、ブラウザの中で変換します。見出し、リスト、表、画像はそのまま残ります。Google ドキュメントからダウンロードしたファイルにも使えます。無料で、何もアップロードされません。 (Word PDF 変換; Word PDF 変換 無料; docx PDF 変換; Google ドキュメント PDF 変換; 履歴書 Word PDF 変換)
+- [WordをHTMLに変換](https://fizzdoc.com/ja/word-to-html/): Wordのドキュメントを、単体で開けるHTMLファイルに、ブラウザの中で変換します。スタイル、表、リンク、画像も残り、何もアップロードされません。無料で使えます。 (Word HTML 変換; docx HTML 変換; Word docx HTML 変換 ツール; Word HTML 書き出し; Word ファイル HTML 変換 無料)
+- [WordをMarkdownに変換](https://fizzdoc.com/ja/word-to-markdown/): WordのドキュメントをMarkdownに、ブラウザの中で変換します。見出し、リスト、表、リンク、画像の説明文を残せます。何もアップロードされません。無料のオープンソースです。 (Word Markdown 変換; docx Markdown 変換; Word マークダウン 変換; Word GitHub Markdown 変換; Word Markdown 書き出し)
+- [Wordメタデータ削除](https://fizzdoc.com/ja/remove-word-metadata/): ブラウザの中で、Wordファイルから作成者、編集者、会社名、タイトル、サムネイルを削除します。Google ドキュメントからダウンロードしたファイルにも使えます。無料で、アップロードもありません。 (Word 作成者 削除; Word プロパティ 削除; Word メタデータ 削除; DOCX 個人情報 消す; Word 会社名 削除)
+- [Word画像の取り出し](https://fizzdoc.com/ja/extract-images-from-word/): Wordドキュメントに埋め込まれたすべての画像を、元の解像度のままZIPでダウンロードします。Google ドキュメントからダウンロードしたファイルにも使えます。無料で、ブラウザの中で動きます。 (Word 画像 抽出; Word 画像 一括 保存; DOCX 画像 取り出す; Google ドキュメント 画像 保存; Word 画像 元の解像度 保存)
+- [Word圧縮](https://fizzdoc.com/ja/compress-word/): Wordファイルの中の写真を再圧縮して、ファイルサイズを小さくします。処理はブラウザの中で行われ、内容と書式は変わりません。無料で、ファイルはアップロードされません。 (Word 容量 削減; DOCX 画像 圧縮; Word メール 添付 軽くする; Word ファイルサイズ 小さくする; Word 圧縮 無料)
+
+### Excelツール
+
+- [Excel to PDF](https://fizzdoc.com/ja/excel-to-pdf/): Convert every sheet in an Excel workbook to a printable PDF in your browser. Each sheet gets its own page; nothing is uploaded. Free. (convert XLSX to PDF; print Excel workbook to PDF; save Excel sheets as PDF; Google Sheets to PDF; Excel PDF converter free)
+- [ExcelをCSVに変換](https://fizzdoc.com/ja/excel-to-csv/): ExcelのスプレッドシートをCSVに、ブラウザの中で無料で変換します。すべてのシートが書き出され、日付はISO形式になり、何もアップロードされません。Google スプレッドシートにも使えます。 (Excel CSV 変換; xlsx csv 変換 無料; Excel CSV 全シート 書き出し; Google スプレッドシート CSV 変換; Excel CSV UTF-8 文字化け)
+- [CSVをExcelに変換](https://fizzdoc.com/ja/csv-to-excel/): CSVファイルを、Excelの.xlsxブックにブラウザの中で変換します。数値は数値として、007のようなコードは先頭のゼロも残したまま変換され、何もアップロードされません。無料です。 (CSV Excel 変換; csv xlsx 変換 無料; CSV Excel 文字化け 開く; CSV 先頭 ゼロ 消える; CSV Excel 変換 スマホ)
+- [ExcelをJSONに変換](https://fizzdoc.com/ja/excel-to-json/): ExcelやGoogle スプレッドシートを、構造化されたJSONにブラウザの中で無料で変換します。各行が、見出し行をキーとするオブジェクトになります。何もアップロードされません。 (Excel JSON 変換; xlsx JSON 変換 無料; Google スプレッドシート JSON 変換; Excel JSON オブジェクト 配列; Excel JSON ヘッダー付き)
+- [JSONをExcelに変換](https://fizzdoc.com/ja/json-to-excel/): JSONをExcelの.xlsxファイルに、ブラウザの中で無料で変換します。オブジェクトは行に、キーは列見出しになり、入れ子のフィールドは展開されます。アップロードは不要です。 (JSON Excel 変換; JSON xlsx 変換 無料; JSON Excel で開く; API レスポンス スプレッドシート 変換; JSON 入れ子 Excel 変換)
+- [Excelメタデータ削除](https://fizzdoc.com/ja/remove-excel-metadata/): ブラウザの中で、Excelファイルから作成者、編集者、会社名、タイトル、サムネイルを削除します。Google スプレッドシートからダウンロードしたファイルにも使えます。無料で、アップロードもありません。 (Excel 作成者 削除; Excel プロパティ 削除; Excel メタデータ 削除; XLSX 個人情報 消す; Excel 会社名 削除)
+- [Excel画像の取り出し](https://fizzdoc.com/ja/extract-images-from-excel/): Excelスプレッドシートに埋め込まれたすべての画像を、元の解像度のままZIPでダウンロードします。Google スプレッドシートからダウンロードしたファイルにも使えます。無料で、ブラウザの中で動きます。 (Excel 画像 抽出; Excel 画像 一括 保存; XLSX 画像 取り出す; Google スプレッドシート 画像 保存; Excel 画像 元の解像度 保存)
+- [Excel圧縮](https://fizzdoc.com/ja/compress-excel/): Excelファイルの中の写真を再圧縮して、ファイルサイズを小さくします。処理はブラウザの中で行われ、内容と書式は変わりません。無料で、ファイルはアップロードされません。 (Excel 容量 削減; XLSX 画像 圧縮; Excel メール 添付 軽くする; Excel ファイルサイズ 小さくする; Excel 圧縮 無料)
+
+### PowerPointツール
+
+- [PowerPointメタデータ削除](https://fizzdoc.com/ja/remove-powerpoint-metadata/): ブラウザの中で、PowerPointファイルから作成者、編集者、会社名、タイトル、サムネイルを削除します。Google スライドからダウンロードしたファイルにも使えます。無料で、アップロードもありません。 (PowerPoint 作成者 削除; PowerPoint プロパティ 削除; PowerPoint メタデータ 削除; PPTX 個人情報 消す; PowerPoint 会社名 削除)
+- [PowerPoint画像の取り出し](https://fizzdoc.com/ja/extract-images-from-powerpoint/): PowerPointプレゼンテーションに埋め込まれたすべての画像を、元の解像度のままZIPでダウンロードします。Google スライドからダウンロードしたファイルにも使えます。無料で、ブラウザの中で動きます。 (PowerPoint 画像 抽出; PowerPoint 画像 一括 保存; PPTX 画像 取り出す; Google スライド 画像 保存; PowerPoint 画像 元の解像度 保存)
+- [PowerPoint圧縮](https://fizzdoc.com/ja/compress-powerpoint/): ブラウザの中で、PowerPointプレゼンテーションに含まれる写真を再圧縮して、ファイルサイズを小さくします。内容と書式はそのままです。無料で、何もアップロードされません。 (PowerPoint 圧縮; PowerPoint 容量 削減; PowerPoint 軽くする 無料; PPTX 圧縮 画像; プレゼン ファイルサイズ メール)
+
+### 画像ツール
+
+- [Mermaidを画像に変換](https://fizzdoc.com/ja/mermaid-to-image/): Mermaidのコードを、鮮明なPNGまたはSVGにブラウザの中で無料で変換します。フローチャート、シーケンス図、クラス図、ガント図に対応し、何もアップロードされません。 (Mermaid 画像 変換; Mermaid PNG SVG 変換; Mermaid SVG 変換 無料; Mermaid 図 画像 書き出し; Mermaid フローチャート 画像化)
+- [MermaidをPNGに変換](https://fizzdoc.com/ja/mermaid-to-png/): Mermaidのコードを、鮮明なPNGにブラウザの中で無料で変換します。スライドや印刷向けに最大4×まで拡大でき、背景を透明にすることもできます。アップロードは不要です。 (Mermaid PNG 変換; Mermaid 図 PNG 書き出し; Mermaid PNG 高解像度; Mermaid 背景 透明 PNG; Mermaid フローチャート PNG 変換)
+- [MermaidをSVGに変換](https://fizzdoc.com/ja/mermaid-to-svg/): Mermaidのコードを、きれいなSVGにブラウザの中で無料で変換します。どんなサイズでも鮮明で、Webサイト、Figma、ドキュメントにそのまま使えます。何もアップロードされません。 (Mermaid SVG 変換; Mermaid 図 SVG 書き出し; Mermaid SVG ダウンロード; Mermaid Figma SVG; Mermaid ベクター画像 変換)
+- [画像圧縮](https://fizzdoc.com/ja/compress-image/): JPG、PNG、WebPなどの画像のファイルサイズを、ブラウザの中でまとめて小さくします。画質を選ぶことも、劣化なしのままにすることもできます。無料で、写真がアップロードされることはありません。 (画像 圧縮 無料; 画像 圧縮 画質 劣化なし; 写真 容量 削減; JPG PNG 圧縮 まとめて; 画像 軽くする Webサイト用)
+- [画像を20 KB以下に圧縮](https://fizzdoc.com/ja/compress-image-to-20kb/): JPG、PNG、WebPの写真を、試験や求人、行政手続きのフォーム向けに20 KB以下にします。できるだけ鮮明なまま小さくします。無料で、何もアップロードされません。 (画像 20KB 以下; 画像 20KB 圧縮; 署名 画像 20KB 以下; 申込フォーム 写真 容量 圧縮; JPG 20KB 以下 圧縮)
+- [画像を50 KB以下に圧縮](https://fizzdoc.com/ja/compress-image-to-50kb/): JPG、PNG、WebPの写真を、試験や求人、行政手続きのフォーム向けに50 KB以下にします。できるだけ鮮明なまま小さくします。無料で、何もアップロードされません。 (画像 50KB 以下; 写真 50KB 圧縮; 証明写真 容量 50KB 以下; 行政 申請 写真 容量 圧縮; JPG 50KB 以下 圧縮)
+- [画像を100 KB以下に圧縮](https://fizzdoc.com/ja/compress-image-to-100kb/): JPG、PNG、WebPの写真を、試験や求人、行政手続きのフォーム向けに100 KB以下にします。できるだけ鮮明なまま小さくします。無料で、何もアップロードされません。 (画像 100KB 以下; 写真 100KB 圧縮; 応募 写真 容量 100KB 以下; 履歴書 写真 データ 容量 圧縮; JPG 100KB 以下 圧縮)
+- [画像サイズ変更](https://fizzdoc.com/ja/resize-image/): 画像を正確なピクセル数またはパーセントで指定し、拡大も縮小も、ブラウザの中でまとめて変更します。縦横比を保つかどうかも選べます。無料で、何もアップロードされません。 (画像 サイズ 変更 ピクセル; 画像 リサイズ 無料; 写真 サイズ 変更 ビザ 申請; 画像 一括 リサイズ; 画像 拡大 縮小 オンライン)
+- [画像変換](https://fizzdoc.com/ja/convert-image/): JPG、PNG、WebPの間で、画像をブラウザの中で無料で変換します。GIF、BMP、AVIF、そしてブラウザで開けるiPhoneの写真にも使えます。何もアップロードされません。 (AVIF BMP JPG 変換; 画像 形式 変更 無料; GIF BMP PNG 変換; 画像 一括 変換; 画像 WebP 変換)
+- [画像をテキストに変換（OCR）](https://fizzdoc.com/ja/image-to-text/): 写真やスクリーンショットの英語の文字を、ブラウザの中で無料のOCRで認識し、画像の上で選択してコピーできます。iPhoneのライブテキストのように使えます。何もアップロードされません。 (画像 文字 コピー; スクリーンショット 文字 テキスト化; 画像 テキスト 抽出 無料; 画像 OCR 英語 無料; スマホ 写真 文字 コピー)
+- [背景削除](https://fizzdoc.com/ja/remove-background/): 写真の背景を、お使いの端末の中で無料で削除します。透明なPNG、白、好きな色、ぼかしに対応し、元の解像度のまま透かしなしで保存できます。写真がアップロードされることはありません。 (背景 削除 無料; 画像 背景 透過; 写真 背景 白 変更; 背景 削除 アップロード不要; 写真 切り抜き 無料)
+- [動画背景削除](https://fizzdoc.com/ja/remove-video-background/): グリーンバックなしで、動画の背景を無料で削除したり変更したりできます。背景には色、ぼかし、写真を入れられます。音声はそのまま残り、処理は端末の中で行われるので、何もアップロードされません。 (動画 背景 削除 無料; 動画 背景 変更; 動画 背景 透過; 動画 背景 グリーンバックなし; 動画 人物 切り抜き)
+- [GIF背景削除](https://fizzdoc.com/ja/remove-gif-background/): アニメーションGIFの背景を無料で削除します。すべてのフレームをお使いの端末の中で切り抜き、透明または別の色のGIFとして保存できます。ファイルは何もアップロードされません。 (GIF 背景 削除; 透過GIF 作成; GIF 背景 透過; GIF 背景 削除 無料; アニメーションGIF 背景 変更)
+- [背景を白に](https://fizzdoc.com/ja/make-background-white/): 写真の背景を、お使いの端末の中で無料で白にします。ショップの商品ページ、プロフィール、申込フォームに使えます。解像度はそのままで、透かしなし、何もアップロードされません。 (写真 背景 白く; 背景 白 無料; 白背景 写真 変換; 商品写真 白背景; プロフィール 写真 背景 白)
+- [背景ぼかし](https://fizzdoc.com/ja/blur-background/): 写真の背景を無料でぼかし、人物や商品はくっきりさせたままにします。お使いの端末の中で元の解像度のまま処理されるので、透かしは入らず、何もアップロードされません。 (背景 ぼかし; 写真 背景 ぼかし 無料; 画像 背景 ぼかし 加工; ポートレートモード オンライン; 背景 ぼかし 編集 ツール)
+- [WhatsAppステッカー作成](https://fizzdoc.com/ja/whatsapp-sticker-maker/): どんな写真からでも、WhatsAppのステッカーを無料で作れます。背景は端末の中で削除され、白い縁取りつきの512×512のWebPができます。アップロードは不要です。 (WhatsApp ステッカー 作成; 写真 ステッカー 作り方; 写真 WhatsApp ステッカー 変換; オリジナル ステッカー 作成 無料; ステッカー 透過 WebP 512)
+- [Passport & ID Photo Maker](https://fizzdoc.com/ja/passport-photo-maker/): Make a free passport, visa or ID photo in your browser: 35x45 mm India/UK/Schengen, 2x2 in US/OCI, white background, 300 DPI print sheet and KB cap. No upload. (passport size photo online free; 35x45 photo maker; passport photo white background; indian passport photo maker; 2x2 visa photo maker free)
+- [コラージュ作成](https://fizzdoc.com/ja/collage-maker/): ブラウザの中で写真コラージュを無料で作れます。2〜9枚の写真のレイアウトを選び、すき間、角、サイズを設定して、文字も加えられます。アップロード不要、会員登録不要、透かしなしです。 (写真 コラージュ; コラージュ 作成 無料; 写真 1枚にまとめる; 写真 レイアウト 作成; コラージュ 透かしなし)
+- [QRコード作成](https://fizzdoc.com/ja/qr-code-generator/): ロゴ・色・フレーム付きのQRコードを無料で作成。リンク、Wi-Fi、連絡先、WhatsAppに対応。期限切れなし、登録不要、アップロードなし。無料で使えます。PNG・SVG・PDFで保存できます。 (ロゴ入りQRコード作成; Wi-Fi QRコード 作り方; 期限なし QRコード; 登録不要 無料 QRコード; 名刺用 QRコード)
+- [Wi-Fi QRコード作成](https://fizzdoc.com/ja/wifi-qr-code-generator/): Wi-Fi用QRコードを無料で作成。ゲストはスマホのカメラで読み取るだけで、パスワード入力なしで接続できます。ロゴやフレームも。アップロードなし、無料。パスワードは端末の外に出ません。 (Wi-Fi QRコード作成; QRコードでWi-Fiパスワード共有; 読み取ってWi-Fi接続; カフェのゲストWi-Fi QRコード; ロゴ入りWiFi QRコード)
+- [UPI QRコード作成](https://fizzdoc.com/ja/upi-qr-code-generator/): インドの店舗向けにUPI支払いQRコードを無料で作成。UPI ID、名前、任意の固定金額を入れるだけ。すべてのUPIアプリで使えます。登録不要、。情報は端末の外に出ません。 (無料UPI QRコード作成; 店舗用Google Pay QRコード; PhonePe QRコード作成; 金額入りUPI支払いQR; 事業用Paytm QRコード)
+- [WhatsApp QRコード作成](https://fizzdoc.com/ja/whatsapp-qr-code-generator/): あなたの番号と用意したメッセージでチャットを開くWhatsApp QRコードを無料で作成。店舗、メニュー、名刺に最適。登録不要、アップロードなし、。PNG・SVG・PDFで保存できます。 (WhatsApp QRコード作成; WhatsAppチャット QRコード; wa.me QRコード; WhatsApp Business QRコード; WhatsAppのチャットを開くQR)
+- [連絡先(vCard)QRコード作成](https://fizzdoc.com/ja/vcard-qr-code-generator/): 名刺用のvCard QRコードを無料で作成。読み取るだけで名前、電話、メール、会社、Webサイトを連絡先に保存。登録不要、アップロードなし、。名刺の印刷にはSVGが便利です。 (vCard QRコード作成; 名刺用QRコード; 連絡先QRコード; 連絡先を保存するQRコード; デジタル名刺 QRコード)
+- [QRコード・バーコード読み取り](https://fizzdoc.com/ja/qr-code-scanner/): カメラや写真、スクリーンショットからQRコードやバーコードを無料で読み取り。Wi-Fi接続、リンクを開く、連絡先の保存も。オフラインで動作、。写真は端末の外に出ません。 (画像からQRコード読み取り; オンラインQRリーダー カメラ; 無料バーコードリーダー; スクショからQRコード読み取り; アプリ不要 オフラインQRリーダー)
+- [写真編集](https://fizzdoc.com/ja/photo-editor/): ブラウザの中で写真を無料で編集できます。正方形、4:5、ストーリーのサイズにトリミングし、明るさや色を整え、フィルターや文字、絵文字も加えられます。アップロード不要、会員登録不要、元のサイズのまま保存します。 (写真編集 無料 オンライン; 写真 正方形 トリミング; 写真 文字入れ; 写真 フィルター 加工 オンライン; 写真 加工 アップロード不要)
+- [PNGをJPGに変換](https://fizzdoc.com/ja/png-to-jpg/): PNG画像をブラウザの中でJPGに変換します。1枚でも複数枚でも、一度にまとめて処理できます。高速で無料、透かしなし。画像がアップロードされることは一切ありません。 (PNG JPG 変換 無料; PNG JPEG 変換; PNG 軽くする; スクリーンショット JPG 変換; PNG JPG 一括変換)
+- [JPGをPNGに変換](https://fizzdoc.com/ja/jpg-to-png/): JPG画像をブラウザの中でPNGに変換します。1枚でも複数枚でも、一度にまとめて処理できます。高速で無料、透かしなし。画像がアップロードされることは一切ありません。 (JPG PNG 変換 無料; JPEG PNG 変換; 写真 PNG 保存; 画像 劣化なし PNG; JPG PNG 一括変換)
+- [WebPをJPGに変換](https://fizzdoc.com/ja/webp-to-jpg/): WebP画像をブラウザの中でJPGに変換します。1枚でも複数枚でも、一度にまとめて処理できます。高速で無料、透かしなし。画像がアップロードされることは一切ありません。 (WebP JPG 変換 無料; WebP 開けない; WebP JPEG 変換; WebP JPG 保存; WebP JPG 一括変換)
+- [JPGをWebPに変換](https://fizzdoc.com/ja/jpg-to-webp/): JPG画像をブラウザの中でWebPに変換します。1枚でも複数枚でも、一度にまとめて処理できます。高速で無料、透かしなし。画像がアップロードされることは一切ありません。 (JPG WebP 変換 無料; Webサイト 画像 軽くする; JPEG WebP 変換; WebP 変換 ツール; JPG WebP 一括変換)
+- [EXIF Viewer & Remover](https://fizzdoc.com/ja/exif-viewer-remover/): View and remove EXIF, GPS location, camera model and date metadata from JPG, PNG and WebP photos free in your browser. Batch supported, nothing uploaded. (exif viewer online free; remove exif data from photo; strip gps metadata image; photo metadata remover; view image exif without upload)
+- [Redact Image](https://fizzdoc.com/ja/redact-image/): Permanently blur or black out faces, license plates, addresses and private details in a photo free in your browser. Keyboard accessible, nothing uploaded. (redact image online free; blur face in photo free; black out text in image; censor photo without upload; hide sensitive info image)
+
+### 音声ツール
+
+- [音声カット・分割](https://fizzdoc.com/ja/split-audio/): MP3またはM4Aを、正確な時刻でトリミングしたり分割したりできます。波形を見ながら各パートを聞いて確認してから保存できます。再エンコードなし、アップロード不要で、無料です。 (MP3 カット 無料; 音声 トリミング; MP3 分割 オンライン; 着信音 作成 曲 切り取り; M4A 再エンコードなし カット)
+- [音声結合](https://fizzdoc.com/ja/merge-audio/): MP3またはM4Aファイルを、選んだ順番で1つのトラックに結合します。ダウンロードする前に聞いて確認できます。再エンコードなし、アップロード不要、会員登録不要で、無料です。 (MP3 結合 無料; 音声ファイル つなげる; 音声 結合 オンライン; ボイスメモ 結合; M4A 結合 音質 劣化なし)
+- [音声文字起こし](https://fizzdoc.com/ja/audio-to-text/): MP3、M4A、WAV、動画ファイルの話し声を、テキストまたはSRT字幕に無料で変換します。Whisperがブラウザの中で動くので、録音がアップロードされることはありません。 (音声 文字起こし 無料; 音声 テキスト化 オンライン; ボイスレコーダー 文字起こし; インタビュー 講義 文字起こし; 文字起こし アップロード不要)
+- [MP3文字起こし](https://fizzdoc.com/ja/mp3-to-text/): ボイスメモ、ポッドキャスト、講義、通話のMP3音声を、無料でテキストに変換します。文字起こしはブラウザの中でWhisperが行い、アップロードされません。TXTまたはSRTで保存できます。 (MP3 文字起こし 無料; MP3 テキスト変換; ポッドキャスト 文字起こし; ボイスメモ 文字起こし; WhatsApp 音声 文字起こし)
+- [動画文字起こし](https://fizzdoc.com/ja/video-to-text/): MP4、MOV、WebMの動画の話し声を、無料でテキストまたは字幕にします。Whisperがブラウザの中で音声トラックを読み取るので、動画がアップロードされることはありません。 (動画 文字起こし 無料; MP4 文字起こし; 講義動画 文字起こし; 会議 録画 テキスト化; 動画 音声 テキスト変換)
+- [字幕作成](https://fizzdoc.com/ja/subtitle-generator/): 動画や音声から、SRTまたはVTTの字幕を無料で作ります。時間つきの字幕はブラウザの中でWhisperが作成するので、動画がアップロードされることはありません。 (字幕 自動生成 無料; SRT 字幕 作成; 動画 字幕 自動 作成; 動画 SRT 変換; YouTube 字幕 作り方)
+- [Video Editor](https://fizzdoc.com/ja/video-editor/): Trim, mute, boost volume, rotate, extract audio, or compress MP4 and WebM videos in your browser. Free, offline, no upload, no watermark. (free video editor no upload; trim video online free; mute video in browser; rotate mp4 video free; boost video volume online)
+- [Compress Video](https://fizzdoc.com/ja/compress-video/): Shrink MP4, MOV, and WebM videos to fit 16 MB for WhatsApp or any target size right in your browser. Free, private, no upload, no watermark. (compress video for whatsapp; compress mp4 to 16mb free; shrink video file size online; video compressor no upload; reduce video size in browser)
+- [Extract Audio from Video](https://fizzdoc.com/ja/extract-audio-from-video/): Pull the audio track out of an MP4, WebM, or MOV video as M4A, MP3, or WAV inside your browser. Free, private, no upload, works offline. (extract audio from video free; mp4 to mp3 no upload; video to m4a converter free; strip audio from mp4 browser; save sound from video online)
+- [Merge Videos](https://fizzdoc.com/ja/merge-videos/): Merge multiple MP4, MOV, or WebM clips, change video speed, reverse playback, or resize to 9:16 for Reels and Shorts in your browser. Free, no upload. (merge videos online free no upload; join mp4 clips in browser; change video speed online free; reverse video online no watermark; combine video files locally)
+- [Resize Video for Reels](https://fizzdoc.com/ja/video-for-reels/): Reframe MP4, MOV, or WebM videos to 9:16 for Reels and Shorts or 1:1 square with crop or pad right in your browser. Free, offline, no upload. (resize video to 9:16 free; make video for reels online; convert landscape video to shorts; crop video to 1:1 square free; aspect ratio video converter browser)
+- [Add Text to Video](https://fizzdoc.com/ja/add-text-to-video/): Add timed text overlays, fade in and out, or background music to MP4, MOV, and WebM videos in your browser. Free, offline, no upload, no watermark. (add text to video free no watermark; timed text overlay video browser; video fade in fade out online; put caption on mp4 no upload; add title to video locally)
+- [Add Music to Video](https://fizzdoc.com/ja/add-music-to-video/): Mix background music into an MP4, MOV, or WebM video with per-track volume sliders and smooth fade in and out right in your browser. Free, no upload. (add music to video online free; mix background audio into mp4; add song to video no watermark; adjust video and music volume free; put mp3 on video in browser)
+- [Video Filters & Effects](https://fizzdoc.com/ja/video-filters-effects/): Apply video filters, transitions, stickers, picture-in-picture, voice-over, and voice changer effects to MP4 and WebM in your browser. Free, no upload. (video filters online free no upload; picture in picture video editor browser; add stickers to video no watermark; video transitions online free; cinematic filter mp4 locally)
+- [Video Voice-over & Changer](https://fizzdoc.com/ja/video-voiceover/): Record a voice-over or add audio to MP4 and WebM videos with built-in voice changer effects (deep, chipmunk, robot, echo) in your browser. Free, no upload. (add voiceover to video online free; video voice changer in browser; record narration over mp4 no upload; chipmunk deep robot voice video free; dub video locally no watermark)
+
+## よくある質問
+
+Q: ファイルはどこかにアップロードされますか？
+A: いいえ。Fizzdocはブラウザのタブの中ですべての処理を行います。WebAssemblyとJavaScriptにコンパイルされたオープンソースのエンジンを使っています。ファイルはお使いの端末から読み込まれ、端末の中で処理され、結果はそのまま端末に保存されます。ご自身で確かめることもできます。ブラウザの開発者ツールを開き、ネットワークタブを見ながら処理を実行してください。ファイルを送るリクエストは1つもありません。
+
+Q: 銀行の取引明細、身分証明書、診療記録に使っても安全ですか？
+A: はい。ファイルはブラウザのタブの中で開かれて処理され、どこにも送信されません。そのため、漏えいしたり、売られたり、ハッキングされたりするコピーがサーバーに残ることはありません。これはブラウザによって保証されており、ネットワークタブで確認できます。タブを閉じれば、すべて消去されます。
+
+Q: FizzdocはほかのオンラインのPDFツールと何が違いますか？
+A: オンラインのPDFツールの多くは、ドキュメントを自社のサーバーで処理します。Fizzdocは代わりにブラウザのタブの中で処理するので、アップロードも、保管も、あとで削除する作業もありません。また、オープンソースであり、しおりなど引き継げないものがあるときは、黙って消さずにきちんと警告します。
+
+Q: Google ドキュメント、スプレッドシート、スライドでも使えますか？
+A: はい。Googleから、WordやExcel、PowerPointのファイルとしてダウンロードし（ファイル → ダウンロード）、対応するFizzdocのツールを使ってください。GoogleにもFizzdocにも、何も送信されません。
+
+Q: スマートフォンでも使えますか？
+A: はい。Fizzdocは、パソコンでもスマートフォンでも、Chrome、Safari、Firefox、Edgeの最新版で動作します。非常に大きなファイルはスマートフォンのメモリを超えることがありますが、Fizzdocは処理を始める前にそれを確認します。
+
+Q: Fizzdocは無料ですか？
+A: はい。これからも無料です。会員登録不要、透かしなし、1日の回数制限なし、有料プランもありません。FizzdocはApache-2.0ライセンスのオープンソースなので、誰でも自分用のコピーを動かせます。
+
+## Source
+
+- https://github.com/kingrishabdugar/fizzdoc — Apache-2.0, Rishab Dugar (https://rishabdugarjain.in)
+- English: https://fizzdoc.com/llms.txt

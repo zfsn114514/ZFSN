@@ -247,7 +247,7 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.693dbdfb.css
+/assets/css/app.45364e4c.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
@@ -288,3 +288,39 @@
 
 /assets/css/typing.dcc6d4b4.css
   Cache-Control: public, max-age=31536000, immutable
+
+# ── 本地文件工具箱（/fizzdoc/，fizzdoc 的静态构建）────────────
+# 目录路径要单独写：_headers 按请求 URL 匹配，`/fizzdoc/` 不等于 `/fizzdoc/index.html`。
+/fizzdoc
+  Content-Type: text/html; charset=utf-8
+
+/fizzdoc/
+  Content-Type: text/html; charset=utf-8
+
+/fizzdoc/index.html
+  Content-Type: text/html; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+
+/fizzdoc/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+
+# 构建产物的文件名带内容哈希，缓存一年。
+/fizzdoc/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 模型与 ONNX 运行时：URL 跨版本不变，缓存一天、后台刷新。
+/fizzdoc/bg/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/fizzdoc/whisper/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/fizzdoc/ocr/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# Service Worker 不跟随页面 CSP，单独收紧：只允许它请求本站。
+/fizzdoc/sw.js
+  Content-Security-Policy: default-src 'none'; connect-src 'self'
