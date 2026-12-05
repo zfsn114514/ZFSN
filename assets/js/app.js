@@ -62,16 +62,16 @@
   var W = 0, H = 0, dpr = 1;
   var pts = [], mouse = { x: -9999, y: -9999 };
   var resizeTimer = 0;
-  var reducedArea = Math.min(1, Math.max(0.6, window.innerWidth * window.innerHeight / (1280 * 720)));
 
   function resize(){
     W = window.innerWidth; H = window.innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     /* 粒子对数按 n² 增长：旧的 110 个上限在 1080p 上约 72 个、
-     * 每帧 2500+ 次距离计算。默认上限降到 44；小屏再按视口面积缩放，
+     * 每帧 2500+ 次距离计算。默认上限降到 40；小屏再按视口面积缩放，
      * O(n²) 的连线/距离计算明显减少，首屏和拖动更稳。 */
-    var n = Math.round(Math.min(44, (W * H) / 26000) * reducedArea);
+    var areaScale = Math.min(1, Math.max(0.6, W * H / (1280 * 720)));
+    var n = Math.round(Math.min(40, (W * H) / 26000) * areaScale);
     pts = [];
     for (var i = 0; i < n; i++){
       pts.push({
@@ -224,6 +224,9 @@
     if (Math.abs(nx - gx) > .05 || Math.abs(ny - gy) > .05){   // 静止时不再写样式
       gx = nx; gy = ny;
       glow.style.transform = "translate3d(" + gx.toFixed(1) + "px," + gy.toFixed(1) + "px,0)";
+      glowActive = true;
+    } else {
+      glowActive = false;
     }
   }
 
@@ -243,14 +246,27 @@
   function frame(now){
     rafId = 0;
     if (!motionEnabled() || document.hidden || overlayOpen()){ looping = false; return; }
-    if (!lastParticleTick || now - lastParticleTick >= PARTICLE_STEP){
-      lastParticleTick = now || performance.now();
-      if (effectEnabled("particles")) drawParticles();
+    now = now || performance.now();
+    var particlesOn = effectEnabled("particles");
+    var keepRunning = false;
+    if (particlesOn && (!lastParticleTick || now - lastParticleTick >= PARTICLE_STEP)){
+      lastParticleTick = now;
+      drawParticles();
+      keepRunning = true;
     }
-    if (effectEnabled("trail")) drawTrail();
-    if (effectEnabled("glow")) followGlow();
-    looping = true;
-    rafId = requestAnimationFrame(frame);
+    if (effectEnabled("trail") && (trailActive || now - lastTrailTick < TRAIL_IDLE_MS)){
+      drawTrail();
+      trailActive = tails.length > 0;
+      keepRunning = keepRunning || trailActive;
+      if (!trailActive) lastTrailTick = now;
+    }
+    if (effectEnabled("glow") && (glowActive || now - lastGlowTick < GLOW_IDLE_MS)){
+      followGlow();
+      keepRunning = keepRunning || glowActive;
+      if (!glowActive) lastGlowTick = now;
+    }
+    looping = keepRunning;
+    if (keepRunning) rafId = requestAnimationFrame(frame);
   }
   function startLoop(){
     if (looping || !motionEnabled() || document.hidden || overlayOpen()) return;
@@ -258,6 +274,8 @@
     lastParticleTick = 0;   // 唤醒后立即画一帧，不留空白
     rafId = requestAnimationFrame(frame);
   }
+  function wakeTrail(){ trailActive = true; lastTrailTick = performance.now(); startLoop(); }
+  function wakeGlow(){ glowActive = true; lastGlowTick = performance.now(); startLoop(); }
   function stopLoop(){
     looping = false;
     if (rafId){ cancelAnimationFrame(rafId); rafId = 0; }
@@ -279,8 +297,8 @@
       tails.length = 0;
     }
     if (!effectEnabled("particles")) ctx.clearRect(0, 0, W, H);
-    if (!effectEnabled("trail")) { tctx.clearRect(0, 0, window.innerWidth, window.innerHeight); tails.length = 0; lastX = lastY = null; }
-    if (!effectEnabled("glow")) glow.style.removeProperty("transform");
+    if (!effectEnabled("trail")) { tctx.clearRect(0, 0, window.innerWidth, window.innerHeight); tails.length = 0; lastX = lastY = null; trailActive = false; }
+    if (!effectEnabled("glow")) { glow.style.removeProperty("transform"); glowActive = false; }
   });
 
   if (motionEnabled()){
@@ -299,6 +317,7 @@
     if (overlayOpen()) return;   // 弹层开着不记录拖尾，鼠标划过也零开销
     startLoop();   // 鼠标动了就唤醒主循环（可能因后台/关动效停着）
     if (!effectEnabled("trail")) { lastX = x; lastY = y; return; }
+    wakeTrail();
     if (lastX === null){ lastX = x; lastY = y; }
     var dx = x - lastX, dy = y - lastY;
     var dist = Math.sqrt(dx * dx + dy * dy);
@@ -317,10 +336,10 @@
     lastX = x; lastY = y;
   }
 
-  window.addEventListener("mousemove", function(e){ pointerMove(e.clientX, e.clientY); });
-  window.addEventListener("mouseleave", function(){ mouse.x = -9999; mouse.y = -9999; lastX = null; lastY = null; });
+  window.addEventListener("mousemove", function(e){ wakeGlow(); pointerMove(e.clientX, e.clientY); });
+  window.addEventListener("mouseleave", function(){ mouse.x = -9999; mouse.y = -9999; lastX = null; lastY = null; trailActive = false; glowActive = false; });
   window.addEventListener("touchmove", function(e){
-    if (e.touches[0]) pointerMove(e.touches[0].clientX, e.touches[0].clientY);
+    if (e.touches[0]){ wakeGlow(); pointerMove(e.touches[0].clientX, e.touches[0].clientY); }
   }, { passive: true });
 
   /* ═══ 卡片聚光 + 3D 倾斜 ═══

@@ -204,6 +204,40 @@
       var pane = $("#gadmin-" + name);
       if (pane) pane.hidden = name !== tab;
     });
+    if (tab === "upload") { renderUploadFolders(); renderPendingFiles(); }
+  }
+
+  /* 上传面板里的「上传到」下拉：直接列出所有相册，不用先回文件夹点按钮 */
+  function renderUploadFolders() {
+    var sel = $("#gphoto-folder");
+    if (!sel) return;
+    var list = state.folders || [];
+    if (!list.length) {
+      sel.innerHTML = '<option value="">暂无相册 · 上传时自动新建「默认相册」</option>';
+      state.uploadFolder = "";
+      sel.value = "";
+      return;
+    }
+    sel.innerHTML = list.map(function (f) {
+      return '<option value="' + esc(f.id) + '">' + esc(f.name) + (Number(f.private) ? " 🔒" : "") + "</option>";
+    }).join("");
+    if (!state.uploadFolder || !list.some(function (f) { return f.id === state.uploadFolder; })) state.uploadFolder = list[0].id;
+    sel.value = state.uploadFolder;
+  }
+
+  /* 没有相册时别卡住用户：自动建一个「默认相册」再传 */
+  async function ensureUploadFolder() {
+    if (state.uploadFolder && (state.folders || []).some(function (f) { return f.id === state.uploadFolder; })) return state.uploadFolder;
+    if ((state.folders || []).length) { state.uploadFolder = state.folders[0].id; renderUploadFolders(); return state.uploadFolder; }
+    var d = await adminApi("/api/admin/gallery/folders", { method: "POST", body: JSON.stringify({ name: "默认相册", categoryId: "", private: false }) });
+    var folder = d && d.folder;
+    if (!folder || !folder.id) throw new Error("新建相册失败，请先到「文件夹」里手动建一个");
+    state.folders.unshift(folder);
+    state.uploadFolder = folder.id;
+    renderUploadFolders();
+    await loadAdminFolders();
+    toast("已自动新建「默认相册」");
+    return folder.id;
   }
 
   async function loadAdminFolders() {
@@ -311,10 +345,10 @@
   }
 
   function openUpload(folderId) {
-    state.uploadFolder = folderId;
-    var folder = state.folders.find(function (f) { return f.id === folderId; });
-    $("#gadmin-upload-title").textContent = folder ? folder.name : "上传照片";
+    if (folderId) state.uploadFolder = folderId;
     $("#gphoto-title").value = "";
+    var msg = $("#gphoto-msg"); if (msg) msg.textContent = "";
+    state.pendingFiles.forEach(function (f) { if (f.url) URL.revokeObjectURL(f.url); });
     state.pendingFiles = [];
     renderPendingFiles();
     switchAdminTab("upload");
@@ -363,15 +397,21 @@
   }
 
   async function uploadPhotos() {
-    if (!state.uploadFolder) return toast("请先选择文件夹", true);
-    if (!state.pendingFiles.length) return toast("请先选择图片", true);
+    if (!state.pendingFiles.length) return toast("请先选择照片", true);
     var msg = $("#gphoto-msg");
-    msg.textContent = "正在上传…";
+    msg.textContent = "正在准备…";
+    try {
+      state.uploadFolder = await ensureUploadFolder();
+    } catch (error) {
+      msg.textContent = "";
+      return toast(error.message, true);
+    }
     var form = new FormData();
     for (var i = 0; i < state.pendingFiles.length; i++) {
       var compressed = await compressIfNeeded(state.pendingFiles[i].file);
       form.append("file", compressed);
     }
+    msg.textContent = "正在上传 " + state.pendingFiles.length + " 张…";
     form.set("categoryId", $("#gphoto-category").value || "");
     form.set("title", $("#gphoto-title").value || "");
     var token = "";
@@ -389,6 +429,7 @@
     renderPendingFiles();
     msg.textContent = "已上传 " + ((d.photos || []).length) + " 张";
     await Promise.all([loadFolders(), loadAdminFolders()]);
+    renderUploadFolders();
     if (state.activeFolder === state.uploadFolder) openFolder(state.uploadFolder);
   }
 
@@ -418,10 +459,37 @@
     var input = $("#gphoto-file");
     if (drop && input) {
       drop.addEventListener("click", function () { input.click(); });
+      drop.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
+      });
       input.addEventListener("change", function () { addFiles(input.files); input.value = ""; });
-      drop.addEventListener("dragover", function (e) { e.preventDefault(); });
-      drop.addEventListener("drop", function (e) { e.preventDefault(); addFiles(e.dataTransfer.files); });
+      drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("drag"); });
+      drop.addEventListener("dragleave", function () { drop.classList.remove("drag"); });
+      drop.addEventListener("drop", function (e) {
+        e.preventDefault(); drop.classList.remove("drag");
+        addFiles(e.dataTransfer && e.dataTransfer.files);
+      });
     }
+    /* 整个弹窗都能接拖拽：照片拖到面板任意位置都算，自动切到上传页 */
+    if (modal) {
+      modal.addEventListener("dragover", function (e) {
+        if (!e.dataTransfer) return;
+        e.preventDefault();
+        if (drop) drop.classList.add("drag");
+      });
+      modal.addEventListener("dragleave", function (e) {
+        if (e.target === modal && drop) drop.classList.remove("drag");
+      });
+      modal.addEventListener("drop", function (e) {
+        if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        if (drop) drop.classList.remove("drag");
+        switchAdminTab("upload");
+        addFiles(e.dataTransfer.files);
+      });
+    }
+    var folderSelect = $("#gphoto-folder");
+    if (folderSelect) folderSelect.addEventListener("change", function () { state.uploadFolder = folderSelect.value; });
   }
 
   async function init() {

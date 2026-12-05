@@ -45,6 +45,16 @@
 .gallery-preview-chip .remove{position:absolute;right:4px;top:4px;width:20px;height:20px;border:0;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;cursor:pointer}
 .msg{color:var(--muted);font-size:11px}
 
+/* 上传面板：目标相册 + 拖拽区（.drop 主站没有基础样式，这里补齐） */
+.gallery-upload-target{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.gallery-upload-target select{min-width:170px}
+.gallery-link-btn{padding:0;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
+.gallery-link-btn:hover{color:var(--text)}
+#gallery-modal .drop{position:relative;display:grid;place-items:center;min-height:158px;padding:22px 18px;border:1px dashed var(--line2);border-radius:14px;background:rgba(255,255,255,.02);text-align:center;cursor:pointer;transition:border-color .16s,background .16s}
+#gallery-modal .drop:hover,#gallery-modal .drop.drag,#gallery-modal .drop:focus-visible{border-color:var(--red);background:rgba(255,45,74,.07);outline:none}
+#gallery-modal .drop .dt{font-size:13px;color:var(--text)}
+#gallery-modal .drop .ds{margin-top:7px;font-size:11px;line-height:1.7;color:var(--muted)}
+
 /* 相册管理弹窗：HTML 里 #gallery-modal 是 .modal 直接挂在 body 末尾，
    没有遮罩层定位，打开后会被排在文档最底下（视口外），看着像「点了没反应」。
    这里补成固定遮罩 + 居中卡片；[hidden] 要显式写，否则被 display:grid 覆盖。 */
