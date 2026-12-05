@@ -737,8 +737,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.75c5eeac.js"></script>
-<script src="../assets/js/appearance.5ca3e28f.js"></script>
+<script src="../assets/js/site-settings-browser.b139fc85.js"></script>
+<script src="../assets/js/appearance.161f941d.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.5f36a6c1.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -990,6 +990,24 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <div class="items" id="wlist"><div class="sk"></div><div class="sk"></div></div>
     </div>
 
+    <!-- ── 站点设置（主题 / 品牌 / 打字练习页） ── -->
+    <style>
+      /* 打字练习页：背景风格选择卡 */
+      .tybg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+      .tybg-opt{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:11px;color:var(--muted);transition:border-color .2s,color .2s}
+      .tybg-opt input{position:absolute;inset:0;opacity:0;cursor:pointer}
+      .tybg-opt b{font-weight:600;font-size:11.5px;color:inherit}
+      .tybg-opt i{display:block;height:40px;border-radius:6px;border:1px solid rgba(255,255,255,.08);background:#0b0d12}
+      .tybg-opt:hover{border-color:var(--line2);color:var(--text)}
+      .tybg-opt:has(input:checked){border-color:var(--red);color:var(--text);box-shadow:0 0 0 1px rgba(255,45,74,.35)}
+      .tybg-opt:has(input:focus-visible){outline:2px solid var(--red);outline-offset:2px}
+      .tybg-opt i.aurora{background:radial-gradient(circle at 24% 28%,rgba(255,45,74,.8),transparent 62%),radial-gradient(circle at 80% 76%,rgba(255,45,74,.5),transparent 60%),#0b0d12}
+      .tybg-opt i.grid{background:linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px) 0 0/13px 13px,linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px) 0 0/13px 13px,#0b0d12}
+      .tybg-opt i.stars{background:radial-gradient(1px 1px at 10px 10px,#fff,transparent),radial-gradient(1px 1px at 30px 22px,rgba(255,255,255,.75),transparent),radial-gradient(1px 1px at 20px 32px,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 44px 12px,rgba(255,255,255,.6),transparent),#0b0d12}
+      .tybg-opt i.scan{background:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 1px,transparent 1px 4px),#0b0d12}
+      .tybg-opt i.gradient{background:radial-gradient(ellipse at 16% 12%,rgba(255,45,74,.55),transparent 66%),radial-gradient(ellipse at 84% 88%,rgba(255,45,74,.34),transparent 62%),#0b0d12}
+      .tybg-opt i.plain{background:#0b0d12}
+    </style>
     <div class="pane" id="pane-appearance">
       <div class="ph"><div><h2>站点设置</h2><div class="desc">经典红黑样式为默认；在这里选择主题、颜色和动效，无需改代码。</div></div><a class="btn" href="../" target="_blank" rel="noopener">打开前台 ↗</a></div>
       <div class="appearance-layout">
@@ -1033,6 +1051,26 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             <div class="fld"><label for="site-menu-guest">留言</label><input id="site-menu-guest" maxlength="16" value="留言"></div>
           </div>
           <button class="btn" type="button" id="site-edit-about">编辑首页自我介绍 ↗</button>
+
+          <div class="settings-divider">打字练习页</div>
+          <div class="fld">
+            <label>背景风格</label>
+            <div class="tybg-grid" id="typing-bg-group">
+              <label class="tybg-opt"><input type="radio" name="typing-bg" value="aurora" checked><i class="aurora"></i><b>极光</b></label>
+              <label class="tybg-opt"><input type="radio" name="typing-bg" value="grid"><i class="grid"></i><b>网格</b></label>
+              <label class="tybg-opt"><input type="radio" name="typing-bg" value="stars"><i class="stars"></i><b>星尘</b></label>
+              <label class="tybg-opt"><input type="radio" name="typing-bg" value="scan"><i class="scan"></i><b>扫描线</b></label>
+              <label class="tybg-opt"><input type="radio" name="typing-bg" value="gradient"><i class="gradient"></i><b>流光</b></label>
+              <label class="tybg-opt"><input type="radio" name="typing-bg" value="plain"><i class="plain"></i><b>纯黑</b></label>
+            </div>
+            <div class="hint">这是默认风格；访客也能在打字页右上角「外观」里自行切换。</div>
+          </div>
+          <div class="fld"><label for="typing-glow">背景光效强度 <output id="typing-glow-value"></output></label><input type="range" id="typing-glow" min="0" max="100" step="5" value="45"><div class="hint">光太强会压住文字，感觉晃眼就调到 30 以下或 0。</div></div>
+          <div class="fld"><label for="typing-font">默认字号 <output id="typing-font-value"></output></label><input type="range" id="typing-font" min="16" max="44" step="1" value="27"></div>
+          <label class="appearance-motion"><input type="checkbox" id="typing-lock-ime" checked> 锁定英文输入（屏蔽中文输入法，只收 ASCII）</label>
+          <label class="appearance-motion"><input type="checkbox" id="typing-allow-articles" checked> 允许「文章」模式（预设文章 / 粘贴 / 导入 txt）</label>
+          <label class="appearance-motion"><input type="checkbox" id="typing-allow-fontsize" checked> 允许访客自己调字号</label>
+          <p class="appearance-hint"><a href="../typing/" target="_blank" rel="noopener">打开打字练习页 ↗</a></p>
 
           <div class="appearance-actions"><button class="btn primary" id="appearance-save">保存并应用</button><button class="btn" id="appearance-reset">恢复经典默认值</button></div>
           <p id="appearance-status" role="status" class="appearance-hint">正在读取已保存的设置…</p>
@@ -3152,6 +3190,7 @@ if ($("#a-text")){
 var appearanceDirty = false, appearanceLoaded = false, appearanceLoading = null;
 var appearanceFrame = $("#appearance-preview");
 function appearanceValues(){
+  var bgInput = document.querySelector('input[name="typing-bg"]:checked');
   return { theme: document.querySelector('input[name="appearance-theme"]:checked').value,
     accent: $("#appearance-accent").value, background: $("#appearance-background").value,
     motion: $("#appearance-motion").checked,
@@ -3159,6 +3198,10 @@ function appearanceValues(){
     backgroundImage: $("#site-background-image").value.trim(), siteAvatar: $("#site-avatar-preview").dataset.path || "", danmaku: $("#site-danmaku").checked,
     visitorThemeSwitcher: $("#site-visitor-theme-switcher").checked,
     effects: { particles: $("#site-effect-particles").checked, trail: $("#site-effect-trail").checked, glow: $("#site-effect-glow").checked },
+    typing: { background: bgInput ? bgInput.value : "aurora",
+      glow: Number($("#typing-glow").value), fontSize: Number($("#typing-font").value),
+      lockIME: $("#typing-lock-ime").checked, allowArticles: $("#typing-allow-articles").checked,
+      allowFontSize: $("#typing-allow-fontsize").checked },
     menu: Object.fromEntries(["home","works","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})) };
 }
 function previewAppearance(){
@@ -3166,6 +3209,8 @@ function previewAppearance(){
   $("#site-logo-value").textContent=settings.logoSize+"px";$("#site-avatar-value").textContent=settings.avatarSize+"px";
   $("#appearance-accent-value").textContent = settings.accent;
   $("#appearance-background-value").textContent = settings.background;
+  $("#typing-glow-value").textContent = settings.typing.glow + "%";
+  $("#typing-font-value").textContent = settings.typing.fontSize + "px";
   if (appearanceFrame.dataset.ready === "true") {
     var previewSettings=Object.assign({},settings);
     if(/^\/?(?:api\/)?media\//.test(settings.backgroundImage)) previewSettings.backgroundImage=mUrl(settings.backgroundImage);
@@ -3183,6 +3228,13 @@ function fillAppearance(value){
   $("#site-background-image").value=settings.backgroundImage;setSiteAvatarPreview(settings.siteAvatar || "");$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
   $("#site-effect-particles").checked=settings.effects.particles;$("#site-effect-trail").checked=settings.effects.trail;$("#site-effect-glow").checked=settings.effects.glow;
   Object.keys(settings.menu).forEach(function(key){$("#site-menu-"+key).value=settings.menu[key];});
+  var t = settings.typing || ZFSNSiteSettings.siteDefaults.typing;
+  var radio = document.querySelector('input[name="typing-bg"][value="' + t.background + '"]');
+  if (radio) radio.checked = true;
+  $("#typing-glow").value = t.glow; $("#typing-font").value = t.fontSize;
+  $("#typing-lock-ime").checked = t.lockIME;
+  $("#typing-allow-articles").checked = t.allowArticles;
+  $("#typing-allow-fontsize").checked = t.allowFontSize;
   previewAppearance();
 }
 function loadAppearanceSettings(){
@@ -3209,7 +3261,8 @@ $$("input[name=appearance-theme]").forEach(function(radio){ radio.addEventListen
   appearanceDirty = true; fillAppearance(Object.assign(appearanceValues(), ZFSNAppearance.defaults(radio.value), ZFSNSiteSettings.normalizeSite(appearanceValues())));
   $("#appearance-status").textContent = "预览已更新；点击保存后才会应用到网站。";
 }); });
-["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#site-menu-home", "#site-menu-works", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
+["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
+$$("input[name=typing-bg]").forEach(function(radio){ radio.addEventListener("change", function(){ appearanceDirty = true; previewAppearance(); }); });
 $("#appearance-reset").addEventListener("click", function(){
   appearanceDirty = true; fillAppearance(ZFSNAppearance.defaults("classic"));
   $("#appearance-status").textContent = "已恢复经典默认值，请点击保存并应用。";

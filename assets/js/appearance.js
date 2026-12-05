@@ -162,6 +162,7 @@
       a.background === b.background && a.motion === b.motion &&
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
       a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
+      JSON.stringify(a.typing) === JSON.stringify(b.typing) &&
       JSON.stringify(a.menu) === JSON.stringify(b.menu);
   }
 

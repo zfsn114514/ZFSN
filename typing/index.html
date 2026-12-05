@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写，appearance.js 据此加载对应哈希 CSS。 -->
 <meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.79048109.css","eldenring.css":"eldenring.ca5c1292.css"}'>
-<link rel="stylesheet" href="assets/css/typing.be6804b5.css">
+<link rel="stylesheet" href="assets/css/typing.dcc6d4b4.css">
 </head>
 <body>
 <div class="ty-bg" aria-hidden="true">
@@ -34,6 +34,27 @@
     <div class="ty-tools">
       <button type="button" id="ty-sound" class="ty-toggle" aria-pressed="false" title="按键音效">♪ 音效</button>
       <button type="button" id="ty-fx-toggle" class="ty-toggle" aria-pressed="true" title="光效开关">✦ 光效</button>
+      <details class="ty-style" id="ty-style">
+        <summary class="ty-toggle" title="背景与字号">◧ 外观</summary>
+        <div class="ty-style-panel">
+          <div class="ty-style-title">背景风格</div>
+          <div class="ty-bg-row" id="ty-bg-row" role="group" aria-label="背景风格">
+            <button type="button" class="ty-bg-swatch aurora" data-bg="aurora"><i></i><span>极光</span></button>
+            <button type="button" class="ty-bg-swatch grid" data-bg="grid"><i></i><span>网格</span></button>
+            <button type="button" class="ty-bg-swatch stars" data-bg="stars"><i></i><span>星尘</span></button>
+            <button type="button" class="ty-bg-swatch scan" data-bg="scan"><i></i><span>扫描线</span></button>
+            <button type="button" class="ty-bg-swatch gradient" data-bg="gradient"><i></i><span>流光</span></button>
+            <button type="button" class="ty-bg-swatch plain" data-bg="plain"><i></i><span>纯黑</span></button>
+          </div>
+          <div class="ty-style-title">字号</div>
+          <div class="ty-font-row" id="ty-font-row">
+            <button type="button" id="ty-font-dec" aria-label="缩小字号">A−</button>
+            <b id="ty-font-val">27</b>
+            <button type="button" id="ty-font-inc" aria-label="放大字号">A+</button>
+            <button type="button" id="ty-font-reset" title="恢复默认字号">默认</button>
+          </div>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -43,7 +64,7 @@
       <button type="button" class="ty-chip" data-mode="words" aria-pressed="false"><b>英文单词</b><small>高频词库</small></button>
       <button type="button" class="ty-chip" data-mode="sentence" aria-pressed="false"><b>英文句子</b><small>整句连贯输入</small></button>
       <button type="button" class="ty-chip" data-mode="symbol" aria-pressed="false"><b>符号代码</b><small>数字 / 标点 / 命令</small></button>
-      <button type="button" class="ty-chip" data-mode="custom" aria-pressed="false"><b>自定义</b><small>粘贴自己的文本</small></button>
+      <button type="button" class="ty-chip" data-mode="custom" aria-pressed="false" id="ty-mode-custom"><b>文章</b><small>预设 / 粘贴自己的</small></button>
     </div>
     <div class="ty-chipgroup ty-durations" id="ty-duration-group">
       <button type="button" class="ty-chip slim" data-duration="15" aria-pressed="false">15 秒</button>
@@ -109,8 +130,12 @@
   </section>
 
   <section class="ty-custom" id="ty-custom" hidden>
-    <label for="ty-custom-text">自定义文本（按空格换行拆词，建议用英文 / 数字 / 拼音）</label>
-    <textarea id="ty-custom-text" rows="4" spellcheck="false" placeholder="粘贴一段你喜欢的文章、代码或歌词……"></textarea>
+    <div class="ty-custom-head">
+      <label for="ty-custom-text">文章练习 · 选一篇预设文章，或粘贴 / 导入自己的英文文本</label>
+      <label class="ty-import">导入 .txt<input type="file" id="ty-custom-file" accept=".txt,text/plain" hidden></label>
+    </div>
+    <div class="ty-articles" id="ty-articles"></div>
+    <textarea id="ty-custom-text" rows="4" spellcheck="false" placeholder="粘贴一段英文文章、歌词或代码……（按空格 / 换行拆词，最多 600 词）"></textarea>
     <button type="button" class="ty-btn" id="ty-custom-apply">使用这段文本</button>
   </section>
 
@@ -119,10 +144,12 @@
   </footer>
 </div>
 
-<textarea id="ty-input" class="ty-input" aria-label="打字输入区" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+<textarea id="ty-input" class="ty-input" aria-label="打字输入区" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="latin" lang="en"></textarea>
 
-<script src="assets/js/site-settings-browser.75c5eeac.js"></script>
-<script src="assets/js/appearance.5ca3e28f.js"></script>
-<script src="assets/js/typing.76551e8d.js"></script>
+<div class="ty-toast" id="ty-toast" role="status" aria-live="polite"></div>
+
+<script src="assets/js/site-settings-browser.b139fc85.js"></script>
+<script src="assets/js/appearance.161f941d.js"></script>
+<script src="assets/js/typing.767b1ce3.js"></script>
 </body>
 </html>

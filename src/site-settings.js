@@ -1,8 +1,11 @@
 // Shared by Worker and browser: typed, backward-compatible site settings.
 export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
-  menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' } };
+  menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' },
+  // 打字练习页：后台可定默认背景、光效强度、字号，并决定访客能改什么
+  typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true } };
+export const typingBackgrounds = ['aurora', 'grid', 'stars', 'scan', 'gradient', 'plain'];
 export function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu } };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing } };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -36,6 +39,27 @@ export function normalizeSite(value = {}, strict = false) {
       if(value.menu[key]===undefined)continue;
       if(typeof value.menu[key]!=='string' || !value.menu[key].trim() || value.menu[key].length>16 || /[\x00-\x1f<>]/.test(value.menu[key])){if(strict)bad();continue;}
       result.menu[key]=value.menu[key].trim();
+    }
+  }
+  if(value.typing !== undefined) {
+    if(!value.typing || typeof value.typing!=='object' || Array.isArray(value.typing)){if(strict)bad();return result;}
+    const t = value.typing;
+    if(t.background!==undefined){
+      if(typingBackgrounds.indexOf(t.background)>=0) result.typing.background=t.background;
+      else if(strict)bad();
+    }
+    if(t.glow!==undefined){
+      if(Number.isInteger(t.glow) && t.glow>=0 && t.glow<=100) result.typing.glow=t.glow;
+      else if(strict)bad();
+    }
+    if(t.fontSize!==undefined){
+      if(Number.isInteger(t.fontSize) && t.fontSize>=16 && t.fontSize<=44) result.typing.fontSize=t.fontSize;
+      else if(strict)bad();
+    }
+    for(const key of ['lockIME','allowArticles','allowFontSize']) {
+      if(t[key]===undefined)continue;
+      if(typeof t[key]==='boolean') result.typing[key]=t[key];
+      else if(strict)bad();
     }
   }
   return result;

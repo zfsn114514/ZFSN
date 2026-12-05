@@ -89,6 +89,30 @@
     'console.log()', 'JSON.parse()', 'async', 'await', '#typing', '.class', 'wpm', 'cpm'
   ];
 
+  // 文章模式的内置文章（纯 ASCII：英文字母、数字、常用标点）
+  var ARTICLES = [
+    { name: '小狗与打字机',
+      text: 'The quick brown fox jumps over the lazy dog. It is a sentence that holds every letter ' +
+        'of the alphabet, which is why people use it to test a keyboard. Sit down, place your hands ' +
+        'on the home row, and let each finger find its own key. Speed comes later. First comes the ' +
+        'calm habit of pressing the right key without looking down.' },
+    { name: '清晨的键盘',
+      text: 'Early morning is the best time to practice. The room is quiet, the screen is bright, ' +
+        'and your thoughts have not yet been scattered by the day. Type slowly and breathe with each ' +
+        'word. When a mistake appears, do not rush to fix it; finish the line, then go back. Rhythm ' +
+        'matters more than raw speed, and rhythm is built from small, steady choices.' },
+    { name: '代码评审',
+      text: 'A good code review is a conversation, not a verdict. Read the change twice: first for ' +
+        'the idea, then for the details. Ask why before asking how. If a function is hard to name, it ' +
+        'is probably doing too much. If a comment explains what the code does, the code should say it ' +
+        'instead. Small, clear steps beat one clever trick that nobody can debug at midnight.' },
+    { name: '星夜',
+      text: 'The night sky over the river is full of small lights. Each one is a sun that is very far ' +
+        'away, and each one has been burning for longer than any of us can imagine. Standing there, ' +
+        'you feel small and calm at the same time. The water moves, the stars do not, and the silence ' +
+        'between them is the quietest thing you will ever hear.' }
+  ];
+
   /* ── DOM ──────────────────────────────────────────────────── */
   var $ = function (sel) { return document.querySelector(sel); };
   var els = {
@@ -99,7 +123,10 @@
     result: $('#ty-result'), trWpm: $('#tr-wpm'), trAcc: $('#tr-acc'), trCombo: $('#tr-combo'),
     trTime: $('#tr-time'), trBest: $('#tr-best'), trSub: $('#ty-result-sub'), trTitle: $('#ty-result-title'),
     comboPop: $('#ty-combo-pop'), custom: $('#ty-custom'), customText: $('#ty-custom-text'),
-    soundBtn: $('#ty-sound'), fxBtn: $('#ty-fx-toggle')
+    soundBtn: $('#ty-sound'), fxBtn: $('#ty-fx-toggle'),
+    toast: $('#ty-toast'), articles: $('#ty-articles'), customFile: $('#ty-custom-file'),
+    bgRow: $('#ty-bg-row'), fontRow: $('#ty-font-row'), fontVal: $('#ty-font-val'),
+    modeCustom: $('#ty-mode-custom'), stylePanel: $('#ty-style')
   };
 
   /* ── 状态 ─────────────────────────────────────────────────── */
@@ -118,6 +145,13 @@
   var soundOn = false, fxOn = true;
   var composing = false;
   var caretLineY = -1;
+
+  /* 站点（后台）下发的打字页设置 + 访客自己的覆盖 */
+  var siteTyping = { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true };
+  var userBg = '';        // '' = 跟随后台
+  var userFont = 0;       // 0 = 跟随后台
+  var savedArticle = '';  // 上次用过的文章，刷新后还能接着打
+  var lastImeWarn = 0;
 
   var BEST_KEY = 'zfsn_typing_best_v1';
   var PREF_KEY = 'zfsn_typing_pref_v1';
@@ -300,7 +334,11 @@
     var v = els.input.value;
     if (!v) return;
     els.input.value = '';
-    for (var i = 0; i < v.length; i++) typeChar(v[i]);
+    for (var i = 0; i < v.length; i++) {
+      // 只接受 ASCII：中文/表情即使被输入法提交也跟着丢弃，不污染进度
+      if (v.charCodeAt(i) > 126) { warnIME(); continue; }
+      typeChar(v[i]);
+    }
   }
 
   /* ── 计时 / 数据 ───────────────────────────────────────────── */
@@ -550,10 +588,17 @@
 
   function setMode(next) {
     if (!next) return;
+    if (next === 'custom' && siteTyping.allowArticles === false) next = 'words';
+    var enteringArticles = next === 'custom' && mode !== 'custom';
     mode = next;
+    // 第一次进「文章」还没有内容：直接放第一篇，别让舞台堆满 type
+    if (mode === 'custom' && !customTokens.length && ARTICLES.length) useArticle(0, true);
     syncChips();
     savePref();
     restart();
+    if (enteringArticles && els.custom && els.custom.scrollIntoView) {
+      try { els.custom.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+    }
   }
 
   function setDuration(next) {
@@ -564,7 +609,12 @@
   }
 
   function savePref() {
-    try { localStorage.setItem(PREF_KEY, JSON.stringify({ mode: mode, duration: duration, sound: soundOn, fx: fxOn })); } catch (_) {}
+    try {
+      localStorage.setItem(PREF_KEY, JSON.stringify({
+        mode: mode, duration: duration, sound: soundOn, fx: fxOn, bg: userBg, font: userFont,
+        article: String((els.customText && els.customText.value) || '').slice(0, 4000)
+      }));
+    } catch (_) {}
   }
   function loadPref() {
     try {
@@ -573,16 +623,116 @@
       if ([15, 30, 60, 0].indexOf(Number(p.duration)) >= 0) duration = Number(p.duration);
       soundOn = !!p.sound;
       if (typeof p.fx === 'boolean') fxOn = p.fx;
+      if (typeof p.bg === 'string') userBg = p.bg;
+      if (Number.isInteger(p.font) && p.font >= 16 && p.font <= 44) userFont = p.font;
+      if (typeof p.article === 'string') savedArticle = p.article;
     } catch (_) {}
   }
 
+  /* ── 外观设置：背景风格 / 字号 / 输入法锁 ──────────────────── */
+  var BG_LIST = ['aurora', 'grid', 'stars', 'scan', 'gradient', 'plain'];
+
+  function toast(msg) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { els.toast.classList.remove('show'); }, 2600);
+  }
+
+  function paintBgSwatches(active) {
+    if (!els.bgRow) return;
+    Array.prototype.forEach.call(els.bgRow.querySelectorAll('[data-bg]'), function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.bg === active));
+    });
+  }
+  function applyBg(name) {
+    var bg = BG_LIST.indexOf(name) >= 0 ? name : 'aurora';
+    document.body.dataset.tyBg = bg;
+    paintBgSwatches(bg);
+  }
+  function chooseBg(name) {
+    userBg = name;
+    applyBg(name);
+    savePref();
+  }
+
+  function paintFont(size) {
+    if (!els.fontVal) return;
+    els.fontVal.textContent = String(size);
+  }
+  function applyFont(size) {
+    var px = Math.max(16, Math.min(44, Number(size) || 27));
+    document.documentElement.style.setProperty('--ty-font', px + 'px');
+    paintFont(px);
+    requestAnimationFrame(moveCaret);
+    return px;
+  }
+  function chooseFont(size) {
+    userFont = applyFont(size);
+    savePref();
+  }
+
+  function applySiteTyping(next) {
+    if (!next || typeof next !== 'object') return;
+    var t = Object.assign({}, siteTyping, next);
+    siteTyping = t;
+
+    applyBg(userBg || t.background);
+    document.documentElement.style.setProperty('--ty-glow', (Math.max(0, Math.min(100, Number(t.glow))) / 100).toFixed(2));
+    applyFont(userFont || t.fontSize);
+
+    // 后台关掉「文章」模式时，把入口收起并切回英文单词
+    var allowArticles = t.allowArticles !== false;
+    if (els.modeCustom) els.modeCustom.hidden = !allowArticles;
+    if (!allowArticles && mode === 'custom') { mode = 'words'; syncChips(); restart(); }
+
+    // 后台关掉「访客调字号」时，隐藏字号步进
+    if (els.fontRow) els.fontRow.hidden = t.allowFontSize === false;
+
+    els.input.setAttribute('data-lock-ime', t.lockIME === false ? '0' : '1');
+  }
+
+  function imeBlocked() {
+    return siteTyping.lockIME !== false;
+  }
+  function warnIME() {
+    var now = Date.now();
+    if (now - lastImeWarn < 3000) return;
+    lastImeWarn = now;
+    toast('已锁定英文输入：请把输入法切到英文（或按 Shift）再继续');
+  }
+
   /* ── 事件绑定 ─────────────────────────────────────────────── */
-  els.input.addEventListener('compositionstart', function () { composing = true; });
-  els.input.addEventListener('compositionend', function () { composing = false; consumeInput(); });
+  els.input.addEventListener('compositionstart', function () {
+    composing = true;
+    if (!imeBlocked()) return;
+    // 中文输入法会先进入候选状态：直接清空并提示，不让它污染进度
+    els.input.value = '';
+    warnIME();
+  });
+  els.input.addEventListener('compositionend', function () {
+    composing = false;
+    if (imeBlocked()) { els.input.value = ''; return; }
+    consumeInput();
+  });
   els.input.addEventListener('input', function () { if (!composing) consumeInput(); });
+  els.input.addEventListener('beforeinput', function (e) {
+    if (imeBlocked() && e.inputType === 'insertCompositionText') e.preventDefault();
+  });
   els.input.addEventListener('keydown', function (e) {
+    if (e.isComposing && imeBlocked()) { e.preventDefault(); warnIME(); return; }
     if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
   });
+
+  function modeOrder() {
+    var list = ['pinyin', 'words', 'sentence', 'symbol', 'custom'];
+    return siteTyping.allowArticles === false ? list.filter(function (m) { return m !== 'custom'; }) : list;
+  }
+  function nextMode() {
+    var order = modeOrder();
+    setMode(order[(order.indexOf(mode) + 1) % order.length]);
+  }
 
   document.addEventListener('keydown', function (e) {
     var inCustom = e.target === els.customText;
@@ -594,8 +744,7 @@
     }
     if (e.key === 'Tab' && !inCustom) {
       e.preventDefault();
-      var order = ['pinyin', 'words', 'sentence', 'symbol', 'custom'];
-      setMode(order[(order.indexOf(mode) + 1) % order.length]);
+      nextMode();
     }
   });
 
@@ -617,10 +766,7 @@
   });
 
   $('#ty-again').addEventListener('click', function () { restart(); });
-  $('#ty-next-mode').addEventListener('click', function () {
-    var order = ['pinyin', 'words', 'sentence', 'symbol', 'custom'];
-    setMode(order[(order.indexOf(mode) + 1) % order.length]);
-  });
+  $('#ty-next-mode').addEventListener('click', nextMode);
 
   els.soundBtn.addEventListener('click', function () {
     soundOn = !soundOn;
@@ -634,14 +780,107 @@
     savePref();
   });
 
-  $('#ty-custom-apply').addEventListener('click', function () {
+  /* 文章：预设一键套用 + 导入 txt */
+  function tokensFromText(text) {
+    return String(text || '').trim().split(/\s+/).filter(Boolean).slice(0, 600);
+  }
+
+  function paintArticleChips(active) {
+    if (!els.articles) return;
+    Array.prototype.forEach.call(els.articles.querySelectorAll('button'), function (x) {
+      x.setAttribute('aria-pressed', String(x.dataset.article === String(active)));
+    });
+  }
+
+  function useArticle(i, silent) {
+    var item = ARTICLES[i];
+    if (!item) return;
+    els.customText.value = item.text;
+    customTokens = tokensFromText(item.text);
+    paintArticleChips(i);
+    if (!silent) {
+      if (mode !== 'custom') { mode = 'custom'; syncChips(); }
+      restart();
+      focusInput();
+      toast('已载入《' + item.name + '》，在下方还能换一篇');
+    }
+  }
+
+  function renderArticles() {
+    if (!els.articles) return;
+    els.articles.replaceChildren();
+    ARTICLES.forEach(function (item, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = item.name;
+      b.dataset.article = String(i);
+      b.addEventListener('click', function () { useArticle(i); savePref(); });
+      els.articles.appendChild(b);
+    });
+  }
+
+  function applyCustomText() {
     var text = String(els.customText.value || '').trim();
-    customTokens = text
-      ? text.split(/\s+/).filter(Boolean).slice(0, 600)
-      : ['hello', 'world', 'typing', 'practice'];
+    customTokens = text ? tokensFromText(text) : ['hello', 'world', 'typing', 'practice'];
+    paintArticleChips(-1);
+    if (mode !== 'custom') { mode = 'custom'; syncChips(); }
+    savePref();
     restart();
     els.customText.blur();
     focusInput();
+  }
+
+  renderArticles();
+
+  $('#ty-custom-apply').addEventListener('click', applyCustomText);
+
+  if (els.customFile) {
+    els.customFile.addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      this.value = '';
+      if (!file) return;
+      if (file.size > 200 * 1024) { toast('文件太大了，建议 200KB 以内'); return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var text = String(reader.result || '').replace(/\r/g, '').trim().slice(0, 40000);
+        if (!text) { toast('这个文件里没有可用的文本'); return; }
+        els.customText.value = text;
+        applyCustomText();
+        toast('已导入 ' + file.name);
+      };
+      reader.onerror = function () { toast('读取文件失败了'); };
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
+  /* 外观浮层：背景 + 字号 */
+  if (els.bgRow) {
+    els.bgRow.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-bg]');
+      if (!b) return;
+      chooseBg(b.dataset.bg);
+    });
+  }
+  if (els.fontRow) {
+    els.fontRow.addEventListener('click', function (e) {
+      var id = e.target.id;
+      var current = userFont || siteTyping.fontSize;
+      if (id === 'ty-font-inc') chooseFont(current + 2);
+      else if (id === 'ty-font-dec') chooseFont(current - 2);
+      else if (id === 'ty-font-reset') { userFont = 0; applyFont(siteTyping.fontSize); savePref(); }
+    });
+  }
+
+  // 点浮层外面收起
+  document.addEventListener('mousedown', function (e) {
+    var panel = els.stylePanel;
+    if (!panel || !panel.open) return;
+    if (!panel.contains(e.target)) panel.open = false;
+  });
+
+  // 后台设置一变（切主题/保存站点设置），打字页立刻跟着变
+  document.addEventListener('zfsn:appearance', function (e) {
+    if (e.detail && e.detail.typing) applySiteTyping(e.detail.typing);
   });
 
   document.addEventListener('visibilitychange', function () {
@@ -663,18 +902,30 @@
 
   /* ── 初始化 ───────────────────────────────────────────────── */
   loadPref();
+  if (savedArticle) {
+    els.customText.value = savedArticle;
+    customTokens = tokensFromText(savedArticle);
+  }
   els.soundBtn.setAttribute('aria-pressed', String(soundOn));
   els.fxBtn.setAttribute('aria-pressed', String(fxOn));
   syncChips();
+  // 先用站点默认值把背景/字号铺好，接口回来后再覆盖（离线也不至于没样式）
+  applySiteTyping((window.ZFSNSiteSettings && window.ZFSNSiteSettings.siteDefaults.typing) || siteTyping);
 
   // 站点主题：跟随后台默认与访客选择；拿不到接口时退回经典主题
   if (window.ZFSNAppearance) {
     if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = 'classic';
     fetch('/api/appearance', { headers: { accept: 'application/json' } })
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.settings) window.ZFSNAppearance.setSite(d.settings); })
+      .then(function (d) {
+        if (!d || !d.settings) return;
+        if (d.settings.typing) applySiteTyping(d.settings.typing);
+        window.ZFSNAppearance.setSite(d.settings);
+      })
       .catch(function () { /* 离线就用经典配色 */ });
   }
+
+  if (mode === 'custom' && !customTokens.length && ARTICLES.length) useArticle(0, true);
 
   restart();
   setTimeout(focusInput, 120);

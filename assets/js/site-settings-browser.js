@@ -1,9 +1,11 @@
 (function(){
 // Shared by Worker and browser: typed, backward-compatible site settings.
 const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
-  menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' } };
+  menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' },
+  typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true } };
+const typingBackgrounds = ['aurora', 'grid', 'stars', 'scan', 'gradient', 'plain'];
 function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu } };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing } };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -39,8 +41,29 @@ function normalizeSite(value = {}, strict = false) {
       result.menu[key]=value.menu[key].trim();
     }
   }
+  if(value.typing !== undefined) {
+    if(!value.typing || typeof value.typing!=='object' || Array.isArray(value.typing)){if(strict)bad();return result;}
+    const t = value.typing;
+    if(t.background!==undefined){
+      if(typingBackgrounds.indexOf(t.background)>=0) result.typing.background=t.background;
+      else if(strict)bad();
+    }
+    if(t.glow!==undefined){
+      if(Number.isInteger(t.glow) && t.glow>=0 && t.glow<=100) result.typing.glow=t.glow;
+      else if(strict)bad();
+    }
+    if(t.fontSize!==undefined){
+      if(Number.isInteger(t.fontSize) && t.fontSize>=16 && t.fontSize<=44) result.typing.fontSize=t.fontSize;
+      else if(strict)bad();
+    }
+    for(const key of ['lockIME','allowArticles','allowFontSize']) {
+      if(t[key]===undefined)continue;
+      if(typeof t[key]==='boolean') result.typing[key]=t[key];
+      else if(strict)bad();
+    }
+  }
   return result;
 }
 
-window.ZFSNSiteSettings={normalizeSite,siteDefaults};
+window.ZFSNSiteSettings={normalizeSite,siteDefaults,typingBackgrounds};
 })();

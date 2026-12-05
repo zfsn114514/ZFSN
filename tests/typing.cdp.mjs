@@ -159,6 +159,83 @@ try {
     assert.equal(s.ok, 0, '进度应清零');
   });
 
+  await step('背景风格切换：网格生效并记住选择', async function () {
+    const before = await tab.evaluate(`document.body.dataset.tyBg`);
+    await tab.evaluate(`document.querySelector('[data-bg="grid"]').click()`);
+    await wait(260);
+    const after = await tab.evaluate(`(function(){
+      return { bg: document.body.dataset.tyBg,
+        pressed: document.querySelector('[data-bg="grid"]').getAttribute('aria-pressed'),
+        saved: JSON.parse(localStorage.getItem('zfsn_typing_pref_v1')||'{}').bg };
+    })()`);
+    console.log('    ' + before + ' → ' + JSON.stringify(after));
+    assert.equal(after.bg, 'grid', '背景应切到网格');
+    assert.equal(after.pressed, 'true', '网格按钮应为选中态');
+    assert.equal(after.saved, 'grid', '选择应写入本地偏好');
+    await tab.evaluate(`document.querySelector('[data-bg="aurora"]').click()`);
+    await wait(200);
+  });
+
+  await step('字号调节：A+ 放大并写入 --ty-font', async function () {
+    const start = await tab.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--ty-font').trim()`);
+    await tab.evaluate(`document.getElementById('ty-font-inc').click()`);
+    await tab.evaluate(`document.getElementById('ty-font-inc').click()`);
+    await wait(600);
+    const after = await tab.evaluate(`(function(){
+      return { css: getComputedStyle(document.documentElement).getPropertyValue('--ty-font').trim(),
+        label: document.getElementById('ty-font-val').textContent,
+        size: getComputedStyle(document.getElementById('ty-lines')).fontSize };
+    })()`);
+    console.log('    ' + start + ' → ' + JSON.stringify(after));
+    assert.equal(after.css, '31px', '两次 +2 应到 31px');
+    assert.equal(after.label, '31', '数字应同步');
+    assert.equal(after.size, '31px', '打字区字号应生效');
+    await tab.evaluate(`document.getElementById('ty-font-reset').click()`);
+    await wait(600);
+    const reset = await tab.evaluate(`JSON.stringify({
+      v: getComputedStyle(document.documentElement).getPropertyValue('--ty-font').trim(),
+      size: getComputedStyle(document.getElementById('ty-lines')).fontSize })`);
+    console.log('    重置后 ' + reset);
+    assert.ok(/"v":"27px"/.test(reset), '重置应回到站点默认 27px');
+  });
+
+  await step('文章模式：预设文章一键载入并可开始打', async function () {
+    await tab.evaluate(`document.querySelector('[data-mode="custom"]').click()`);
+    await wait(300);
+    const count = await tab.evaluate(`document.querySelectorAll('#ty-articles button').length`);
+    assert.ok(count >= 3, '预设文章至少 3 篇，实际 ' + count);
+    await tab.evaluate(`document.querySelectorAll('#ty-articles button')[0].click()`);
+    await wait(500);
+    const chars = await tab.evaluate(READ_CHARS);
+    const text = chars.join('');
+    console.log('    文章开头：' + JSON.stringify(text.slice(0, 42)));
+    assert.ok(text.indexOf('The quick brown fox') === 0, '应载入第一篇预设文章');
+    assert.ok(chars.length > 200, '文章字符数偏少：' + chars.length);
+  });
+
+  await step('中文输入被拦截：不计入进度并弹提示', async function () {
+    await tab.evaluate(`document.querySelector('[data-mode="words"]').click()`);
+    await wait(400);
+    const beforeOk = await tab.evaluate(`document.querySelectorAll('#ty-lines .ch.ok').length`);
+    await tab.evaluate(`(function(){
+      var i = document.getElementById('ty-input');
+      i.value = '你好世界';
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await wait(400);
+    const after = await tab.evaluate(`(function(){
+      return { ok: document.querySelectorAll('#ty-lines .ch.ok').length,
+        bad: document.querySelectorAll('#ty-lines .ch.bad').length,
+        toast: document.getElementById('ty-toast').classList.contains('show'),
+        text: document.getElementById('ty-toast').textContent };
+    })()`);
+    console.log('    ' + JSON.stringify(after));
+    assert.equal(after.ok, beforeOk, '中文不应被算作正确字符');
+    assert.equal(after.bad, 0, '中文也不应算错，直接忽略');
+    assert.ok(after.toast, '应弹出「锁定英文输入」提示');
+    assert.ok(/英文/.test(after.text), '提示应说明切英文输入法');
+  });
+
   await step('页面无 JS 异常', async function () {
     const errs = tab.errors.filter((e) => /异常|Uncaught|TypeError|ReferenceError/.test(e));
     assert.deepEqual(errs, []);
