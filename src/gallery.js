@@ -285,6 +285,12 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     try { body = await L.readJSON(request, 8000); } catch (_) { return L.fail("请求体格式错误", 400); }
     const name = normalizeName(body && body.name);
     if (!name) return L.fail("请填写文件夹名称");
+    // 同名相册只允许存在一个：前端「上传时自动建默认相册」一旦并发/先于列表返回就会重复建，
+    // 这里命中同名直接复用，不再插新行。
+    const same = await env.DB.prepare("SELECT id FROM gallery_folders WHERE name = ? ORDER BY ts ASC LIMIT 1").bind(name).first();
+    if (same && same.id) {
+      return L.ok({ folder: rowToFolder(await getFolder(env, same.id), new Map()), existed: true });
+    }
     const category = await getCategory(env, body && body.categoryId);
     const id = L.randomHex(8);
     const ts = L.now();
@@ -311,6 +317,9 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     try { body = await L.readJSON(request, 8000); } catch (_) { return L.fail("请求体格式错误", 400); }
     const name = normalizeName(body && body.name, folder.name);
     if (!name) return L.fail("请填写文件夹名称");
+    // 改名也不能撞成两个同名相册
+    const clash = await env.DB.prepare("SELECT id FROM gallery_folders WHERE name = ? AND id <> ? LIMIT 1").bind(name, folder.id).first();
+    if (clash && clash.id) return L.fail("已有同名相册，换个名字吧", 409);
     const category = await getCategory(env, body && body.categoryId);
     const isPrivate = body && body.private !== undefined
       ? ((body.private === true || body.private === 1 || body.private === "1") ? 1 : 0)

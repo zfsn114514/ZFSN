@@ -737,7 +737,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.03899aa5.js"></script>
+<script src="../assets/js/site-settings-browser.acb2af01.js"></script>
 <script src="../assets/js/appearance.516554d9.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.d5cc88ba.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
@@ -1060,6 +1060,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <div class="grid2 site-menu-fields">
             <div class="fld"><label for="site-menu-home">首页</label><input id="site-menu-home" maxlength="16" value="首页"></div>
             <div class="fld"><label for="site-menu-works">作品</label><input id="site-menu-works" maxlength="16" value="作品"></div>
+            <div class="fld"><label for="site-menu-apps">应用</label><input id="site-menu-apps" maxlength="16" value="应用"></div>
             <div class="fld"><label for="site-menu-bili">B站</label><input id="site-menu-bili" maxlength="16" value="B站"></div>
             <div class="fld"><label for="site-menu-steam">游戏</label><input id="site-menu-steam" maxlength="16" value="游戏"></div>
             <div class="fld"><label for="site-menu-guest">留言</label><input id="site-menu-guest" maxlength="16" value="留言"></div>
@@ -1085,6 +1086,14 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
               <option value="video">视频</option><option value="image">图片</option><option value="gamepad">手柄</option>
               <option value="doc">文件</option><option value="globe">网址</option>
             </datalist>
+          </div>
+
+          <div class="settings-divider">公共画板</div>
+          <div class="fld">
+            <label>所有人共享同一块板</label>
+            <div class="hint">/board/ 不再是「只存在本机」：谁画的都会实时出现在别人屏幕上，内容存在 Cloudflare 的 Durable Object 里。</div>
+            <button class="btn sm" type="button" id="board-reset">清空画板</button>
+            <span class="hint" id="board-reset-msg"></span>
           </div>
 
           <div class="settings-divider">打字练习页</div>
@@ -3325,6 +3334,19 @@ $("#nodes-reset").addEventListener("click", function(){
   markNodesDirty();
 });
 
+/* 公共画板：一键清空（服务端会再校验管理员令牌） */
+$("#board-reset").addEventListener("click", function(){
+  if (!window.confirm("确定清空公共画板？所有人的内容都会被删除，无法恢复。")) return;
+  var btn = this, msg = $("#board-reset-msg");
+  btn.disabled = true;
+  msg.textContent = "正在清空…";
+  api("/api/admin/board/reset", { method: "POST" }).then(function(d){
+    msg.textContent = "已清空 " + (d.cleared || 0) + " 条记录。";
+  }).catch(function(error){
+    msg.textContent = "清空失败：" + error.message;
+  }).finally(function(){ btn.disabled = false; });
+});
+
 function appearanceValues(){
   var bgInput = document.querySelector('input[name="typing-bg"]:checked');
   return { theme: document.querySelector('input[name="appearance-theme"]:checked').value,
@@ -3339,7 +3361,7 @@ function appearanceValues(){
       lockIME: $("#typing-lock-ime").checked, allowArticles: $("#typing-allow-articles").checked,
       allowFontSize: $("#typing-allow-fontsize").checked },
     nodes: nodesValues(),
-    menu: Object.fromEntries(["home","works","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})) };
+    menu: Object.fromEntries(["home","works","apps","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})) };
 }
 function previewAppearance(){
   var settings = appearanceValues();
@@ -3399,7 +3421,7 @@ $$("input[name=appearance-theme]").forEach(function(radio){ radio.addEventListen
   appearanceDirty = true; fillAppearance(Object.assign(appearanceValues(), ZFSNAppearance.defaults(radio.value), ZFSNSiteSettings.normalizeSite(appearanceValues())));
   $("#appearance-status").textContent = "预览已更新；点击保存后才会应用到网站。";
 }); });
-["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
+["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-apps", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
 $$("input[name=typing-bg]").forEach(function(radio){ radio.addEventListener("change", function(){ appearanceDirty = true; previewAppearance(); }); });
 $("#appearance-reset").addEventListener("click", function(){
   appearanceDirty = true; fillAppearance(ZFSNAppearance.defaults("classic"));

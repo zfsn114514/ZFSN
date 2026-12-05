@@ -46,6 +46,22 @@ const shape = (id, extra = {}) => ({ id, typeName: "shape", type: "geo", x: 0, y
   // 空补丁判定
   assert.equal(patchIsEmpty(applyPatch(doc, { added: [] })), true);
   console.log("  ✔ 空补丁不触发广播");
+
+  // 会话类记录（相机/选中态/指针）不是共享内容，必须挡在外面
+  const r5 = applyPatch(doc, {
+    added: [
+      { id: "camera:page:page", typeName: "camera", x: 0, y: 0, z: 1 },
+      { id: "instance:instance", typeName: "instance", screenBounds: {} },
+      { id: "instance_page_state:page:page", typeName: "instance_page_state", selectedShapeIds: [] },
+      { id: "page:page", typeName: "page", name: "Page 1" }
+    ]
+  });
+  assert.equal(doc.has("camera:page:page"), false);
+  assert.equal(doc.has("instance:instance"), false);
+  assert.equal(doc.has("instance_page_state:page:page"), false);
+  assert.equal(doc.has("page:page"), true);
+  assert.equal(r5.added.length, 1);
+  console.log("  ✔ 只共享文档作用域记录，相机/会话状态被丢弃");
 }
 
 /* ── 2. 容量上限 ─────────────────────────────────────────── */
@@ -78,12 +94,14 @@ function fakeEnv() {
     }
   };
   const sockets = [];
+  const pending = [];
   const state = {
     storage,
     getWebSockets: () => sockets.slice(),
-    acceptWebSocket: (ws) => sockets.push(ws)
+    acceptWebSocket: (ws) => sockets.push(ws),
+    waitUntil: (p) => pending.push(p)
   };
-  return { state, sockets, store };
+  return { state, sockets, store, pending };
 }
 
 function fakeSocket(name) {
@@ -135,6 +153,39 @@ const take = (ws, type) => ws.sent.filter((m) => m.t === type).pop();
   await revived.webSocketMessage(a, JSON.stringify({ t: "whatever" }));
   await revived.webSocketMessage(a, JSON.stringify({ t: "patch", added: [{ id: 1 }] }));
   console.log("  ✔ 非 JSON / 未知类型 / 畸形补丁都被安全忽略");
+}
+
+/* ── 4. 会话记录不进共享板 + 对账 ─────────────────────────── */
+{
+  const { state, store } = fakeEnv();
+  /* 预置一条历史误存（旧版本把相机也存了进去）：load 时应被清掉 */
+  store.set("r:camera:page:page", { id: "camera:page:page", typeName: "camera" });
+  const board = new BoardDO(state, {});
+  const a = fakeSocket("A");
+  const b = fakeSocket("B");
+  state.acceptWebSocket(a);
+  state.acceptWebSocket(b);
+
+  await board.webSocketMessage(a, JSON.stringify({
+    t: "patch",
+    added: [
+      { id: "camera:page:page", typeName: "camera", x: 9 },
+      { id: "shape:s1", typeName: "shape", type: "geo" }
+    ]
+  }));
+  const toB = take(b, "patch");
+  assert.equal(toB.added.length, 1, "只有图形会被广播");
+  assert.equal(toB.added[0].id, "shape:s1");
+  assert.equal(typeof toB.size, "number", "补丁带总数，供收端自查漏消息");
+  assert.equal(store.has("r:camera:page:page"), false, "历史误存的会话记录被清掉");
+  console.log("  ✔ 相机等会话记录既不广播也不落盘，旧数据自动清理");
+
+  /* 对账：resync 只回全量，不改数据 */
+  await board.webSocketMessage(b, JSON.stringify({ t: "resync" }));
+  const init = take(b, "init");
+  assert.ok(init && init.resync, "resync 返回 init 标记");
+  assert.deepEqual(init.records.map((r) => r.id), ["shape:s1"]);
+  console.log("  ✔ resync 返回完整共享文档");
 }
 
 console.log("\n公共画板同步单测通过\n");

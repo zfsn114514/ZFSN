@@ -449,7 +449,7 @@
   var wipe = $("#wipe");
   var pages = {
     home: $("#page-home"), works: $("#page-works"), work: $("#page-work"),
-    gallery: $("#page-gallery"), bili: $("#page-bili"), steam: $("#page-steam"), guest: $("#page-guest")
+    gallery: $("#page-gallery"), apps: $("#page-apps"), bili: $("#page-bili"), steam: $("#page-steam"), guest: $("#page-guest")
   };
   var navBtns = $$(".nav button");
   var current = "home";

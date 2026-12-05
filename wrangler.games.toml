@@ -18,7 +18,7 @@
 #
 #  ── 汉化（2026-12-05）──────────────────────────────────────────
 #  启动台已全中文（默认语言 zh，可切 English / हिंदी）：
-#    · site/zh.json —— 10 个分类 + 142 款游戏的中文名与简介（覆盖层，不改上游 registry.json）
+#    · site/zh.json —— 10 个分类 + 143 款游戏的中文名与简介（覆盖层，不改上游 registry.json）
 #    · site/app.js  —— 新增 zh 词条与 loadZhOverlay()，卡片/筛选/搜索/弹层读中文
 #    · index.html   —— lang="zh-CN"、标题与 meta 中文、语言下拉加「中文」
 #  ⚠ 重新拉取上游覆盖 gamehub/ 后，site/app.js 与 index.html 会被还原成英文，

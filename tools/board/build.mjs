@@ -51,7 +51,7 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>画板 · ZFSN</title>
-<meta name="description" content="ZFSN 的在线画板：随手画流程图、思维导图、涂鸦，自动保存在本机浏览器。">
+<meta name="description" content="ZFSN 的公共画板：随手画流程图、思维导图、涂鸦，所有人在同一块板上实时同步。">
 <meta name="robots" content="noindex,follow">
 <meta name="theme-color" content="#0b0b12">
 <link rel="icon" href="/favicon.ico">

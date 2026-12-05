@@ -14,7 +14,7 @@ export const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'r
 export const nodeMax = 12;
 
 export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
-  menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' },
+  menu: { home: '首页', works: '作品', apps: '应用', bili: 'B站', steam: '游戏', guest: '留言' },
   // 打字练习页：后台可定默认背景、光效强度、字号，并决定访客能改什么
   typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true },
   nodes: nodeDefaults.map(n => ({ ...n })) };

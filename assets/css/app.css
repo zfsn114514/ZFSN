@@ -406,6 +406,41 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .card.typing{--c:rgba(255,45,74,.20);--c2:rgba(255,45,74,.28)}
 .card.typing svg{color:var(--silver)}
 
+/* ═══ 应用中心（#page-apps） ═══
+   站内所有应用按「软件工具 / 游戏」归类的总目录。
+   卡片沿用首页 .card 的外观与 3D 倾斜，这里只负责分区标题和网格排版；
+   不用 .hero 作用域，避免主题包里只针对首页卡片的尺寸/配色规则误伤。 */
+.app-sec{position:relative;margin-top:42px}
+.app-sec + .app-sec{margin-top:54px}
+.app-sec-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+  margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--line);
+}
+.app-sec-head h3{
+  display:flex;align-items:center;gap:10px;
+  font-size:18px;font-weight:700;letter-spacing:.06em;color:var(--text);
+}
+.app-sec-head h3::before{
+  content:"";width:4px;height:18px;border-radius:2px;
+  background:var(--red);box-shadow:0 0 12px var(--red);
+}
+.app-sec-head > span{
+  font-size:10px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--muted);padding-bottom:2px;white-space:nowrap;
+}
+.app-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+  gap:14px;margin-top:0;justify-content:stretch;align-content:start;
+}
+.app-grid .card{min-width:0;width:100%}
+@media (max-width:560px){
+  .app-sec{margin-top:34px}
+  .app-sec + .app-sec{margin-top:40px}
+  .app-sec-head h3{font-size:16px}
+  .app-sec-head > span{font-size:9px;letter-spacing:.14em}
+  .app-grid{grid-template-columns:1fr;gap:10px}
+}
+
 /* ── 接入节点：后台可自由增删后，颜色不再靠每张卡片一个类名，
    而是统一用 data-tone 表达「这张卡走什么色调」（--c 光晕 / --c2 外发光 / 图标色）。
    放在上面那批 .card.<名字> 之后，同优先级时后者生效。 */

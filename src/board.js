@@ -11,7 +11,7 @@
  *  增量补丁按 id 合并，天然不打架，这是共享板能不能用的分界线。
  * ══════════════════════════════════════════════════════════════ */
 
-import { applyPatch, patchIsEmpty } from "./board-store.js";
+import { applyPatch, patchIsEmpty, isSharedRecord } from "./board-store.js";
 
 const SAVE_DEBOUNCE_MS = 700;
 
@@ -39,11 +39,18 @@ export class BoardDO {
   async load() {
     if (this.doc) return this.doc;
     const doc = new Map();
+    const stale = [];
     const stored = await this.state.storage.list({ prefix: "r:" });
-    for (const record of stored.values()) {
-      if (record && typeof record.id === "string") doc.set(record.id, record);
+    for (const [key, record] of stored) {
+      /* 只认文档作用域记录；早先误存的 camera/instance 等会话记录顺手清掉，
+         否则新客户端 put() 会报错，连带着整批 init 都应用不上 */
+      if (record && typeof record.id === "string" && isSharedRecord(record)) doc.set(record.id, record);
+      else stale.push(key);
     }
     this.doc = doc;
+    if (stale.length) {
+      try { await this.state.storage.delete(stale); } catch (_) { /* 清不掉也不影响读 */ }
+    }
     return doc;
   }
 
@@ -71,6 +78,24 @@ export class BoardDO {
   }
 
   async fetch(request) {
+    /* 清空整块板：只允许 Worker 侧校验过管理员身份后转发过来（POST /reset） */
+    if (request.method === "POST") {
+      const doc = await this.load();
+      const keys = [...doc.keys()].map((id) => "r:" + id);
+      doc.clear();
+      this.pending.clear();
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer);
+        this.saveTimer = null;
+      }
+      if (keys.length) await this.state.storage.delete(keys);
+      this.stats.applied = 0;
+      this.broadcast({ t: "reload" });
+      return new Response(JSON.stringify({ ok: true, cleared: keys.length }), {
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+      });
+    }
+
     const upgrade = (request.headers.get("Upgrade") || "").toLowerCase();
     if (upgrade !== "websocket") {
       /* 普通 GET 给个健康检查/调试用的小结果，别把升级请求当 API 用 */
@@ -86,9 +111,18 @@ export class BoardDO {
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ joined: Date.now() });
 
-    const doc = await this.load();
-    safeSend(server, { t: "init", records: [...doc.values()], n: this.online() });
-    this.broadcast({ t: "presence", n: this.online() }, server);
+    /* 先把 101 交回去，再发全量 init。
+       之前是「读完存储 → 发 init → 才 return 101」：画板上图形一多，init
+       有几百 KB，握手就要等好几秒，同时打开的第二、第三个标签页会直接
+       被客户端当成「连接没建立就断了」——这正是“只有一个人能连上”的元凶。 */
+    this.state.waitUntil((async () => {
+      try {
+        const doc = await this.load();
+        safeSend(server, { t: "init", records: [...doc.values()], n: this.online() });
+        this.broadcast({ t: "presence", n: this.online() }, server);
+      } catch (_) { /* 发失败就等客户端重连 */ }
+    })());
+
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -103,6 +137,11 @@ export class BoardDO {
     }
     if (!data || data.t !== "patch") {
       if (data && data.t === "ping") safeSend(ws, { t: "pong" });
+      /* 客户端发现自己和服务端条数对不上时，单独要一份全量做对账 */
+      else if (data && data.t === "resync") {
+        const doc = await this.load();
+        safeSend(ws, { t: "init", records: [...doc.values()], n: this.online(), resync: true });
+      }
       return;
     }
 
@@ -112,8 +151,12 @@ export class BoardDO {
     if (!patchIsEmpty(applied)) this.stats.applied += 1;
     if (patchIsEmpty(applied)) return;
 
-    /* 广播给其他人：只带真正生效的条目，坏了的那部分不会污染别人 */
-    this.broadcast({ t: "patch", added: applied.added, updated: applied.updated, removed: applied.removed }, ws);
+    /* 广播给其他人：只带真正生效的条目，坏了的那部分不会污染别人；
+       size 让收端能自查有没有漏消息 */
+    this.broadcast(
+      { t: "patch", added: applied.added, updated: applied.updated, removed: applied.removed, size: doc.size },
+      ws
+    );
     if (applied.overflow) safeSend(ws, { t: "notice", msg: "画板记录数已达上限，最早的图形已被清理" });
 
     this.queueSave(applied);

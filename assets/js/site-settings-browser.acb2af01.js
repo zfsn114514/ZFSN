@@ -15,7 +15,7 @@ const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', '
 const nodeMax = 12;
 
 const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
-  menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' },
+  menu: { home: '首页', works: '作品', apps: '应用', bili: 'B站', steam: '游戏', guest: '留言' },
   typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true },
   nodes: nodeDefaults.map(n => ({ ...n })) };
 const typingBackgrounds = ['aurora', 'grid', 'stars', 'scan', 'gradient', 'plain'];
