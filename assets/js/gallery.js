@@ -14,6 +14,7 @@
     activeFolder: "",
     admin: false,
     uploadFolder: "",
+    uploading: false,
     pendingFiles: []
   };
 
@@ -86,8 +87,13 @@
     $$("#gallery-categories [data-cat]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         state.activeCategory = btn.dataset.cat;
-        state.activeFolder = "";
+        /* 正在看某个文件夹时切分类：只要它还属于新分类，就留在照片页，别把照片“切没” */
+        var keep = state.activeFolder && state.folders.some(function (f) {
+          return f.id === state.activeFolder && (!state.activeCategory || f.categoryId === state.activeCategory);
+        });
         renderCategoryFilter();
+        if (keep) { openFolder(state.activeFolder); return; }
+        state.activeFolder = "";
         renderFolders();
       });
     });
@@ -123,7 +129,9 @@
       return;
     }
     box.innerHTML = list.map(function (f) {
-      var cover = f.cover ? '<img src="' + esc(mediaUrl(f.cover)) + '" alt="' + esc(f.name) + '" loading="lazy">' : "";
+      var cover = f.cover
+        ? '<img src="' + esc(mediaUrl(f.cover)) + '" alt="' + esc(f.name) + '" loading="lazy">'
+        : '<span class="folder-empty-cover">还没有照片</span>';
       var lock = Number(f.private) ? '<span class="folder-lock">🔒</span>' : "";
       var cat = categoryName(f.categoryId);
       return '<article class="gallery-folder" data-folder="' + esc(f.id) + '">' +
@@ -219,16 +227,30 @@
       return;
     }
     sel.innerHTML = list.map(function (f) {
-      return '<option value="' + esc(f.id) + '">' + esc(f.name) + (Number(f.private) ? " 🔒" : "") + "</option>";
+      return '<option value="' + esc(f.id) + '">' + esc(f.name) + (Number(f.photos) ? "" : "（空）") + (Number(f.private) ? " 🔒" : "") + "</option>";
     }).join("");
     if (!state.uploadFolder || !list.some(function (f) { return f.id === state.uploadFolder; })) state.uploadFolder = list[0].id;
     sel.value = state.uploadFolder;
   }
 
-  /* 没有相册时别卡住用户：自动建一个「默认相册」再传 */
+  /* 没有相册时别卡住用户：自动建一个「默认相册」再传。
+     ⚠ 必须先用服务端最新列表判断，否则页面刚打开、列表还没拉回来时点上传，
+       会重复建出一堆同名「默认相册」。 */
   async function ensureUploadFolder() {
-    if (state.uploadFolder && (state.folders || []).some(function (f) { return f.id === state.uploadFolder; })) return state.uploadFolder;
-    if ((state.folders || []).length) { state.uploadFolder = state.folders[0].id; renderUploadFolders(); return state.uploadFolder; }
+    if (!(state.folders || []).length) {
+      try { await loadFolders(); await loadAdminFolders(); } catch (_) { /* 拉不到就按空处理 */ }
+    }
+    var list = state.folders || [];
+    if (state.uploadFolder) {
+      var current = list.filter(function (f) { return f.id === state.uploadFolder; })[0];
+      if (current) return current.id;
+    }
+    if (list.length) {
+      var prefer = list.filter(function (f) { return f.name === "默认相册" && Number(f.photos) > 0; })[0] || list[0];
+      state.uploadFolder = prefer.id;
+      renderUploadFolders();
+      return prefer.id;
+    }
     var d = await adminApi("/api/admin/gallery/folders", { method: "POST", body: JSON.stringify({ name: "默认相册", categoryId: "", private: false }) });
     var folder = d && d.folder;
     if (!folder || !folder.id) throw new Error("新建相册失败，请先到「文件夹」里手动建一个");
@@ -236,7 +258,7 @@
     state.uploadFolder = folder.id;
     renderUploadFolders();
     await loadAdminFolders();
-    toast("已自动新建「默认相册」");
+    toast("已新建「默认相册」");
     return folder.id;
   }
 
@@ -372,11 +394,18 @@
 
   function addFiles(fileList) {
     var files = Array.from(fileList || []).filter(function (f) { return /^image\//.test(f.type); });
+    var added = 0;
     files.forEach(function (file) {
+      if (state.pendingFiles.length >= 20) return;
+      /* 拖拽事件会从拖拽区冒泡到弹窗，同一次拖放可能进来两遍同一批文件，按名字+大小+时间戳去重 */
+      var key = file.name + "|" + file.size + "|" + (file.lastModified || 0);
+      if (state.pendingFiles.some(function (x) { return x.key === key; })) return;
       var url = URL.createObjectURL(file);
-      state.pendingFiles.push({ file: file, url: url, name: file.name });
+      state.pendingFiles.push({ file: file, url: url, name: file.name, key: key });
+      added++;
     });
     renderPendingFiles();
+    if (added < files.length && state.pendingFiles.length >= 20) toast("一次最多 20 张，多余的已忽略", true);
   }
 
   async function compressIfNeeded(file) {
@@ -397,40 +426,52 @@
   }
 
   async function uploadPhotos() {
+    if (state.uploading) return;
     if (!state.pendingFiles.length) return toast("请先选择照片", true);
     var msg = $("#gphoto-msg");
-    msg.textContent = "正在准备…";
+    var btn = $("#gphoto-upload");
+    state.uploading = true;
+    if (btn) { btn.disabled = true; btn.textContent = "上传中…"; }
     try {
-      state.uploadFolder = await ensureUploadFolder();
+      msg.textContent = "正在准备…";
+      try {
+        state.uploadFolder = await ensureUploadFolder();
+      } catch (error) {
+        msg.textContent = "";
+        return toast(error.message, true);
+      }
+      var form = new FormData();
+      for (var i = 0; i < state.pendingFiles.length; i++) {
+        var compressed = await compressIfNeeded(state.pendingFiles[i].file);
+        form.append("file", compressed);
+      }
+      msg.textContent = "正在上传 " + state.pendingFiles.length + " 张…";
+      form.set("categoryId", $("#gphoto-category").value || "");
+      form.set("title", $("#gphoto-title").value || "");
+      var token = "";
+      try { token = localStorage.getItem("zfsn_admin_token") || ""; } catch (e) {}
+      var base = window.ZFSN && window.ZFSN.getBase ? window.ZFSN.getBase() : "";
+      var res = await fetch(base + "/api/admin/gallery/folders/" + state.uploadFolder + "/photos", {
+        method: "POST",
+        headers: token ? { "X-Admin-Token": token } : {},
+        body: form
+      });
+      var d = await res.json().catch(function () { throw new Error("服务返回异常"); });
+      if (!res.ok || d.ok === false) throw new Error(d.error || ("HTTP " + res.status));
+      state.pendingFiles.forEach(function (f) { if (f.url) URL.revokeObjectURL(f.url); });
+      state.pendingFiles = [];
+      renderPendingFiles();
+      msg.textContent = "已上传 " + ((d.photos || []).length) + " 张";
+      await Promise.all([loadFolders(), loadAdminFolders()]);
+      renderUploadFolders();
+      if (state.activeFolder === state.uploadFolder) openFolder(state.uploadFolder);
     } catch (error) {
       msg.textContent = "";
-      return toast(error.message, true);
+      toast("上传失败：" + (error.message || "网络错误"), true);
+    } finally {
+      state.uploading = false;
+      if (btn) { btn.disabled = false; btn.textContent = "开始上传"; }
     }
-    var form = new FormData();
-    for (var i = 0; i < state.pendingFiles.length; i++) {
-      var compressed = await compressIfNeeded(state.pendingFiles[i].file);
-      form.append("file", compressed);
-    }
-    msg.textContent = "正在上传 " + state.pendingFiles.length + " 张…";
-    form.set("categoryId", $("#gphoto-category").value || "");
-    form.set("title", $("#gphoto-title").value || "");
-    var token = "";
-    try { token = localStorage.getItem("zfsn_admin_token") || ""; } catch (e) {}
-    var base = window.ZFSN && window.ZFSN.getBase ? window.ZFSN.getBase() : "";
-    var res = await fetch(base + "/api/admin/gallery/folders/" + state.uploadFolder + "/photos", {
-      method: "POST",
-      headers: token ? { "X-Admin-Token": token } : {},
-      body: form
-    });
-    var d = await res.json().catch(function () { throw new Error("服务返回异常"); });
-    if (!res.ok || d.ok === false) throw new Error(d.error || ("HTTP " + res.status));
-    state.pendingFiles.forEach(function (f) { if (f.url) URL.revokeObjectURL(f.url); });
-    state.pendingFiles = [];
-    renderPendingFiles();
-    msg.textContent = "已上传 " + ((d.photos || []).length) + " 张";
-    await Promise.all([loadFolders(), loadAdminFolders()]);
-    renderUploadFolders();
-    if (state.activeFolder === state.uploadFolder) openFolder(state.uploadFolder);
   }
 
   function bindEvents() {
@@ -466,7 +507,8 @@
       drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("drag"); });
       drop.addEventListener("dragleave", function () { drop.classList.remove("drag"); });
       drop.addEventListener("drop", function (e) {
-        e.preventDefault(); drop.classList.remove("drag");
+        e.preventDefault(); e.stopPropagation();
+        drop.classList.remove("drag");
         addFiles(e.dataTransfer && e.dataTransfer.files);
       });
     }
@@ -484,6 +526,8 @@
         if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
         e.preventDefault();
         if (drop) drop.classList.remove("drag");
+        /* 拖拽区自己已经处理过（并 stopPropagation 了），这里是兜底：拖到弹窗其他位置也算 */
+        if (e.target && e.target.closest && e.target.closest("#gphoto-drop")) return;
         switchAdminTab("upload");
         addFiles(e.dataTransfer.files);
       });
