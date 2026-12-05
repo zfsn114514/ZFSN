@@ -3767,4 +3767,48 @@
   }
   loadAppearance();
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) loadAppearance(); });
+
+  /* ═══ 页脚「RSS 订阅」 ═══
+   * 原来是个裸 <a href="/feed.xml">，一点就跳过去 —— 浏览器把 XML 源码糊满一屏，
+   * 访客第一反应是"网站坏了"。现在点一下只复制订阅地址，再粘到阅读器里就行。
+   * 右键 / 中键 / Ctrl+点击 仍然走原链接，真想看源码的人不被挡。
+   */
+  function copyPlainText(text){
+    return new Promise(function(resolve, reject){
+      function legacy(){
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);   // iOS 上 select() 有时选不全
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) resolve(); else reject(new Error("copy failed"));
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(resolve, legacy);
+        return;
+      }
+      legacy();
+    });
+  }
+
+  (function initRssEntry(){
+    var a = document.querySelector("footer a.rss");
+    if (!a) return;
+    a.title = "复制 RSS 订阅地址（右键可打开原始 XML）";
+    a.addEventListener("click", function(e){
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      var url = a.href;
+      copyPlainText(url).then(function(){
+        toast("订阅地址已复制，粘贴到 RSS 阅读器即可");
+      }, function(){
+        toast("订阅地址：" + url);
+      });
+    });
+  })();
 })();
