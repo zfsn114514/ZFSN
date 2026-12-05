@@ -75,19 +75,30 @@
   background-repeat:no-repeat;
   cursor:pointer;
 }
-#gallery-modal select option{background:#12121a;color:var(--text)}
+#gallery-modal select option{background:var(--bg,#12121a);color:var(--text)}
 #gallery-modal input[type=text]:focus,
 #gallery-modal input[type=number]:focus,
 #gallery-modal select:focus,
 #gallery-modal textarea:focus{
-  border-color:rgba(255,45,74,.55);
+  border-color:rgba(255,255,255,.3);
+  border-color:color-mix(in srgb,var(--red) 60%,transparent);
   background-color:rgba(255,255,255,.06);
-  box-shadow:0 0 0 3px rgba(255,45,74,.08);
+  box-shadow:0 0 0 3px rgba(255,255,255,.05);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 14%,transparent);
 }
 #gallery-modal input[type=checkbox]{
   width:15px;height:15px;margin:0;
   accent-color:var(--red);
   cursor:pointer;
+}
+/* 加粗边框后这一行容易挤到换行，收紧最小宽度让「新建文件夹」留在同一行 */
+#gallery-modal .gallery-admin-row{flex-wrap:nowrap}
+#gallery-modal .gallery-admin-row input[type=text]{flex:1 1 120px;min-width:0}
+#gallery-modal .gallery-admin-row select{flex:0 1 160px;min-width:0}
+@media(max-width:520px){
+  #gallery-modal .gallery-admin-row{flex-wrap:wrap}
+  #gallery-modal .gallery-admin-row input[type=text]{flex:1 1 100%}
+  #gallery-modal .gallery-admin-row select{flex:1 1 45%}
 }
 .gallery-admin-nocover{width:52px;height:52px;flex:0 0 52px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.03);color:var(--muted);font-size:10px}
 

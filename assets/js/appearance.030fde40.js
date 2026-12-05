@@ -68,6 +68,14 @@
   var cssCache = {};   // theme → Promise；reject 后清除缓存，允许下次重试
   var activeLink = null; // 当前已挂载并生效的主题 <link>
 
+  /* 经典主题由 app.css 兜底；其他主题必须卸载旧包后再挂新包。
+   * 旧逻辑保留了上一个主题的 <link>，切到另一个主题时两份 CSS 同时生效，
+   * 后加载/高优先级规则可能把界面留在旧风格上。 */
+  function clearThemeLinks() {
+    if (activeLink) { activeLink.remove(); activeLink = null; }
+    document.head.querySelectorAll('link[data-zfs-theme]').forEach(function(link){ link.remove(); });
+  }
+
   function loadThemeCss(theme) {
     var raw = themeStylesheets[theme];
     if (!raw) return Promise.resolve(null); // classic：基础主题，无需加载
@@ -76,6 +84,7 @@
     var promise = new Promise(function (resolve, reject) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
+      link.dataset.zfsTheme = theme;
       link.href = href;
       link.addEventListener('load', function () { resolve(link); }, { once: true });
       link.addEventListener('error', function () { reject(new Error('theme css failed: ' + href)); }, { once: true });
@@ -90,7 +99,7 @@
   }
 
   function swapActiveLink(link) {
-    if (activeLink) { activeLink.remove(); activeLink = null; }
+    clearThemeLinks();
     activeLink = link || null;
   }
 
@@ -158,14 +167,16 @@
 
   function apply(value) {
     var settings = normalize(value);
-    if (sameSettings(currentSettings, settings)) return Promise.resolve(); // 配置未变，跳过重复执行
+    /* 预览/保存消息必须落地；sameSettings 只跳过真正相同的配置。
+     * 注意 compare 不能用当前站点设置作为基准，否则后台发来的预览会被误判成重复。 */
+    if (currentSettings && sameSettings(currentSettings, settings)) return Promise.resolve();
 
     var seq = ++requestSeq;
 
-    /* 固定主题的页面已经在 <head> 静态引入了主题包，不必再动态插一次。 */
-    return (FIXED ? Promise.resolve(null) : loadThemeCss(settings.theme)).then(function (link) {
+    return loadThemeCss(settings.theme).then(function (link) {
       if (seq !== requestSeq) return; // 有更新的切换，丢弃本次结果
-      if (!FIXED) swapActiveLink(link);  // 加载成功后才替换主题包，避免样式真空
+      clearThemeLinks();
+      activeLink = link || null;
       currentSettings = settings;
       applyBody(settings);
     }).catch(function () {
@@ -188,7 +199,13 @@
     var palette = themeDefaults(preferred);
     return Object.assign({}, site, {theme:palette.theme, accent:palette.accent, background:palette.background});
   }
-  function setSite(value){ site = normalize(value); apply(effective()); }
+  function setSite(value){
+    site = normalize(value);
+    /* 站点设置更新后，如果访客选择“跟随默认”，要强制重算并落地；
+     * 否则 currentSettings 可能仍停留在旧站点主题，后台保存后前台不刷新就看不到变化。 */
+    currentSettings = null;
+    apply(effective());
+  }
   function chooseTheme(theme){
     if (theme !== null && !themes.includes(theme)) return;
     preferred = theme;
@@ -207,7 +224,9 @@
   }
   if (isPreview) {
     window.addEventListener('message', function (event) {
-      if (event.source !== window.parent || !event.data || event.data.type !== 'zfsn:appearance-preview') return;
+      if (event.source !== window.parent || !event.data) return;
+      if (event.data.type === 'zfsn:appearance-preview-ready') { apply(site); return; }
+      if (event.data.type !== 'zfsn:appearance-preview') return;
       apply(event.data.settings);
     });
   }
