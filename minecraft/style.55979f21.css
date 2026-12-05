@@ -322,6 +322,16 @@ dialog::backdrop{background:transparent}
   font-size:16px;color:#c0c0c0;margin:0;
 }
 .recipe-panel{width:300px;height:332px;display:flex;flex-direction:column;gap:6px}
+/* ── 箱子/木桶（2026-12-05）──
+   和背包同一套格子，27 格排 9 列；打开时藏掉配方书，避免三栏溢出。 */
+.chest-panel{width:348px;min-height:210px;display:flex;flex-direction:column;gap:6px}
+.chest-panel[hidden]{display:none}
+#chest-slots{flex:0 0 auto;display:grid;grid-template-columns:repeat(9,36px);grid-auto-rows:36px}
+/* 箱子面板没有 inventory.png 当底图，格子必须自己画出原版那种凹槽。 */
+#chest-slots .slot{background:#8b8b8b;box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff}
+#chest-panel .mc-note{color:#333;font-size:13px;margin:10px 0 2px;text-align:left;line-height:1.45}
+#inventory-dialog.chest .recipe-panel{display:none !important}
+#inventory-dialog.chest .inv-root{align-items:flex-start}
 /* display:flex 会压过 [hidden] 的 display:none，必须显式补一条，
    否则生存模式下面板"隐藏"了却照样占位。 */
 .recipe-panel[hidden]{display:none}
@@ -380,6 +390,10 @@ dialog::backdrop{background:transparent}
 
 /* ── 暂停 / 死亡 ── */
 .pause-stack{display:flex;flex-direction:column;align-items:center;gap:8px;width:400px}
+/* 音量滑条（2026-12-05）：和按钮同宽，值跟在右边 */
+.volume-row{display:flex;align-items:center;gap:10px;width:100%;padding:4px 8px;font-size:16px;color:#c0c0c0}
+.volume-row input[type=range]{flex:1 1 auto;accent-color:#7fbf5a}
+.volume-row span{width:48px;text-align:right;font-variant-numeric:tabular-nums}
 .pause-stack h2{margin:0 0 6px;font-size:16px;font-weight:400}
 .pause-stack .dead{color:#ff5555;font-size:32px}
 #death-dialog{background:rgba(112,0,0,.62)}

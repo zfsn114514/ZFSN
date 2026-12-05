@@ -70,11 +70,22 @@ export function makeStructures(seed, worldType = { structures: true }){
     let flat = true; const base = groundY(cx * 16 + 8);
     for (let x = cx * 16; x < cx * 16 + 16; x++) if (Math.abs(groundY(x) - base) > 2) flat = false;
     if (!flat) return [];
-    const hutCount = 2 + Math.floor(rand01(hash1(mixSeed(s, 4002), cx)) * 3); // 2~4
+    /* ★ 不能把村子盖到海平面以下：沿海平原的 groundY 可能低于 SEA_LEVEL，
+       木屋会整间泡在水里，村民一出生就在水里站着。要求整块地基高出海面。 */
+    let lowest = Infinity;
+    for (let x = cx * 16; x < cx * 16 + 16; x++) lowest = Math.min(lowest, groundY(x));
+    if (lowest <= SEA_LEVEL + 1) return [];
+    const hutCount = 1 + Math.floor(rand01(hash1(mixSeed(s, 4002), cx)) * 2); // 1~2 间：16 格宽塞不下 3 间 5 宽小屋
     const x0 = cx * CHUNK_W, x1 = x0 + CHUNK_W - 1;
     const xs = [];
     for (let i = 0; i < hutCount; i++){
-      xs.push(x0 + 2 + Math.floor(rand01(hash2(mixSeed(s, 4003), cx * 10 + i)) * (x1 - x0 - 6)));
+      let x = x0 + 2 + Math.floor(rand01(hash2(mixSeed(s, 4003), cx * 10 + i)) * (x1 - x0 - 6));
+      /* 两间小屋之间至少留 1 格空隙，否则会互相盖墙/窗户，
+         生成出来像一间被劈开的怪房子。 */
+      for (let n = 0; n < 8 && xs.some(v => Math.abs(v - x) < HUT_W + 1); n++){
+        x = x0 + 2 + Math.floor(rand01(hash2(mixSeed(s, 4005), cx * 100 + i * 10 + n)) * (x1 - x0 - 6));
+      }
+      if (xs.every(v => Math.abs(v - x) >= HUT_W + 1)) xs.push(x);
     }
     return xs;
   }
@@ -88,16 +99,17 @@ export function makeStructures(seed, worldType = { structures: true }){
   }
 
   function buildHut(x, groundY, set, get, hs){
-    // 5 宽 4 高的小屋：原木墙、木板地、木板顶、门口留空
+    // 5 宽 4 高的小屋：原木立柱、木板墙/地板/屋顶，中间留 2 格高门洞，两侧开窗
     for (let dx = 0; dx < HUT_W; dx++){
       for (let dy = 0; dy < HUT_H; dy++){
         const wx = x + dx, wy = groundY - dy;
         if (dy === 0){ set(wx, wy, 'oak_planks'); continue; }       // 地板
         if (dy === HUT_H - 1){ set(wx, wy, 'oak_planks'); continue; }   // 屋顶
         const side = dx === 0 || dx === HUT_W - 1;
-        const door = (dx === 2 && dy === 1);                         // 门洞
-        if (side && !door) set(wx, wy, 'oak_log');                   // 墙
-        else set(wx, wy, 'air');
+        if (side){ set(wx, wy, 'oak_log'); continue; }               // 两侧原木立柱
+        if (dx === 2){ set(wx, wy, 'air'); continue; }               // 中间 2 格高门洞
+        if (dy === 2 && (dx === 1 || dx === 3)){ set(wx, wy, 'glass'); continue; } // 窗
+        set(wx, wy, 'oak_planks');                                   // 正面木墙
       }
     }
   }

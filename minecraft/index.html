@@ -7,8 +7,8 @@
   <meta name="description" content="ZFSN 的 2D 方块生存世界：挖掘、合成、建造，浏览器直接游玩。">
   <title>方块世界 · ZFSN</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="../minecraft/style.39d4f8c7.css">
-  <script type="module" src="../minecraft/game.1b685308.js"></script>
+  <link rel="stylesheet" href="../minecraft/style.55979f21.css">
+  <script type="module" src="../minecraft/game.bdf1857d.js"></script>
 </head>
 <body>
 <main id="game">
@@ -135,6 +135,12 @@
         <div id="recipes"></div>
 
       </div>
+      <!-- 箱子/木桶：和背包同一个容器，27 格就排在玩家 46 格之后 -->
+      <div id="chest-panel" class="mc-panel chest-panel" hidden>
+        <h2 id="chest-title">箱子</h2>
+        <div id="chest-slots" aria-label="箱子物品"></div>
+        <p class="mc-note">Shift+点击在箱子和背包之间快速搬运</p>
+      </div>
     </div>
     <!-- 手上拿着的物品必须放在 dialog 内部：<dialog> 用 showModal() 打开会进入
          浏览器 top layer，那一层永远盖住普通元素的 z-index，放在外面会被整个挡住。 -->
@@ -195,6 +201,10 @@
       <button id="resume" class="mc-btn">回到游戏</button>
       <button id="save-button" class="mc-btn">保存世界</button>
       <button id="autostep-button" class="mc-btn">自动跳跃</button>
+      <label class="volume-row" for="volume">音量
+        <input id="volume" type="range" min="0" max="100" step="5" value="65" aria-label="音量">
+        <span id="volume-value">65%</span>
+      </label>
       <button id="export-button" class="mc-btn">导出存档</button>
       <button id="import-button" class="mc-btn">导入存档</button>
       <button id="light-button" class="mc-btn">柔和光影</button>
@@ -217,6 +227,8 @@
         <li><b>弓</b> 手持弓<b>按住左键拉弓</b>蓄力（需要背包里有箭），蓄力越满箭飞得越快越痛，松开发射。箭朝光标方向飞出、沿抛物线飞行：插进方块后走近可捡回，射中生物会造成伤害。贴着墙射也不会凭空消失，箭会插在墙面上。</li>
         <li><b>使用物品</b> 右键（或按 F）：食物直接吃、药水／牛奶／蜂蜜直接喝、盔甲直接穿上、剪刀对着羊剪毛；雪球、鸡蛋、末影珍珠、喷溅药水、烟花、火焰弹可以投出去；唱片能放，时钟、指南针能查看时间和出生点。放不了方块的东西会告诉你它该怎么用。</li>
         <li><b>熔炉</b> 靠近放置的熔炉按 F 打开。煤、木炭、煤炭块和木材都能当燃料，两根木棍可烧一件。原木烧木炭，圆石烧石头，再烧成平滑石头。</li>
+        <li><b>箱子与门</b> 对着箱子或木桶按右键（或 F）打开 27 格仓库；废弃矿井里生成的箱子第一次打开会滚出战利品。右下角多出的一列就是箱内物品，Shift+点击可在箱子和背包之间整叠搬运。木门占上下两格，右键开关，关门时不会把人夹在门里。</li>
+        <li><b>种田与睡觉</b> 用锄把泥土或草方块锄成耕地，手持小麦种子右键种下；成熟的小麦收割后得到小麦和种子，3 个小麦在工作台合成面包，骨粉可以催熟。夜里对着床右键直接睡到清晨，重生点会设在床边（白天睡不着）。</li>
         <li><b>聊天与指令</b> 按 T 聊天，按 / 直接进入指令。可用：<code>/gamemode</code> <code>/weather</code> <code>/time</code> <code>/tp</code> <code>/give</code> <code>/clear</code> <code>/spawn</code> <code>/kill</code> <code>/seed</code> <code>/help</code>。</li>
         <li><b>生存</b> 一昼夜 20 分钟，天气会自己晴雨交替。饱食度足够时会缓慢回血，饿死或摔死都会掉落物品。</li>
         <li><b>调试</b> 按 F3 显示坐标与目标方块。</li>

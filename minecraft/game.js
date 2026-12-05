@@ -81,6 +81,19 @@ BLOCKS.push({id:'obsidian',name:'黑曜石',hard:3,tool:'pickaxe',tier:3});
  * 写它们，所以必须补进 BLOCKS。
  * ★ 全部追加在表尾：既有方块下标一个不动 → 老存档的方块 id 仍然有效。 */
 for(const b of WG_EXTRA_BLOCKS)if(!BLOCKS.some(x=>x.id===b.id))BLOCKS.push({...b});
+/* ── 农业 / 床 / 门（2026-12-05）─────────────────────────────────────────
+ * 全部追加在表尾 → 老存档的方块下标与调色板前缀都不变。
+ * 小麦用 4 个方块表示 4 个生长阶段；床/门是两格高的门（上/下两块）。 */
+BLOCKS.push(
+  {id:'farmland',name:'耕地',hard:.6,tool:'shovel',drop:'dirt',category:'nature'},
+  {id:'wheat_stage0',name:'小麦',hard:0,solid:false,drop:null,category:'nature'},
+  {id:'wheat_stage1',name:'小麦',hard:0,solid:false,drop:null,category:'nature'},
+  {id:'wheat_stage2',name:'小麦',hard:0,solid:false,drop:null,category:'nature'},
+  {id:'wheat_stage3',name:'小麦',hard:0,solid:false,drop:null,category:'nature'},
+  {id:'bed',name:'床',hard:.2,solid:false,drop:'bed',category:'functional'},
+  {id:'oak_door_lower',name:'橡木门',hard:.6,tool:'axe',drop:null,category:'functional'},
+  {id:'oak_door_upper',name:'橡木门',hard:.6,tool:'axe',drop:null,category:'functional'},
+);
 /* ── worldgen 调色板 ↔ 游戏方块表 的对应 ────────────────────────────────
  * 调色板 = worldgen 的 61 个方块名 + 其余游戏方块的 id。
  * 索引语义必须稳定（存档、跨区块写入都依赖它），所以顺序固定、内容变化时
@@ -100,6 +113,14 @@ const SPAWNABLE_MOBS=new Set(['pig','cow','sheep','chicken']);
 const LAVA_ID = BLOCKS.findIndex(b=>b.id==='lava');
 const OBSIDIAN_ID = BLOCKS.findIndex(b=>b.id==='obsidian');
 const COBBLE_ID = BLOCKS.findIndex(b=>b.id==='cobblestone');
+/* ── 2026-12-05：农业 / 床 / 门 / 容器 的方块 id ───────────────────── */
+const BED_ID=BLOCKS.findIndex(b=>b.id==='bed');
+const FARMLAND_ID=BLOCKS.findIndex(b=>b.id==='farmland');
+const WHEAT_IDS=['wheat_stage0','wheat_stage1','wheat_stage2','wheat_stage3'].map(id=>BLOCKS.findIndex(b=>b.id===id));
+const DOOR_LOWER_ID=BLOCKS.findIndex(b=>b.id==='oak_door_lower');
+const DOOR_UPPER_ID=BLOCKS.findIndex(b=>b.id==='oak_door_upper');
+const CHEST_ID=BLOCKS.findIndex(b=>b.id==='chest');
+const BARREL_ID=BLOCKS.findIndex(b=>b.id==='barrel');
 setFluidBlocks({water:WATER_ID, lava:LAVA_ID, obsidian:OBSIDIAN_ID, cobblestone:COBBLE_ID, stone:3});
 /** 可被流体冲掉并掉落物品的方块（火把/花草/雪层等）；实心方块流体进不去。 */
 const FLUID_REPLACEABLE = new Set([16]);
@@ -116,7 +137,7 @@ Object.assign(ITEMS,{
   beef:{name:'生牛肉',food:3},cooked_beef:{name:'牛排',food:8},chicken:{name:'生鸡肉',food:2},cooked_chicken:{name:'熟鸡肉',food:6},mutton:{name:'生羊肉',food:2},cooked_mutton:{name:'熟羊肉',food:6},feather:{name:'羽毛'},leather:{name:'皮革'},egg:{name:'鸡蛋'},bucket:{name:'桶',stack:16},water_bucket:{name:'水桶',stack:1},lava_bucket:{name:'岩浆桶',stack:1},
 });
 for (const [material,tier,speed,durability] of [['wooden',1,2,59],['stone',2,4,131],['iron',3,6,250],['diamond',4,8,1561]]) {
-  for (const [tool,name] of [['pickaxe','镐'],['axe','斧'],['sword','剑'],['shovel','锹']]) {
+  for (const [tool,name] of [['pickaxe','镐'],['axe','斧'],['sword','剑'],['shovel','锹'],['hoe','锄']]) {
     const w=K.weaponStats({tool,id:`${material}_${tool}`});
     ITEMS[`${material}_${tool}`]={name:({wooden:'木',stone:'石',iron:'铁',diamond:'钻石'})[material]+name,tool,tier,speed,durability,stack:1,
       damage:tool==='sword'?tier+3:tool==='axe'?tier+2:2,attackDamage:w.attackDamage,attackSpeed:w.attackSpeed};
@@ -133,6 +154,15 @@ for(const entry of CATALOG){
 }
 for(const b of BLOCKS)b.faces=resolveFaces(b.id);
 for(const b of BLOCKS)if(ITEMS[b.id])ITEMS[b.id].faces=b.faces;
+/* ── 2026-12-05：农业 / 床 / 门的物品接线 ─────────────────────────────
+ * 小麦的 4 个阶段、门的上/下半块只是世界里的方块，不该出现在创造栏里；
+ * 真正发给玩家的物品是小麦种子 / 小麦 / 橡木门。 */
+for(const id of ['wheat_stage0','wheat_stage1','wheat_stage2','wheat_stage3','oak_door_lower','oak_door_upper'])delete ITEMS[id];
+Object.assign(ITEMS.wheat_seeds,{plant:'wheat',catalogOnly:false});
+Object.assign(ITEMS.wheat,{catalogOnly:false});
+Object.assign(ITEMS.bed,{stack:1,catalogOnly:false});
+Object.assign(ITEMS.oak_door,{block:DOOR_LOWER_ID,catalogOnly:false});
+Object.assign(ITEMS.farmland,{catalogOnly:false});
 for(const [mat,tier,speed,durability]of [['golden',1,12,32],['netherite',5,9,2031]])for(const tool of ['pickaxe','axe','sword','shovel']){
   const item=ITEMS[`${mat}_${tool}`];if(item){const w=K.weaponStats({tool,id:`${mat}_${tool}`});Object.assign(item,{catalogOnly:false,tool,tier,speed,durability,stack:1,
     damage:tool==='sword'?tier+3:tool==='axe'?tier+2:2,attackDamage:w.attackDamage,attackSpeed:w.attackSpeed});}
@@ -254,6 +284,10 @@ export const RECIPES = normalizeRecipes([
   {out:'torch',n:4,pattern:['C','S'],key:{C:'charcoal',S:'stick'}},
   {out:'stone_bricks',n:4,pattern:['SS','SS'],key:{S:'stone'}},
   {out:'sandstone',n:1,pattern:['SS','SS'],key:{S:'sand'}},
+  /* ── 2026-12-05：农业 / 床 / 门 ── */
+  {out:'bread',n:1,pattern:['WWW'],key:{W:'wheat'}},
+  {out:'bed',n:1,pattern:['WWW','PPP'],key:{W:'white_wool',P:'oak_planks'},station:true},
+  {out:'oak_door',n:3,pattern:['PP','PP','PP'],key:{P:'oak_planks'},station:true},
 ]);
 /* 工具：原版的经典摆法 */
 const TOOL_SHAPES = {
@@ -261,6 +295,7 @@ const TOOL_SHAPES = {
   axe:     ['XX','XS',' S'],
   sword:   ['X','X','S'],
   shovel:  ['X','S','S'],
+  hoe:     ['XX',' S',' S'],
 };
 for(const [material,ingredient] of [['wooden','oak_planks'],['stone','cobblestone'],['iron','iron_ingot'],['diamond','diamond']]) {
   for(const [tool,pattern] of Object.entries(TOOL_SHAPES)) {
@@ -365,6 +400,13 @@ export class World {
     this.selected=0;this.time=120;this.elapsed=0;this.drops=[];this.mobs=[];this.particles=[];this.furnaces={};this.attackCooldown=0;this.difficulty=C.DEFAULT_DIFFICULTY;this.regenTimer=0;this.starveTimer=0;this.mobClock=0;this.gravityClock=0;this.deathReason='';this.keepInventory=false;this.revision=0;this.shake=0;this.notify=()=>{};
     this.autoStep=false;   // 自动跳跃（上台阶辅助），默认关；由 UI 层按本地设置打开
     this.arrows=[];this.drawBow=null;   // 弓：拉弓状态 {t} 与空中/插住的箭
+    /* ── 2026-12-05：容器 / 门 / 农业 / 村庄 ────────────────────────────
+     * chests 以 "x,y" 为键存 27 格数组；玩家放下的箱子开局就是空数组，
+     * 结构里生成的箱子没有条目 → 第一次打开时按深度滚一次战利品（见 chestAt）。 */
+    this.chests={};
+    this.doorOpen=new Set();   // 门下半块的 "x,y"
+    this.cropClock=0;          // 作物随机生长的节流计数
+    this.villageClock=0;
     // 天气：clear / rain / thunder。rain 会压暗天空并下粒子，thunder 额外打闪电。
     this.weather='clear';this.weatherTimer=0;this.lightning=0;this.rainDrops=[];
     this.rng=random(hash(seed)^0xabcd);this.sound=()=>{};
@@ -557,7 +599,13 @@ export class World {
     if(fy<0||fy>=H||fx<-SAFE_X||fx>SAFE_X)return false;
     return this.wg.naturalAt(fx,toWgY(fy))===1;
   }
-  solid(x,y){const id=this.get(x,y);return id!==0&&BLOCKS[id].solid!==false&&!this.isThru(x,y);}
+  solid(x,y){
+    const id=this.get(x,y);
+    if(id===0)return false;
+    /* 门：关着=实心，开着=能穿过（两格一起变）。 */
+    if(id===DOOR_LOWER_ID||id===DOOR_UPPER_ID)return !this.doorOpen.has(this.doorBaseKey(x,y));
+    return BLOCKS[id].solid!==false&&!this.isThru(x,y);
+  }
   collides(entity){for(let y=Math.floor(entity.y+.001);y<=Math.floor(entity.y+entity.h-.001);y++)for(let x=Math.floor(entity.x+.001);x<=Math.floor(entity.x+entity.w-.001);x++)if(this.solid(x,y))return true;return false;}
   count(id){return this.inventory.reduce((sum,s)=>sum+(s?.id===id?s.n:0),0);}
   add(id,n=1,dur){
@@ -584,6 +632,138 @@ export class World {
     return null;
   }
   nearBlock(id,radius=3){const p=this.player;for(let y=Math.floor(p.y)-radius;y<p.y+p.h+radius;y++)for(let x=Math.floor(p.x)-radius;x<p.x+radius;x++)if(this.get(x,y)===id)return{x,y,key:`${x},${y}`};return null;}
+
+  /* ══ 2026-12-05：箱子 / 木桶 ═══════════════════════════════════════
+   * 27 格容器。玩家放下的箱子在 place() 里就写入空数组；
+   * 结构（废弃矿井）里生成的箱子没有条目 —— 第一次打开时按深度滚一次战利品，
+   * 所以「矿井里翻箱子」终于有回报，而自己摆的箱子不会被当成宝箱。 */
+  isContainerId(id){return id===CHEST_ID||id===BARREL_ID;}
+  chestAt(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    const key=`${x},${y}`;
+    let c=this.chests[key];
+    if(!Array.isArray(c)){
+      c=this.rollChestLoot(x,y);
+      this.chests[key]=c;
+    }
+    return c;
+  }
+  rollChestLoot(x,y){
+    const out=Array(27).fill(null);
+    /* 权重表：越深越容易出铁/金苹果/钻石。 */
+    const depth=Math.max(0,y-this.surfaceAt(x));
+    const table=[
+      ['coal',6,10,18],['bread',4,1,4],['torch',5,4,12],['oak_planks',5,6,16],
+      ['string',4,2,7],['bone',4,2,6],['arrow',4,4,12],['wheat',4,2,6],
+      ['wheat_seeds',4,2,5],['iron_ingot',3,1,3],['golden_apple',1,1,1],
+      ['diamond',depth>40?1:0,1,2],['iron_pickaxe',depth>25?1:0,1,1],
+      ['saddle',depth>30?1:0,1,1],
+    ].filter(row=>row[2]>0);
+    const picks=4+Math.floor(this.rng()*4);
+    const used=new Set();
+    for(let i=0;i<picks;i++){
+      let roll=this.rng()*table.reduce((s,r)=>s+r[1],0),pick=table[0];
+      for(const row of table){roll-=row[1];if(roll<=0){pick=row;break;}}
+      let slot=Math.floor(this.rng()*27);
+      for(let k=0;k<27&&used.has(slot);k++)slot=(slot+1)%27;
+      used.add(slot);
+      out[slot]={id:pick[0],n:pick[2]+Math.floor(this.rng()*(pick[3]-pick[2]+1))};
+    }
+    return out;
+  }
+  /* 破坏容器：把里面的东西倒出来。 */
+  spillChest(x,y){
+    const key=`${x},${y}`,c=this.chests[key];
+    if(!Array.isArray(c))return;
+    for(const s of c)if(s)this.drop(s.id,s.n,x+.35,y+.35,s.dur);
+    delete this.chests[key];
+  }
+
+  /* ══ 2026-12-05：门（两格高，可开关）═══════════════════════════════ */
+  isDoorId(id){return id===DOOR_LOWER_ID||id===DOOR_UPPER_ID;}
+  doorBaseKey(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    return this.get(x,y)===DOOR_UPPER_ID?`${x},${y+1}`:`${x},${y}`;
+  }
+  doorAt(x,y){return this.isDoorId(this.get(x,y));}
+  toggleDoor(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    if(!this.isDoorId(this.get(x,y)))return false;
+    const key=this.doorBaseKey(x,y),baseY=Number(key.slice(key.indexOf(',')+1));
+    const opening=!this.doorOpen.has(key);
+    /* 关门时不能把人或生物夹在门里 —— 否则玩家会被卡在两格里。 */
+    if(!opening){
+      const rect={x,y:baseY-1,w:1,h:2};
+      if(overlap(rect,this.player)||this.mobs.some(m=>overlap(rect,m)))return false;
+    }
+    if(opening)this.doorOpen.add(key);else this.doorOpen.delete(key);
+    this.revision++;
+    this.sound(opening?'door_open':'door_close',x,.6);
+    return true;
+  }
+
+  /* ══ 2026-12-05：床 / 睡觉 ══════════════════════════════════════════ */
+  sleepAt(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    if(this.get(x,y)!==BED_ID)return {ok:false,msg:'这里没有床'};
+    if(!this.night())return {ok:false,msg:'你只能在夜晚睡觉（白天睡也睡不着）'};
+    const day=Math.floor(this.time/DAY);
+    this.time=(day+1)*DAY+5;      // 直接到第二天清晨
+    this.spawn={x,y:y-2};          // 重生点设在床脚
+    this.weather='clear';
+    this.player.sleeplessTicks=0;
+    return {ok:true,msg:'你睡了一觉，天亮了。重生点已设在床边'};
+  }
+
+  /* ══ 2026-12-05：农业 ═══════════════════════════════════════════════ */
+  isWheatId(id){return WHEAT_IDS.indexOf(id)>=0;}
+  plantWheat(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    if(this.get(x,y)!==FARMLAND_ID||this.get(x,y-1)!==0)return false;
+    this.set(x,y-1,WHEAT_IDS[0]);
+    return true;
+  }
+  growWheat(x,y,steps=1){
+    x=Math.floor(x);y=Math.floor(y);
+    const stage=WHEAT_IDS.indexOf(this.get(x,y));
+    if(stage<0||stage>=3)return false;
+    this.set(x,y,WHEAT_IDS[Math.min(3,stage+steps)]);
+    return true;
+  }
+  /* 骨粉：对准小麦右键，一次催 1~2 个阶段。 */
+  boneMeal(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    if(!this.growWheat(x,y,1+Math.floor(this.rng()*2)))return false;
+    this.particle('growth',x+.5,y+.4,10,{color:'#8fe36a',spread:.55,speed:2.2,lift:3.2,gravity:4,life:.5,size:.07});
+    this.sound('click',x,.5);
+    return true;
+  }
+
+  /* ══ 2026-12-05：村庄里的村民 ═══════════════════════════════════════
+   * 小屋生成时不带实体；区块加载到玩家附近后，按小屋门洞位置补一个村民。
+   * 附近已经有村民就跳过 —— 不需要额外存「哪个村刷过」，读档也不会翻倍。 */
+  ensureVillageMobs(){
+    const p=this.player,cx0=Math.floor((p.x-64)/CHUNK_W),cx1=Math.floor((p.x+64)/CHUNK_W);
+    const trades=['farmer','librarian','toolsmith','butcher','cleric'];
+    for(let cx=cx0;cx<=cx1;cx++){
+      if(!this.wg.hasChunk(cx))continue;
+      const xs=this.wg.structures.villageHutXs(cx,x=>this.wg.terrain.groundY(x),x=>this.wg.biomeAt(x));
+      for(const hx of xs){
+        if(this.mobs.some(m=>m.type==='villager'&&Math.abs(m.x-(hx+2))<24))continue;
+        /* 优先刷在屋外两侧：小屋有正面木墙+窗，站在门洞里会被墙挡住，
+           而 groundAt(门洞) 会先碰到屋顶，村民会直接站到房顶上。
+           两个外侧点都被树/地形占住时，才退回门洞内的地板。 */
+        const roofY=this.groundAt(hx),spots=[[hx-1,this.groundAt(hx-1)],[hx+5,this.groundAt(hx+5)],[hx+2,roofY+3]];
+        for(const [sx,gy] of spots){
+          const mob=this.makeMob('villager',sx,0,{variant:trades[Math.floor(this.rng()*trades.length)]});
+          mob.y=gy-mob.h;
+          if(this.collides(mob))continue;
+          mob.spawnedByWorld=true;this.mobs.push(mob);break;
+        }
+      }
+    }
+  }
+
   canCraft(recipe){return(!recipe.station||this.nearBlock(13)||this.mode==='creative')&&Object.entries(recipe.needs).every(([id,n])=>this.count(id)>=n);}
   craft(recipe){
     if(!this.canCraft(recipe))return false;
@@ -797,19 +977,43 @@ export class World {
     const id=this.get(x,y),block=BLOCKS[id];
     if(!id||!block)return;
     const key=`${x},${y}`;
+    const wheatStage=WHEAT_IDS.indexOf(id);
+    const door=this.isDoorId(id);
+    const doorBase=door?this.doorBaseKey(x,y):null;
+    const container=this.isContainerId(id);
     const tool=ITEMS[this.held()?.id];
     const correct=tool?.tool===block.tool;
     const harvest=!block.tier||(correct&&tool.tier>=block.tier);
     this.set(x,y,0);
     this.blockParticles(block.id,x+.5,y+.5);
     this.sound('dig_'+material(block),x,.6);
+    /* 门是两格：拆任意一半，另一半一起消失，只掉一扇门。 */
+    if(door){
+      const baseY=Number(doorBase.slice(doorBase.indexOf(',')+1));
+      this.set(x,baseY-1,0);this.set(x,baseY,0);
+      this.doorOpen.delete(doorBase);
+      if(drops&&this.mode!=='creative')this.drop('oak_door',1,x+.35,y+.35);
+    }
+    if(container){
+      if(drops&&this.mode!=='creative')this.spillChest(x,y);
+      else delete this.chests[key];
+    }
     if(drops&&this.mode!=='creative'){
-      if(harvest){
+      if(wheatStage>=0){
+        /* 成熟小麦：1 小麦 + 0~2 种子；没熟只掉 1 颗种子。 */
+        if(wheatStage>=3){this.drop('wheat',1,x+.35,y+.35);this.drop('wheat_seeds',1+Math.floor(this.rng()*2),x+.3,y+.3);}
+        else this.drop('wheat_seeds',1,x+.35,y+.35);
+      }else if(harvest){
         if(id===6){if(this.rng()<.12)this.drop('apple',1,x+.35,y+.35);else if(this.rng()<.3)this.drop('stick',1,x+.35,y+.35);}
         else{const drop=block.drop===undefined?block.id:block.drop;if(drop)this.drop(drop,1,x+.35,y+.35);}
       }
       this.wear();
     }
+    /* 草丛/蕨：顺手给小麦种子，让生存开局能自己开田。 */
+    if(drops&&this.mode!=='creative'&&(block.id==='short_grass'||block.id==='fern')&&this.rng()<.3)
+      this.drop('wheat_seeds',1,x+.35,y+.35);
+    /* 拆耕地时上面的小麦一起收掉（不然会悬空）。 */
+    if(block.id==='farmland'&&this.isWheatId(this.get(x,y-1)))this.destroyBlock(x,y-1,drops);
     const furnace=this.furnaces[key];if(furnace){if(furnace.input)this.drop(furnace.input,1,x,y);if(furnace.output)this.drop(furnace.output,furnace.count,x,y);delete this.furnaces[key];}
     this.player.exhaustion+=C.EXHAUSTION.mine;
     this.revision++;
@@ -922,11 +1126,33 @@ export class World {
       if(t===WATER_ID)return fill(WATER_ID,'water_bucket');
       if(t===LAVA_ID)return fill(LAVA_ID,'lava_bucket');
     }
+    /* ── 2026-12-05：门（两格高，下半块在 y、上半块在 y-1）── */
+    if(slot?.id==='oak_door'){
+      if(!this.reachable(x,y)||this.get(x,y)!==0||this.get(x,y-1)!==0||!this.solid(x,y+1))return false;
+      const rect={x,y:y-1,w:1,h:2};
+      if(overlap(rect,this.player)||this.mobs.some(m=>overlap(rect,m)))return false;
+      this.set(x,y,DOOR_LOWER_ID);this.set(x,y-1,DOOR_UPPER_ID);
+      this.doorOpen.delete(`${x},${y}`);
+      this.sound('dig_wood',x,.5);this.swing();
+      if(this.mode!=='creative'&&--slot.n<=0)this.inventory[this.selected]=null;
+      return true;
+    }
+    /* ── 2026-12-05：小麦种子（只能种在耕地正上方）── */
+    if(item?.plant==='wheat'){
+      if(!this.reachable(x,y)||this.get(x,y)!==0||this.get(x,y+1)!==FARMLAND_ID)return false;
+      this.set(x,y,WHEAT_IDS[0]);
+      this.sound('dig_grass',x,.4);this.swing();
+      if(this.mode!=='creative'&&--slot.n<=0)this.inventory[this.selected]=null;
+      return true;
+    }
     /* 普通方块：可以直接放在水/岩浆格里（原版行为），放置成功后流体被替换 */
     if(!item?.block||!this.reachable(x,y)||![0,WATER_ID,LAVA_ID].includes(this.get(x,y)))return false;
     if(![[x-1,y],[x+1,y],[x,y-1],[x,y+1]].some(([xx,yy])=>this.solid(xx,yy)))return false;
     const rect={x,y,w:1,h:1};if(item.solid!==false&&(overlap(rect,this.player)||this.mobs.some(m=>overlap(rect,m))))return false;
-    this.set(x,y,item.block);this.sound('dig_'+material(item),x,.5);if(this.mode!=='creative'&&--slot.n<=0)this.inventory[this.selected]=null;this.swing();return true;
+    this.set(x,y,item.block);
+    /* 玩家放下的箱子/木桶：立刻建一个空容器，避免被 chestAt 当成矿井宝箱。 */
+    if(this.isContainerId(item.block))this.chests[`${x},${y}`]=Array(27).fill(null);
+    this.sound('dig_'+material(item),x,.5);if(this.mode!=='creative'&&--slot.n<=0)this.inventory[this.selected]=null;this.swing();return true;
   }
   eat(){const slot=this.held(),item=ITEMS[slot?.id];if(!item?.food||this.player.food>=20)return false;this.player.food=Math.min(20,this.player.food+item.food);this.particle('crumb',this.player.x+this.player.w/2,this.player.y+this.player.h*.42,6,{id:slot.id,color:'#e3b35d',spread:.35,speed:2.1,lift:2.8,gravity:7,life:.34,size:.06});if(this.mode!=='creative'&&--slot.n<=0)this.inventory[this.selected]=null;this.notify('补充了饱食度');this.sound('eat',this.player.x,.6);this.swing();return true;}
   smelt(input){
@@ -1162,12 +1388,30 @@ export class World {
       return `出生点 X ${Math.round(this.spawn.x)}（在${this.spawn.x>p.x?'右':'左'}边 ${d} 格）；脚下 Y ${Math.round(H-p.y-p.h)}`;
     }
     if(id==='flint_and_steel')return '这个世界还没有可燃烧的方块，打火石暂时点不着';
+    /* ── 2026-12-05：锄地 / 骨粉催熟 ── */
+    if(item.tool==='hoe'){
+      if(!aim)return '对着泥土或草方块右键才能锄地';
+      const bx=Math.floor(aim.x),by=Math.floor(aim.y);
+      if(!this.reachable(bx,by))return '够不着那块地';
+      const b=BLOCKS[this.get(bx,by)];
+      if(!b||(b.id!=='dirt'&&b.id!=='grass_block_side'))return '只能把泥土或草方块锄成耕地';
+      if(this.get(bx,by-1)!==0)return '耕地上方要空着';
+      this.set(bx,by,FARMLAND_ID);this.wear();
+      this.particle('dust',bx+.5,by+.3,6,{id:'dirt',color:'#8a7148',spread:.5,speed:1.6,lift:2.4,gravity:6,life:.4,size:.07});
+      this.sound('dig_gravel',bx,.5);this.swing();return '';
+    }
+    if(item.plant==='wheat')return '小麦种子要种在耕地上（先用锄把泥土锄成耕地）';
+    if(id==='bone_meal'){
+      if(!aim)return '对准小麦右键使用骨粉';
+      const bx=Math.floor(aim.x),by=Math.floor(aim.y);
+      if(!this.reachable(bx,by)||!this.boneMeal(bx,by))return '骨粉要对准还没成熟的小麦';
+      this.consumeHeld(1);this.swing();return '';
+    }
     if(id==='bucket')return '对着水/岩浆的源头右键才能舀（流动态舀不了）';
     if(id==='water_bucket')return '对着空地或水面右键才能倒水';
     if(id==='lava_bucket')return '对着空地或岩浆面右键才能倒岩浆';
     if(item.spawnEgg)return `${item.name}：该生物已注册但主世界生成被关闭，请用创造模式刷怪蛋召唤`;
     if(/(^|_)(boat|minecart)$/.test(id))return '船和矿车需要水面或铁轨，本作暂不支持放置';
-    if(id==='bone_meal')return '骨粉要对准树苗，本作暂不支持催熟';
     if(id==='shield')return '按住鼠标右键举盾格挡（斧击中会进入 5 秒冷却）';
     if(item.tool)return `${item.name}：左键对着方块挖、对着生物打`;
     if(item.block||item.mob)return '这个位置放不下（对着空地或水面右键）';    // place() 已经试过
@@ -1297,8 +1541,12 @@ export class World {
       if(!biome)return;
       const positions=[];
       for(let i=0;i<3;i++){
-        const x=cx+Math.floor(this.rng()*9-4),gy=this.groundAt(x),inWater=biome.isOcean||biome.isRiver;
+        const x=cx+Math.floor(this.rng()*9-4),gy=this.groundAt(x);
+        /* 「水里」必须看实际方块，不能拿群系当水质：
+           海洋群系的岸边/海底以上是空气，以前照样算 inWater，
+           海豚、热带鱼会直接刷在干地上，一出生就窒息掉血。 */
         const y=kind==='hostile'?this.surfaceAt(x)-2:kind==='aquatic'?gy-2:gy;
+        const inWater=this.get(x,y)===WATER_ID||this.get(x,y+1)===WATER_ID;
         positions.push({x,y,biome:biome.id,light:night?0:15,onBlock:WG_BLOCK_TO_NAME[this.get(x,gy)]||BLOCKS[this.get(x,gy)]?.id,inWater,distance:Math.abs(x-p.x)});
       }
       const ctx={biome:biome.id,light:positions[0]?.light??15,night,underground:false,onBlock:positions[0]?.onBlock,inWater:!!positions[0]?.inWater,dimension:'overworld',distance:horizontal,difficulty:this.difficulty,playerX:p.x,sleeplessTicks:p.sleeplessTicks};
@@ -1720,6 +1968,21 @@ export class World {
     }
     this.mobs=this.mobs.filter(m=>!m.remove&&(m.health>0||m.dying)&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.y<H+64);
     this.gravityClock+=dt;if(this.gravityClock>.16){this.gravityClock=0;for(let y=Math.min(H-4,Math.floor(p.y)+20);y>Math.max(0,p.y-20);y--)for(let x=Math.max(-SAFE_X,Math.floor(p.x)-22);x<Math.min(SAFE_X,p.x+22);x++)if(this.get(x,y)===7&&[0,WATER_ID,LAVA_ID].includes(this.get(x,y+1))&&!overlap({x,y:y+1,w:1,h:1},p)){this.set(x,y,0);this.set(x,y+1,7);}}
+    /* ── 2026-12-05：作物随机生长 + 村庄补村民 ──────────────────────
+     * 作物不做逐格计划表（读档会丢），改成「每秒在玩家周围随机点几格」，
+     * 和原版的随机刻一个思路，成本恒定。 */
+    this.cropClock+=dt;
+    if(this.cropClock>=1){
+      this.cropClock-=1;
+      for(let i=0;i<6;i++){
+        const x=Math.floor(p.x-24+this.rng()*48),y=Math.floor(p.y-10+this.rng()*20);
+        if(y<0||y>=H||y>this.surfaceAt(x)+1)continue;
+        const stage=WHEAT_IDS.indexOf(this.get(x,y));
+        if(stage>=0&&stage<3&&this.rng()<.5)this.set(x,y,WHEAT_IDS[stage+1]);
+      }
+    }
+    this.villageClock+=dt;
+    if(this.villageClock>=4){this.villageClock=0;this.ensureVillageMobs();}
     /* 挖掘放最后：此时 ground / 位置 / 手持物都是本 tick 的最终状态 */
     this.isBreaking=!!controls.mine;
     this.tickMining(controls.aim);
@@ -1910,6 +2173,8 @@ export class World {
       spawn:this.spawn,player:this.player,
       inventory:this.inventory,offhand:this.offhand,selected:this.selected,time:this.time,elapsed:this.elapsed,
       weather:this.weather,drops:this.drops,mobs:this.mobs.map(serializeMob).filter(Boolean),furnaces:this.furnaces,
+      /* 2026-12-05：容器内容与门状态（v6 的可选字段，老档读进来是空） */
+      chests:this.chests,doorOpen:[...this.doorOpen],
       arrows:this.arrows.map(a=>({x:a.x,y:a.y,vx:a.vx,vy:a.vy,ang:a.ang,age:a.age,stuck:a.stuck,
         damage:a.damage,kind:a.kind,tex:a.tex,pickup:a.pickup,grav:a.grav})),
       craftGrid:this.craftGrid,tableGrid:this.tableGrid,
@@ -2112,6 +2377,18 @@ export class World {
       if(f.input&&!outputs[f.input]||f.output&&!Object.values(outputs).includes(f.output)||!Number.isFinite(f.fuel)||!Number.isFinite(f.progress)||!Number.isInteger(f.count))continue;
       w.furnaces[key]={fuel:clamp(f.fuel,0,809),progress:clamp(f.progress,0,10),count:clamp(f.count,0,64),input:f.input||null,result:outputs[f.input]||null,output:f.output||null};
     }
+    /* 箱子/木桶内容（v6 之后新增，老档没有这个字段 → 空）。 */
+    w.chests={};
+    if(data.chests&&typeof data.chests==='object')for(const [key,arr] of Object.entries(data.chests)){
+      if(!/^-?\d{1,8},-?\d{1,3}$/.test(key)||!Array.isArray(arr))continue;
+      const cells=Array(27).fill(null);
+      for(let i=0;i<27&&i<arr.length;i++){
+        const s=arr[i];if(!s||!ITEMS[s.id]||!Number.isInteger(s.n)||s.n<1)continue;
+        cells[i]={id:s.id,n:clamp(s.n,1,ITEMS[s.id].stack),...(s.dur?{dur:clamp(Math.floor(s.dur),1,ITEMS[s.id].durability||1)}:{})};
+      }
+      w.chests[key]=cells;
+    }
+    if(Array.isArray(data.doorOpen))for(const k of data.doorOpen.slice(0,4096))if(typeof k==='string'&&/^-?\d{1,8},-?\d{1,3}$/.test(k))w.doorOpen.add(k);
     while(w.collides(w.player)&&w.player.y>0)w.player.y--;
     return w;
   }
@@ -2354,9 +2631,10 @@ function buildEntityMesh(type,time=0,velocity=0,swing=null,armor=null,armOverrid
     }else if(model==='spider'){
       box(type,[0,0],[0,8,0],[10,8,8]);
       box(type,[0,0],[0,9,7],[7,6,6]);
-      for(const side of [-1,1])for(const i of [-1,0,1]){
-        const hip=[side*5,7,3-i*3];
-        box(type,[0,0],[hip[0]+side*2,5,hip[2]],[4,4,1],walk*side*(i||1),hip);
+      /* 原版蜘蛛 8 条腿：每侧 4 条，前后交替迈步（以前只画了 6 条）。 */
+      for(const side of [-1,1])for(const i of [-1.5,-.5,.5,1.5]){
+        const hip=[side*5,7,i*2];
+        box(type,[0,0],[hip[0]+side*3,5,hip[2]],[5,4,1],walk*side*(i<0?-1:1),hip);
       }
     }else if(model==='fish'||model==='squid'){
       box(type,[0,0],[0,8,0],[10,7,4]);
@@ -2494,6 +2772,15 @@ export function mobSkin(type){
     const d=(rnd()-.5)*.16;
     g.fillStyle=d>0?`rgba(255,255,255,${d})`:`rgba(0,0,0,${-d})`;
     g.fillRect(x,y,4,4);
+  }
+  /* 村民不是普通人形：长袍、深色裤腿、浅色脸 + 大鼻子。
+     只靠人形 UV 上色，远看就是一根棕色柱子。 */
+  if(type==='villager'||type==='wandering_trader'||type==='zombie_villager'){
+    const robe=type==='wandering_trader'?'#2f5f8f':type==='zombie_villager'?'#4d6b3a':'#6b4a2f';
+    g.fillStyle=robe;g.fillRect(16,16,32,16);          // 身体 + 手臂
+    g.fillStyle='#3f2c1d';g.fillRect(0,16,8,16);       // 裤腿
+    g.fillStyle='#b98a5f';g.fillRect(8,8,8,8);         // 脸
+    g.fillStyle='#8a5a3b';g.fillRect(12,11,2,4);       // 大鼻子
   }
   const eye=MOB_EYES[key];
   if(eye){
@@ -3017,8 +3304,52 @@ async function boot(){
     spriteAt(name,sx,sy,tile+1,tile+1);
   }
 
-  function drawBlock(id,sx,sy,x){
+  /* ── 2026-12-05：箱子 / 床 / 门 的 2D 外形 ───────────────────────── */
+  function drawChest(sx,sy){
+    const f=tile+1,inset=Math.max(1,Math.round(f*.08));
+    if(images.oak_planks)ctx.drawImage(images.oak_planks,0,0,16,16,sx+inset,sy+inset,f-inset*2,f-inset*2);
+    else{ctx.fillStyle='#a9713f';ctx.fillRect(sx+inset,sy+inset,f-inset*2,f-inset*2);}
+    ctx.fillStyle='rgba(40,22,8,.35)';ctx.fillRect(sx+inset,sy+Math.round(f*.38),f-inset*2,Math.max(1,Math.round(f*.07)));
+    ctx.strokeStyle='rgba(30,18,8,.7)';ctx.lineWidth=Math.max(1,Math.round(f*.045));
+    ctx.strokeRect(sx+inset+.5,sy+inset+.5,f-inset*2-1,f-inset*2-1);
+    /* 锁扣 */
+    const lw=Math.max(2,Math.round(f*.13)),lh=Math.max(3,Math.round(f*.16));
+    ctx.fillStyle='#e8c25a';ctx.fillRect(sx+f/2-lw/2,sy+f*.4,lw,lh);
+    ctx.fillStyle='#4a3410';ctx.fillRect(sx+f/2-1,sy+f*.4+lh*.4,2,2);
+  }
+  function drawBed(sx,sy){
+    const f=tile+1,h=Math.max(4,Math.round(f*.5)),top=sy+f-h;
+    ctx.fillStyle='#6b4a2b';ctx.fillRect(sx+1,sy+f-Math.max(2,Math.round(f*.14)),f-2,Math.max(2,Math.round(f*.14)));
+    if(images.red_wool)ctx.drawImage(images.red_wool,0,0,16,16,sx+1,top,f-2,h);
+    else{ctx.fillStyle='#c0392b';ctx.fillRect(sx+1,top,f-2,h);}
+    const pw=Math.max(3,Math.round(f*.3));
+    if(images.white_wool)ctx.drawImage(images.white_wool,0,0,16,16,sx+2,top+1,pw,h-2);
+    else{ctx.fillStyle='#f2f2f2';ctx.fillRect(sx+2,top+1,pw,h-2);}
+    ctx.strokeStyle='rgba(20,10,5,.5)';ctx.lineWidth=1;ctx.strokeRect(sx+1.5,top+.5,f-3,h-1);
+  }
+  function drawDoor(name,sx,sy,x,y){
+    const f=tile+1,lower=name==='oak_door_lower';
+    const open=world.doorOpen.has(world.doorBaseKey(x,y));
+    const tex=lower?'oak_door_bottom':'oak_door_top';
+    const w=Math.max(3,Math.round(f*(open?.22:.7))),ox=open?0:Math.round(f*.15);
+    if(images[tex])ctx.drawImage(images[tex],0,0,16,16,sx+ox,sy,w+1,f+1);
+    else{ctx.fillStyle='#9c7247';ctx.fillRect(sx+ox,sy,w+1,f+1);}
+    ctx.fillStyle='rgba(0,0,0,.32)';ctx.fillRect(sx+ox,sy,1,f+1);
+    if(!open)ctx.fillRect(sx+ox+w,sy,1,f+1);
+    if(lower){ /* 门把手 */
+      ctx.fillStyle='#d9d9d9';ctx.fillRect(sx+ox+w-Math.max(3,Math.round(f*.14)),sy+Math.round(f*.55),2,2);
+    }
+  }
+  function drawBlock(id,sx,sy,x,y){
     const name=BLOCKS[id].id;
+    /* ── 2026-12-05：箱子 / 床 / 小麦 / 门 的自定义外形 ── */
+    if(name==='chest'){drawChest(sx,sy);return;}
+    if(name==='bed'){drawBed(sx,sy);return;}
+    if(name.startsWith('wheat_stage')){
+      const tex=['wheat_stage0','wheat_stage3','wheat_stage5','wheat_stage7'][WHEAT_IDS.indexOf(id)]||'wheat_stage0';
+      spriteAt(tex,sx,sy,tile+1,tile+1);return;
+    }
+    if(name==='oak_door_lower'||name==='oak_door_upper'){drawDoor(name,sx,sy,x,y);return;}
     /* 装饰类：不是整方块，单独画 */
     if(WG_DECOR.has(name)||WG_THIN_LAYER.has(name)){drawDecor(name,sx,sy,x);return;}
     if(name.endsWith('_leaves')){
@@ -3311,7 +3642,7 @@ async function boot(){
       if(y>world.surfaceAt(x)+2){ctx.fillStyle='#302e29';ctx.fillRect(sx,sy,tile+1,tile+1);}
       if(id===WATER_ID||id===LAVA_ID){waterCells.push([sx,sy,x,y,id]);continue;}
       if(!id)continue;
-      drawBlock(id,sx,sy,x);
+      drawBlock(id,sx,sy,x,y);
       if(id===16)torches.push({x,y});
       if(id===14&&world.furnaces[`${x},${y}`]?.input)spriteAt('furnace_front_on',sx,sy,tile+1,tile+1);
     }
@@ -3524,6 +3855,7 @@ async function boot(){
    */
   const heldCursor=$('#held-cursor');
   let craftMode='inv';
+  let chestPos=null;                     // 当前打开的箱子（"x,y"），chest 模式用
   let screen=null;                       // {c:Container, table:bool, outIndex:number}
   let dragSession=null;                  // 拖拽中的 DragSession
   let dragPreview=null;                  // 拖拽均分预览：g → 最终数量
@@ -3547,6 +3879,17 @@ async function boot(){
       grid:world.tableGrid,
       output:()=>{const r=world.findTableRecipe();return r?{id:r.out,n:r.n}:null;},
     }));
+    /* 箱子模式：玩家 46 格之后追加 27 格容器格（索引 46..72）。 */
+    let chestBase=-1;
+    if(craftMode==='chest'&&chestPos){
+      const cells=world.chests[chestPos]||Array(27).fill(null);
+      chestBase=slots.length;
+      for(let i=0;i<27;i++)slots.push(new Slot({
+        get:()=>cells[i]??EMPTY,
+        set:s=>{cells[i]=s??EMPTY;},
+        tag:'chest',meta:i,
+      }));
+    }
     const c=new Container(slots,{maxStack:id=>stackLimit(id)});
     c.cursor=keep;
     /* bound：槽位闭包捕获的对象引用。死亡（startDeath 整体替换 armor 对象）、
@@ -3569,6 +3912,9 @@ async function boot(){
     const hot=range(LAYOUT.HOTBAR,LAYOUT.HOTBAR_END);
     const bag=[...main,...hot];
     const st=slot.get();
+    /* 箱子模式：容器格 ↔ 背包互相搬。 */
+    if(slot.tag==='chest')return bag;
+    if(craftMode==='chest'&&slot.tag==='inv')return range(LAYOUT.PLAYER_SIZE,LAYOUT.PLAYER_SIZE+26).filter(i=>screen.c.slots[i]);
     if(slot.tag==='inv'||slot.tag==='offhand'){
       const part=armorPartOf(st?.id);
       if(part){
@@ -3998,7 +4344,7 @@ async function boot(){
   // 复制一套 DOM 只会多一份要同步维护的坐标。
   /* 面板内容指纹：捡东西、/give、吃东西、熔炉取产物…… 这些都只改 world，
      不会重画面板，导致面板里的快捷栏和屏幕底部那条对不上。 */
-  const panelSignature=()=>JSON.stringify([world.inventory,world.offhand,craftMode,world.craftGrid,world.tableGrid,cursor(),world.player.armor]);
+  const panelSignature=()=>JSON.stringify([world.inventory,world.offhand,craftMode,world.craftGrid,world.tableGrid,cursor(),world.player.armor,chestPos?world.chests[chestPos]:null]);
 
   function inventory(mode){
     // 切换 2×2 / 3×3 时手上的东西要收回去，否则会指向另一个容器的越界下标
@@ -4013,10 +4359,24 @@ async function boot(){
            b[2]!==world.craftGrid||b[3]!==world.tableGrid))screen=null;
     if(!screen)reScreen();
     const isTable=craftMode==='table';
+    const isChest=craftMode==='chest';
+    $('#inventory-dialog').classList.toggle('chest',isChest);
     const panel=$('.inv-panel');
     if(panel)panel.classList.toggle('is-table',isTable);
     const player=$('#inv-player');
     if(player)player.hidden=isTable;
+
+    /* 箱子/木桶面板：27 格，槽位索引紧跟在玩家 46 格之后。 */
+    const chestPanel=$('#chest-panel');
+    if(chestPanel){
+      chestPanel.hidden=!isChest;
+      if(isChest&&chestPos){
+        const cells=world.chests[chestPos]||[];
+        $('#chest-slots').replaceChildren(...Array.from({length:27},(_,i)=>slotNode(cells[i]||null,LAYOUT.PLAYER_SIZE+i,false)));
+        const title=$('#chest-title');
+        if(title)title.textContent=world.get(...chestPos.split(',').map(Number))===BARREL_ID?'木桶':'箱子';
+      }
+    }
 
     $('#slots').replaceChildren(...Array.from({length:27},(_,i)=>slotNode(world.inventory[9+i],LAYOUT.MAIN+i,false)));
     $('#inv-hotbar').replaceChildren(...Array.from({length:9},(_,i)=>slotNode(world.inventory[i],LAYOUT.HOTBAR+i,false)));
@@ -4054,9 +4414,9 @@ async function boot(){
     }
     const creative=world.mode==='creative';
     renderRecipeBook(isTable);
-    $('#inventory-dialog').classList.toggle('creative',creative&&!isTable);
+    $('#inventory-dialog').classList.toggle('creative',creative&&!isTable&&!isChest);
     $('#inventory-dialog').classList.toggle('personal',creativeTab==='inventory');
-    $('#creative-browser').hidden=!creative||isTable;
+    $('#creative-browser').hidden=!creative||isTable||isChest;
     const cur=cursor();
     $('#slot-description').textContent=cur?`${ITEMS[cur.id].name} × ${cur.n}`:'';
     renderHeld();if(creative&&!isTable)renderCreative();
@@ -4293,6 +4653,15 @@ async function boot(){
     if(!world.nearBlock(14)){notify('附近没有熔炉，先合成并放置一个');return;}
     furnaceUI();openDialog($('#furnace-dialog'));
   }
+  /* ── 2026-12-05：打开箱子 / 木桶（复用背包面板，多一列 27 格）── */
+  function openChest(x,y){
+    if(!world.isContainerId(world.get(x,y))){notify('这里没有箱子');return;}
+    world.chestAt(x,y);                 // 结构箱子在这里滚第一次战利品
+    chestPos=`${x},${y}`;craftMode='chest';screen=null;
+    inventory('chest');
+    openDialog($('#inventory-dialog'));
+    world.sound('chest_open',x,.55);
+  }
 
   // ── 存档 ──────────────────────────────────────────────────────
   function save(){
@@ -4372,7 +4741,7 @@ async function boot(){
   });
   $('#help-button').onclick=()=>openDialog($('#help-dialog'));
   /* 关背包：清掉创造栏的悬停记忆，否则下次打开时数字键还会往快捷栏塞物品 */
-  $('#inventory-dialog').addEventListener('close',()=>{creativeHover=null;});
+  $('#inventory-dialog').addEventListener('close',()=>{creativeHover=null;if(craftMode==='chest'){craftMode='inv';chestPos=null;screen=null;}});
   $('#close-inventory').onclick=()=>$('#inventory-dialog').close();
   $('#close-furnace').onclick=()=>$('#furnace-dialog').close();
   $('#resume').onclick=()=>$('#pause-dialog').close();
@@ -4419,6 +4788,17 @@ async function boot(){
   }
   setAutoStep(localStorage.getItem('zfsn.mc.autostep')==='on',true);
   autostepButton.onclick=()=>setAutoStep(!autoStep);
+  /* ── 音量（2026-12-05）：之前 GameAudio.setVolume 写好了却没入口 ── */
+  const volumeInput=$('#volume'),volumeValue=$('#volume-value');
+  function setVolume100(v,persist=true){
+    v=Math.round(clamp(Number(v)||0,0,100));
+    audio.setVolume(v/100);
+    if(volumeInput)volumeInput.value=v;
+    if(volumeValue)volumeValue.textContent=v+'%';
+    if(persist)try{localStorage.setItem('zfsn.mc.volume',String(v));}catch{}
+  }
+  setVolume100(Number(localStorage.getItem('zfsn.mc.volume')??65),false);
+  if(volumeInput)volumeInput.addEventListener('input',()=>setVolume100(volumeInput.value));
   $('#collect-smelt').onclick=()=>{world.collectSmelt();furnaceUI();hud(true);};
 
   /* 右键的完整语义：先试交互方块 → 再试放置 → 最后才是「使用物品」。
@@ -4433,6 +4813,10 @@ async function boot(){
       const bx=Math.floor(aim.x),by=Math.floor(aim.y),id=world.get(bx,by);
       if(id===14){openFurnace();return;}
       if(id===13){inventory('table');openDialog($('#inventory-dialog'));return;}
+      /* 2026-12-05：箱子/木桶、床、门 */
+      if(world.isContainerId(id)){openChest(bx,by);return;}
+      if(id===BED_ID){const r=world.sleepAt(bx,by);notify(r.msg);hud(true);return;}
+      if(world.isDoorId(id)){world.toggleDoor(bx,by);hud(true);return;}
       if(world.place(aim.x,aim.y)){hud(true);return;}
     }
     use();
@@ -4834,6 +5218,8 @@ async function boot(){
     get playing(){return playing;},get held(){return cursor();},get chatOpen(){return chatOpen;},runCommand,refreshInv(){inventory();hud(true);},
     /* 帧循环最近一次被捕获的异常（调试/验收用；null 表示没出过错） */
     get lastFrameError(){return frameFaultMsg||null;},
+    /* 2026-12-05：容器/农业 UI 的探针入口 */
+    openChest,inventory,chestAt:(x,y)=>world.chestAt(x,y),
     /* 世界坐标 → 屏幕像素。探针要靠它把鼠标精确点到某个方块上，
        不然只能靠猜屏幕位置（相机跟随玩家，位置一直在变）。 */
     screenOf(wx,wy){return{x:Math.round(wx*tile-camX),y:Math.round(wy*tile-camY)};},

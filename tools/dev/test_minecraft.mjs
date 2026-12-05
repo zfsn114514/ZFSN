@@ -205,3 +205,89 @@ test('creatures never fall back to the missing-texture sheet',()=>{
   assert.ok(entityMesh('creeper',0,0,null,null,null,false).every(b=>b.texture==='creeper'));
 });
 
+/* ── 2026-12-05：箱子 / 门 / 农业 / 床 ─────────────────────────────── */
+const blockId=id=>BLOCKS.findIndex(b=>b.id===id);
+function flat(w,x=40){w.setRaw(x,49,0);w.setRaw(x,50,3);}
+
+test('chests hold 27 slots, roll structure loot once and survive a save',()=>{
+  const w=fixture();const chestId=blockId('chest');flat(w,41);
+  w.set(41,49,chestId);
+  const loot=w.chestAt(41,49);
+  assert.equal(loot.length,27);
+  assert.ok(loot.filter(Boolean).length>=1,'a generated chest should contain loot');
+  assert.equal(w.chestAt(41,49),loot,'opening twice must not reroll');
+  loot[3]={id:'diamond',n:2};
+  const restored=World.restore(JSON.parse(JSON.stringify(w.serialize())));
+  assert.deepEqual(restored.chests['41,49'][3],{id:'diamond',n:2});
+  // 玩家放下的箱子是空的，不会被当成宝箱
+  w.add('chest',1);w.selected=w.inventory.findIndex(s=>s?.id==='chest');flat(w,38);
+  assert.equal(w.place(38,49),true);
+  assert.deepEqual(w.chests['38,49'],Array(27).fill(null));
+});
+
+test('doors toggle between solid and passable and drop exactly one item',()=>{
+  const w=fixture();flat(w,44);
+  w.set(44,49,blockId('oak_door_lower'));w.set(44,48,blockId('oak_door_upper'));
+  assert.equal(w.solid(44,49),true);assert.equal(w.solid(44,48),true);
+  assert.equal(w.toggleDoor(44,49),true);
+  assert.equal(w.solid(44,49),false);assert.equal(w.solid(44,48),false);
+  w.player.x=44;w.player.y=47.5;                // 人站在门口：不允许关门
+  assert.equal(w.toggleDoor(44,49),false);
+  w.player.x=30;
+  assert.equal(w.toggleDoor(44,49),true);
+  const before=w.drops.length;
+  w.destroyBlock(44,48,true);
+  assert.equal(w.get(44,48),0);assert.equal(w.get(44,49),0);
+  assert.equal(w.drops.length,before+1);assert.equal(w.drops.at(-1).id,'oak_door');
+});
+
+test('wheat plants on farmland, grows in stages and harvests into wheat and seeds',()=>{
+  const w=fixture();flat(w,45);
+  w.set(45,49,blockId('farmland'));
+  assert.equal(w.plantWheat(45,49),true);
+  assert.equal(BLOCKS[w.get(45,48)].id,'wheat_stage0');
+  assert.equal(w.growWheat(45,48,3),true);
+  assert.equal(BLOCKS[w.get(45,48)].id,'wheat_stage3');
+  w.player.x=45;w.player.y=47.5;
+  const before=w.drops.length;
+  w.destroyBlock(45,48,true);
+  const drops=w.drops.slice(before).map(d=>d.id);
+  assert.ok(drops.includes('wheat'),'mature wheat drops wheat');
+  assert.ok(drops.includes('wheat_seeds'),'mature wheat drops seeds');
+  const bread=RECIPES.find(r=>r.out==='bread');
+  assert.ok(bread,'bread recipe exists');
+  assert.deepEqual(bread.needs,{wheat:3});
+});
+
+test('sleeping only works at night and moves the respawn point to the bed',()=>{
+  const w=fixture();flat(w,46);
+  w.set(46,49,blockId('bed'));
+  w.time=DAY*.2;
+  assert.equal(w.sleepAt(46,49).ok,false,'daytime naps are rejected');
+  w.time=DAY*.7;
+  const r=w.sleepAt(46,49);
+  assert.equal(r.ok,true);
+  assert.ok(w.time%DAY<DAY*.1,'time jumps to the next morning');
+  assert.deepEqual(w.spawn,{x:46,y:47});
+});
+
+test('village huts stay above sea level, keep spacing and have a walkable doorway',()=>{
+  const w=new World('VILLAGE1');
+  let hit=null;
+  for(let cx=0;cx<3000&&!hit;cx++){
+    const xs=w.wg.structures.villageHutXs(cx,x=>w.wg.terrain.groundY(x),x=>w.wg.biomeAt(x));
+    if(xs.length)hit={cx,xs};
+  }
+  assert.ok(hit,'VILLAGE1 finds a village');
+  for(const x of hit.xs){
+    for(let dx=0;dx<5;dx++)assert.ok(w.wg.terrain.groundY(x+dx)>64,`hut column ${x+dx} is above sea level`);
+    assert.ok(w.wg.biomeAt(x+2)!==null);
+  }
+  for(let i=1;i<hit.xs.length;i++)assert.ok(Math.abs(hit.xs[i]-hit.xs[i-1])>=6,'huts do not overlap');
+  for(let k=hit.cx-1;k<=hit.cx+1;k++)w.wg.getChunk(k);
+  const roof=w.groundAt(hit.xs[0]);
+  assert.equal(w.get(hit.xs[0]+2,roof+1),0,'door lower half is air');
+  assert.equal(w.get(hit.xs[0]+2,roof+2),0,'door upper half is air');
+  assert.equal(BLOCKS[w.get(hit.xs[0]+1,roof+2)].id,'glass','front wall has a window');
+});
+

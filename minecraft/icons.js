@@ -61,6 +61,16 @@ export const BLOCK_FACES = {
   iron_ore: { all: 'iron_ore' },
   diamond_ore: { all: 'diamond_ore' },
   oak_leaves: { all: 'oak_leaves', tint: { all: '#6caa3c' } },
+  /* ── 2026-12-05：农业 / 床 / 门 ──
+     小麦 4 个生长阶段分别借 8 张原版阶段图里的 0/3/5/7 帧。 */
+  farmland: { top: 'farmland', bottom: 'dirt', left: 'dirt', right: 'dirt' },
+  wheat_stage0: { all: 'wheat_stage0' },
+  wheat_stage1: { all: 'wheat_stage3' },
+  wheat_stage2: { all: 'wheat_stage5' },
+  wheat_stage3: { all: 'wheat_stage7' },
+  bed: { all: 'red_wool' },
+  oak_door_lower: { all: 'oak_door_bottom' },
+  oak_door_upper: { all: 'oak_door_top' },
 };
 
 /* 平面图标：这些方块在原版里也不是整块立方体，先用平面 item 贴图。
