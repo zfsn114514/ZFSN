@@ -30,6 +30,8 @@
     "ai:test:openai": "node --no-warnings tests/local-ai-openai.test.mjs",
     "ai:test:settings": "node --no-warnings tests/ai-settings.test.mjs",
     "gallery:test": "node --no-warnings tests/gallery.test.mjs",
+    "gallery:d1": "wrangler d1 execute zfsn-db --remote --file=./schema/0006_gallery.sql",
+    "gallery:d1:local": "wrangler d1 execute zfsn-db --local --file=./schema/0006_gallery.sql",
     "ai:test:all": "npm run ai:test && npm run ai:test:openai && npm run ai:test:settings && npm run gallery:test && node --no-warnings tests/voice/voice-ai-assertion.test.mjs",
 
     "kv:create": "wrangler kv namespace create zfsn-media",
