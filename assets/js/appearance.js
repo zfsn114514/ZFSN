@@ -65,7 +65,7 @@
   }
 
   /* ── 主题样式表按需加载（Promise 缓存，避免同一主题重复请求） ───────────── */
-  var cssCache = {};   // theme → Promise；reject 后清除缓存，允许下次重试
+  var cssCache = {};   // theme → 已挂载的 link；不再把一次失败的 Promise 永久缓存
   var activeLink = null; // 当前已挂载并生效的主题 <link>
 
   /* 经典主题由 app.css 兜底；其他主题必须卸载旧包后再挂新包。
@@ -76,12 +76,8 @@
     document.head.querySelectorAll('link[data-zfs-theme]').forEach(function(link){ link.remove(); });
   }
 
-  function loadThemeCss(theme) {
-    var raw = themeStylesheets[theme];
-    if (!raw) return Promise.resolve(null); // classic：基础主题，无需加载
-    if (cssCache[theme]) return cssCache[theme];
-    var href = resolveHref(raw);
-    var promise = new Promise(function (resolve, reject) {
+  function attachThemeLink(theme, href) {
+    return new Promise(function (resolve, reject) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.dataset.zfsTheme = theme;
@@ -90,17 +86,21 @@
       link.addEventListener('error', function () { reject(new Error('theme css failed: ' + href)); }, { once: true });
       document.head.appendChild(link);
     });
-    // 失败时删除缓存：下次切换到该主题仍可重新请求，而不是永久复用 rejected Promise。
-    cssCache[theme] = promise.catch(function (err) {
+  }
+
+  function loadThemeCss(theme) {
+    var raw = themeStylesheets[theme];
+    if (!raw) return Promise.resolve(null); // classic：基础主题，无需加载
+    if (cssCache[theme]) return Promise.resolve(cssCache[theme]);
+    var href = resolveHref(raw);
+    var promise = attachThemeLink(theme, href).then(function (link) {
+      cssCache[theme] = link;
+      return link;
+    }).catch(function (err) {
       delete cssCache[theme];
       throw err;
     });
-    return cssCache[theme];
-  }
-
-  function swapActiveLink(link) {
-    clearThemeLinks();
-    activeLink = link || null;
+    return promise;
   }
 
   function syncBrand(){
@@ -167,13 +167,24 @@
 
   function apply(value) {
     var settings = normalize(value);
-    /* 预览/保存消息必须落地；sameSettings 只跳过真正相同的配置。
-     * 注意 compare 不能用当前站点设置作为基准，否则后台发来的预览会被误判成重复。 */
+    /* 预览/保存消息必须落地；sameSettings 只跳过真正相同的配置。 */
     if (currentSettings && sameSettings(currentSettings, settings)) return Promise.resolve();
 
     var seq = ++requestSeq;
+    var theme = settings.theme;
 
-    return loadThemeCss(settings.theme).then(function (link) {
+    /* 经典主题由 app.css 兜底；其余主题包已经缓存为 <link>。
+     * 这里同步切换 data-theme 与缓存 link，避免等异步请求期间旧主题样式残留。 */
+    if (theme === 'classic' || cssCache[theme]) {
+      if (seq !== requestSeq) return Promise.resolve();
+      clearThemeLinks();
+      activeLink = cssCache[theme] || null;
+      currentSettings = settings;
+      applyBody(settings);
+      return Promise.resolve();
+    }
+
+    return loadThemeCss(theme).then(function (link) {
       if (seq !== requestSeq) return; // 有更新的切换，丢弃本次结果
       clearThemeLinks();
       activeLink = link || null;
@@ -191,6 +202,7 @@
 
   var preferenceKey = 'zfsn_visitor_theme_v1';
   var preferred = null;
+  var siteLoaded = false;
   try { preferred = localStorage.getItem(preferenceKey); } catch (_) {}
   if (!themes.includes(preferred)) preferred = null;
   var site = defaults('classic');
@@ -200,16 +212,34 @@
     return Object.assign({}, site, {theme:palette.theme, accent:palette.accent, background:palette.background});
   }
   function setSite(value){
+    siteLoaded = true;
     site = normalize(value);
-    /* 站点设置更新后，如果访客选择“跟随默认”，要强制重算并落地；
-     * 否则 currentSettings 可能仍停留在旧站点主题，后台保存后前台不刷新就看不到变化。 */
-    currentSettings = null;
-    apply(effective());
+    /* 站点设置更新只刷新“跟随默认”的访客；已经手动选了主题的人不能被回弹。
+     * 旧逻辑这里直接 apply(effective())，而 chooseTheme 后异步返回的 /api/appearance
+     * 会再触发一次 setSite，把刚闪出来的手动主题覆盖回站点默认主题。 */
+    if (!preferred) {
+      currentSettings = null;
+      apply(effective());
+      return;
+    }
+    /* 手动主题已生效后，后台站点设置只更新菜单、头像、背景图等附属项，
+     * 主题/强调色仍保留访客本次选择。 */
+    if (currentSettings) {
+      var merged = Object.assign({}, effective(), {
+        theme: currentSettings.theme,
+        accent: currentSettings.accent,
+        background: currentSettings.background
+      });
+      currentSettings = null;
+      apply(merged);
+    }
   }
   function chooseTheme(theme){
     if (theme !== null && !themes.includes(theme)) return;
     preferred = theme;
     try { if (theme) localStorage.setItem(preferenceKey,theme); else localStorage.removeItem(preferenceKey); } catch (_) {}
+    /* 手动选择必须立刻落地；清掉重复判断缓存，保证下一次 setSite 只做附属项合并。 */
+    currentSettings = null;
     apply(effective());
   }
   window.ZFSNAppearance = { defaults: defaults, normalize: normalize, apply: apply, isPreview: isPreview,

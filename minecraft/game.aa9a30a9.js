@@ -393,6 +393,19 @@ export class World {
     if(x<-SAFE_X||x>SAFE_X)return 4; // 超出整数安全范围：挡住
     return WG_TO_BLOCK[this.wg.getIndex(x,toWgY(y))];
   }
+  /* 渲染专用读取：区块还没加载就当作空气，**绝不触发生成**。
+   * ★ 以前渲染里直接调 get()，而 get() 遇到未加载的区块会同步跑完整的世界生成
+   *   （地形 + 洞穴 + 矿石 + 树，几毫秒到几十毫秒）。一旦摄像机/传送把视野带到
+   *   加载圈外，一帧里连生成几个区块，画面就会「突然卡死」一下。
+   *   渲染只是画面，缺一格空气比卡一帧好；真正的加载交给 streamChunks()。 */
+  getRender(x,y){
+    x=Math.floor(x);y=Math.floor(y);
+    if(y<0)return 0;
+    if(y>=H)return 4;
+    if(x<-SAFE_X||x>SAFE_X)return 0;
+    if(!this.wg.hasChunk(Math.floor(x/CHUNK_W)))return 0;
+    return WG_TO_BLOCK[this.wg.getIndex(x,toWgY(y))];
+  }
   /* 通用方块写入。★ 任何方块变化后都会唤醒相邻流体重新计算（任务书 2.），
      放置流体方块则按源头写入并调度自身。 */
   set(x,y,id){
@@ -611,7 +624,9 @@ export class World {
   reachable(x,y,reach){
     if(reach===undefined)reach=this.reach();
     const p=this.player,dx=x+.5-(p.x+p.w/2),dy=y+.5-(p.y+.7),dist=Math.hypot(dx,dy);
-    if(x<0||x>=W||y<0||y>=H||dist>reach)return false;
+    /* 世界在 X 方向是无限的（安全范围 ±2^25）—— 不能再按旧版 W=4096 判边界，
+       否则走过 x=4096 之后鼠标完全点不动方块（挖不了也放不了）。 */
+    if(x<-SAFE_X||x>SAFE_X||y<0||y>=H||dist>reach)return false;
     for(let step=.15;step<dist-.5;step+=.15){const xx=p.x+p.w/2+dx*step/dist,yy=p.y+.7+dy*step/dist;if(Math.floor(xx)===x&&Math.floor(yy)===y)break;if(this.solid(xx,yy))return false;}
     return true;
   }
@@ -1071,7 +1086,7 @@ export class World {
       /* 珍珠命中时坐标已经陷进方块里（撞的是表面再往里一步），
          直接按落点放玩家会和被撞的方块重叠 —— 必须向上找空位，
          否则「传送失败」而且什么都看不到。 */
-      const x=clamp(a.x-p.w/2,0,W-1);
+      const x=clamp(a.x-p.w/2,-SAFE_X,SAFE_X);
       let y=clamp(a.y-p.h,0,H-p.h);
       const free=(yy)=>!this.collides({x,y:yy,w:p.w,h:p.h});
       for(let i=0;i<12&&!free(y);i++)y-=0.25;
@@ -1661,14 +1676,18 @@ export class World {
         a.x=nx;a.y=ny;
         if(Math.abs(a.vx)+Math.abs(a.vy)>.5)a.ang=Math.atan2(a.vy,a.vx);
       }
-      if(a.x<-4||a.x>W+4||a.y>H+4)a.dead=true;
+      if(a.x<-SAFE_X||a.x>SAFE_X||a.y>H+4)a.dead=true;
     }
     this.arrows=this.arrows.filter(a=>!a.dead&&a.age<180);
     for(const f of Object.values(this.furnaces))if(f.input&&f.fuel>0){f.progress+=dt;f.fuel=Math.max(0,f.fuel-dt);if(f.progress>=10){f.output=f.result;f.count++;f.input=null;f.progress=0;}}
     this.tickMobSpawning();
     this.mobRuntime.beginTick();
+    /* ★ 用 Set 做「这一 tick 开始时还活着」的集合，代替每个生物都 mobs.includes(m)：
+       后者生物一多就是 O(n²)（512 只 × 每 tick 20 次 = 每秒 500 万次比较），
+       表现为「玩久了生物变多，帧率慢慢掉下去」。 */
+    const aliveMobs=new Set(this.mobs);
     for(const m of [...this.mobs]){
-      if(!this.mobs.includes(m))continue;
+      if(!aliveMobs.has(m)||m.remove)continue;
       const distance=Math.abs(m.x-p.x);
       if(shouldDespawn(m,distance,()=>this.rng(),this.difficulty)){m.remove=true;continue;}
       if(distance>M.ENTITY_FREEZE_RANGE){m.vx=0;m.px=m.x;m.py=m.y;continue;}
@@ -1700,7 +1719,7 @@ export class World {
       this.move(m,dt,false,rec?.movementType==='fly'?0:rec?.components?.slowFall?0.25:1);
     }
     this.mobs=this.mobs.filter(m=>!m.remove&&(m.health>0||m.dying)&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.y<H+64);
-    this.gravityClock+=dt;if(this.gravityClock>.16){this.gravityClock=0;for(let y=Math.min(H-4,Math.floor(p.y)+20);y>Math.max(0,p.y-20);y--)for(let x=Math.max(0,Math.floor(p.x)-22);x<Math.min(W,p.x+22);x++)if(this.get(x,y)===7&&[0,WATER_ID,LAVA_ID].includes(this.get(x,y+1))&&!overlap({x,y:y+1,w:1,h:1},p)){this.set(x,y,0);this.set(x,y+1,7);}}
+    this.gravityClock+=dt;if(this.gravityClock>.16){this.gravityClock=0;for(let y=Math.min(H-4,Math.floor(p.y)+20);y>Math.max(0,p.y-20);y--)for(let x=Math.max(-SAFE_X,Math.floor(p.x)-22);x<Math.min(SAFE_X,p.x+22);x++)if(this.get(x,y)===7&&[0,WATER_ID,LAVA_ID].includes(this.get(x,y+1))&&!overlap({x,y:y+1,w:1,h:1},p)){this.set(x,y,0);this.set(x,y+1,7);}}
     /* 挖掘放最后：此时 ground / 位置 / 手持物都是本 tick 的最终状态 */
     this.isBreaking=!!controls.mine;
     this.tickMining(controls.aim);
@@ -1953,9 +1972,21 @@ export class World {
       const oldH=data.version>=4?data.height:(oldW===640?160:144);
       if(!Number.isInteger(oldW)||!Number.isInteger(oldH)||oldW<1||oldW>W||oldH<1||oldH>H)throw Error('存档地图尺寸无效');
       const size=oldW*oldH;
-      const read=(a,Type=Uint16Array)=>data.version>=3?unrle(a,size,Type):Type.from(a||[]);
+      /* ★ 旧档（v1~v3）的水量表字段叫 water（RLE 的数字数组），
+         v4+ 才改叫 fluid。而且 v6 存档里的 fluid 是一个「坐标→打包值」的对象，
+         不是 RLE 数组 —— 拿它去 unrle 会直接抛「存档方块压缩数据损坏」，
+         玩家看到的就是「无法读取存档」。
+         这里统一：只接受数组；对象视为新格式残留，忽略。 */
+      const legacyFluidRaw=Array.isArray(data.water)?data.water
+        :(Array.isArray(data.fluid)?data.fluid:null);
+      const read=(a,Type=Uint16Array)=>{
+        if(!Array.isArray(a))return new Type(size);
+        return data.version>=3?unrle(a,size,Type):Type.from(a);
+      };
       const blocks=read(data.blocks),natural=data.natural?read(data.natural,Uint8Array):new Uint8Array(size);
-      const fluid=data.fluid?read(data.fluid,Uint8Array):null;
+      const fluid=legacyFluidRaw?read(legacyFluidRaw,Uint8Array):null;
+      /* 老档的源头集合（waterSources）里存的是「旧地图的扁平下标」。 */
+      const legacySources=new Set(Array.isArray(data.waterSources)?data.waterSources:[]);
       if(blocks.length!==size||blocks.some(id=>id>=BLOCKS.length))throw Error('存档方块数据损坏');
       /* 翻 Y：旧第 y 行（y 向下）→ worldgen 第 (oldH-1-y) 行（y 向上）。
        * ★ 为什么是 oldH-1-y 而不是 H-1-y：
@@ -1982,12 +2013,30 @@ export class World {
       };
       w.wg.importLegacyMap(flipBlocks,flipNatural,oldW,oldH,mapIndex);
       /* 流体：旧档的水量表按原样搬过来（键是游戏坐标 x*256+y）。
-       * ★ y 要加上 oldYOffset：旧世界比新世界矮时整体下移，坐标得跟着走。 */
+       * ★ y 要加上 oldYOffset：旧世界比新世界矮时整体下移，坐标得跟着走。
+       * ★ 必须 packFluid 成「打包后的 1 字节」再写 fluidMap：
+       *   直接把水量 1~8 塞进去，unpack 出来 isSource=false、type 永远是水，
+       *   旧档的湖/岩浆会被当成「正在流动的水」重新结算 —— 水慢慢漏光、
+       *   岩浆变成蓝水，看起来就是「老存档的地形被玩坏了」。
+       *   老档的水量 8 和 waterSources 里登记的格子都按源头处理。 */
       if(fluid)for(let y=0;y<oldH;y++)for(let x=0;x<oldW;x++){
-        const v=fluid[y*oldW+x];
+        const flat=y*oldW+x,v=fluid[flat];
         if(!v)continue;
-        const id=blocks[y*oldW+x];
-        if(id===WATER_ID||id===LAVA_ID)w.fluidMap.set(x*256+(y+oldYOffset),v);
+        const id=blocks[flat];
+        if(id!==WATER_ID&&id!==LAVA_ID)continue;
+        const amount=clamp(v,1,8);
+        w.fluidMap.set(x*256+(y+oldYOffset),packFluid({
+          type:id===LAVA_ID?FLUID_LAVA:FLUID_WATER,
+          amount,falling:false,
+          isSource:legacySources.has(flat)||amount>=8,
+        }));
+      }
+      /* 有些老档只存了 waterSources 没有水量表：至少把源头补回来。 */
+      if(!fluid)for(const flat of legacySources){
+        if(!Number.isInteger(flat)||flat<0||flat>=size)continue;
+        const y=Math.floor(flat/oldW),x=flat-y*oldW,id=blocks[flat];
+        if(id!==WATER_ID&&id!==LAVA_ID)continue;
+        w.fluidMap.set(x*256+(y+oldYOffset),packFluid({type:id===LAVA_ID?FLUID_LAVA:FLUID_WATER,amount:8,falling:false,isSource:true}));
       }
       /* 旧地表高度：迁移区必须保持原样（否则那一段会和邻居对不上）。 */
       if(Array.isArray(data.surface)){
@@ -1996,11 +2045,11 @@ export class World {
           w.legacySurface.set(x,clamp(data.surface[x]+oldYOffset,0,H-1));
       }
       if(data.spawn&&Number.isFinite(data.spawn.x)&&Number.isFinite(data.spawn.y))
-        w.spawn={x:clamp(Math.floor(data.spawn.x),0,W-1),y:clamp(Math.floor(data.spawn.y)+oldYOffset,0,H-2)};
+        w.spawn={x:clamp(Math.floor(data.spawn.x),-SAFE_X,SAFE_X),y:clamp(Math.floor(data.spawn.y)+oldYOffset,0,H-2)};
       w.migrated=true;
       w.legacyImport={width:oldW,height:oldH};
     }
-    Object.assign(w.player,{x:clamp(p.x,0,W-1),y:clamp(p.y,-20,H-2),health:p.health,food:p.food,crouch:false});
+    Object.assign(w.player,{x:clamp(p.x,-SAFE_X,SAFE_X),y:clamp(p.y,-20,H-2),health:p.health,food:p.food,crouch:false});
     /* 穿着的盔甲逐部位校验：部位不匹配或当前版本不认识的 id 一律丢弃成空槽，
        耐久缺字段时按满耐久补 —— 老档没有 armor 字段就保持初始全空。 */
     const armorIn=data.player?.armor;
@@ -2048,7 +2097,7 @@ export class World {
     /* 构造时按群系刷出来的生物先清掉，下面用存档里的 mobs 覆盖。
        （世界是无限的，不再有「只保留旧宽度以内的生物」这种限制。） */
     w.drops=[];w.mobs=[];
-    if(Array.isArray(data.drops))for(const d of data.drops.slice(0,1000)){if(ITEMS[d.id]&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>=0&&d.x<W&&d.y>=0&&d.y<H&&Number.isInteger(d.n)&&d.n>0&&d.n<=64){w.drop(d.id,d.n,d.x,d.y,ITEMS[d.id].durability?clamp(Math.floor(d.dur)||1,1,ITEMS[d.id].durability):undefined);}}
+    if(Array.isArray(data.drops))for(const d of data.drops.slice(0,1000)){if(ITEMS[d.id]&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&Math.abs(d.x)<=SAFE_X&&d.y>=0&&d.y<H&&Number.isInteger(d.n)&&d.n>0&&d.n<=64){w.drop(d.id,d.n,d.x,d.y,ITEMS[d.id].durability?clamp(Math.floor(d.dur)||1,1,ITEMS[d.id].durability):undefined);}}
     if(Array.isArray(data.mobs)){resetMobIds(1);for(const m of data.mobs.slice(0,512)){if(MOBS[m.type]&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&Number.isFinite(m.health)&&m.health>0){const mob=restoreMobState(m);if(mob)w.mobs.push(mob);}}}
     if(data.furnaces&&typeof data.furnaces==='object')for(const [key,f] of Object.entries(data.furnaces).slice(0,W*H)){
       if(!/^\d{1,4},\d{1,3}$/.test(key))continue;const [x,y]=key.split(',').map(Number);if(w.get(x,y)!==14||!f)continue;
@@ -3141,7 +3190,7 @@ async function boot(){
       const k=(phase-.5)/.5,mx=viewW*(.06+.88*k)-11,my=viewH*(.60-Math.sin(Math.PI*k)*.50);
       drawCelestial('moon',Math.round(mx),Math.round(my),clamp(.35+light,0,1));
     }
-    drawClouds(clamp(.86-storm*.34,0,1)*(light>.5?1:.42));
+    if(!lowQuality)drawClouds(clamp(.86-storm*.34,0,1)*(light>.5?1:.42));
     // 极淡的远景雾山：MC 里视野尽头的地形会被雾吞成天空色，删掉纯天空又太空。
     for(let layer=0;layer<2;layer++){
       const fade=ctx.createLinearGradient(0,viewH*.42,0,viewH);
@@ -3279,7 +3328,7 @@ async function boot(){
     drawShade(minX,minY,maxX,maxY,torches,p,light);
     drawParticles();
 
-    if(enhancedLight){
+    if(enhancedLight&&!lowQuality){
       ctx.save();ctx.globalCompositeOperation='screen';
       for(const t of torches){const x=(t.x+.5)*tile-camX,y=(t.y+.4)*tile-camY,r=tile*2.4;
         ctx.drawImage(glowCanvas,x-r,y-r,r*2,r*2);}
@@ -4282,7 +4331,7 @@ async function boot(){
       case 'tp':{
         const x=Number(parts[0]),rawY=parts[1];
         if(!Number.isFinite(x)){err('用法：/tp <x> [y]（y 用 F3 里显示的数值）');break;}
-        const px=clamp(x,1,W-2);
+        const px=clamp(x,-SAFE_X+1,SAFE_X-1);
         let py;
         if(rawY!==undefined&&Number.isFinite(Number(rawY)))py=clamp(H-Number(rawY),-10,H-2);
         else{
@@ -4443,10 +4492,39 @@ async function boot(){
   $('#touch-inventory').onclick=()=>{if(playing){inventory('inv');openDialog($('#inventory-dialog'));}};
 
   // ── 主循环 ────────────────────────────────────────────────────
+  /* 帧循环的最后一道保险：
+     任何一帧里抛出的异常（贴图还没加载好、容器被换掉、某只生物的状态坏了…）
+     以前会直接打断 requestAnimationFrame 链 —— 整局游戏永远定在原地，
+     看上去就是「玩着玩着突然卡死了」，连暂停菜单都点不动，只能刷新。
+     现在捕获异常、提示一次、照常排下一帧，并且把「正在挖/正在按」这类
+     中间状态清掉，避免同一处每帧都炸。 */
+  let frameFaultAt=0,frameFaultMsg='',slowSeconds=0,lowQuality=false;
+  function frameFault(error){
+    const msg=String(error?.message||error);
+    console.error('[ZFSN Minecraft] 帧循环异常：',error);
+    const now=performance.now();
+    if(msg!==frameFaultMsg||now-frameFaultAt>15000){
+      frameFaultMsg=msg;frameFaultAt=now;
+      notify(`已从一次错误中恢复：${msg.slice(0,48)}`);
+    }
+    mouseDown=false;rightHeld=false;attackClick=false;
+    try{world.stopMining();}catch(_){}
+  }
   function frame(now){
+    try{frameBody(now);}catch(error){frameFault(error);}
+    requestAnimationFrame(frame);
+  }
+  /* 低配机自动降级：连续 6 秒低于 25 FPS 就关掉「柔和光影」（光晕 + 暗角）和云。
+     只影响画面细节，不动玩法；不写 localStorage，用户手动开的设置不会被偷偷改掉。 */
+  function watchPerformance(dt,fps){
+    if(lowQuality)return;
+    slowSeconds=fps<25?slowSeconds+dt:0;
+    if(slowSeconds>=6){lowQuality=true;notify('帧率偏低，已自动关闭光晕/云层以提升流畅度');}
+  }
+  function frameBody(now){
     const dt=Math.min((now-last)/1000,.1);last=now;titleClock+=dt;
     fpsCount++;fpsElapsed+=dt;
-    if(fpsElapsed>=.5){fpsValue=Math.round(fpsCount/fpsElapsed);fpsCount=0;fpsElapsed=0;}
+    if(fpsElapsed>=.5){fpsValue=Math.round(fpsCount/fpsElapsed);fpsCount=0;fpsElapsed=0;watchPerformance(.5,fpsValue);}
     if(!paused()){
       accumulator+=dt;
       /* 分块流式加载：每帧最多生成 MAX_CHUNKS_PER_TICK 个区块（或用满
@@ -4528,7 +4606,6 @@ async function boot(){
     if(playing)combatHud();      // 攻击冷却遮罩 / 战斗状态：每帧刷新
     world.decayShake(dt);     // 受击镜头抖动：每帧衰减
     render();
-    requestAnimationFrame(frame);
   }
 
   try{await loadImages();}
