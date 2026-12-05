@@ -3956,7 +3956,7 @@ async function boot(){
       out.append(b);
     }
     const creative=world.mode==='creative';
-    document.querySelector('.recipe-panel').hidden=true;
+    renderRecipeBook(isTable);
     $('#inventory-dialog').classList.toggle('creative',creative&&!isTable);
     $('#inventory-dialog').classList.toggle('personal',creativeTab==='inventory');
     $('#creative-browser').hidden=!creative||isTable;
@@ -4037,6 +4037,113 @@ async function boot(){
     const small=document.createElement('small');small.textContent=sub;span.append(small);
     b.append(span);
     return b;
+  }
+
+  /* ── 配方书 ──────────────────────────────────────────────────────
+   * 这块面板从第一版就写在 index.html 里，但代码一直用 `.recipe-panel.hidden=true`
+   * 直接藏掉（连 recipeRow() 都成了死代码），玩家只看到背包右边一块空白。
+   * 现在接上：列出生效中的全部配方，标出「现在能不能做 / 缺什么 / 要不要工作台」，
+   * 点一下就把材料从背包挪进 2×2（或工作台 3×3）合成格 —— 与原版配方书一致。
+   */
+  function recipePlan(recipe,size){
+    if(recipe.pattern){
+      const rows=recipe.pattern.length;
+      const cols=Math.max(...recipe.pattern.map(r=>r.length));
+      if(rows>size||cols>size)return null;
+      const cells=Array(size*size).fill(null);
+      for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+        const ch=recipe.pattern[y][x];
+        if(!ch||ch===' ')continue;
+        const id=recipe.key[ch];
+        if(!id)return null;
+        cells[y*size+x]=id;
+      }
+      return cells;
+    }
+    const list=[];
+    for(const [id,n] of Object.entries(recipe.needs||{}))for(let i=0;i<n;i++)list.push(id);
+    if(list.length>size*size)return null;
+    const cells=Array(size*size).fill(null);
+    list.forEach((id,i)=>{cells[i]=id;});
+    return cells;
+  }
+  /* 一个配方在当前 2×2 / 3×3 下缺什么。missing 是「id → 还差几个」。 */
+  function recipeAvailability(recipe,table){
+    const size=table?3:2;
+    const plan=recipePlan(recipe,size);
+    if(!plan)return {ok:false,reason:'table',missing:{},plan};
+    if(recipe.station&&!table&&!world.nearBlock(13))return {ok:false,reason:'table',missing:{},plan};
+    const need={};
+    for(const id of plan)if(id)need[id]=(need[id]||0)+1;
+    const missing={};
+    for(const [id,n] of Object.entries(need)){
+      const lack=n-world.count(id);
+      if(lack>0)missing[id]=lack;
+    }
+    return {ok:Object.keys(missing).length===0,reason:Object.keys(missing).length?'missing':'',missing,plan};
+  }
+  /* 把配方填进合成格：先把格子里的东西退回背包（塞不下就掉脚边），
+     再从背包按格子逐个扣 1 个 —— 数量守恒由 world.remove 保证。 */
+  function fillRecipe(recipe){
+    const table=craftMode==='table';
+    const avail=recipeAvailability(recipe,table);
+    const grid=table?world.tableGrid:world.craftGrid;
+    if(avail.reason==='table'){notify(table?'材料不足':'这个配方要用 3×3 工作台：把工作台放在身边，右键打开它');return false;}
+    if(!avail.ok){
+      const [id,lack]=Object.entries(avail.missing)[0]||[];
+      notify(id?`材料不足：${ITEMS[id]?.name||id} 还差 ${lack} 个`:'材料不足');
+      return false;
+    }
+    for(let i=0;i<grid.length;i++){
+      const s=grid[i];if(!s)continue;
+      grid[i]=null;
+      const rest=world.add(s.id,s.n,s.dur);
+      if(rest>0)world.drop(s.id,rest,world.player.x+.3,world.player.y+.5,s.dur);
+    }
+    for(let i=0;i<avail.plan.length;i++){
+      const id=avail.plan[i];if(!id)continue;
+      if(!world.remove(id,1)){notify('材料不足');syncInv();return false;}
+      grid[i]={id,n:1};
+    }
+    world.sound('click',world.player.x,.4);
+    syncInv();
+    return true;
+  }
+  function renderRecipeBook(isTable){
+    const panel=document.querySelector('.recipe-panel');
+    if(!panel)return;
+    const creative=world.mode==='creative';
+    /* 创造模式没有配方书（原版也一样）；窄屏放不下双栏，交给 CSS 隐藏。 */
+    panel.hidden=creative;
+    if(creative)return;
+    $('#recipe-title').textContent=isTable?'配方书 · 工作台':'配方书';
+    const status=$('#station-status');
+    const nearTable=!!world.nearBlock(13);
+    status.textContent=isTable?'工作台就绪：3×3 配方都能点'
+      :nearTable?'附近有工作台：右键工作台可做 3×3 配方'
+      :'开局 2×2：木板 / 木棍 / 工作台 / 火把';
+    /* 同一个产物可能有多条写法（火把可以用煤或木炭），列表里只留一条最容易做的。 */
+    const seen=new Map();
+    for(const recipe of RECIPES){
+      if(!ITEMS[recipe.out])continue;
+      const avail=recipeAvailability(recipe,isTable);
+      const score=(avail.ok?2:0)+(avail.reason==='missing'?1:0);
+      const prev=seen.get(recipe.out);
+      if(!prev||score>prev.score)seen.set(recipe.out,{recipe,avail,score});
+    }
+    const rows=[...seen.values()].sort((a,b)=>(b.score-a.score)||ITEMS[a.recipe.out].name.localeCompare(ITEMS[b.recipe.out].name,'zh'));
+    const root=$('#recipes');root.replaceChildren();
+    for(const {recipe,avail} of rows){
+      const item=ITEMS[recipe.out];
+      const title=`${item.name}${recipe.n>1?` × ${recipe.n}`:''}`;
+      let sub;
+      if(avail.reason==='table')sub='需要 3×3 工作台';
+      else if(!avail.ok)sub='缺 '+Object.entries(avail.missing).map(([id,n])=>`${ITEMS[id]?.name||id}×${n}`).slice(0,2).join('、');
+      else sub='点击填入合成格';
+      const b=recipeRow(recipe.out,title,sub,!avail.ok,()=>fillRecipe(recipe));
+      b.dataset.tip=`${title}\n${sub}`;
+      root.append(b);
+    }
   }
 
   // ── 村民交易：数据在 mobComponents，界面只做「付出 → 获得」。 ──

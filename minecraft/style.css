@@ -325,6 +325,9 @@ dialog::backdrop{background:transparent}
 /* display:flex 会压过 [hidden] 的 display:none，必须显式补一条，
    否则生存模式下面板"隐藏"了却照样占位。 */
 .recipe-panel[hidden]{display:none}
+/* 背包 + 配方书是双栏（352 + 300）。窄屏/竖屏放不下就只留背包，
+   配方书隐藏 —— 否则整个面板会横着溢出屏幕。 */
+@media (max-width:860px){.recipe-panel{display:none !important}}
 .recipe-panel h2{flex:0 0 auto}
 #station-status{flex:0 0 auto;margin:0;font-size:16px;color:#404040;text-shadow:none}
 #recipes{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding-right:4px}

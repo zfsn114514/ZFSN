@@ -319,6 +319,91 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .msg.ok{color:var(--green)}
 .msg.bad{color:var(--red-soft)}
 
+/* ── 头像裁剪弹窗 ──
+   历史问题：这段样式以前完全缺失，裁剪界面被 document.body.appendChild 到页面最后，
+   于是"选完图，裁剪框跑到整页最底部，要滚到底才看得见"。 */
+.avatar-crop-mask{
+  position:fixed;inset:0;z-index:200;
+  display:grid;place-items:center;
+  padding:22px;
+  background:rgba(4,4,8,.8);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+  animation:avatarCropFade .16s ease-out;
+}
+@keyframes avatarCropFade{from{opacity:0}to{opacity:1}}
+.avatar-crop-box{
+  width:min(400px,100%);
+  max-height:calc(100vh - 44px);
+  overflow:auto;
+  padding:18px 18px 16px;
+  border:1px solid var(--line2);
+  border-radius:16px;
+  background:linear-gradient(180deg,#15131b,#0a0910);
+  box-shadow:0 30px 80px rgba(0,0,0,.72);
+}
+.avatar-crop-box:focus{outline:none}
+.avatar-crop-head{margin-bottom:14px}
+.avatar-crop-head strong{display:block;font-size:13.5px;font-weight:600;letter-spacing:.04em;color:var(--text)}
+.avatar-crop-head span{display:block;margin-top:6px;font-size:10.5px;color:var(--dim);letter-spacing:.04em;line-height:1.6}
+.avatar-crop-stage{
+  position:relative;
+  width:100%;aspect-ratio:1/1;
+  overflow:hidden;
+  border:1px solid var(--line2);
+  border-radius:12px;
+  background:#08080d;
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+}
+.avatar-crop-stage:active{cursor:grabbing}
+.avatar-crop-stage img{
+  position:absolute;left:0;top:0;
+  max-width:none;
+  will-change:transform;
+  pointer-events:none;
+  -webkit-user-drag:none;
+}
+/* 框选观感：三宫格 + 四角标记，压在图上但吃掉鼠标事件 */
+.avatar-crop-grid{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:
+    linear-gradient(to right,transparent calc(33.333% - .5px),rgba(255,255,255,.22) calc(33.333% - .5px),rgba(255,255,255,.22) calc(33.333% + .5px),transparent calc(33.333% + .5px)),
+    linear-gradient(to right,transparent calc(66.666% - .5px),rgba(255,255,255,.22) calc(66.666% - .5px),rgba(255,255,255,.22) calc(66.666% + .5px),transparent calc(66.666% + .5px)),
+    linear-gradient(to bottom,transparent calc(33.333% - .5px),rgba(255,255,255,.22) calc(33.333% - .5px),rgba(255,255,255,.22) calc(33.333% + .5px),transparent calc(33.333% + .5px)),
+    linear-gradient(to bottom,transparent calc(66.666% - .5px),rgba(255,255,255,.22) calc(66.666% - .5px),rgba(255,255,255,.22) calc(66.666% + .5px),transparent calc(66.666% + .5px));
+}
+.avatar-crop-corners{position:absolute;inset:0;pointer-events:none}
+.avatar-crop-corners i{
+  position:absolute;width:18px;height:18px;
+  border:2px solid var(--red);
+  opacity:.9;
+}
+.avatar-crop-corners i:nth-child(1){left:6px;top:6px;border-right:0;border-bottom:0;border-radius:5px 0 0 0}
+.avatar-crop-corners i:nth-child(2){right:6px;top:6px;border-left:0;border-bottom:0;border-radius:0 5px 0 0}
+.avatar-crop-corners i:nth-child(3){left:6px;bottom:6px;border-right:0;border-top:0;border-radius:0 0 0 5px}
+.avatar-crop-corners i:nth-child(4){right:6px;bottom:6px;border-left:0;border-top:0;border-radius:0 0 5px 0}
+.avatar-crop-controls{
+  display:flex;align-items:center;gap:10px;
+  margin-top:14px;
+  font-size:11px;color:var(--muted);
+}
+.avatar-crop-controls input[type=range]{
+  flex:1;min-width:0;height:4px;margin:0;
+  accent-color:var(--red);
+  background:transparent;cursor:pointer;
+}
+.avatar-crop-controls output{
+  min-width:44px;text-align:right;
+  font-size:11px;color:var(--silver);
+  font-variant-numeric:tabular-nums;
+}
+.avatar-crop-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
+@media(max-width:520px){
+  .avatar-crop-mask{padding:12px}
+  .avatar-crop-box{padding:14px;border-radius:14px}
+}
+
 /* ── 人格管理 ── */
 .persona-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 .persona-head h3{margin:0;font-size:13.5px;font-weight:600;letter-spacing:.06em;color:var(--red-soft)}
@@ -3177,8 +3262,13 @@ function showCropModal(originName, sourceImg){
   var mask = document.createElement("div");
   mask.className = "avatar-crop-mask";
   mask.innerHTML =
-    '<div class="avatar-crop-box" role="dialog" aria-modal="true" aria-label="裁剪头像">' +
-      '<div class="avatar-crop-stage"><img alt="待裁剪头像"></div>' +
+    '<div class="avatar-crop-box" role="dialog" aria-modal="true" aria-label="裁剪头像" tabindex="-1">' +
+      '<div class="avatar-crop-head"><strong>裁剪头像</strong><span>拖动图片调整位置，捏合 / 滚轮 / 滑杆缩放，裁成正方形后上传</span></div>' +
+      '<div class="avatar-crop-stage">' +
+        '<img alt="待裁剪头像">' +
+        '<div class="avatar-crop-grid" aria-hidden="true"></div>' +
+        '<div class="avatar-crop-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '</div>' +
       '<div class="avatar-crop-controls"><span>缩放</span><input type="range" min="1" max="3" step="0.01" value="1"><output>100%</output></div>' +
       '<div class="avatar-crop-actions"><button class="btn" data-no>取消</button><button class="btn primary" data-ok>使用裁剪结果</button></div>' +
     '</div>';
@@ -3196,9 +3286,11 @@ function showCropModal(originName, sourceImg){
     return Math.max(cropSize / sourceImg.naturalWidth, cropSize / sourceImg.naturalHeight);
   }
   minScale = fitMin();
+  // 小图放大时 fitMin 可能已经超过 3，上限要跟着抬，否则滑杆 min>max 直接失效
+  maxScale = Math.max(3, minScale * 2.5);
   scale = minScale;
-  range.min = minScale.toFixed(2);
-  range.max = maxScale;
+  range.min = minScale.toFixed(3);
+  range.max = maxScale.toFixed(3);
   range.value = scale;
 
   function place(){
@@ -3250,7 +3342,15 @@ function showCropModal(originName, sourceImg){
     range.value = scale;
     place();
   }
-  function close(){ if(mask.parentNode) mask.parentNode.removeChild(mask); }
+  function close(){
+    if(mask.parentNode) mask.parentNode.removeChild(mask);
+    document.removeEventListener("keydown", onKey);
+    document.body.style.overflow = "";
+  }
+  function onKey(e){ if(e.key === "Escape") close(); }
+  document.addEventListener("keydown", onKey);
+  document.body.style.overflow = "hidden";
+  mask.querySelector(".avatar-crop-box").focus();
   mask.querySelector("[data-no]").addEventListener("click", close);
   mask.addEventListener("click", function(e){ if(e.target === mask) close(); });
   mask.querySelector("[data-ok]").addEventListener("click", function(){
