@@ -125,7 +125,7 @@
 <script src="assets/js/site-settings-browser.75c5eeac.js"></script>
 <script src="assets/js/appearance.5ca3e28f.js"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
-<link rel="stylesheet" href="assets/css/gallery.css?v=20261205p">
+<link rel="stylesheet" href="assets/css/gallery.css?v=20261205q">
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -411,6 +411,11 @@
     <div class="gallery-tools">
       <div class="gtags" id="gallery-categories" role="group" aria-label="按分类筛选"></div>
       <div class="gallery-actions">
+        <div class="gallery-size" id="gallery-size" role="group" aria-label="照片显示尺寸">
+          <button type="button" data-size="s" title="小图" aria-pressed="false">小</button>
+          <button type="button" data-size="m" title="中图" class="on" aria-pressed="true">中</button>
+          <button type="button" data-size="l" title="大图" aria-pressed="false">大</button>
+        </div>
         <button type="button" class="btn" id="gallery-admin-open" hidden>管理相册</button>
       </div>
     </div>
@@ -758,7 +763,7 @@
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
   <script defer src="assets/js/app.ed0a0f7e.js"></script>
-  <script defer src="assets/js/gallery.js?v=20261205p"></script>
+  <script defer src="assets/js/gallery.js?v=20261205q"></script>
   <script defer src="assets/js/visitor-theme.7a7d036e.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>

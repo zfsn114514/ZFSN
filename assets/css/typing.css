@@ -41,13 +41,13 @@ body{
 /* ── 背景光层：两团缓慢漂移的主题色，加一层网格 ───────────────── */
 .ty-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .ty-orb{
-  position:absolute;border-radius:50%;filter:blur(70px);opacity:.5;
-  background:radial-gradient(circle,var(--ty-accent),transparent 68%);
+  position:absolute;border-radius:50%;filter:blur(90px);opacity:.36;
+  background:radial-gradient(circle,var(--ty-accent),transparent 70%);
   mix-blend-mode:screen;
 }
 .ty-orb.a{width:52vw;height:52vw;left:-12vw;top:-16vw;animation:ty-drift-a 26s ease-in-out infinite alternate}
 .ty-orb.b{
-  width:44vw;height:44vw;right:-10vw;bottom:-14vw;opacity:.34;
+  width:44vw;height:44vw;right:-10vw;bottom:-14vw;opacity:.22;
   animation:ty-drift-b 32s ease-in-out infinite alternate;
 }
 @keyframes ty-drift-a{
@@ -162,7 +162,7 @@ body{
   border:1px solid var(--ty-line-soft);
   background:
     radial-gradient(ellipse at 50% -10%,color-mix(in srgb,var(--ty-accent) 9%,transparent),transparent 60%),
-    linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));
+    linear-gradient(180deg,rgba(9,10,15,.93),rgba(6,7,11,.96));
   box-shadow:0 44px 90px -60px rgba(0,0,0,.95);
   overflow:hidden;
   transition:border-color .3s,box-shadow .3s;

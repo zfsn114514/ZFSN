@@ -12,6 +12,7 @@
     photos: [],
     activeCategory: "",
     activeFolder: "",
+    photoSize: "m",
     admin: false,
     uploadFolder: "",
     uploading: false,
@@ -20,8 +21,7 @@
        没解锁时私密文件夹整个不会下发，所以前端得自己留一个上锁的入口卡片，
        否则访客根本不知道有私密相册，更没地方输 PIN。 */
     hasPrivate: false,
-    unlocked: false,
-    privateOpen: false
+    unlocked: false
   };
 
   function api(path, opts) {
@@ -85,16 +85,14 @@
     renderFolders();
   }
 
-  /** 锁着的私密相册卡片：点了就拉 PIN 键盘，输对了由回调刷新列表并直接进去 */
+  /** 锁着的私密相册卡片：点了就拉 PIN 键盘，输对了由回调刷新列表并直接进去。
+      中途关掉键盘不用管 —— 状态没变，再点一次就能重开。 */
   function openPrivate() {
-    if (state.privateOpen) return;
     if (typeof window.ZFSN === "undefined" || typeof window.ZFSN.openPrivatePin !== "function") {
       toast("暂时无法解锁私密相册，请刷新页面后重试", true);
       return;
     }
-    state.privateOpen = true;
     window.ZFSN.openPrivatePin("输入 4 位 PIN 查看私密相册", function () {
-      state.privateOpen = false;
       state.unlocked = true;
       loadFolders().then(function () {
         var folder = state.folders.filter(function (f) { return Number(f.private); })[0];
@@ -103,14 +101,6 @@
         toast(e.message || "私密相册加载失败", true);
       });
     });
-    /* 用户中途关掉键盘：没有回调也要把闸门放开，否则再点就没反应 */
-    var tick = window.setInterval(function () {
-      var modal = document.getElementById("pinmodal");
-      if (!modal || modal.hidden) {
-        window.clearInterval(tick);
-        state.privateOpen = false;
-      }
-    }, 500);
   }
 
   function renderCategoryFilter() {
@@ -896,8 +886,42 @@
     if (folderSelect) folderSelect.addEventListener("change", function () { state.uploadFolder = folderSelect.value; });
   }
 
+  /* ═══ 照片显示尺寸 ═══
+   * 只改网格列宽（CSS 里的 data-gsize），不重新拉数据；选择存在 localStorage，
+   * 下次进相册还是上次那档。
+   */
+  var SIZE_KEY = "zfsn_gallery_size";
+  var SIZE_STEPS = ["s", "m", "l"];
+
+  function applyGallerySize() {
+    var page = $("#page-gallery");
+    if (page) page.dataset.gsize = state.photoSize || "m";
+    $$("#gallery-size [data-size]").forEach(function (b) {
+      var on = b.dataset.size === (state.photoSize || "m");
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function initSizeSwitch() {
+    var box = $("#gallery-size");
+    if (!box) return;
+    var saved = "";
+    try { saved = localStorage.getItem(SIZE_KEY) || ""; } catch (e) {}
+    state.photoSize = SIZE_STEPS.indexOf(saved) >= 0 ? saved : "m";
+    applyGallerySize();
+    box.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-size]");
+      if (!btn) return;
+      state.photoSize = btn.dataset.size;
+      try { localStorage.setItem(SIZE_KEY, state.photoSize); } catch (e2) {}
+      applyGallerySize();
+    });
+  }
+
   async function init() {
     if (!$("#page-gallery")) return;
+    initSizeSwitch();
     bindEvents();
     /* 切回相册页时重拉一次文件夹：可能在作品页刚输过 PIN，
        或者管理员刚在后台新建了相册，别让页面停在旧状态。 */

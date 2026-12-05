@@ -157,6 +157,36 @@
   .gallery-admin-row input[type=text],.gallery-admin-row select{min-width:120px}
 }
 
+/* ══ 照片显示尺寸切换（小 / 中 / 大）══
+   只改 grid 的列宽，图本身还是同一份缩略图，切换是纯布局重排，不重新请求。 */
+.gallery-size{
+  display:inline-flex;align-items:center;gap:2px;padding:3px;
+  border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);
+}
+.gallery-size button{
+  padding:5px 11px;border:0;border-radius:7px;
+  background:transparent;color:var(--muted);
+  font:inherit;font-size:11.5px;letter-spacing:.04em;cursor:pointer;
+  transition:background .16s,color .16s;
+}
+.gallery-size button:hover{color:var(--text)}
+.gallery-size button.on{background:rgba(255,255,255,.1);color:var(--text)}
+.gallery-size button:focus-visible{outline:2px solid rgba(255,255,255,.32);outline-offset:1px}
+
+#page-gallery[data-gsize="s"] .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+#page-gallery[data-gsize="m"] .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+#page-gallery[data-gsize="l"] .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(248px,1fr))}
+#page-gallery[data-gsize="s"] .gallery-folder-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+#page-gallery[data-gsize="l"] .gallery-folder-grid{grid-template-columns:repeat(auto-fill,minmax(268px,1fr))}
+
+@media(max-width:760px){
+  #page-gallery[data-gsize="s"] .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+  #page-gallery[data-gsize="m"] .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  #page-gallery[data-gsize="l"] .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+  #page-gallery[data-gsize="s"] .gallery-folder-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+  #page-gallery[data-gsize="l"] .gallery-folder-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+}
+
 /* ══ 照片灯箱：当前页浮层，不乱跳标签页 ══ */
 body.glb-open{overflow:hidden}
 .glb-mask{
