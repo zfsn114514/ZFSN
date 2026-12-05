@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {World, DAY, W, H, RECIPES, ITEMS, BLOCKS, toolVertex} from '../../minecraft/game.js';
+import {World, DAY, W, H, RECIPES, ITEMS, BLOCKS, toolVertex, entityMesh} from '../../minecraft/game.js';
 
 function advance(world,seconds,controls={}) {
   for(let i=0;i<Math.round(seconds*60);i++) world.update(1/60,controls);
@@ -204,3 +204,4 @@ test('creatures never fall back to the missing-texture sheet',()=>{
   // 苦力怕用真贴图，四个部件都该指向 creeper.png
   assert.ok(entityMesh('creeper',0,0,null,null,null,false).every(b=>b.texture==='creeper'));
 });
+
