@@ -1676,7 +1676,9 @@ export class World {
     if(!m){p.mountId=null;this.tickPlayer(controls,water,inLava);return;}
     driveMount(m,controls,water||this.get(m.x+m.w/2,m.y+m.h*.6)===LAVA_ID);
     p.face=m.face;p.vx=m.vx;p.vy=m.vy;p.x=m.x+m.w/2-p.w/2;p.y=m.y+m.h-p.h;p.flying=false;
-    p.ground=m.ground;p.px=p.x;p.py=p.y;
+    /* 不要在这里重置 px/py：tick 开头已经存过上一 tick 的位置，
+       重置成新位置会让骑乘时插值恒为 0，镜头跟着坐骑一顿一顿。 */
+    p.ground=m.ground;
   }
   move(e,dt,fallDamage=false,gravityScale=1){
     e.ground=false;
@@ -5169,6 +5171,11 @@ async function boot(){
         input.mine=mineHeld&&!bowHeld&&!attacking;
         world.update(TICK,input);
       }
+      /* ★ 渲染插值：上面是按 TICK 整步推进的，World.update 自己的 tickAcc
+         每次都被清成 0，alpha 恒为 0 —— 画面一直画「上一 tick」的位置，
+         移动就是 20 TPS 的硬跳。把外层累加器的余量交还给渲染层，
+         60/144Hz 下才是连续的。 */
+      world.alpha=clamp(accumulator/TICK,0,1);
       saveClock+=dt;if(saveClock>20){saveClock=0;save();}
       if(world.player.health<=0&&!deadShown){
         deadShown=true;
