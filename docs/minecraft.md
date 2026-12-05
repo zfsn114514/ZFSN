@@ -188,4 +188,8 @@ node tools/dev/check_mc_mobile.cjs
    排序（能做 → 缺材料 → 需要工作台）、显示缺料、点击自动填 2×2 / 3×3 合成格。
 7. **测试**：修正两条跟分块存档脱节的旧用例（`restored.blocks` / `waterSources` 已不存在），
    补「v3 老档水迁移」「x=5000 / x=-40 仍可交互」「渲染不生成区块」三条回归。
+8. **缺贴图（工作台/熔炉四面）**：`icons.js` 一直在要 `crafting_table_top/side`、
+   `furnace_top/side`，但 `tools/import_minecraft_textures.py` 的清单里只有 `*_front`，
+   于是每局开页都有 4 个 404，工作台/熔炉的顶面和侧面在背包图标和世界里是空白。
+   已把四张贴图加进导入清单，从官方 1.21.1 客户端重新提取（`manifest.json` 同步更新）。
 
