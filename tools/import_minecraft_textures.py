@@ -32,7 +32,8 @@ def main():
         raise ValueError('Client checksum mismatch: expected the unmodified Java 1.21.1 client.')
     files = {name: f'block/{name}.png' for name in BLOCKS}
     files.update({name: f'item/{name}.png' for name in ITEMS})
-    files.update({'steve': 'entity/player/wide/steve.png', 'zombie': 'entity/zombie/zombie.png', 'pig': 'entity/pig/pig.png'})
+    files.update({'steve': 'entity/player/wide/steve.png', 'creeper': 'entity/creeper/creeper.png',
+                  'zombie': 'entity/zombie/zombie.png', 'pig': 'entity/pig/pig.png'})
     files.update({'cow':'entity/cow/cow.png','sheep':'entity/sheep/sheep.png','sheep_fur':'entity/sheep/sheep_fur.png','chicken_mob':'entity/chicken.png'})
     files.update({
         'gui_button':'gui/sprites/widget/button.png',

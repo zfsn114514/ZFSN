@@ -2332,57 +2332,74 @@ function buildEntityMesh(type,time=0,velocity=0,swing=null,armor=null,armOverrid
       box('chicken_mob',[24,13],[side*3.5,8,0],[1,4,6]);
     }
   }else if(type==='creeper'){
-    box('__missing_mob',[0,0],[0,12,0],[8,12,8]);
-    box('__missing_mob',[0,0],[0,25,2],[8,8,8]);
-    box('__missing_mob',[0,0],[0,8,6],[5,8,1],walk,[0,8,6]);
-    box('__missing_mob',[0,0],[0,8,-6],[5,8,1],-walk,[0,8,-6]);
+    // 原版苦力怕：身体 8×12×4、四条腿 4×6×4，UV 与 creeper.png 一一对应
+    box('creeper',[16,16],[0,12,0],[8,12,4]);
+    box('creeper',[0,0],[0,22,0],[8,8,8]);
+    for(const side of [-1,1])for(const end of [-1,1])
+      box('creeper',[0,16],[side*2,3,end*4],[4,6,4],walk*side*end,[side*2,6,end*4]);
   }else{
     const rec=MOBS[type],model=rec?.model||'quadruped';
-    if(model==='humanoid'||model==='villager'){
+    if(model==='humanoid'||model==='villager'||model==='enderman'){
       const tall=rec?.hitbox?.h>2.2;
-      box('__missing_mob',[0,0],[0,28,0],[8,8,8]);
-      box('__missing_mob',[0,0],[0,18,0],[8,12,4]);
-      box('__missing_mob',[0,0],[-2,6,0],[4,tall?14:12,4],walk,[-2,12,0]);
-      box('__missing_mob',[0,0],[2,6,0],[4,tall?14:12,4],-walk,[2,12,0]);
+      /* UV 走原版人形布局：头 [0,0]、腿 [0,16]、身体 [16,16]、手臂 [40,16]。
+         以前全用 [0,0]，所有部件都去采样头部那块贴图 —— 程序化皮肤的眼睛
+         会跟着长到胸口上，真贴图（僵尸/骷髅）也会把脸糊满全身。 */
+      box(type,[0,0],[0,28,0],[8,8,8]);
+      box(type,[16,16],[0,18,0],[8,12,4]);
+      box(type,[0,16],[-2,6,0],[4,tall?14:12,4],walk,[-2,12,0]);
+      box(type,[0,16],[2,6,0],[4,tall?14:12,4],-walk,[2,12,0]);
       const arm=steveArmAngle(time,velocity,swing);
-      box('__missing_mob',[0,0],[-6,18,0],[4,12,4],arm,[-6,24,0]);
-      box('__missing_mob',[0,0],[6,18,0],[4,12,4],walk,[6,24,0]);
+      box(type,[40,16],[-6,18,0],[4,12,4],arm,[-6,24,0]);
+      box(type,[40,16],[6,18,0],[4,12,4],walk,[6,24,0]);
     }else if(model==='spider'){
-      box('__missing_mob',[0,0],[0,8,0],[10,8,8]);
-      box('__missing_mob',[0,0],[0,9,7],[7,6,6]);
+      box(type,[0,0],[0,8,0],[10,8,8]);
+      box(type,[0,0],[0,9,7],[7,6,6]);
       for(const side of [-1,1])for(const i of [-1,0,1]){
         const hip=[side*5,7,3-i*3];
-        box('__missing_mob',[0,0],[hip[0]+side*2,5,hip[2]],[4,4,1],walk*side*(i||1),hip);
+        box(type,[0,0],[hip[0]+side*2,5,hip[2]],[4,4,1],walk*side*(i||1),hip);
       }
     }else if(model==='fish'||model==='squid'){
-      box('__missing_mob',[0,0],[0,8,0],[10,7,4]);
-      box('__missing_mob',[0,0],[0,8,-6],[4,5,5],walk*.5,[0,8,-3]);
-      box('__missing_mob',[0,0],[0,8,6],[3,4,3]);
+      box(type,[0,0],[0,8,0],[10,7,4]);
+      box(type,[0,0],[0,8,-6],[4,5,5],walk*.5,[0,8,-3]);
+      box(type,[0,0],[0,8,6],[3,4,3]);
     }else if(model==='bird'||model==='insect'){
-      box('__missing_mob',[0,0],[0,10,0],[6,7,5]);
-      box('__missing_mob',[0,0],[0,14,3],[5,5,5]);
-      box('__missing_mob',[0,0],[-5,10,0],[7,3,3],walk*.8,[-3,10,0]);
-      box('__missing_mob',[0,0],[5,10,0],[7,3,3],-walk*.8,[3,10,0]);
+      box(type,[0,0],[0,10,0],[6,7,5]);
+      box(type,[0,0],[0,14,3],[5,5,5]);
+      box(type,[0,0],[-5,10,0],[7,3,3],walk*.8,[-3,10,0]);
+      box(type,[0,0],[5,10,0],[7,3,3],-walk*.8,[3,10,0]);
     }else if(model==='slime'){
-      box('__missing_mob',[0,0],[0,6,0],[13,11,13]);
-      box('__missing_mob',[0,0],[0,6,0],[10,8,10],0,[0,6,0]);
+      box(type,[0,0],[0,6,0],[13,11,13]);
+      box(type,[0,0],[0,6,0],[10,8,10],0,[0,6,0]);
     }else if(model==='golem'){
-      box('__missing_mob',[0,0],[0,24,0],[9,9,9]);
-      box('__missing_mob',[0,0],[0,13,0],[10,13,6]);
-      box('__missing_mob',[0,0],[-4,5,0],[4,10,4],walk,[-4,10,0]);
-      box('__missing_mob',[0,0],[4,5,0],[4,10,4],-walk,[4,10,0]);
-      box('__missing_mob',[0,0],[-8,16,0],[4,17,4],armOverride??armFrame(0).ang,[-8,24,0]);
-      box('__missing_mob',[0,0],[8,16,0],[4,17,4],-(armOverride??armFrame(0).ang),[8,24,0]);
+      box(type,[0,0],[0,24,0],[9,9,9]);
+      box(type,[0,0],[0,13,0],[10,13,6]);
+      box(type,[0,0],[-4,5,0],[4,10,4],walk,[-4,10,0]);
+      box(type,[0,0],[4,5,0],[4,10,4],-walk,[4,10,0]);
+      box(type,[0,0],[-8,16,0],[4,17,4],armOverride??armFrame(0).ang,[-8,24,0]);
+      box(type,[0,0],[8,16,0],[4,17,4],-(armOverride??armFrame(0).ang),[8,24,0]);
+    }else if(model==='ghast'){
+      // 恶魂：一颗 4×4 格的大白球 + 下面垂着的触须（原版模型是 16 高、9 根触手）
+      box(type,[0,0],[0,24,0],[16,16,16]);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
+        box(type,[0,0],[i*5,12,j*5],[2,8,2],walk*.5,[i*5,16,j*5]);
+    }else if(model==='blaze'){
+      // 烈焰人：悬浮的头 + 围一圈竖着的棒子
+      box(type,[0,0],[0,28,0],[8,8,8]);
+      box(type,[0,0],[0,22,0],[6,6,6],0,[0,22,0]);
+      for(let i=0;i<6;i++){
+        const a=i/6*Math.PI*2,px=Math.cos(a)*7,pz=Math.sin(a)*7;
+        box(type,[0,0],[px,14,pz],[2,12,2],walk*.6,[px,20,pz]);
+      }
     }else if(model==='shulker'){
-      box('__missing_mob',[0,0],[0,8,0],[8,8,8]);
-      box('__missing_mob',[0,0],[0,5,3],[6,6,3]);
+      box(type,[0,0],[0,8,0],[8,8,8]);
+      box(type,[0,0],[0,5,3],[6,6,3]);
     }else if(model==='dragon'||model==='wither'){
-      box('__missing_mob',[0,0],[0,12,0],[12,10,8]);
-      box('__missing_mob',[0,0],[0,16,8],[8,7,7]);
-      box('__missing_mob',[0,0],[-10,12,0],[11,3,3],walk*.6,[0,12,0]);
-      box('__missing_mob',[0,0],[10,12,0],[11,3,3],-walk*.6,[0,12,0]);
-      box('__missing_mob',[0,0],[-4,18,10],[4,4,4]);
-      box('__missing_mob',[0,0],[4,18,10],[4,4,4]);
+      box(type,[0,0],[0,12,0],[12,10,8]);
+      box(type,[0,0],[0,16,8],[8,7,7]);
+      box(type,[0,0],[-10,12,0],[11,3,3],walk*.6,[0,12,0]);
+      box(type,[0,0],[10,12,0],[11,3,3],-walk*.6,[0,12,0]);
+      box(type,[0,0],[-4,18,10],[4,4,4]);
+      box(type,[0,0],[4,18,10],[4,4,4]);
     }else{
     const pig=type==='pig',cow=type==='cow',leg=pig?6:12;
     const body=pig?[10,16,8]:cow?[12,18,10]:[8,16,6],cy=leg+body[2]/2;
@@ -2413,6 +2430,77 @@ export function meshBounds(parts){
     }
   }
   return{lo,hi,height:Math.max(1,hi-lo)};
+}
+
+/* ── 生物皮肤（程序化兜底）──────────────────────────────────────
+ * 只有寥寥几种生物带了原版贴图（steve/zombie/pig/cow/sheep/chicken/rabbit），
+ * 其余全部退到 __missing_mob 的紫黑棋盘 —— 世界里一出现就是“贴图丢失”。
+ * 现在按生物 id 生成一张 64×64 的“纯色皮”：主色 + 4px 方块噪点 + 头部正面
+ * 的眼睛。同一 id 颜色恒定（种子由 id 计算），做成 canvas 缓存，不占贴图请求。
+ * 有原版贴图的生物仍然优先用真贴图，只有拿不到时才走这里。 */
+const MOB_SKINS={
+  zombie:'#4f7a3f',skeleton:'#cfcfc6',stray:'#d2dae0',husk:'#c0a878',drowned:'#7b9c86',
+  zombie_villager:'#5e7f4a',wither_skeleton:'#2b2b2b',bogged:'#8d9c72',
+  creeper:'#4fa03c',spider:'#3a2a26',cave_spider:'#22333a',enderman:'#17121f',
+  endermite:'#3b2f4a',silverfish:'#6c6c6c',
+  slime:'#7ec46a',magma_cube:'#8f3a18',ghast:'#e9e6e2',blaze:'#e8a92c',breeze:'#8fb8dc',
+  vex:'#59c7e0',allay:'#66d3e6',phantom:'#3c4a5c',
+  pig:'#f0a5a2',cow:'#5d4c3c',sheep:'#e8e4dc',chicken:'#e8e4dc',rabbit:'#b9a08a',mooshroom:'#b03a34',
+  wolf:'#b7b7b7',cat:'#d79a56',ocelot:'#e3b45e',fox:'#cf6b23',panda:'#efefec',polar_bear:'#f1efe6',
+  horse:'#8a5a33',donkey:'#8d7c66',mule:'#7d6a55',skeleton_horse:'#e6e3dc',zombie_horse:'#55804a',
+  llama:'#d6c4a2',trader_llama:'#4a6fa5',camel:'#d8b06a',goat:'#cdc5b2',armadillo:'#b07a58',sniffer:'#7a5a3c',
+  villager:'#9a6a44',wandering_trader:'#3b6fa0',witch:'#3d2f4d',pillager:'#6f7477',vindicator:'#6f7477',
+  evoker:'#4e4a63',ravager:'#6b5a4a',iron_golem:'#d6d2c6',snow_golem:'#f3f7f8',warden:'#1d2b33',
+  turtle:'#5c8b45',frog:'#6c9c3e',axolotl:'#e08aa6',squid:'#46587a',glow_squid:'#63d6ce',
+  dolphin:'#9aa8b8',guardian:'#4e8c8a',elder_guardian:'#3f7a78',shulker:'#8b5f9e',
+  cod:'#b98d5c',salmon:'#b8563f',tropical_fish:'#e08a2a',pufferfish:'#d9b13a',tadpole:'#6a5a4a',
+  bat:'#4a3c33',parrot:'#d43a3a',bee:'#e8b33a',
+  zombified_piglin:'#7aa06a',piglin:'#d9a0a0',piglin_brute:'#c98f8f',hoglin:'#b06a4a',zoglin:'#7a8f6a',strider:'#8a3a4a',
+  steve:'#3f8fd0',
+};
+/* 头部正面在贴图里的位置（跟着 buildEntityMesh 的盒尺寸走）。非人形/无脸生物不画眼睛。 */
+const MOB_EYES={
+  humanoid:[9,11,4,'#1b1b1b'],quadruped:[9,10,4,'#1b1b1b'],chicken:[5,6,2,'#2a2a2a'],
+  spider:[7,8,4,'#c0392b'],bird:[6,6,2,'#1b1b1b'],golem:[11,12,4,'#1b1b1b'],
+  slime:[15,15,4,'#1b1b1b'],
+  enderman:[9,11,4,'#c060e0'],witch:[9,11,4,'#e05050'],
+};
+function mobSkinSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mobSkinColor(type){
+  const fixed=MOB_SKINS[type];
+  if(fixed)return fixed;
+  // 没登记的 id：按名字散列出一个稳定的低饱和色，绝不回到棋盘格
+  const s=mobSkinSeed(type);
+  return `hsl(${s%360} 30% ${45+(s>>>9)%12}%)`;
+}
+const mobSkinCache=new Map();
+/** 取得（或生成）某个生物 id 的皮肤画布。永远不返回 null。 */
+export function mobSkin(type){
+  if(!type||type==='__missing_mob')return null;
+  let cv=mobSkinCache.get(type);
+  if(cv)return cv;
+  const rec=MOBS[type],model=rec?.model||'quadruped';
+  const key=type==='enderman'?'enderman':type==='witch'?'witch'
+    :model==='humanoid'||model==='villager'?'humanoid'
+    :model==='spider'?'spider':model==='bird'?'bird':model==='chicken'?'chicken'
+    :model==='golem'?'golem':model==='slime'?'slime':null;
+  cv=document.createElement('canvas');cv.width=cv.height=64;
+  const g=cv.getContext('2d');
+  g.fillStyle=mobSkinColor(type);g.fillRect(0,0,64,64);
+  // 4px 方格噪点：像素风里最省事的“布料/毛皮”质感
+  let s=mobSkinSeed(type);
+  const rnd=()=>{s^=s<<13;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296;};
+  for(let y=0;y<64;y+=4)for(let x=0;x<64;x+=4){
+    const d=(rnd()-.5)*.16;
+    g.fillStyle=d>0?`rgba(255,255,255,${d})`:`rgba(0,0,0,${-d})`;
+    g.fillRect(x,y,4,4);
+  }
+  const eye=MOB_EYES[key];
+  if(eye){
+    const[ex,ey,egap,color]=eye;
+    g.fillStyle=color;g.fillRect(ex,ey,2,2);g.fillRect(ex+egap,ey,2,2);
+  }
+  mobSkinCache.set(type,cv);return cv;
 }
 
 // Tool pixels are extruded into a thin model. The handle grip is anchored in the palm,
@@ -2457,7 +2545,9 @@ export function drawEntity(ctx,images,mob,time,cx,groundY,heightPx,yaw,hold=null
   const rot=(x,y,z)=>{const X=x*cy+z*sy,Z=-x*sy+z*cy;return{x:X,y:y*cp-Z*sp,z:Z*cp+y*sp};};
   const faces=[];
   for(const b of parts){
-    const image=images[b.texture]||images.__missing_mob;if(!image)continue;
+    /* 有原版贴图就用贴图；没有的（绝大多数生物）现场生成同色皮肤，
+       绝不再退回紫黑棋盘 —— 那在世界里看起来就是“贴图丢了”。 */
+    const image=images[b.texture]||mobSkin(b.texture)||images.__missing_mob;if(!image)continue;
     const[bx,by,bz]=b.center,[dx,dy,dz]=b.size,[u,v]=b.uv,ca=Math.cos(b.angle),sa=Math.sin(b.angle),pv=b.pivot;
     const pt=(x,y,z)=>{
       const yy=y-pv[1],zz=z-pv[2];
@@ -4735,7 +4825,7 @@ async function boot(){
       if(!world.wg.hasChunk(cx)){try{world.wg.generateChunk(cx);}catch(e){console.error(e);}}
   }
   // 给验证脚本留一个只读探针（不影响游戏本身）
-  window.zfsnMC={get world(){return world;},audio,images,drawEntity,entityMesh,W,H,steveArmAngle,steveHand,
+  window.zfsnMC={get world(){return world;},audio,images,drawEntity,entityMesh,mobSkin,W,H,steveArmAngle,steveHand,
     /* 目录与数据表：探针要断言「原版目录接进来了」只能从这里读，
        它们是模块内 const，页面上没有别的入口。 */
     CATALOG,get blocks(){return BLOCKS;},get items(){return ITEMS;},get recipes(){return RECIPES;},

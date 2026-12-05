@@ -48,7 +48,8 @@ const STAT = `(function(){
     ok: document.querySelectorAll('#ty-lines .ch.ok').length,
     bad: document.querySelectorAll('#ty-lines .ch.bad').length,
     resultOpen: document.getElementById('ty-result').classList.contains('show'),
-    caret: getComputedStyle(document.getElementById('ty-caret')).opacity,
+    caret: (document.getElementById('ty-caret')||{}).className,
+    caretOpacity: Number(getComputedStyle(document.getElementById('ty-caret')).opacity),
     han: document.querySelectorAll('#ty-lines .ty-han').length
   };
 })()`;
@@ -79,7 +80,8 @@ try {
     assert.equal(s.ok, 8, '正确字符数应为 8，实际 ' + s.ok);
     assert.equal(s.bad, 0, '不应有错误字符');
     assert.notEqual(s.wpm, '0', '速度应已开始统计');
-    assert.equal(s.caret, '1', '光标应可见');
+    assert.ok(/ready/.test(s.caret), '光标应进入 ready 状态');
+    assert.ok(s.caretOpacity > 0.5, '光标应可见，实际 opacity=' + s.caretOpacity);
     assert.ok(Number(s.combo) >= 8, '连击应累计');
   });
 

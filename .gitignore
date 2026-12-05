@@ -79,3 +79,8 @@ tools/livekit/quick-tunnel.yml
 tools/dev/_*.log
 tools/dev/_*.mjs
 tools/dev/_*.txt
+
+# ── 网页小游戏合集（第三方 MIT 项目 sausi-7/games，553MB/3780 文件）──
+# 体积过大不进 git、也不由主站 Worker 部署；
+# 单独用 wrangler.games.toml 部署成独立 Worker（zfsn-games）。
+gamehub/

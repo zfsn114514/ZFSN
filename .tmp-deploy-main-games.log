@@ -1,0 +1,20 @@
+
+ ⛅️ wrangler 4.147.0 (update available 4.171.0)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 24302 files from the assets directory D:\ZFSNwebsite
+
+X [ERROR] A file or directory could not be found.
+
+  
+  Missing file or directory: D:\ZFSNwebsite\minecraft\game.0aae1ac8.js
+  
+  This is typically caused by:
+    - The file or directory does not exist
+    - A typo in the file path
+    - The file was moved or deleted
+  
+  Please check the file path and try again.
+
+
+🪵  Logs were written to "C:\Users\Administrator\AppData\Roaming\xdg.config\.wrangler\logs\wrangler-2026-12-05_12-14-20_484.log"

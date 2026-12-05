@@ -468,6 +468,9 @@
     if (key === "works" && window.__zfsnLoadGallery) window.__zfsnLoadGallery();
     if (key === "steam"){ loadSteamData(); loadXboxData(); }
     if (key === "bili") loadBiliData();
+    /* 切页广播：独立模块（如相册）靠它知道自己什么时候真的可见了，
+       好重新拉一次数据 —— 不然在作品页输过 PIN，进相册还得再输一遍。 */
+    try { document.dispatchEvent(new CustomEvent("zfsn:page", { detail: { page: key } })); } catch (_) {}
     // 切到留言页时补判折叠 ——
     // ⚠ 留言数据在页面启动时就加载好了，但那一刻 #guest 还是 display:none，
     //   markClamped 里的测量值全是 0（scrollHeight/clientHeight 都为 0），
@@ -1017,10 +1020,14 @@
 
   var pinLastFocus = null;
   var pinAddedLock = false;
+  /* 解锁成功后的回调：相册等模块拿它来「输完 PIN 就直接进私密文件夹」，
+     没有就保持原来的行为（只解锁私密作品）。 */
+  var pinDoneCb = null;
 
-  function pinOpen(msg){
+  function pinOpen(msg, onDone){
     var m = vaultEl("pinmodal");
     if (!m) return;
+    pinDoneCb = typeof onDone === "function" ? onDone : null;
     pinLastFocus = document.activeElement;
     pinBuf = "";
     pinBusy = false;
@@ -1054,6 +1061,7 @@
     m.classList.remove("busy");
     pinBuf = "";
     pinBusy = false;
+    pinDoneCb = null;
     document.body.style.overflow = "";
     if (pinAddedLock) {
       document.body.classList.remove("locked");
@@ -1110,6 +1118,7 @@
       var dots = vaultEl("pin-dots");
       if (dots){ dots.classList.remove("bad"); dots.classList.add("ok"); }
       pinHint("解锁成功", "");
+      var done = pinDoneCb;
       setTimeout(function(){
         pinClose();
         VAULT.has = true;
@@ -1118,6 +1127,8 @@
         vaultLoad();
         var box = vaultEl("vault");
         if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
+        /* 回调放在后面：相册要等这张票写进 sessionStorage 之后的请求才算解锁 */
+        if (done) { try { done(); } catch (_) { /* 回调出错不影响解锁结果 */ } }
       }, 360);
     }).catch(function(e){
       var msg = e.message || "验证失败";
@@ -3632,7 +3643,7 @@
   /* 暴露给独立模块（弹幕等）使用 */
   window.ZFSN = window.ZFSN || {};
   window.ZFSN.api = api;
-  window.ZFSN.openPrivatePin = function(msg){ pinOpen(msg); };
+  window.ZFSN.openPrivatePin = function(msg, onDone){ pinOpen(msg, onDone); };
   window.ZFSN.getBase = function(){ return API_BASE; };
 
   function loadAppearance(){

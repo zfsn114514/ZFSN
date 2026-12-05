@@ -1,0 +1,30 @@
+#:schema node_modules/wrangler/config-schema.json
+
+# ══════════════════════════════════════════════════════════════
+#  网页小游戏合集（第三方 MIT 项目 · github.com/sausi-7/games）
+#
+#  为什么不并进主站 wrangler.toml：
+#    主站是 assets.directory = "."（整仓库当静态资源），这个合集有
+#    553 MB / 3780 个文件，并进去会让每次 `npx wrangler deploy`
+#    和每次 git push 都背着半 GB 的二进制跑。而且 git push 完成后
+#    Cloudflare 会按仓库自动重建，本地不存在的文件会被自动部署抹掉。
+#   → 所以拆成独立 Worker，单独部署、互不影响（主站自动构建也碰不到它）。
+#
+#  部署：cd D:\ZFSNwebsite; npx wrangler deploy -c wrangler.games.toml
+#  本地目录：D:\ZFSNwebsite\gamehub（已在 .gitignore / .assetsignore 里排除）
+#
+#  访问路径：整个启动台全部使用相对路径（site/app.js、assets/…、games/…），
+#  所以挂到任意子路径都能工作，不需要改一行代码。
+# ══════════════════════════════════════════════════════════════
+
+name = "zfsn-games"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "./gamehub"
+
+# 绑到主站同域的二级域名，这样访客看到的是 zfsnnb.dpdns.org 下的地址，
+# 而不是 xxx.workers.dev；DNS 记录与证书由 wrangler 自动创建。
+[[routes]]
+pattern = "games.zfsnnb.dpdns.org"
+custom_domain = true

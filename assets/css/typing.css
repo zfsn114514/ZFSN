@@ -178,7 +178,7 @@ body{
 
 .ty-lines{
   position:relative;
-  max-height:min(46vh,340px);
+  height:min(46vh,340px);
   overflow:hidden;
   font-family:var(--ty-mono);
   font-size:27px;
@@ -189,6 +189,8 @@ body{
   -webkit-user-select:none;user-select:none;
   cursor:text;
   transition:font-size .2s;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 34px),transparent 100%);
+  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 34px),transparent 100%);
 }
 .ty-lines.scrollable{overflow-y:auto;scrollbar-width:none}
 .ty-lines.scrollable::-webkit-scrollbar{display:none}
@@ -198,7 +200,8 @@ body{
 .ty-unit + .ty-gap{display:inline-block;width:.5em}
 
 /* 拼音模式：汉字在上、拼音在下 */
-.ty-unit.han{padding-top:1.15em;position:relative}
+.ty-lines.han-mode{line-height:2.5}
+.ty-unit.han{padding-top:1.12em;position:relative}
 .ty-han{
   position:absolute;left:0;right:0;top:0;
   text-align:center;font-family:var(--ty-sans);
@@ -246,20 +249,26 @@ body{
   50%{opacity:.45}
 }
 
-/* 未开始时的提示 */
+/* 未开始时的提示：居中一张小卡片，把背后的待打文本压下去 */
 .ty-hint{
-  position:absolute;left:0;right:0;bottom:16px;
-  display:flex;flex-direction:column;align-items:center;gap:7px;
-  font-size:11.5px;color:var(--ty-dim);letter-spacing:.08em;
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;gap:9px;
+  max-width:min(430px,88%);
+  padding:20px 26px;border-radius:16px;text-align:center;
+  border:1px solid var(--ty-line);
+  background:linear-gradient(180deg,rgba(14,16,22,.94),rgba(9,10,15,.96));
+  box-shadow:0 34px 80px -46px #000;
+  font-size:12px;color:var(--ty-mute);letter-spacing:.08em;line-height:1.6;
   pointer-events:none;transition:opacity .3s,transform .3s;
 }
 .ty-hint-key{
-  padding:5px 12px;border-radius:999px;
+  padding:7px 17px;border-radius:999px;
   border:1px solid color-mix(in srgb,var(--ty-accent) 40%,transparent);
+  background:color-mix(in srgb,var(--ty-accent) 10%,transparent);
   color:color-mix(in srgb,var(--ty-accent) 72%,#fff 28%);
-  font:600 10.5px/1 var(--ty-mono);letter-spacing:.22em;text-transform:uppercase;
+  font:600 11px/1 var(--ty-mono);letter-spacing:.22em;text-transform:uppercase;
 }
-.ty-stage.live .ty-hint{opacity:0;transform:translateY(6px)}
+.ty-stage.live .ty-hint{opacity:0;transform:translate(-50%,calc(-50% + 7px)) scale(.98)}
 
 /* 连击弹层 */
 .ty-combo-pop{
@@ -283,6 +292,7 @@ body{
   position:absolute;inset:0;z-index:3;
   display:flex;align-items:center;justify-content:center;
   padding:24px;
+  overflow:auto;
   background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--ty-accent) 16%,transparent),transparent 62%),rgba(6,7,11,.82);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s;
@@ -290,6 +300,7 @@ body{
 .ty-result.show{opacity:1;visibility:visible}
 .ty-result-inner{
   width:min(560px,100%);
+  margin:auto;
   padding:26px 26px 22px;border-radius:20px;
   border:1px solid color-mix(in srgb,var(--ty-accent) 26%,var(--ty-line));
   background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
@@ -388,20 +399,31 @@ html[data-theme=deepdive] .ty-stage{
 /* ── 响应式 ─────────────────────────────────────────────────── */
 @media (max-width:860px){
   .ty-shell{width:min(100% - 26px,100%);padding-top:18px;gap:16px}
-  .ty-lines{font-size:23px;line-height:1.95;max-height:min(42vh,300px)}
-  .ty-stage{padding:24px 20px 26px;border-radius:18px}
+  .ty-lines{font-size:23px;line-height:1.95;height:min(44vh,310px)}
+  .ty-stage{padding:22px 20px 24px;border-radius:18px}
   .ty-hud{grid-template-columns:repeat(2,1fr);gap:14px 10px;padding:14px}
   .ty-result-grid{grid-template-columns:repeat(2,1fr)}
   .ty-modes{justify-content:flex-start}
   .ty-tools{margin-left:auto}
   .ty-brand span{display:none}
+  .ty-brand strong{white-space:nowrap}
+  .ty-toggle{white-space:nowrap}
 }
 @media (max-width:520px){
-  .ty-lines{font-size:20px;max-height:min(38vh,260px)}
+  .ty-bar{gap:10px}
+  .ty-brand strong{font-size:11.5px;letter-spacing:.2em}
+  .ty-toggle{padding:6px 10px;font-size:10px;letter-spacing:.06em}
+  .ty-lines{font-size:20px;height:min(40vh,270px)}
+  /* 窄屏模式条横向滚动，避免换行把界面顶下去 */
+  .ty-chipgroup{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .ty-chipgroup::-webkit-scrollbar{display:none}
+  .ty-chip{flex:0 0 auto}
   .ty-stat b{font-size:23px}
   .ty-combo-pop{font-size:22px;right:16px}
   .ty-chip small{display:none}
   .ty-foot{font-size:9.5px}
+  .ty-result{padding:14px}
+  .ty-result-inner{padding:20px 18px 18px}
 }
 
 /* 系统/站点关闭动效 */

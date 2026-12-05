@@ -56,6 +56,7 @@ function rowToPhoto(r) {
     height: r.height ? Number(r.height) : null,
     compressed: Number(r.compressed) ? 1 : 0,
     originName: r.origin_name || "",
+    likes: Number(r.likes) || 0,
     order: Number(r.ord) || 0,
     ts: Number(r.ts),
     time: r.time || ""
@@ -211,6 +212,32 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     const photo = await getPhoto(env, m[1]);
     if (!photo || !(await folderAccessible(env, request, photo.folder_id, canSeePrivate))) return L.fail("照片不存在", 404);
     return L.ok({ photo: rowToPhoto(photo) });
+  }
+
+  /* ── 公开写：照片点赞（同 IP 再点一次即取消）──
+     必须放在下面「非 GET 一律要求管理员」那道闸门之前，
+     不然访客根本点不动。 */
+  m = /^\/api\/gallery\/photos\/([A-Za-z0-9]{8,32})\/like$/.exec(p);
+  if (m && method === "POST") {
+    const photo = await getPhoto(env, m[1]);
+    if (!photo || !(await folderAccessible(env, request, photo.folder_id, canSeePrivate))) {
+      return L.fail("照片不存在", 404);
+    }
+    const who = ip || "0.0.0.0";
+    const liked = await env.DB.prepare(
+      "SELECT photo_id FROM gallery_likes WHERE photo_id = ? AND ip = ?"
+    ).bind(photo.id, who).first();
+
+    if (liked) {
+      await env.DB.prepare("DELETE FROM gallery_likes WHERE photo_id = ? AND ip = ?").bind(photo.id, who).run();
+      await env.DB.prepare("UPDATE gallery_photos SET likes = MAX(0, likes - 1) WHERE id = ?").bind(photo.id).run();
+    } else {
+      await env.DB.prepare("INSERT INTO gallery_likes (photo_id, ip, ts) VALUES (?, ?, ?)")
+        .bind(photo.id, who, L.now()).run();
+      await env.DB.prepare("UPDATE gallery_photos SET likes = likes + 1 WHERE id = ?").bind(photo.id).run();
+    }
+    const fresh = await getPhoto(env, photo.id);
+    return L.ok({ liked: !liked, likes: Number(fresh && fresh.likes) || 0 });
   }
 
   /* 以下均为管理员写操作。 */

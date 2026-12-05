@@ -84,3 +84,7 @@ Thumbs.db
 # 浏览器扩展源码：在本机 chrome://extensions 里加载，不需要随网站部署。
 # 如果以后想把它发布到站点上，再把这一行删掉。
 cyberpunk-newtab/
+
+# 网页小游戏合集：553MB / 3780 文件，单独部署成独立 Worker（wrangler.games.toml），
+# 若被主站 assets.directory='.' 打包，每次 deploy 都会重传半 GB。
+gamehub/

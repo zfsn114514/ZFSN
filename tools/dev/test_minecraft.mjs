@@ -192,3 +192,15 @@ test('renderer never triggers chunk generation (no worldgen stall inside a frame
   assert.ok(w.wg.chunks.size>before);
 });
 
+
+test('creatures never fall back to the missing-texture sheet',()=>{
+  const types=['steve','zombie','creeper','skeleton','villager','spider','enderman','slime','pig','cow','sheep','chicken','rabbit','wolf','bat'];
+  for(const type of types){
+    const boxes=entityMesh(type,0,0,null,null,null,false);
+    assert.ok(boxes.length>0,type+' has no mesh');
+    const bad=boxes.filter(b=>b.texture==='__missing_mob');
+    assert.equal(bad.length,0,type+' still samples the magenta placeholder');
+  }
+  // 苦力怕用真贴图，四个部件都该指向 creeper.png
+  assert.ok(entityMesh('creeper',0,0,null,null,null,false).every(b=>b.texture==='creeper'));
+});

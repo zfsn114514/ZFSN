@@ -111,6 +111,7 @@
   var keystrokes = 0, correctKeys = 0, combo = 0, maxCombo = 0;
   var startAt = 0, endAt = 0, pausedAt = 0, elapsedMs = 0;
   var customTokens = [];
+  var customIdx = 0;
   var sentenceQueue = [];
   var lastTimeText = '', lastWpmText = '', lastAccText = '', lastComboText = '';
   var rafTick = 0, lastHudAt = 0;
@@ -148,7 +149,10 @@
     if (mode === 'symbol') return { text: pick(SYMBOLS) };
     if (mode === 'custom') {
       if (!customTokens.length) return { text: 'type' };
-      return { text: customTokens[rand(customTokens.length)] };
+      // 按用户原文顺序依次给出，打完一轮再循环，保持语义连贯
+      var t = customTokens[customIdx % customTokens.length];
+      customIdx++;
+      return { text: t };
     }
     return { text: pick(WORDS) };
   }
@@ -506,6 +510,7 @@
     maxCombo = 0;
     elapsedMs = 0;
     sentenceQueue = [];
+    customIdx = 0;
     lastWpmText = lastAccText = lastComboText = lastTimeText = '';
     cancelAnimationFrame(rafTick);
     rafTick = 0;
@@ -516,7 +521,10 @@
     els.lines.scrollTop = 0;
     clearStage();
 
-    var n = duration === 0 ? 90 : 110;
+    // 整段模式：自定义文本按原文长度给（上限 120 词），其它模式固定 90 词
+    var n = duration === 0
+      ? (mode === 'custom' ? Math.min(Math.max(customTokens.length, 1), 120) : 90)
+      : 110;
     appendTokens(buildTokens(n));
     updateHud(true);
     moveCaret();
@@ -536,6 +544,8 @@
       b.setAttribute('aria-pressed', String(Number(b.dataset.duration) === duration));
     });
     els.custom.hidden = mode !== 'custom';
+    // 拼音模式行距更松，让「汉字提示」明显属于它下面那行拼音
+    els.lines.classList.toggle('han-mode', mode === 'pinyin');
   }
 
   function setMode(next) {
@@ -626,7 +636,9 @@
 
   $('#ty-custom-apply').addEventListener('click', function () {
     var text = String(els.customText.value || '').trim();
-    customTokens = text ? text.split(/\s+/).filter(Boolean).slice(0, 600) : [];
+    customTokens = text
+      ? text.split(/\s+/).filter(Boolean).slice(0, 600)
+      : ['hello', 'world', 'typing', 'practice'];
     restart();
     els.customText.blur();
     focusInput();
