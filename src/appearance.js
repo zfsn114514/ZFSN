@@ -1,6 +1,7 @@
-import { siteDefaults, normalizeSite } from './site-settings.js';
+import { siteDefaults, nodeDefaults, normalizeSite } from './site-settings.js';
 export function appearanceDefaults(theme = 'classic') {
-  const base = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing } };
+  const base = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing },
+    nodes: nodeDefaults.map(n => ({ ...n })) };
   if (theme === 'eldenring') return { ...base, theme, accent: '#d8b46a', background: '#0a0805', motion: true };
   if (theme === 'deepdive') return { ...base, theme, accent: '#ff6a63', background: '#100b10', motion: true };
   if (theme === 'nightcity') return { ...base, theme, accent: '#ff4d5c', background: '#070d16', motion: true };

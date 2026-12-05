@@ -154,6 +154,8 @@
       if (settings.menu && settings.menu[key]) label.textContent = settings.menu[key];
     });
     syncBrand();
+    /* 供首页「接入节点」等延后加载的模块直接读取当前配置（它们可能在事件之后才就绪） */
+    window.__zfsnAppearance = settings;
     document.dispatchEvent(new CustomEvent('zfsn:appearance', { detail: settings }));
   }
 
@@ -163,6 +165,7 @@
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
       a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
       JSON.stringify(a.typing) === JSON.stringify(b.typing) &&
+      JSON.stringify(a.nodes) === JSON.stringify(b.nodes) &&
       JSON.stringify(a.menu) === JSON.stringify(b.menu);
   }
 

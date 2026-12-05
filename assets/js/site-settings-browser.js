@@ -1,11 +1,41 @@
 (function(){
 // Shared by Worker and browser: typed, backward-compatible site settings.
+// ★ 本文件必须与 src/site-settings.js 保持一致，改一边就要同步另一边。
+const nodeDefaults = [
+  { icon: 'ai-hub', title: 'AI Hub', sub: 'LOCAL WORKSPACE', href: '/ai/', target: '_self', tone: 'accent', play: false },
+  { icon: 'typing', title: '打字练习', sub: 'TYPING LAB', href: 'typing/', target: '_self', tone: 'accent', play: false },
+  { icon: 'bili', title: '哔哩哔哩', sub: 'BILIBILI', href: 'https://space.bilibili.com/1220210222', target: '_blank', tone: 'blue', play: false },
+  { icon: 'steam', title: 'Steam', sub: 'ZFSN114514', href: 'https://steamcommunity.com/id/ZFSN114514/', target: '_blank', tone: 'steel', play: false },
+  { icon: 'xbox', title: 'Xbox', sub: 'ZFSN114514', href: 'https://www.xbox.com/zh-CN/play/user/ZFSN114514', target: '_blank', tone: 'green', play: false },
+  { icon: 'pvz', title: '植物大战老马', sub: '浏览器直接玩', href: '/pvz/pvz-portable.html', target: '_self', tone: 'lime', play: true },
+  { icon: 'minecraft', title: '方块世界 2D', sub: '原版贴图 · 沙盒生存', href: '/minecraft/', target: '_self', tone: 'teal', play: true },
+  { icon: 'board', title: '在线画板', sub: '白板 / 流程图 · 自动保存', href: '/board/', target: '_self', tone: 'rose', play: true }
+];
+const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', 'gold', 'violet'];
+const nodeMax = 12;
+
 const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
   menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' },
-  typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true } };
+  typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true },
+  nodes: nodeDefaults.map(n => ({ ...n })) };
 const typingBackgrounds = ['aurora', 'grid', 'stars', 'scan', 'gradient', 'plain'];
+
+function cleanNode(raw, strict, bad) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { if (strict) bad(); return null; }
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  if (!title || title.length > 24 || /[<>]/.test(title)) { if (strict) bad(); return null; }
+  const href = typeof raw.href === 'string' ? raw.href.trim() : '';
+  if (!href || href.length > 300 || !/^(?:https?:\/\/[^\s"'<>]+|\/[^\s"'<>]*|#[^\s"'<>]*|[A-Za-z0-9][A-Za-z0-9._~\/-]*)$/.test(href) || href.includes('..')) { if (strict) bad(); return null; }
+  const sub = typeof raw.sub === 'string' ? raw.sub.trim().slice(0, 40) : '';
+  const icon = typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim().slice(0, 16) : 'link';
+  if (/[<>]/.test(icon)) { if (strict) bad(); return null; }
+  if (raw.tone !== undefined && raw.tone !== '' && nodeTones.indexOf(raw.tone) < 0) { if (strict) bad(); }
+  return { icon, title, sub, href, target: raw.target === '_blank' ? '_blank' : '_self',
+    tone: nodeTones.indexOf(raw.tone) >= 0 ? raw.tone : 'accent', play: raw.play === true };
+}
+
 function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing } };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, nodes: nodeDefaults.map(n => ({ ...n })) };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -62,8 +92,17 @@ function normalizeSite(value = {}, strict = false) {
       else if(strict)bad();
     }
   }
+  if(value.nodes !== undefined) {
+    if(!Array.isArray(value.nodes) || value.nodes.length > nodeMax){if(strict)bad();}
+    else {
+      const list = [];
+      for(const raw of value.nodes) { const item = cleanNode(raw, strict, bad); if(item) list.push(item); }
+      if(list.length) result.nodes = list;
+      else if(strict) bad();
+    }
+  }
   return result;
 }
 
-window.ZFSNSiteSettings={normalizeSite,siteDefaults,typingBackgrounds};
+window.ZFSNSiteSettings={normalizeSite,siteDefaults,typingBackgrounds,nodeDefaults,nodeTones,nodeMax};
 })();

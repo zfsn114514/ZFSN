@@ -403,6 +403,34 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .card.typing{--c:rgba(255,45,74,.20);--c2:rgba(255,45,74,.28)}
 .card.typing svg{color:var(--silver)}
 
+/* ── 接入节点：后台可自由增删后，颜色不再靠每张卡片一个类名，
+   而是统一用 data-tone 表达「这张卡走什么色调」（--c 光晕 / --c2 外发光 / 图标色）。
+   放在上面那批 .card.<名字> 之后，同优先级时后者生效。 */
+.card[data-tone="blue"]{--c:rgba(0,174,236,.24);--c2:rgba(0,174,236,.3)}
+.card[data-tone="blue"] svg,.card[data-tone="blue"] .ico-glyph{color:var(--bili,#00aeec)}
+.card[data-tone="steel"]{--c:rgba(102,153,204,.24);--c2:rgba(102,153,204,.3)}
+.card[data-tone="steel"] svg,.card[data-tone="steel"] .ico-glyph{color:var(--steam,#9db7cf)}
+.card[data-tone="green"]{--c:rgba(82,176,67,.24);--c2:rgba(82,176,67,.3)}
+.card[data-tone="green"] svg,.card[data-tone="green"] .ico-glyph{color:var(--xbox,#52b043)}
+.card[data-tone="lime"]{--c:rgba(126,200,80,.22);--c2:rgba(126,200,80,.3)}
+.card[data-tone="lime"] svg,.card[data-tone="lime"] .ico-glyph{color:#c8e85c}
+.card[data-tone="teal"]{--c:rgba(92,225,207,.20);--c2:rgba(124,186,74,.28)}
+.card[data-tone="teal"] svg,.card[data-tone="teal"] .ico-glyph{color:#6fe3c8}
+.card[data-tone="rose"]{--c:rgba(255,90,110,.20);--c2:rgba(255,90,110,.30)}
+.card[data-tone="rose"] svg,.card[data-tone="rose"] .ico-glyph{color:#ff8194}
+.card[data-tone="gold"]{--c:rgba(255,196,64,.22);--c2:rgba(255,196,64,.30)}
+.card[data-tone="gold"] svg,.card[data-tone="gold"] .ico-glyph{color:#ffc440}
+.card[data-tone="violet"]{--c:rgba(170,120,255,.22);--c2:rgba(170,120,255,.30)}
+.card[data-tone="violet"] svg,.card[data-tone="violet"] .ico-glyph{color:#b18cff}
+.card[data-tone="accent"] svg,.card[data-tone="accent"] .ico-glyph{color:var(--silver)}
+/* emoji / 字母图标：占跟 svg 一样的 26px 格子，字号按 22px 居中 */
+.card .ico-glyph{
+  width:26px;flex:0 0 26px;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;line-height:1;transition:transform .35s;
+}
+.card:hover .ico-glyph{transform:scale(1.14)}
+
 /* ── 卡片 3D 倾斜（鼠标跟随）──
    仅指针精确的设备启用：触摸屏没有 hover，倾斜只会让人困惑，
    而且移动端每帧算 transform 是纯浪费电。 */

@@ -356,7 +356,9 @@
   var TILT_MAX = 7;
   var canTilt = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !reduce;
 
-  $$(".card").forEach(function(c){
+  /* 抽成函数：首页「接入节点」由后台配置后可能动态增删卡片，
+     新卡片需要重新挂一遍聚光/倾斜，所以这里对外暴露 __zfsnCardFX。 */
+  function bindCardFX(c){
     var r = null;
     var inner = c.querySelector(".c3d");
     c.addEventListener("mouseenter", function(){
@@ -399,7 +401,9 @@
       // 高光横向偏移，跟着鼠标在卡片表面扫动
       inner.style.setProperty("--hx", (px * 120).toFixed(0) + "px");
     });
-  });
+  }
+  $$(".card").forEach(bindCardFX);
+  window.__zfsnCardFX = bindCardFX;
 
   /* ═══ 打字机 ═══ */
   var lines = [
@@ -3617,6 +3621,117 @@
       body.textContent = d.text;
       box.hidden = false;
     }).catch(function(){ /* 静默：自我介绍拉不到不影响网站主功能 */ });
+  })();
+
+  /* ═══ 首页「接入节点」 ═══
+   * 卡片完全由后台「站点设置 → 接入节点」决定（默认 8 个与静态模板一致）。
+   * 做法是**原地复用已有 DOM**：按序号逐张改文案/链接/图标/色调，
+   * 缺的补一张、多的删一张 —— 这样首次渲染时页面几乎不动（不会闪），
+   * 3D 倾斜和聚光也保持在原来那几个元素上。
+   */
+  (function initHomeNodes(){
+    /* 只要首页那一组：游戏库页面里还有一组 .links，不能误伤 */
+    var wrap = document.querySelector(".portal-label + .links") || document.querySelector(".links");
+    if (!wrap || !document.querySelector(".portal-label")) return;
+    var label = document.querySelector(".portal-label span:last-child");
+
+    // 内置图标池：先把静态模板里那 8 个 SVG 收下，再补一批通用图标
+    var ICONS = {};
+    Array.prototype.forEach.call(wrap.querySelectorAll(".card svg"), function(svg){
+      var key = svg.parentElement.getAttribute("data-icon");
+      if (key && !ICONS[key]) ICONS[key] = svg.outerHTML;
+    });
+    var EXTRA = {
+      link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>',
+      star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z"/></svg>',
+      play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.6v6.8l5.6-3.4z"/></svg>',
+      book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h6.5A2 2 0 0 1 12 7v12.5A2 2 0 0 0 10 17.5H4z"/><path d="M20 5.5h-6.5A2 2 0 0 0 12 7v12.5a2 2 0 0 1 2-2h6z"/></svg>',
+      chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 4z"/></svg>',
+      code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg>',
+      music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/></svg>',
+      video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.4"/><path d="m16 10.5 5-2.6v8.2l-5-2.6z"/></svg>',
+      image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4.5 17 4.8-4.4 3.4 3 2.6-2.3 4.2 3.9"/></svg>',
+      gamepad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 8h9a4.5 4.5 0 0 1 4.4 5.4l-.6 3a2.4 2.4 0 0 1-4.2 1.2L14.4 16H9.6l-1.7 1.6A2.4 2.4 0 0 1 3.7 16.4l-.6-3A4.5 4.5 0 0 1 7.5 8Z"/><path d="M8 11v2.4M6.8 12.2h2.4M15.6 11.6h.01M17.4 13.2h.01"/></svg>',
+      doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8l4.5 4.5v12.5H6z"/><path d="M14 3.5V8h4.5"/></svg>',
+      globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M3.5 12h17M12 3.4c2.4 2.5 3.6 5.4 3.6 8.6s-1.2 6.1-3.6 8.6c-2.4-2.5-3.6-5.4-3.6-8.6S9.6 5.9 12 3.4Z"/></svg>'
+    };
+    Object.keys(EXTRA).forEach(function(k){ if (!ICONS[k]) ICONS[k] = EXTRA[k]; });
+
+    function iconEl(icon){
+      if (ICONS[icon]) {
+        var box = document.createElement("div");
+        box.innerHTML = ICONS[icon];
+        return box.firstElementChild;
+      }
+      // 不是内置图标名 → 当成一个字符/emoji 直接画出来
+      var s = document.createElement("span");
+      s.className = "ico-glyph";
+      s.textContent = String(icon || "·").slice(0, 2);
+      return s;
+    }
+
+    function ensureCard(i){
+      var cards = wrap.querySelectorAll(".card");
+      if (cards[i]) return cards[i];
+      var c = document.createElement("a");
+      c.className = "card reveal";
+      c.innerHTML = '<span class="c3d" aria-hidden="true"></span><span class="txt"><span class="t"></span><span class="s"></span></span><span class="arrow"></span>';
+      wrap.appendChild(c);
+      if (window.__zfsnCardFX) window.__zfsnCardFX(c);
+      return c;
+    }
+
+    function paint(c, n){
+      if (c.getAttribute("data-icon") !== n.icon) {
+        c.setAttribute("data-icon", n.icon);
+        var old = c.querySelector("svg, .ico-glyph");
+        var neo = iconEl(n.icon);
+        if (old) old.replaceWith(neo); else c.insertBefore(neo, c.querySelector(".txt"));
+      }
+      /* 链接：站内相对路径保持原样，外链才加 target/rel */
+      if (c.getAttribute("href") !== n.href) c.setAttribute("href", n.href);
+      if (n.target === "_blank") { c.setAttribute("target", "_blank"); c.setAttribute("rel", "noopener"); }
+      else { c.removeAttribute("target"); c.removeAttribute("rel"); }
+      c.setAttribute("data-tone", n.tone || "accent");
+      var t = c.querySelector(".t"), s = c.querySelector(".s"), a = c.querySelector(".arrow");
+      if (t) t.textContent = n.title;
+      if (s) s.textContent = n.sub || "";
+      if (a) a.textContent = n.play ? "▶" : "↗";
+      c.setAttribute("aria-label", n.title + (n.sub ? " · " + n.sub : ""));
+    }
+
+    function render(nodes){
+      /* 兜底：设置被清空或未带 nodes 时回到内置默认，别让首页空成一片 */
+      if (!Array.isArray(nodes) || !nodes.length) {
+        nodes = window.ZFSNSiteSettings && window.ZFSNSiteSettings.nodeDefaults;
+      }
+      if (!Array.isArray(nodes) || !nodes.length) return;
+      var list = nodes.slice(0, 12);
+      list.forEach(function(n, i){ paint(ensureCard(i), n); });
+      var cards = wrap.querySelectorAll(".card");
+      for (var i = list.length; i < cards.length; i++) cards[i].remove();
+      if (label) label.textContent = "EXTERNAL CONNECTIONS / " + (list.length < 10 ? "0" : "") + list.length;
+    }
+
+    var rendered = false;
+    function safeRender(nodes){
+      if (!Array.isArray(nodes) || !nodes.length) return;
+      rendered = true;
+      render(nodes);
+    }
+
+    if (window.__zfsnAppearance) safeRender(window.__zfsnAppearance.nodes);
+    document.addEventListener("zfsn:appearance", function(e){
+      if (e.detail) safeRender(e.detail.nodes);
+    });
+    /* appearance.js 可能在本脚本绑定监听之前就完成了首屏应用（脚本执行顺序不保证），
+       那种情况下事件已经错过 —— 稍等一拍还没渲染过，就自己拉一次设置补上。 */
+    setTimeout(function(){
+      if (rendered) return;
+      api("/api/appearance").then(function(d){
+        if (!rendered && d && d.settings) safeRender(d.settings.nodes);
+      }).catch(function(){ /* 拉不到就保持静态模板的默认 8 个 */ });
+    }, 600);
   })();
 
   /* ═══ 启动时应用地址栏路由 ═══
