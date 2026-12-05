@@ -21,6 +21,7 @@ import { handleGalleryAPI, photoAccessible } from "./gallery.js";
 import { handleSiteAvatarsAPI } from "./site-avatars.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
+export { BoardDO } from "./board.js";
 
 /* ── 常量（与旧后端保持一致，避免前端行为突变）───────────────── */
 const MAX_NAME = 24;
@@ -503,6 +504,22 @@ const worker = {
          走到站点自己域名下后，网关会话就变成第一方 Cookie，登录状态才稳。 */
       if (p.indexOf("/api/ai/gw") === 0) return await proxyAiGateway(request, env, url, p);
       if (p.indexOf("/api/") === 0) {
+        /* 公共画板：一块板、所有人共享。WebSocket 升级后交给 BoardDO，
+           增量补丁在那里合并并广播给其他在线的人。 */
+        if (p === "/api/board/ws") {
+          if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
+            return L.fail("画板同步需要 WebSocket 连接", 426);
+          }
+          if (!env.BOARD) return L.fail("画板同步服务尚未部署，请先在 wrangler.toml 添加 BOARD 绑定与迁移", 503);
+          const boardId = env.BOARD.idFromName("main");
+          return await env.BOARD.get(boardId).fetch(request);
+        }
+        /* 画板健康检查：记录数、在线连接数、同步计数（排障用，不含内容） */
+        if (p === "/api/board/stats") {
+          if (!env.BOARD) return L.fail("画板同步服务尚未部署", 503);
+          const boardId = env.BOARD.idFromName("main");
+          return await env.BOARD.get(boardId).fetch(new Request("https://board.internal/stats"));
+        }
         // ZF语音房间 WebSocket：直接转给对应频道的 Durable Object。
         // 房间状态、成员广播、信令中继、踢人禁言全在 Worker 里，用户电脑无需跑服务。
         const roomMatch = p.match(/^\/api\/voice\/room\/([^/]+)\/ws$/);

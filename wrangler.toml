@@ -112,6 +112,17 @@ tag = "v1"
 # 不依赖旧 KV 存储；本模块尚未上线，可直接采用推荐写法。
 new_sqlite_classes = ["VoiceRoomDO"]
 
+# ══ 在线画板：Durable Object（公共画板的共享文档 + WebSocket 广播）══════
+# 画板不再是「只存本机」，所有人的增删改都经过这个 DO 合并并实时广播；
+# 文档按记录逐条存进 DO 的 SQLite，重启/休眠后自动恢复。
+[[durable_objects.bindings]]
+name = "BOARD"
+class_name = "BoardDO"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["BoardDO"]
+
 [vars]
 # PBKDF2 迭代次数（SHA-512）。
 #

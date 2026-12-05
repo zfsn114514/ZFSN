@@ -12,10 +12,18 @@ body, .zb-root{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Mic
 .zb-back{color:#ff5a6e;text-decoration:none;font-weight:600}
 .zb-back:hover{text-decoration:underline}
 .zb-title{color:#e9e9f1;font-weight:600}
+/* 连接状态：绿点=已连上公共画板，黄点=连接中/重连，红点=断开 */
+.zb-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px;background:#8b8b9a}
+.zb-dot-online{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.6)}
+.zb-dot-connecting,.zb-dot-reconnecting{background:#fbbf24;animation:zbPulse 1.2s ease-in-out infinite}
+.zb-dot-offline{background:#f43f5e}
+@keyframes zbPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.zb-status{color:#8b8b9a;font-size:12px}
 .zb-tip{margin-left:auto;color:#8b8b9a;font-size:12px}
 .zb-canvas{position:relative;flex:1 1 auto;min-height:0}
 
 @media (max-width:700px){
   .zb-tip{display:none}
+  .zb-status{font-size:11px}
   .zb-bar{height:42px;flex-basis:42px;font-size:12.5px}
 }
