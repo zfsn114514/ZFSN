@@ -58,10 +58,14 @@ test('wrong tool does not drop ore, blocked targets and body-intersecting placem
 test('save roundtrip preserves terrain, inventory, furnace progress and dropped items',()=>{
   const w=fixture();w.add('wooden_pickaxe');w.set(41,49,14);w.add('sand');w.add('coal');w.smelt('sand');advance(w,4);
   w.drop('diamond',2,45,49);const data=w.serialize(),restored=World.restore(JSON.parse(JSON.stringify(data)));
-  assert.deepEqual(restored.inventory,w.inventory);assert.deepEqual(restored.blocks,w.blocks);
+  assert.deepEqual(restored.inventory,w.inventory);
+  /* 分块式存档只写「玩家改过的区块」，逐格比对改动区即可（整张扁平数组已不存在）。 */
+  for(let x=36;x<=48;x++)for(let y=46;y<=54;y++)assert.equal(restored.get(x,y),w.get(x,y));
   assert.equal(restored.furnaces['41,49'].input,'sand');assert.ok(restored.furnaces['41,49'].progress>3.9);
   assert.equal(restored.drops[0].n,2);advance(restored,6.2);assert.equal(restored.furnaces['41,49'].output,'glass');
-  data.blocks[0]=999;assert.throws(()=>World.restore(data),/方块/);
+  /* 区块压缩数据被破坏时必须明确报错，而不是静默读成空气。 */
+  const broken=JSON.parse(JSON.stringify(data));Object.values(broken.chunks)[0].blocks=[3];
+  assert.throws(()=>World.restore(broken),/方块/);
 });
 
 test('death drops inventory, respawn restores life and does not duplicate items',()=>{
@@ -108,17 +112,39 @@ test('charcoal reserves input, consumes enough fuel and survives save/reload',()
 
 
 test('v3 expansion preserves buildings, water sources and player inventory in place',()=>{
-  const w=fixture(),data=w.serialize(),width=640,height=160;
+  const src=fixture(),width=640,height=160;
   const encode=arr=>{const a=[];let v=arr[0],n=0;for(const x of arr){if(x===v)n++;else{a.push(v,n);v=x;n=1;}}a.push(v,n);return a;};
   const blocks=new Uint16Array(width*height),natural=new Uint8Array(width*height),water=new Uint8Array(width*height);
   for(let x=0;x<width;x++)blocks[50*width+x]=3;
   blocks[49*width+42]=21;blocks[49*width+44]=17;water[49*width+44]=8;
-  Object.assign(data,{version:3,blocks:encode(blocks),natural:encode(natural),water:encode(water),surface:Array(width).fill(50),waterSources:[49*width+44],inventory:Array(36).fill(null)});
-  data.inventory[0]={id:'diamond',n:17};delete data.width;delete data.height;
+  const waterFlat=49*width+44;
+  /* 只给 v3 真正拥有的字段：从 v6 的 serialize() 起手会带上 fluid/chunks 等
+     新字段，测的就不是「老存档迁移」了。 */
+  const data={
+    version:3,seed:'regression',mode:'survival',
+    player:{x:42.5,y:48.2,health:20,food:20},
+    inventory:Array(36).fill(null),time:120,elapsed:0,selected:0,
+    blocks:encode(blocks),natural:encode(natural),water:encode(water),
+    surface:Array(width).fill(50),waterSources:[waterFlat],
+  };
+  data.inventory[0]={id:'diamond',n:17};
   const restored=World.restore(data);
-  assert.equal(restored.get(42,49),21);assert.equal(restored.get(44,49),17);assert.ok(restored.waterSources.has(49*W+44));assert.equal(restored.count('diamond'),17);
-  assert.equal(restored.surface[400],50);assert.equal(restored.blocks.length,4096*256);assert.equal(restored.migrated,true);
+  /* 旧世界 160 行、新世界 256 行：整体下移 H-oldH=96 行，底对齐底。 */
+  const off=H-height;
+  assert.equal(restored.get(42,49+off),21);assert.equal(restored.get(44,49+off),17);
+  /* 老档的水量 8 + waterSources 必须变成「源头」（packFluid），
+     否则会被流体引擎当成流动水重新结算，湖会慢慢漏光。 */
+  const src44=restored.fluidGet(44,49+off);
+  assert.ok(src44);assert.equal(src44.amount,8);assert.equal(src44.isSource,true);
+  assert.equal(restored.count('diamond'),17);
+  assert.equal(restored.surfaceAt(400),50+off);
+  assert.equal(restored.migrated,true);
+  assert.equal(restored.legacyImport.width,width);
+  /* 迁移后玩家还在原位（y 同样加 oldYOffset；落在移过来的地表上，可能被顶起 1 行） */
+  assert.equal(Math.floor(restored.player.x),42);
+  assert.ok(Math.abs(restored.player.y-(48+off))<=1,`player y ${restored.player.y}`);
 });
+
 test('catalog blocks above 255 survive placement, mining and v4 saves',()=>{
   const w=fixture();const index=BLOCKS.findIndex((b,i)=>i>255&&b.hard<Infinity);assert.ok(index>255);
   w.set(2000,49,index);w.add(BLOCKS[index].id,4);
@@ -140,3 +166,30 @@ test('gameplay events emit bounded, short-lived visual particles',()=>{
   advance(w,2);assert.equal(w.particles.length,0,'expired particles are not retained');
   assert.equal(w.serialize().particles,undefined,'visual particles do not bloat saves');
 });
+
+/* 世界在 X 方向是无限的（安全范围 ±2^25）：旧代码里还有一批按 W=4096 判边界的
+   地方，走过 4096 之后就挖不动、放不了、箭也活不过 x=4100。这几条用例守住它。 */
+test('infinite world: interaction works far beyond the old 4096 boundary',()=>{
+  const w=fixture();
+  for(const px of [5000,-40]){
+    w.player.x=px;w.player.y=48.2;w.player.vx=0;w.player.vy=0;
+    w.setRaw(px+1,49,3);w.setRaw(px+2,49,3);
+    assert.equal(w.get(px+1,49),3);
+    assert.equal(w.reachable(px+1,49),true,`reachable at ${px+1}`);
+    assert.equal(w.place(px+2,49),false,'occupied target is still rejected');
+    w.add('dirt',2);w.selected=w.inventory.findIndex(s=>s?.id==='dirt');
+    w.setRaw(px+2,49,0);
+    assert.equal(w.place(px+2,49),true,`place at ${px+2}`);
+    assert.equal(w.get(px+2,49),BLOCKS.findIndex(b=>b.id==='dirt'));
+  }
+});
+test('renderer never triggers chunk generation (no worldgen stall inside a frame)',()=>{
+  const w=fixture();
+  const before=w.wg.chunks.size;
+  const x=200000;                        // 远在世界生成半径之外
+  assert.equal(w.getRender(x,100),0);
+  assert.equal(w.wg.chunks.size,before,'getRender must not generate chunks');
+  w.get(x,100);                          // 普通读取才会加载
+  assert.ok(w.wg.chunks.size>before);
+});
+

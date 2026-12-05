@@ -1938,6 +1938,9 @@ export class World {
       }
       return out;
     };
+    /* 旧档迁移时整张地图会「底对齐底」下移 H-oldH 行，玩家坐标要跟着走，
+       否则读老档会从半空中掉下来（还可能摔死）。 */
+    let legacyShiftY=0;
     if(data.version>=6){
       /* ── 新格式（v6）：分块式 ─────────────────────────────────────────
        * 只恢复「玩家改动过的区块」；其余区域按存档头的 worldgenVersion 重新生成。
@@ -2004,6 +2007,7 @@ export class World {
       }
       /* 旧世界第 y 行（y 向下）对应的「新游戏 y」（y 向下）= H-oldH+y。 */
       const oldYOffset=H-oldH;
+      legacyShiftY=oldYOffset;
       /* 旧方块 id（BLOCKS 下标）→ worldgen 调色板下标。 */
       const mapIndex=(id)=>{
         const name=WG_BLOCK_TO_NAME[id];
@@ -2049,7 +2053,7 @@ export class World {
       w.migrated=true;
       w.legacyImport={width:oldW,height:oldH};
     }
-    Object.assign(w.player,{x:clamp(p.x,-SAFE_X,SAFE_X),y:clamp(p.y,-20,H-2),health:p.health,food:p.food,crouch:false});
+    Object.assign(w.player,{x:clamp(p.x,-SAFE_X,SAFE_X),y:clamp(p.y+legacyShiftY,-20,H-2),health:p.health,food:p.food,crouch:false});
     /* 穿着的盔甲逐部位校验：部位不匹配或当前版本不认识的 id 一律丢弃成空槽，
        耐久缺字段时按满耐久补 —— 老档没有 armor 字段就保持初始全空。 */
     const armorIn=data.player?.armor;

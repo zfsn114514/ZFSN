@@ -421,6 +421,36 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
   .avatar-crop-box{padding:14px;border-radius:14px}
 }
 
+/* ── 首页头像：预览 + 历史头像库 ──
+   这几个类以前没有任何样式，上传完预览图按原图尺寸把整栏撑开。 */
+.site-avatar-row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.site-avatar-preview{
+  width:104px;height:104px;flex:0 0 104px;
+  display:grid;place-items:center;overflow:hidden;
+  border:1px solid var(--line2);border-radius:16px;
+  background:#08080d;color:var(--dim);font-size:11px;letter-spacing:.06em;
+}
+.site-avatar-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.site-avatar-library{flex:1 1 220px;min-width:0}
+.site-avatar-picker{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.site-avatar-item{
+  position:relative;width:56px;height:56px;padding:0;overflow:hidden;
+  border:1px solid var(--line);border-radius:11px;background:#0b0a10;cursor:pointer;
+  transition:border-color .16s,transform .16s;
+}
+.site-avatar-item:hover{border-color:var(--line2);transform:translateY(-1px)}
+.site-avatar-item.is-active{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.site-avatar-item img{width:100%;height:100%;object-fit:cover;display:block}
+.site-avatar-item>button{
+  position:absolute;right:2px;top:2px;
+  width:16px;height:16px;padding:0;line-height:1;font-size:12px;
+  display:grid;place-items:center;border-radius:50%;
+  border:1px solid rgba(0,0,0,.6);background:rgba(8,8,13,.82);color:#e9e9f2;
+  cursor:pointer;opacity:0;transition:opacity .15s,background .15s;
+}
+.site-avatar-item:hover>button,.site-avatar-item.is-active>button{opacity:1}
+.site-avatar-item>button:hover{background:var(--red);color:#fff;border-color:var(--red)}
+
 /* ── 人格管理 ── */
 .persona-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 .persona-head h3{margin:0;font-size:13.5px;font-weight:600;letter-spacing:.06em;color:var(--red-soft)}
