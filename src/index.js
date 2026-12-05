@@ -345,11 +345,14 @@ async function proxyAiGateway(request, env, url, p) {
 const THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring"];
 /* 首页要 302 到「后台当前主题」对应的页面。设置存在 D1 的 config 表，
    每次访问都查一次会白白多一次 D1 读 —— 实例内缓存 60 秒足够，
-   管理后台改主题后最多 1 分钟生效。 */
-let themeCache = { value: "classic", ts: 0 };
+   管理后台改主题后最多 1 分钟生效。
+   缓存挂在 DB 对象上（WeakMap）：同一实例本来就是同一个 DB，
+   这样本地 dev 预置的假 DB 与真实 D1 也不会互相串味。 */
+const themeCache = new WeakMap();
 async function siteTheme(env) {
   const now = Date.now();
-  if (now - themeCache.ts < 60000) return themeCache.value;
+  const hit = env.DB && themeCache.get(env.DB);
+  if (hit && now - hit.ts < 60000) return hit.value;
   let theme = "classic";
   try {
     const row = await env.DB.prepare("SELECT v FROM config WHERE k = 'appearance'").first();
@@ -359,7 +362,7 @@ async function siteTheme(env) {
       if (THEMES.includes(t)) theme = t;
     }
   } catch (_) { /* 读不到就用经典主题，首页永远有兜底 */ }
-  themeCache = { value: theme, ts: now };
+  if (env.DB) themeCache.set(env.DB, { value: theme, ts: now });
   return theme;
 }
 

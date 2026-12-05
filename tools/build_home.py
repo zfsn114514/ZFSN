@@ -12,8 +12,11 @@
   标记当前页」三件事，页面结构原样保留 —— 零崩溃风险，功能与旧站完全一致。
 
 生成规则：
-  Home/<主题>/<栏目>/index.html
-  首页是 Home/<主题>/index.html（栏目目录为空时省略一级）
+  home/<主题>/<栏目>/index.html
+  首页是 home/<主题>/index.html（栏目目录为空时省略一级）
+
+⚠ 目录名必须是小写 home：Cloudflare 的静态资源在 Linux 上大小写敏感，
+  URL 是 /home/…，文件放在 Home/ 下会直接 404。
 
 用法：python tools/build_home.py
 """
@@ -24,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "index.html"
-OUT = ROOT / "Home"
+OUT = ROOT / "home"
 
 THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring"]
 # 栏目 → 中文名；home 对应根，其余对应子目录
