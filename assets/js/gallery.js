@@ -174,7 +174,11 @@
     empty.hidden = state.photos.length > 0;
     empty.textContent = state.photos.length ? "" : "这个文件夹还没有照片。";
     box.innerHTML =
-      '<button type="button" class="btn gallery-back" id="gallery-back">← 返回文件夹</button>' +
+      '<div class="gallery-photo-bar">' +
+        '<button type="button" class="gallery-back" id="gallery-back">← 返回文件夹</button>' +
+        '<span class="gallery-photo-count">' + esc(folder && folder.name ? folder.name : "") +
+          (state.photos.length ? " · " + state.photos.length + " 张" : "") + '</span>' +
+      '</div>' +
       '<div class="gallery-photo-grid">' + state.photos.map(function (p) {
         var src = p.thumb || p.url;
         return '<figure class="gallery-photo" data-photo="' + esc(p.id) + '">' +

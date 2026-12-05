@@ -57,10 +57,12 @@ ASSETS = [
     "assets/css/site-experience.css",
     "assets/css/guestbook-themes.css", "assets/css/visitor-theme.css",
     "assets/css/work-editor.css", "assets/css/appearance-admin.css", "assets/css/admin-studio.css",
+    # 打字练习场（独立页面 /typing/）
+    "assets/js/typing.js", "assets/css/typing.css",
 ]
 
 # 会被回写的 HTML
-HTML_FILES = ["index.html", "admin/index.html", "minecraft/index.html"]
+HTML_FILES = ["index.html", "admin/index.html", "minecraft/index.html", "typing/index.html"]
 
 HASH_LEN = 8
 
@@ -150,7 +152,7 @@ def main():
     # appearance.js 解析不到哈希清单，主题包就只能走未哈希路径。
     theme_meta = "<meta name=\"theme-assets\" content='" + \
         json.dumps(theme_assets, separators=(",", ":")) + "'>"
-    for html in ("index.html",):
+    for html in ("index.html", "typing/index.html"):
         hp = os.path.join(root, html)
         if not os.path.exists(hp):
             continue

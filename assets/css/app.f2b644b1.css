@@ -397,6 +397,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 /* 站内游戏入口：方块世界用钻石青，和 PvZ 的黄绿拉开区分 */
 .card.minecraft{--c:rgba(92,225,207,.20);--c2:rgba(124,186,74,.28)}
 .card.minecraft svg{color:#6fe3c8}
+/* 打字练习：跟主题色走，图标用中性银白 */
+.card.typing{--c:rgba(255,45,74,.20);--c2:rgba(255,45,74,.28)}
+.card.typing svg{color:var(--silver)}
 
 /* ── 卡片 3D 倾斜（鼠标跟随）──
    仅指针精确的设备启用：触摸屏没有 hover，倾斜只会让人困惑，

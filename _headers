@@ -235,7 +235,7 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.aa0d6dbc.css
+/assets/css/app.f2b644b1.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
@@ -269,4 +269,10 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/admin-studio.3908d4c5.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/typing.a15866a3.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/css/typing.5c886961.css
   Cache-Control: public, max-age=31536000, immutable

@@ -71,6 +71,10 @@ run_worker_first = [
   "/voice/login",
   "/voice/login/",
   "/voice.html",
+  # 打字练习场：独立页面，同样需要进白名单才能享受 workers.dev → 规范域名 301。
+  "/typing",
+  "/typing/",
+  "/typing/index.html",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js

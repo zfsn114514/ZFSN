@@ -1,0 +1,7 @@
+{
+  "name": "zfsn-board",
+  "private": true,
+  "type": "module",
+  "description": "ZFSN 在线画板（tldraw 打包成静态页）",
+  "scripts": { "build": "node build.mjs" }
+}

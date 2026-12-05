@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<!-- 用 <base href="/"> 让 assets/... 这类相对路径在 /typing/ 子目录下也能解析，
+     同时 appearance.js 按需加载主题包时拼出的 assets/css/*.css 也能命中。 -->
+<base href="/">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>打字练习 · ZFSN TYPING LAB</title>
+<meta name="description" content="ZFSN 打字练习场：拼音、英文单词、英文句子、符号代码多模式练习，实时速度与准确率统计，带光效与连击反馈。">
+<meta name="theme-color" content="#07070b">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写，appearance.js 据此加载对应哈希 CSS。 -->
+<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.79048109.css","eldenring.css":"eldenring.ca5c1292.css"}'>
+<link rel="stylesheet" href="assets/css/typing.5c886961.css">
+</head>
+<body>
+<div class="ty-bg" aria-hidden="true">
+  <span class="ty-orb a"></span>
+  <span class="ty-orb b"></span>
+  <span class="ty-grid"></span>
+</div>
+<canvas id="ty-fx" aria-hidden="true"></canvas>
+
+<div class="ty-shell">
+  <header class="ty-bar">
+    <a class="ty-back" href="/" aria-label="返回主页"><span aria-hidden="true">←</span> ZFSN</a>
+    <div class="ty-brand">
+      <strong>TYPING LAB</strong>
+      <span>打字练习场</span>
+    </div>
+    <div class="ty-tools">
+      <button type="button" id="ty-sound" class="ty-toggle" aria-pressed="false" title="按键音效">♪ 音效</button>
+      <button type="button" id="ty-fx-toggle" class="ty-toggle" aria-pressed="true" title="光效开关">✦ 光效</button>
+    </div>
+  </header>
+
+  <section class="ty-modes" aria-label="练习模式">
+    <div class="ty-chipgroup" id="ty-mode-group">
+      <button type="button" class="ty-chip" data-mode="pinyin" aria-pressed="true"><b>拼音</b><small>看汉字打拼音</small></button>
+      <button type="button" class="ty-chip" data-mode="words" aria-pressed="false"><b>英文单词</b><small>高频词库</small></button>
+      <button type="button" class="ty-chip" data-mode="sentence" aria-pressed="false"><b>英文句子</b><small>整句连贯输入</small></button>
+      <button type="button" class="ty-chip" data-mode="symbol" aria-pressed="false"><b>符号代码</b><small>数字 / 标点 / 命令</small></button>
+      <button type="button" class="ty-chip" data-mode="custom" aria-pressed="false"><b>自定义</b><small>粘贴自己的文本</small></button>
+    </div>
+    <div class="ty-chipgroup ty-durations" id="ty-duration-group">
+      <button type="button" class="ty-chip slim" data-duration="15" aria-pressed="false">15 秒</button>
+      <button type="button" class="ty-chip slim" data-duration="30" aria-pressed="true">30 秒</button>
+      <button type="button" class="ty-chip slim" data-duration="60" aria-pressed="false">60 秒</button>
+      <button type="button" class="ty-chip slim" data-duration="0" aria-pressed="false">整段</button>
+    </div>
+  </section>
+
+  <section class="ty-hud" aria-label="实时数据">
+    <div class="ty-stat">
+      <small>速度</small>
+      <b id="ty-wpm">0</b>
+      <span>字 / 分</span>
+    </div>
+    <div class="ty-stat">
+      <small>准确率</small>
+      <b id="ty-acc">100%</b>
+      <span>correct</span>
+    </div>
+    <div class="ty-stat">
+      <small>连击</small>
+      <b id="ty-combo">0</b>
+      <span id="ty-combo-best">best 0</span>
+    </div>
+    <div class="ty-stat">
+      <small>剩余</small>
+      <b id="ty-time">30.0</b>
+      <span>second</span>
+    </div>
+  </section>
+  <div class="ty-progress" aria-hidden="true"><i id="ty-progress"></i></div>
+
+  <section class="ty-stage" id="ty-stage">
+    <div class="ty-lines" id="ty-lines" tabindex="-1">
+      <span class="ty-caret" id="ty-caret" aria-hidden="true"></span>
+    </div>
+    <div class="ty-hint" id="ty-hint">
+      <span class="ty-hint-key">开始输入</span>
+      <span>点击这里或直接敲键盘，计时从第一个字符开始</span>
+    </div>
+    <div class="ty-combo-pop" id="ty-combo-pop" aria-hidden="true"></div>
+
+    <div class="ty-result" id="ty-result" role="dialog" aria-modal="true" aria-labelledby="ty-result-title">
+      <div class="ty-result-inner">
+        <div class="ty-result-head">
+          <h2 id="ty-result-title">本局结束</h2>
+          <p id="ty-result-sub">保持节奏，下一局会更稳。</p>
+        </div>
+        <div class="ty-result-grid">
+          <div><small>速度</small><b id="tr-wpm">0</b><span>字 / 分</span></div>
+          <div><small>准确率</small><b id="tr-acc">0%</b><span>全部击键</span></div>
+          <div><small>最长连击</small><b id="tr-combo">0</b><span>combo</span></div>
+          <div><small>用时</small><b id="tr-time">0s</b><span>练习时长</span></div>
+        </div>
+        <div class="ty-result-bar"><i id="tr-best"></i></div>
+        <div class="ty-result-actions">
+          <button type="button" class="ty-btn primary" id="ty-again">再来一局 <kbd>Esc</kbd></button>
+          <button type="button" class="ty-btn" id="ty-next-mode">换个模式 <kbd>Tab</kbd></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ty-custom" id="ty-custom" hidden>
+    <label for="ty-custom-text">自定义文本（按空格换行拆词，建议用英文 / 数字 / 拼音）</label>
+    <textarea id="ty-custom-text" rows="4" spellcheck="false" placeholder="粘贴一段你喜欢的文章、代码或歌词……"></textarea>
+    <button type="button" class="ty-btn" id="ty-custom-apply">使用这段文本</button>
+  </section>
+
+  <footer class="ty-foot">
+    <span>Esc 重开</span><span>Tab 切换模式</span><span>Backspace 改错</span><span>数据只存在本机</span>
+  </footer>
+</div>
+
+<textarea id="ty-input" class="ty-input" aria-label="打字输入区" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+
+<script src="assets/js/site-settings-browser.75c5eeac.js"></script>
+<script src="assets/js/appearance.5ca3e28f.js"></script>
+<script src="assets/js/typing.a15866a3.js"></script>
+</body>
+</html>

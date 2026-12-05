@@ -24,7 +24,22 @@
 .gallery-photo-meta small{display:block;margin-top:2px;color:rgba(255,255,255,.7)}
 .gallery-empty{padding:42px 18px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--muted)}
 
-.gallery-back{margin-bottom:16px}
+/* 照片视图外层只是普通块容器。
+   以前 #gallery-photos 自己就带着 .gallery-photo-grid（display:grid），
+   而 JS 又往里面塞了「返回按钮 + 内层网格」两个子元素，
+   于是外层把它们排成两列 —— 返回按钮竖直飘在左列中间，照片挤成一条。 */
+.gallery-photos{display:block}
+.gallery-photo-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.gallery-back{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 14px;border:1px solid var(--line);border-radius:999px;
+  background:rgba(255,255,255,.03);color:var(--text);
+  font:inherit;font-size:12px;letter-spacing:.03em;cursor:pointer;
+  transition:border-color .16s,background .16s,transform .16s;
+}
+.gallery-back:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+.gallery-back:active{transform:translateY(1px)}
+.gallery-photo-count{font-size:11.5px;color:var(--muted);letter-spacing:.04em}
 .gallery-admin-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}
 .gallery-admin-row input[type=text],.gallery-admin-row select{min-width:160px;flex:1}
 .gallery-private-check{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
