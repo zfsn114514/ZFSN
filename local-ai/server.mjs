@@ -620,7 +620,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  if(url.pathname==='/api/admin/images/reindex'&&req.method==='POST'){
    if(u.role!=='admin')return json(res,403,{error:'需要管理员权限'});try{const n=await reindexImages();return json(res,200,{ok:true,indexed:n});}catch(e){return json(res,400,{error:e.message});}
  }
- if(req.method==='GET'&&url.pathname==='/api/conversations')return json(res,200,{conversations:db.prepare('SELECT id,persona_id,title,created_at,updated_at FROM conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(u.id)});
+ if(req.method==='GET'&&url.pathname==='/api/conversations')return json(res,200,{conversations:db.prepare('SELECT id,persona_id,title,created_at,updated_at,summary,summary_count FROM conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(u.id)});
  if(req.method==='POST'&&url.pathname==='/api/conversations'){
   const b=await readJson(req),p=db.prepare('SELECT id FROM personas WHERE id=? AND public=1 AND enabled=1').get(String(b.persona_id||''))||db.prepare('SELECT id FROM personas WHERE public=1 AND enabled=1 ORDER BY name LIMIT 1').get();
   if(!p)return json(res,400,{error:'人格不可用'});
@@ -649,7 +649,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  }
  const m=url.pathname.match(/^\/api\/conversations\/([a-f0-9]+)\/messages$/);if(m){
   const c=db.prepare('SELECT * FROM conversations WHERE id=? AND user_id=?').get(m[1],u.id);if(!c)return json(res,404,{error:'会话不存在'});
-  if(req.method==='GET')return json(res,200,{messages:db.prepare('SELECT id,role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id).map(x=>{const meta=parseMeta(x.meta),imgs=Array.isArray(meta.images)?meta.images:[];const list=imgs.map(img=>({file_id:img.id,name:img.name,mime:img.mime,url:img.url||('/api/files/'+img.id+'?download=1')}));if(meta.sticker&&meta.sticker.id)list.push({kind:'sticker',file_id:meta.sticker.id,name:meta.sticker.name,mime:meta.sticker.mime||'image/gif',url:'/api/stickers/'+meta.sticker.id});if(Array.isArray(meta.assistantMedia))for(const m of meta.assistantMedia)if(m&&m.url)list.push(m);return {...x,attachments:list};})});
+  if(req.method==='GET')return json(res,200,{conversation:{id:c.id,summary:String(c.summary||''),summary_count:Number(c.summary_count||0)},messages:db.prepare('SELECT id,role,content,meta,created_at FROM messages WHERE conversation_id=? ORDER BY created_at').all(c.id).map(x=>{const meta=parseMeta(x.meta),imgs=Array.isArray(meta.images)?meta.images:[];const list=imgs.map(img=>({file_id:img.id,name:img.name,mime:img.mime,url:img.url||('/api/files/'+img.id+'?download=1')}));if(meta.sticker&&meta.sticker.id)list.push({kind:'sticker',file_id:meta.sticker.id,name:meta.sticker.name,mime:meta.sticker.mime||'image/gif',url:'/api/stickers/'+meta.sticker.id});if(Array.isArray(meta.assistantMedia))for(const m of meta.assistantMedia)if(m&&m.url)list.push(m);return {...x,attachments:list};})});
   if(req.method==='POST'){
    let settings;try{settings=requireProvider(await getSettings());}catch(e){return json(res,503,{error:e.message});}
    const b=await readJson(req),content=String(b.content||'').trim();

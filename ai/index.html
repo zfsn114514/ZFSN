@@ -7,8 +7,8 @@
   <meta name="description" content="ZFSN AI Hub — 本地 AI 工作空间">
   <title>AI Hub · ZFSN</title>
   <link rel="icon" href="/favicon-32.png">
-  <link rel="stylesheet" href="hub.css?v=20261129m">
-  <script defer src="hub.js?v=20261129m"></script>
+  <link rel="stylesheet" href="hub.css?v=20261205a">
+  <script defer src="hub.js?v=20261205a"></script>
 </head>
 <body>
   <a class="skip-link" href="#chat-main">跳到聊天内容</a>
@@ -27,6 +27,7 @@
       <main id="chat-main" class="chat-main" tabindex="-1">
         <section class="welcome" id="welcome" aria-labelledby="welcome-title"><div class="welcome-symbol" aria-hidden="true"><span>✳</span></div><p class="eyebrow">PRIVATE · LOCAL · YOURS</p><h2 id="welcome-title">你的本地 AI 工作空间</h2><p class="welcome-copy">服务连接后，会话、人格与消息将从本地 AI Server 加载。模型由站长在后台「AI 设置」里选择，对话内容会发往该接口。</p><div class="welcome-hint"><span>↵</span> 明确发送后才会提交内容</div></section>
         <section class="messages" id="messages" aria-label="会话消息" aria-live="polite" hidden></section>
+        <p class="context-note" id="context-note" hidden></p>
         <div class="inline-error" id="inline-error" role="alert" hidden></div>
       </main>
       <section class="composer-wrap" id="composer-wrap" aria-label="消息输入区"><div class="drop-overlay" id="drop-overlay" aria-hidden="true"><span>放开以加入附件</span><small>图片会先经 VLM 识别，再交给 LLM 回答</small></div><div class="attachment-strip" id="attachment-strip" aria-label="待处理附件" hidden></div><div class="composer"><div class="composer-tools"><label class="attach-button" for="file-input" title="添加图片（PNG / JPEG / WebP）"><span aria-hidden="true">＋</span><span class="visually-hidden">添加对话图片</span></label><input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden><span class="composer-hint" id="composer-hint">图片会先经 VLM 识别，再交给 LLM 回答</span><button class="icon-btn stop-button" id="stop-button" type="button" disabled>停止生成</button></div><textarea id="message-input" rows="1" placeholder="连接服务后即可输入消息…" aria-label="输入消息" disabled></textarea><div class="composer-foot"><span class="input-note" id="input-note">服务未连接 · 暂不可发送</span><button class="send-button" id="send-button" type="button" disabled><span>发送</span><span aria-hidden="true">↑</span></button></div></div><p class="privacy-note">对话会发往站长配置的 AI 接口 · AI 输出可能需要核实</p></section>

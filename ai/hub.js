@@ -133,10 +133,10 @@
   }
 
   var el = {};
-  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
+  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect','context-note'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, compacted: false, busy: { connect: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
   var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
@@ -379,7 +379,7 @@
       await API.deleteConversation(id);
       state.conversations = state.conversations.filter(function (c) { return c.id !== id; });
       if (state.conversationId === id) {
-        state.conversationId = null; el.welcome.hidden = false; el.messages.hidden = true; el.messages.replaceChildren();
+        state.conversationId = null; setCompactedNote(false); el.welcome.hidden = false; el.messages.hidden = true; el.messages.replaceChildren();
         if (state.conversations[0]) await switchConversation(state.conversations[0].id, true);
       }
       renderConversations(state.conversations); updateComposer(); toast('会话已删除');
@@ -449,12 +449,26 @@
     el['conversation-list'].querySelectorAll('.side-entry').forEach(function (item) { item.setAttribute('aria-current', String(item.dataset.conversationId === id)); });
     el.welcome.hidden = true; el.messages.hidden = false; el.messages.replaceChildren();
     setService('载入会话…', 'pending');
-    try { var data = await API.messages(id); renderMessages(safeArray(data, 'messages')); setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline'); }
+    try { var data = await API.messages(id); renderMessages(safeArray(data, 'messages'), data.conversation); setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline'); }
     catch (error) { showError('会话消息读取失败：' + error.message); setService('会话读取失败', 'offline'); }
     updateComposer();
   }
-  function renderMessages(messages) {
+  function setCompactedNumber(conversation) {
+    var summary = conversation && (conversation.summary !== undefined ? conversation.summary : conversation.summary_text);
+    var count = Number(conversation && conversation.summary_count) || 0;
+    setCompactedNote(!!String(summary || '').trim() || count > 0);
+  }
+
+  function setCompactedNote(compacted) {
+    state.compacted = !!compacted;
+    if (!el['context-note']) return;
+    el['context-note'].hidden = !state.compacted;
+    el['context-note'].textContent = state.compacted ? '早期对话已压缩为摘要，要点仍保留' : '';
+  }
+
+  function renderMessages(messages, conversation) {
     el.messages.replaceChildren();
+    setCompactedNumber(conversation);
     if (!messages.length) {
       var empty = document.createElement('p');
       empty.className = 'empty-messages';
@@ -773,7 +787,12 @@
           received += event.content; anyText += event.content; consumeSegments(); scrollToBottom();
         }
         else if (event.type === 'vision_start') setService('正在理解图片…', 'generating');
-        else if (event.type === 'notice') { if (event.message) toast(textOf(event.message)); }
+        else if (event.type === 'notice') {
+          if (event.message) {
+            if (/压缩|摘要|上下文/.test(textOf(event.message))) setCompactedNumber({ summary: textOf(event.message), summary_count: 1 });
+            toast(textOf(event.message));
+          }
+        }
         else if (event.type === 'vision' && event.summary) appendVisionNote(userBubble, event.summary);
         else if (event.type === 'tool_start') setService('正在执行工具', 'generating');
         else if (event.type === 'image') { hasMedia = true; addImagesToBubble(assistant, [{ url: event.url, name: event.name || '本地图片', mime: 'image/*' }]); }
@@ -828,7 +847,7 @@
         }
         if (fresh && String(fresh.content || '').length > String(prevText || '').length) {
           el.messages.replaceChildren();
-          renderMessages(list);
+          renderMessages(list, data.conversation);
           setService(state.online ? '在线' : '离线', 'online');
           toast('连接中断，已自动恢复回复');
           return true;
