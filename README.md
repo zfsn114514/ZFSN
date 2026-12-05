@@ -92,7 +92,7 @@ npm run ai:local
 
 1. `npx wrangler login` 完成 Cloudflare 授权。
 2. 创建 D1 数据库并把 `database_id` 填入 `wrangler.toml`。
-3. 执行 `npm run d1:init`、语音迁移 `npm run voice:d1`，以及 `schema/0006_gallery.sql` 相册迁移。
+3. 执行 `npm run d1:init`、语音迁移 `npm run voice:d1`，以及相册迁移 `npm run gallery:d1`（相册页的表必须建好，否则 `/api/gallery/*` 会报 `no such table`）。
 4. 创建 KV 命名空间并把 `id` 填入 `wrangler.toml`。
 5. 用 Wrangler Secret 写入保密值，不要提交到 Git。
 6. 绑定自定义域名后验证主站、后台、语音页和 AI Hub。
