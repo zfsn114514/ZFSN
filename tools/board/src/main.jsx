@@ -19,7 +19,12 @@ function App() {
         <span className="zb-tip">自动保存在本机浏览器 · 右上角菜单可导出 PNG / SVG</span>
       </header>
       <div className="zb-canvas">
-        <Tldraw persistenceKey="zfsn-board-v1" colorScheme="dark" locale="zh-cn" />
+        <Tldraw
+          persistenceKey="zfsn-board-v1"
+          onMount={(editor) => {
+            editor.user.updateUserPreferences({ colorScheme: "dark", locale: "zh-cn" });
+          }}
+        />
       </div>
     </div>
   );
