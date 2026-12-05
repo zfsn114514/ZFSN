@@ -3,5 +3,13 @@
   "private": true,
   "type": "module",
   "description": "ZFSN 在线画板（tldraw 打包成静态页）",
-  "scripts": { "build": "node build.mjs" }
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tldraw": "^5.7.0"
+  }
 }

@@ -172,6 +172,18 @@
 /index
   Content-Type: text/html; charset=utf-8
 
+# ── 在线画板（/board/，tldraw 打包的纯静态页）──────────────
+# 目录路径要单独写：/_headers 按请求 URL 匹配，`/board/` 不等于 `/board/index.html`。
+/board
+  Content-Type: text/html; charset=utf-8
+
+/board/
+  Content-Type: text/html; charset=utf-8
+
+# 产物文件名带内容哈希，可以放心缓存一年。
+/board/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
 
 
 
@@ -199,7 +211,7 @@
 # `public, max-age=0, must-revalidate`，也就是每次回源协商。
 # 新加脚本/样式后请填进 hash_assets.py 顶部的 ASSETS 列表再跑一次。
 
-/minecraft/game.cceb7da3.js
+/minecraft/game.1b685308.js
   Cache-Control: public, max-age=31536000, immutable
 
 /minecraft/style.39d4f8c7.css
@@ -211,7 +223,7 @@
 /assets/css/guest-media.c4f8d2a0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/app.28173b8b.js
+/assets/js/app.ec648058.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/danmaku.de1add44.js
@@ -235,7 +247,7 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.f2b644b1.css
+/assets/css/app.b4ee1367.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
@@ -271,8 +283,8 @@
 /assets/css/admin-studio.3908d4c5.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/typing.a15866a3.js
+/assets/js/typing.76551e8d.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/typing.5c886961.css
+/assets/css/typing.a30ad3b4.css
   Cache-Control: public, max-age=31536000, immutable

@@ -75,6 +75,10 @@ run_worker_first = [
   "/typing",
   "/typing/",
   "/typing/index.html",
+  # 在线画板（tldraw）：独立页面，同上。
+  "/board",
+  "/board/",
+  "/board/index.html",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js

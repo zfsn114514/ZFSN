@@ -1,0 +1,21 @@
+/* 画板页外框：只负责顶部小条 + 铺满剩余空间，画布内部样式全部来自 tldraw.css */
+html, body, #root{margin:0;height:100%;background:#0b0b12;color:#e9e9f1}
+body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body, .zb-root{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+
+.zb-root{height:100%;display:flex;flex-direction:column}
+.zb-bar{
+  height:46px;flex:0 0 46px;display:flex;align-items:center;gap:12px;
+  padding:0 14px;background:#0b0b12;border-bottom:1px solid rgba(255,255,255,.08);
+  font-size:13px;letter-spacing:.02em
+}
+.zb-back{color:#ff5a6e;text-decoration:none;font-weight:600}
+.zb-back:hover{text-decoration:underline}
+.zb-title{color:#e9e9f1;font-weight:600}
+.zb-tip{margin-left:auto;color:#8b8b9a;font-size:12px}
+.zb-canvas{position:relative;flex:1 1 auto;min-height:0}
+
+@media (max-width:700px){
+  .zb-tip{display:none}
+  .zb-bar{height:42px;flex-basis:42px;font-size:12.5px}
+}
