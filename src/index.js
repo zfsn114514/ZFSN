@@ -349,7 +349,12 @@ async function issuePinToken(env, rec) {
 
 /** 校验请求头里的解锁票。任何一步不对都返回 false，不区分原因（别给猜的人信息）。 */
 async function verifyPinToken(env, request) {
-  const raw = String(request.headers.get("x-private-token") || "");
+  let raw = String(request.headers.get("x-private-token") || "");
+  /* <img>/<video> 这类标签没法自定义请求头，私密相册的缩略图、灯箱大图
+   * 只能把同一张票放在 ?pt= 上。两种入口共用一套校验，票本身不变。 */
+  if (!raw) {
+    try { raw = String(new URL(request.url).searchParams.get("pt") || ""); } catch (_) { /* 坏 URL 当没票 */ }
+  }
   const parts = raw.split(".");
   if (parts.length !== 3) return false;
   const exp = Number(parts[0]);
@@ -364,7 +369,14 @@ async function verifyPinToken(env, request) {
 /** 管理员或已解锁，二者之一即可看私密作品 */
 async function canSeePrivate(env, request) {
   if (await L.checkToken(env, L.adminTokenOf(request))) return true;
-  return await verifyPinToken(env, request);
+  if (await verifyPinToken(env, request)) return true;
+  /* <img> 带不了请求头：后台登录态可以用 ?at= 走一遍同样的校验。
+   * 只对媒体直链有意义，其它接口仍然只认请求头。 */
+  try {
+    const at = new URL(request.url).searchParams.get("at");
+    if (at && await L.checkToken(env, at)) return true;
+  } catch (_) { /* 坏 URL 当没带 */ }
+  return false;
 }
 
 /**
@@ -519,6 +531,15 @@ const worker = {
           if (!env.BOARD) return L.fail("画板同步服务尚未部署", 503);
           const boardId = env.BOARD.idFromName("main");
           return await env.BOARD.get(boardId).fetch(new Request("https://board.internal/stats"));
+        }
+        /* 清空公共画板：破坏性操作，必须带有效的管理员令牌 */
+        if (p === "/api/admin/board/reset" && request.method === "POST") {
+          if (!env.BOARD) return L.fail("画板同步服务尚未部署", 503);
+          if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("需要管理员登录", 401);
+          const boardId = env.BOARD.idFromName("main");
+          const res = await env.BOARD.get(boardId).fetch(new Request("https://board.internal/reset", { method: "POST" }));
+          const body = await res.json();
+          return L.ok({ cleared: body.cleared || 0 });
         }
         // ZF语音房间 WebSocket：直接转给对应频道的 Durable Object。
         // 房间状态、成员广播、信令中继、踢人禁言全在 Worker 里，用户电脑无需跑服务。
@@ -829,7 +850,7 @@ export async function handleAPI(request, env, ctx, url) {
     let body;
     try { body = await L.readJSON(request); } catch (_) { return L.ok({ counted: false }); }
 
-    const ALLOWED = ["home", "works", "work", "bili", "steam", "guest"];
+    const ALLOWED = ["home", "works", "work", "gallery", "apps", "bili", "steam", "guest"];
     const view = ALLOWED.indexOf(String(body.view || "")) >= 0 ? String(body.view) : "home";
 
     // 作品页额外记 work_id（只接受合法 ID 格式，防止注入奇怪字符串）

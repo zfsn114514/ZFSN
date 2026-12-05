@@ -433,3 +433,6 @@ html[data-theme=deepdive] #danmaku-layer{opacity:.5;filter:saturate(.2) brightne
 html[data-theme=deepdive] .zf-voice-entry{color:#9df6e6;background:rgba(57,230,200,.08);border-color:rgba(57,230,200,.4)}
 html[data-theme=deepdive] .zf-voice-entry:hover,html[data-theme=deepdive] .zf-voice-entry:focus-visible{border-color:var(--dd-signal);background:rgba(57,230,200,.15);color:#d8fff7}
 html[data-theme=deepdive] .gallery-folder.is-locked .gallery-folder-cover{background:radial-gradient(circle at 50% 45%,rgba(57,230,200,.13),transparent 62%),#050c13}
+/* 普通按钮：显式压过 app.css 的蓝色渐变基线 */
+html[data-theme=deepdive] .btn:not(.primary):not(.ghost){background:rgba(57,230,200,.05);color:var(--dd-signal);border:1px solid var(--line2);box-shadow:none}
+html[data-theme=deepdive] .btn:not(.primary):not(.ghost):hover{background:rgba(57,230,200,.14);color:#eafeff;border-color:var(--dd-signal);box-shadow:none}

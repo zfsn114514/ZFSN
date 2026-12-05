@@ -27,7 +27,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#07070b">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写；appearance.js 据此按需加载对应哈希 CSS。 -->
-<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.76893a7b.css","eldenring.css":"eldenring.ca5c1292.css"}'>
+<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.442013fd.css","eldenring.css":"eldenring.ca5c1292.css"}'>
 
 <!-- ══ Cloudflare Web Analytics ═══════════════════════════════════════
      启用方式二选一：
@@ -116,16 +116,16 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="assets/css/app.45364e4c.css">
+<link rel="stylesheet" href="assets/css/app.70b69048.css">
 <link rel="stylesheet" href="assets/css/markdown.32a99c4e.css">
 <!-- 四个主题包由 appearance.js 按需动态加载（见 assets/js/appearance.js），此处不再静态预载。 -->
 <link rel="stylesheet" href="assets/css/site-experience.70ccfd78.css">
 <link rel="stylesheet" href="assets/css/guestbook-themes.04e7e5d0.css">
 <link rel="stylesheet" href="assets/css/visitor-theme.abd5478b.css">
-<script src="assets/js/site-settings-browser.03899aa5.js"></script>
+<script src="assets/js/site-settings-browser.acb2af01.js"></script>
 <script src="assets/js/appearance.516554d9.js"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
-<link rel="stylesheet" href="assets/css/gallery.css?v=20261205q">
+<link rel="stylesheet" href="assets/css/gallery.css?v=20261205r">
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -205,7 +205,7 @@
       <a href="#works" data-go="works"><span>作品档案</span><small>ARCHIVE</small></a>
       <a href="#bili" data-go="bili"><span>最新投稿</span><small>VIDEO LOG</small></a>
       <a href="#steam" data-go="steam"><span>游戏记录</span><small>GAME LIBRARY</small></a>
-      <a href="#apps" data-go="apps"><span>应用中心</span><small>APPLICATIONS</small></a>
+      <a href="#apps" data-go="apps"><span>应用</span><small>APPLICATIONS</small></a>
       <a href="#guest" data-go="guest"><span>留言通讯</span><small>MESSAGES</small></a>
       <a href="admin/"><span>管理终端</span><small>SETTINGS</small></a>
       <div class="game-menu-hint"><span>↑ ↓ 选择</span><span>ENTER 确认</span></div>
@@ -567,7 +567,7 @@
         <a class="card gamehub" data-icon="gamepad" href="https://games.zfsnnb.dpdns.org/" target="_blank" rel="noopener" data-tone="gold">
           <span class="c3d" aria-hidden="true"></span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 7h8.8a4.6 4.6 0 0 1 4.5 3.7l.9 5.1a2.9 2.9 0 0 1-5 2.6l-1.5-1.6H8.7l-1.5 1.6a2.9 2.9 0 0 1-5-2.6l.9-5.1A4.6 4.6 0 0 1 7.6 7Z"/><path d="M7 11v3M5.5 12.5h3M16.2 11.4h.01M18 13.2h.01"/></svg>
-          <span class="txt"><span class="t">网页小游戏合集</span><span class="s">142 款 · 即点即玩</span></span>
+          <span class="txt"><span class="t">网页小游戏合集</span><span class="s">143 款 · 即点即玩</span></span>
           <span class="arrow">↗</span>
         </a>
       </div>
@@ -652,13 +652,13 @@
         <span class="txt"><span class="t">植物大战老马</span><span class="s">浏览器直接玩</span></span>
         <span class="arrow">▶</span>
       </a>
-      <!-- 网页小游戏合集：第三方开源项目 sausi-7/games（MIT，142 款）。
+      <!-- 网页小游戏合集：第三方开源项目 sausi-7/games（MIT，143 款）。
            不走主站部署包（553MB/3780 文件），单独部署成 Worker `zfsn-games`，
            见仓库根目录 wrangler.games.toml、本地目录 gamehub/（已 git 忽略）。 -->
       <a class="card gamehub" data-icon="gamepad" data-tone="violet" href="https://games.zfsnnb.dpdns.org/" target="_blank" rel="noopener">
         <span class="c3d" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 7h8.8a4.6 4.6 0 0 1 4.5 3.7l.9 5.1a2.9 2.9 0 0 1-5 2.6l-1.5-1.6H8.7l-1.5 1.6a2.9 2.9 0 0 1-5-2.6l.9-5.1A4.6 4.6 0 0 1 7.6 7Z"/><path d="M7 11v3M5.5 12.5h3M16.2 11.4h.01M18 13.2h.01"/></svg>
-        <span class="txt"><span class="t">网页小游戏合集</span><span class="s">142 款 · 即点即玩</span></span>
+        <span class="txt"><span class="t">网页小游戏合集</span><span class="s">143 款 · 即点即玩</span></span>
         <span class="arrow">↗</span>
       </a>
     </div>
@@ -748,7 +748,7 @@
 <!-- ══ 留言 ══ -->
 <section class="page" id="page-guest">
   <div class="wrap">
-    <div class="phead" data-index="05">
+    <div class="phead" data-index="07">
       <div class="kicker">Guestbook</div>
       <h2>留言板</h2>
       <p>说点什么吧 — 留言时会自动记录你的大致所在地，但不保存精确地址</p>
@@ -851,8 +851,8 @@
   <script defer src="assets/vendor/marked-17.0.1.js"></script>
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
-  <script defer src="assets/js/app.2b38edbd.js"></script>
-  <script defer src="assets/js/gallery.js?v=20261205q"></script>
+  <script defer src="assets/js/app.b1d87df5.js"></script>
+  <script defer src="assets/js/gallery.js?v=20261205s"></script>
   <script defer src="assets/js/visitor-theme.ead9079c.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>

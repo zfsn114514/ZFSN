@@ -44,10 +44,26 @@
     });
   }
 
+  /* 私密票：主站解锁后存在 sessionStorage（zfsn_vault_ticket），
+     图片标签不能带 x-private-token，所以拼到 URL 的 ?pt= 上。 */
+  function vaultTicket() {
+    try {
+      var o = JSON.parse(sessionStorage.getItem("zfsn_vault_ticket") || "null");
+      if (o && o.token && (!o.exp || Number(o.exp) > Date.now())) return String(o.token);
+    } catch (e) { /* 隐私模式读不到就算了 */ }
+    return "";
+  }
+
   function mediaUrl(u) {
     if (!u) return "";
-    if (/^https?:/i.test(u)) return u;
-    return "/" + String(u).replace(/^\/+/, "");
+    var s = /^https?:/i.test(u) ? u : "/" + String(u).replace(/^\/+/, "");
+    /* 私密相册的图走 ?pt=；后台登录态走 ?at=（都是 img 带不了请求头的替代） */
+    var t = vaultTicket();
+    if (t) return s + (s.indexOf("?") < 0 ? "?" : "&") + "pt=" + encodeURIComponent(t);
+    var at = "";
+    try { at = localStorage.getItem("zfsn_admin_token") || ""; } catch (e) { at = ""; }
+    if (at) return s + (s.indexOf("?") < 0 ? "?" : "&") + "at=" + encodeURIComponent(at);
+    return s;
   }
 
   function formatSize(n) {
