@@ -806,6 +806,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
                 <div class="pv-path" id="v-prev-path"></div>
                 <div class="pv-act">
                   <button type="button" class="btn sm" id="v-repick">换一个</button>
+                  <button type="button" class="btn sm" id="v-cover-btn" hidden>用首帧做封面</button>
                   <button type="button" class="btn danger sm" id="v-clear">移除</button>
                 </div>
               </div>
@@ -2155,6 +2156,12 @@ function renderVideo(){
     prev.classList.add("hide");
     empty.classList.remove("hide");
   }
+  // 「用首帧做封面」只在有视频、且没有任何图片时出现（有图片时封面固定是第一张）
+  var cvBtn = $("#v-cover-btn");
+  if (cvBtn){
+    cvBtn.hidden = !(VIDEOP && !IMGS.length);
+    if (!cvBtn.dataset.busy) cvBtn.textContent = VIDEO_COVER ? "重新生成封面" : "用首帧做封面";
+  }
 }
 
 /* ══ 用视频画面当封面 ══
@@ -2198,8 +2205,11 @@ function grabVideoFrame(url, seekTo){
     v.addEventListener("loadeddata", function(){
       // 片头常有黑场/Logo，默认取第 1 秒；视频太短就取中段
       var dur = v.duration || 0;
-      var t = (dur > 1.5) ? (seekTo || 1) : (dur * 0.5);
+      // seekTo === 0 表示明确要「首帧」；其余沿用原来的取 1 秒 / 中段
+      var t = (seekTo === 0) ? 0 : ((dur > 1.5) ? (seekTo || 1) : (dur * 0.5));
       if (!isFinite(t) || t < 0) t = 0;
+      // currentTime 已经是 0 时浏览器不会再触发 seeked，直接画当前帧
+      if (t === 0 && v.readyState >= 2) return onSeeked();
       v.addEventListener("seeked", onSeeked, { once: true });
       v.currentTime = t;
     });
@@ -2230,9 +2240,9 @@ function grabVideoFrame(url, seekTo){
 /** 视频传完后调用：还没有任何图片时，自动抓一帧当封面 */
 function autoVideoCover(videoPath){
   if (!videoPath) return Promise.resolve(null);
-  return grabVideoFrame(mUrl(videoPath), 1)
-    .then(function(blob){
-      var f = new File([blob], "video-cover-" + Date.now() + ".jpg", { type: "image/jpeg" });
+  return grabVideoCover(mUrl(videoPath))
+    .then(function(res){
+      var f = new File([res.blob], "video-cover-" + Date.now() + ".jpg", { type: "image/jpeg" });
       return uploadFiles("image", [f],
         { drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in" });
     })
@@ -2249,6 +2259,103 @@ function autoVideoCover(videoPath){
       toast("视频已上传；自动封面失败，可手动传一张图", "bad");
       return null;
     });
+}
+
+/* ══ 首帧当封面（手动按钮 / 无封面作品一键修复）══
+ * 片头经常是纯黑场或淡入，真正的「第 0 帧」可能黑得看不出内容。
+ * 所以先抓首帧，量一下平均亮度；太暗就退到第 1 秒，并如实告知。
+ */
+var FRAME_LUMA_MIN = 22;
+
+/** 估算 jpeg 的平均亮度（0–255）；解码失败就当不暗，宁可用首帧 */
+function blobLuma(blob){
+  if (!window.createImageBitmap) return Promise.resolve(255);
+  return createImageBitmap(blob).then(function(bmp){
+    var s = document.createElement("canvas");
+    s.width = 32; s.height = 18;
+    var x = s.getContext("2d");
+    x.drawImage(bmp, 0, 0, s.width, s.height);
+    if (bmp.close) bmp.close();
+    var d = x.getImageData(0, 0, s.width, s.height).data;
+    var sum = 0, n = 0;
+    for (var i = 0; i < d.length; i += 4){
+      sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      n++;
+    }
+    return n ? sum / n : 255;
+  }).catch(function(){ return 255; });
+}
+
+/** 抓「首帧」；首帧太黑就退到第 1 秒 → { blob, at, dark } */
+function grabVideoCover(url){
+  return grabVideoFrame(url, 0).then(function(blob){
+    return blobLuma(blob).then(function(luma){
+      if (luma >= FRAME_LUMA_MIN) return { blob: blob, at: 0, dark: false };
+      return grabVideoFrame(url, 1).then(function(b2){
+        return blobLuma(b2).then(function(l2){
+          return { blob: b2, at: 1, dark: l2 < FRAME_LUMA_MIN };
+        });
+      });
+    });
+  });
+}
+
+function coverToast(res){
+  return res.dark
+    ? "首帧和第 1 秒都很暗，已按第 1 秒生成封面；不满意可以自己传一张图"
+    : (res.at === 0 ? "已用视频首帧生成封面" : "首帧是黑场，已改用第 1 秒画面");
+}
+
+/** 编辑表单里的「用首帧做封面」：生成后由用户点保存 */
+function makeCoverFromVideoForm(){
+  var b = $("#v-cover-btn");
+  if (!b || !VIDEOP || b.dataset.busy) return;
+  b.dataset.busy = "1";
+  b.disabled = true;
+  b.textContent = "抓取中…";
+  grabVideoCover(mUrl(VIDEOP)).then(function(res){
+    return uploadFiles("image", [new File([res.blob], "video-cover-" + Date.now() + ".jpg", { type: "image/jpeg" })],
+      { drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in" }).then(function(d){
+      if (!d || !d.files || !d.files.length) throw new Error("封面图上传失败");
+      VIDEO_COVER = d.files[0].path;
+      renderVideo();
+      renderThumbs();
+      toast(coverToast(res) + "；点「保存修改」生效", "ok");
+    });
+  }).catch(function(e){
+    toast("生成封面失败：" + (e && e.message || "未知错误"), "bad");
+  }).then(function(){
+    delete b.dataset.busy;
+    b.disabled = false;
+    b.textContent = VIDEO_COVER ? "重新生成封面" : "用首帧做封面";
+  });
+}
+
+/** 作品列表里一键补封面：抓帧 → 传图 → 只更新 cover 字段 */
+function makeCoverFromList(id, btn){
+  var it = WORKS.find(function(x){ return x.id === id; });
+  if (!it || !it.video) return;
+  var label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "抓取中…";
+  grabVideoCover(mUrl(it.video)).then(function(res){
+    return uploadFiles("image", [new File([res.blob], "video-cover-" + Date.now() + ".jpg", { type: "image/jpeg" })], {})
+      .then(function(d){
+        if (!d || !d.files || !d.files.length) throw new Error("封面图上传失败");
+        return api("/api/works/" + it.id, {
+          method: "PUT",
+          body: JSON.stringify({ cover: d.files[0].path })
+        });
+      })
+      .then(function(){
+        toast(coverToast(res) + "，已保存", "ok");
+        loadWorks();
+      });
+  }).catch(function(e){
+    toast("生成封面失败：" + (e && e.message || "未知错误"), "bad");
+    btn.disabled = false;
+    btn.textContent = label;
+  });
 }
 
 /* ── 下载文件：列表 ── */
@@ -2364,6 +2471,7 @@ function renderFiles(){
   }
 
   drop.addEventListener("click", function(e){
+    if (e.target.closest("#v-cover-btn")){ e.stopPropagation(); makeCoverFromVideoForm(); return; }
     if (e.target.closest("#v-repick")){ e.stopPropagation(); input.value = ""; input.click(); return; }
     if (e.target.closest("#v-clear")){
       e.stopPropagation();
@@ -2602,6 +2710,8 @@ function loadWorks(){
         ? '<img class="thumb" src="' + esc(mUrl(w.cover)) + '" alt="' + esc(w.title || "作品") + ' 的封面" loading="lazy" onerror="this.classList.add(\'broken\')">'
         : '<span class="thumb ph">无图</span>';
       var nImg = (w.images || []).length || (w.cover ? 1 : 0);
+      // 纯视频作品没有封面 → 作品墙是个空框；列表里直接给个一键补封面的入口
+      var noCover = !w.cover && !!w.video && !((w.images || []).length);
       el.innerHTML =
         '<div class="itrow">' +
           th +
@@ -2609,6 +2719,7 @@ function loadWorks(){
             "<header>" +
               '<span class="who">' + esc(w.title) + "</span>" +
               (w.private ? '<span class="loc" style="color:#e0a94a;border-color:rgba(224,169,74,.4)">私密</span>' : "") +
+              (noCover ? '<span class="loc" style="color:#e0a94a;border-color:rgba(224,169,74,.4)">无封面</span>' : "") +
               (w.tag ? '<span class="loc">' + esc(w.tag) + "</span>" : "") +
               '<span class="when">' + esc(w.time || "") + " · 权重 " + (w.order || 0) + "</span>" +
             "</header>" +
@@ -2619,6 +2730,7 @@ function loadWorks(){
               ((w.files || []).length ? '<span class="tag">' + w.files.length + " 个附件</span>" : "") +
               (w.link ? '<span class="tag">含链接</span>' : '<span class="tag">无链接</span>') +
               '<span class="act">' +
+                (noCover ? '<button class="btn sm" data-mkcover="' + w.id + '">生成封面</button>' : "") +
                 '<button class="btn sm" data-edit="' + w.id + '">编辑</button>' +
                 '<button class="btn danger sm" data-wdel="' + w.id + '">删除</button>' +
               "</span>" +
@@ -2633,6 +2745,11 @@ function loadWorks(){
       b.addEventListener("click", function(){
         var it = WORKS.find(function(x){ return x.id === b.getAttribute("data-edit"); });
         if (it) openWorkForm(it);
+      });
+    });
+    box.querySelectorAll("button[data-mkcover]").forEach(function(b){
+      b.addEventListener("click", function(){
+        makeCoverFromList(b.getAttribute("data-mkcover"), b);
       });
     });
     box.querySelectorAll("button[data-wdel]").forEach(function(b){
