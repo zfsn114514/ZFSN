@@ -138,9 +138,9 @@ canvas#bg,.grain,.glow{display:none}
   box-shadow:0 0 12px var(--dd-glow);
 }
 .phead h2{
-  font-size:44px;font-weight:600;letter-spacing:.06em;
+  font-size:44px;font-weight:600;letter-spacing:.06em;width:fit-content;max-width:100%;
   color:transparent;
-  background:linear-gradient(96deg,#f2feff 8%,#a9f1ff 42%,var(--dd-signal) 92%);
+  background:linear-gradient(96deg,#eafffb 0%,#63f2d8 48%,#22bfa6 100%);
   -webkit-background-clip:text;background-clip:text;
   animation:none;
 }
@@ -398,3 +398,38 @@ footer::before{
 html[data-motion=off] .hero::before,
 html[data-motion=off] .hero::after,
 html[data-motion=off] .vignette::after{animation:none}
+
+/* ── 补丁：自定义背景图压成水下环境光 ───────────────── */
+html[data-theme=deepdive][data-custom-background=on] body::before{
+  background-image:
+    radial-gradient(120% 80% at 50% -10%,rgba(57,230,200,.10),transparent 60%),
+    linear-gradient(180deg,rgba(3,7,11,.995),rgba(2,5,9,.998)),
+    var(--site-background-image);
+  background-size:auto,auto,cover;
+  background-position:center,center,center;
+  opacity:1;filter:saturate(.28);
+}
+/* 首页 logo 给右上头像让位 */
+html[data-theme=deepdive] .hero .deepdive-logo{max-width:min(440px,calc(100% - 140px))}
+html[data-theme=deepdive] .terminal-tag{color:var(--silver);opacity:.8}
+/* 移动端激活项只留顶部青线，不要方块底 */
+@media(max-width:760px){
+  html[data-theme=deepdive] .nav button.active{background:none;color:var(--text);border-color:transparent}
+  html[data-theme=deepdive] .hero .deepdive-logo{max-width:100%}
+}
+
+/* ── 补丁二：作品卡左条、私密锁、相册锁统一信号色 ───── */
+html[data-theme=deepdive] .glist .gitem::before{background:linear-gradient(180deg,var(--dd-signal),transparent);opacity:.7}
+html[data-theme=deepdive] .vault-card .vault-ic{color:var(--dd-signal);background:rgba(57,230,200,.07);border-color:rgba(57,230,200,.3)}
+html[data-theme=deepdive] .folder-lock-big{filter:grayscale(1) brightness(1.75) drop-shadow(0 0 22px rgba(57,230,200,.45))}
+/* 移动端「切换风格」收成圆形图标，少挡内容 */
+@media(max-width:760px){
+  html[data-theme=deepdive] #visitor-theme-toggle{font-size:0;gap:0;padding:12px;border-radius:50%}
+  html[data-theme=deepdive] #visitor-theme-toggle>span{font-size:18px}
+}
+/* 弹幕：深潜主题下降饱和，别抢过内容 */
+html[data-theme=deepdive] #danmaku-layer{opacity:.5;filter:saturate(.2) brightness(1.06)}
+/* 语音入口与私密相册：只换取色，不动任何交互逻辑 */
+html[data-theme=deepdive] .zf-voice-entry{color:#9df6e6;background:rgba(57,230,200,.08);border-color:rgba(57,230,200,.4)}
+html[data-theme=deepdive] .zf-voice-entry:hover,html[data-theme=deepdive] .zf-voice-entry:focus-visible{border-color:var(--dd-signal);background:rgba(57,230,200,.15);color:#d8fff7}
+html[data-theme=deepdive] .gallery-folder.is-locked .gallery-folder-cover{background:radial-gradient(circle at 50% 45%,rgba(57,230,200,.13),transparent 62%),#050c13}
