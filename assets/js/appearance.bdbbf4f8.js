@@ -106,6 +106,16 @@
 
   function applyBody(settings) {
     var root = document.documentElement;
+    var avatarImgs = document.querySelectorAll('.avatar-stage .face.front img');
+    avatarImgs.forEach(function(img){
+      var src = String(settings.siteAvatar || '').trim();
+      if (src) {
+        img.src = src;
+        img.alt = 'ZFSN avatar';
+      } else if (img.dataset.defaultSrc) {
+        img.src = img.dataset.defaultSrc;
+      }
+    });
     root.dataset.theme = settings.theme;
     root.dataset.motion = settings.motion ? 'on' : 'off';
     root.style.setProperty('--bg', settings.background);
@@ -118,6 +128,9 @@
     var backgroundImage = settings.backgroundImage;
     if (/^\/?(?:api\/)?media\//.test(backgroundImage) && window.ZFSN) backgroundImage = (window.ZFSN.getBase() || '') + '/' + backgroundImage.replace(/^\/+/, '');
     root.style.setProperty('--site-background-image', backgroundImage ? 'url("' + backgroundImage + '")' : 'none');
+    var siteAvatar = settings.siteAvatar;
+    if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (window.ZFSN.getBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
+    root.dataset.siteAvatar = siteAvatar ? 'on' : 'off';
     root.dataset.customBackground = settings.backgroundImage ? 'on' : 'off';
     root.dataset.danmaku = settings.danmaku ? 'on' : 'off';
     // PWA：手机状态栏/标题栏颜色跟随主题底色
@@ -135,7 +148,7 @@
     return a && b && a.theme === b.theme && a.accent === b.accent &&
       a.background === b.background && a.motion === b.motion &&
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
-      a.backgroundImage === b.backgroundImage && a.danmaku === b.danmaku &&
+      a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
       JSON.stringify(a.menu) === JSON.stringify(b.menu);
   }
 
@@ -169,12 +182,6 @@
   var preferred = null;
   try { preferred = localStorage.getItem(preferenceKey); } catch (_) {}
   if (!themes.includes(preferred)) preferred = null;
-  /* 多页页面把主题钉在 URL 上（/home/nightcity/…），主题由页面自己决定，
-     不再读访客偏好、也不能被后台站点默认值覆盖 —— 否则点开 /home/nightcity/
-     会被改回经典主题。 */
-  var FIXED = (window.__ZFS_HOME_THEME && themes.includes(window.__ZFS_HOME_THEME))
-    ? window.__ZFS_HOME_THEME : null;
-  if (FIXED) preferred = FIXED;
   var site = defaults('classic');
   function effective(){
     if (!preferred || isPreview) return site;

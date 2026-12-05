@@ -71,10 +71,6 @@ run_worker_first = [
   "/voice/login",
   "/voice/login/",
   "/voice.html",
-  # 多页主页：每个主题 × 每个栏目一个 HTML（Home/<主题>/<栏目>/）。
-  # 进白名单是为了同样享受 workers.dev → 规范域名 301；
-  # 页面里引用的 CSS/JS/图片仍在白名单外，照旧由静态层直出、_headers 生效。
-  "/home/",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js

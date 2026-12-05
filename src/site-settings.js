@@ -1,5 +1,5 @@
 // Shared by Worker and browser: typed, backward-compatible site settings.
-export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
+export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
   menu: { home: '首页', works: '作品', bili: 'B站', steam: '游戏', guest: '留言' } };
 export function normalizeSite(value = {}, strict = false) {
   const result = { ...siteDefaults, menu: { ...siteDefaults.menu } };
@@ -22,6 +22,12 @@ export function normalizeSite(value = {}, strict = false) {
     if(typeof value.backgroundImage !== 'string'){if(strict)bad();return result;}
     const url = value.backgroundImage;
     if(url.length<=800 && (!url || /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url)) && !url.includes('..')) result.backgroundImage=url;
+    else if(strict)bad();
+  }
+  if(value.siteAvatar !== undefined) {
+    if(typeof value.siteAvatar !== 'string'){if(strict)bad();return result;}
+    const url = value.siteAvatar;
+    if(url.length<=800 && (!url || /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url)) && !url.includes('..')) result.siteAvatar=url;
     else if(strict)bad();
   }
   if(value.menu !== undefined) {

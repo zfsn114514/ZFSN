@@ -591,8 +591,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.4e92fc85.js"></script>
-<script src="../assets/js/appearance.4de23790.js"></script>
+<script src="../assets/js/site-settings-browser.75c5eeac.js"></script>
+<script src="../assets/js/appearance.bdbbf4f8.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.5f36a6c1.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -846,6 +846,16 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <div class="settings-divider">首页与品牌</div>
           <div class="fld"><label for="site-logo-size">Logo 尺寸 <output id="site-logo-value"></output></label><input type="range" id="site-logo-size" min="80" max="720" value="470"></div>
           <div class="fld"><label for="site-avatar-size">头像尺寸 <output id="site-avatar-value"></output></label><input type="range" id="site-avatar-size" min="64" max="320" value="200"></div>
+          <div class="fld"><label>首页头像</label>
+            <div class="site-avatar-row">
+              <div id="site-avatar-preview" class="site-avatar-preview">无头像</div>
+              <div class="site-avatar-library">
+                <div class="site-avatar-picker" id="site-avatar-list" aria-label="已上传头像列表"></div>
+                <label class="btn sm">裁剪并上传头像<input type="file" id="site-avatar-upload" accept="image/png,image/jpeg,image/webp,image/avif" hidden></label>
+                <div class="hint">上传后按正方形裁剪、可拖拽和缩放；未手动删除的头像会保留在列表里。</div>
+              </div>
+            </div>
+          </div>
           <div class="fld"><label for="site-background-image">背景图片</label><input id="site-background-image" maxlength="800" placeholder="assets/… 或 https://…"><div class="hint">留空使用主题默认背景。</div><label class="btn sm">上传背景图片<input type="file" id="site-background-upload" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label></div>
           <label class="appearance-motion"><input type="checkbox" id="site-danmaku" checked> 允许首页弹幕（访客仍可自行关闭）</label>
           <label class="appearance-motion"><input type="checkbox" id="site-visitor-theme-switcher" checked> 在主页显示访客风格切换按钮</label>
@@ -2834,7 +2844,7 @@ function appearanceValues(){
     accent: $("#appearance-accent").value, background: $("#appearance-background").value,
     motion: $("#appearance-motion").checked,
     logoSize: Number($("#site-logo-size").value), avatarSize: Number($("#site-avatar-size").value),
-    backgroundImage: $("#site-background-image").value.trim(), danmaku: $("#site-danmaku").checked,
+    backgroundImage: $("#site-background-image").value.trim(), siteAvatar: $("#site-avatar-preview").dataset.path || "", danmaku: $("#site-danmaku").checked,
     visitorThemeSwitcher: $("#site-visitor-theme-switcher").checked,
     effects: { particles: $("#site-effect-particles").checked, trail: $("#site-effect-trail").checked, glow: $("#site-effect-glow").checked },
     menu: Object.fromEntries(["home","works","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})) };
@@ -2847,6 +2857,7 @@ function previewAppearance(){
   if (appearanceFrame.dataset.ready === "true") {
     var previewSettings=Object.assign({},settings);
     if(/^\/?(?:api\/)?media\//.test(settings.backgroundImage)) previewSettings.backgroundImage=mUrl(settings.backgroundImage);
+    if(/^\/?(?:api\/)?media\//.test(previewSettings.siteAvatar)) previewSettings.siteAvatar=mUrl(previewSettings.siteAvatar);
     appearanceFrame.contentWindow.postMessage({ type: "zfsn:appearance-preview", settings: previewSettings }, new URL(appearanceFrame.src, location.href).origin);
   }
 }
@@ -2857,13 +2868,14 @@ function fillAppearance(value){
   $("#appearance-background").value = settings.background;
   $("#appearance-motion").checked = settings.motion;
   $("#site-logo-size").value=settings.logoSize; $("#site-avatar-size").value=settings.avatarSize;
-  $("#site-background-image").value=settings.backgroundImage;$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
+  $("#site-background-image").value=settings.backgroundImage;setSiteAvatarPreview(settings.siteAvatar || "");$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
   $("#site-effect-particles").checked=settings.effects.particles;$("#site-effect-trail").checked=settings.effects.trail;$("#site-effect-glow").checked=settings.effects.glow;
   Object.keys(settings.menu).forEach(function(key){$("#site-menu-"+key).value=settings.menu[key];});
   previewAppearance();
 }
 function loadAppearanceSettings(){
   if (appearanceFrame.getAttribute("src") === "about:blank") appearanceFrame.src = "../?appearance-preview=1#home";
+  loadSiteAvatars();
   if (appearanceLoaded || appearanceLoading) return appearanceLoading;
   appearanceLoading = api("/api/appearance").then(function(data){
     if (!appearanceDirty) fillAppearance(data.settings);
@@ -2901,6 +2913,211 @@ $("#site-background-upload").addEventListener("change",function(){
   $("#appearance-status").textContent="背景正在上传…";
   uploadFiles("image",[file],{}).then(function(data){if(!data.files||!data.files.length)throw new Error("背景上传失败");$("#site-background-image").value=data.files[0].path;appearanceDirty=true;previewAppearance();$("#appearance-status").textContent="背景已上传，请保存并应用。";}).catch(function(error){$("#appearance-status").textContent=error.message;});
 });
+
+/* ── 首页头像库：历史头像留存、点击切换、单独删除 ── */
+var siteAvatars = [];
+function setSiteAvatarPreview(path){
+  var preview = $("#site-avatar-preview");
+  preview.dataset.path = String(path || "");
+  preview.replaceChildren();
+  if(!path){ preview.textContent = "无头像"; return; }
+  var img = document.createElement("img");
+  img.src = mUrl(path);
+  img.alt = "首页头像预览";
+  img.onerror = function(){ preview.replaceChildren(document.createTextNode("裂图")); };
+  preview.appendChild(img);
+}
+function renderSiteAvatarLibrary(){
+  var box = $("#site-avatar-list");
+  var current = $("#site-avatar-preview").dataset.path || "";
+  box.replaceChildren();
+  siteAvatars.forEach(function(avatar){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "site-avatar-item" + (avatar.path === current ? " is-active" : "");
+    btn.title = avatar.originName || avatar.path;
+    var img = document.createElement("img");
+    img.src = mUrl(avatar.path);
+    img.alt = "已上传头像";
+    img.loading = "lazy";
+    btn.appendChild(img);
+    var del = document.createElement("button");
+    del.type = "button";
+    del.title = "删除该头像";
+    del.textContent = "×";
+    del.addEventListener("click", function(e){
+      e.stopPropagation();
+      askConfirm("删除头像", "确定删除这张已上传头像吗？删除后无法恢复。", function(){
+        api("/api/admin/avatars/" + avatar.id, { method: "DELETE" }).then(function(){
+          if(current === avatar.path) setSiteAvatarPreview("");
+          toast("头像已删除");
+          return loadSiteAvatars();
+        }).catch(function(error){ $("#appearance-status").textContent = error.message; });
+      });
+    });
+    btn.appendChild(del);
+    btn.addEventListener("click", function(){
+      setSiteAvatarPreview(avatar.path);
+      appearanceDirty = true;
+      renderSiteAvatarLibrary();
+      previewAppearance();
+    });
+    box.appendChild(btn);
+  });
+}
+function loadSiteAvatars(){
+  return api("/api/admin/avatars").then(function(data){
+    siteAvatars = data.avatars || [];
+    renderSiteAvatarLibrary();
+  }).catch(function(error){ $("#appearance-status").textContent = "头像列表读取失败：" + error.message; });
+}
+$("#site-avatar-upload").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  this.value = "";
+  if(!file) return;
+  openAvatarCrop(file);
+});
+
+/* 正方形裁剪：拖动平移、滚轮/滑杆缩放；导出 512×512 JPEG。 */
+function openAvatarCrop(file){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){ showCropModal(file.name || "avatar", img); };
+    img.onerror = function(){ toast("图片读取失败", "bad"); };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function showCropModal(originName, sourceImg){
+  var mask = document.createElement("div");
+  mask.className = "avatar-crop-mask";
+  mask.innerHTML =
+    '<div class="avatar-crop-box" role="dialog" aria-modal="true" aria-label="裁剪头像">' +
+      '<div class="avatar-crop-stage"><img alt="待裁剪头像"></div>' +
+      '<div class="avatar-crop-controls"><span>缩放</span><input type="range" min="1" max="3" step="0.01" value="1"><output>100%</output></div>' +
+      '<div class="avatar-crop-actions"><button class="btn" data-no>取消</button><button class="btn primary" data-ok>使用裁剪结果</button></div>' +
+    '</div>';
+  document.body.appendChild(mask);
+
+  var stage = mask.querySelector(".avatar-crop-stage");
+  var cropImg = mask.querySelector("img");
+  var range = mask.querySelector("input[type=range]");
+  var output = mask.querySelector("output");
+  var cropSize = stage.clientWidth || 300;
+  var scale = 1, minScale = 1, maxScale = 3;
+  var tx = 0, ty = 0, dragging = false, lastX = 0, lastY = 0;
+
+  function fitMin(){
+    return Math.max(cropSize / sourceImg.naturalWidth, cropSize / sourceImg.naturalHeight);
+  }
+  minScale = fitMin();
+  scale = minScale;
+  range.min = minScale.toFixed(2);
+  range.max = maxScale;
+  range.value = scale;
+
+  function place(){
+    var w = sourceImg.naturalWidth * scale;
+    var h = sourceImg.naturalHeight * scale;
+    tx = Math.min(0, Math.max(cropSize - w, tx));
+    ty = Math.min(0, Math.max(cropSize - h, ty));
+    cropImg.style.width = w + "px";
+    cropImg.style.height = h + "px";
+    cropImg.style.transform = "translate(" + tx + "px," + ty + "px)";
+    output.textContent = Math.round(scale * 100) + "%";
+  }
+  function center(){
+    var w = sourceImg.naturalWidth * scale;
+    var h = sourceImg.naturalHeight * scale;
+    tx = (cropSize - w) / 2;
+    ty = (cropSize - h) / 2;
+    place();
+  }
+  cropImg.src = sourceImg.src;
+  center();
+
+  stage.addEventListener("pointerdown", function(e){
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener("pointermove", function(e){
+    if(!dragging) return;
+    tx += e.clientX - lastX; ty += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    place();
+  });
+  stage.addEventListener("pointerup", function(){ dragging = false; });
+  stage.addEventListener("pointercancel", function(){ dragging = false; });
+  stage.addEventListener("wheel", function(e){
+    e.preventDefault();
+    var next = Math.min(maxScale, Math.max(minScale, scale * (e.deltaY < 0 ? 1.08 : 0.92)));
+    setScale(next);
+  }, { passive: false });
+  range.addEventListener("input", function(){ setScale(Number(range.value)); });
+  function setScale(next){
+    var w0 = sourceImg.naturalWidth * scale, h0 = sourceImg.naturalHeight * scale;
+    var cx = cropSize / 2 - tx, cy = cropSize / 2 - ty;
+    var ratio = next / scale;
+    scale = next;
+    var w1 = w0 * ratio, h1 = h0 * ratio;
+    tx = cropSize / 2 - cx * ratio;
+    ty = cropSize / 2 - cy * ratio;
+    range.value = scale;
+    place();
+  }
+  function close(){ if(mask.parentNode) mask.parentNode.removeChild(mask); }
+  mask.querySelector("[data-no]").addEventListener("click", close);
+  mask.addEventListener("click", function(e){ if(e.target === mask) close(); });
+  mask.querySelector("[data-ok]").addEventListener("click", function(){
+    var out = 512;
+    var canvas = document.createElement("canvas");
+    canvas.width = out; canvas.height = out;
+    var ctx = canvas.getContext("2d");
+    var sx = -tx / scale;
+    var sy = -ty / scale;
+    var sw = cropSize / scale;
+    var sh = cropSize / scale;
+    ctx.fillStyle = "#07070b";
+    ctx.fillRect(0, 0, out, out);
+    ctx.drawImage(sourceImg, sx, sy, sw, sh, 0, 0, out, out);
+    canvas.toBlob(function(blob){
+      if(!blob){ close(); toast("头像导出失败", "bad"); return; }
+      var file = new File([blob], originName.replace(/\.[^.]+$/, "") + "-avatar.jpg", { type: "image/jpeg" });
+      uploadSiteAvatar(file).then(close);
+    }, "image/jpeg", 0.92);
+  });
+}
+function uploadSiteAvatar(file){
+  var t = localStorage.getItem(TOKEN_KEY);
+  return detectAPI().then(function(base){
+    if(base === null) throw new Error("无法连接 Cloudflare 后端");
+    var fd = new FormData();
+    fd.append("file", file);
+    return fetch(base + "/api/admin/avatars", {
+      method: "POST",
+      headers: t ? { "X-Admin-Token": t } : {},
+      body: fd
+    });
+  }).then(function(resp){
+      return resp.json().catch(function(){ throw new Error("服务返回异常 (HTTP " + resp.status + ")"); })
+        .then(function(body){
+          if(!resp.ok || body.ok === false) throw new Error(body.error || "头像上传失败");
+          return body;
+        });
+    })
+    .then(function(data){
+      var avatar = data.avatar;
+      return loadSiteAvatars().then(function(){
+        setSiteAvatarPreview(avatar.path);
+        appearanceDirty = true;
+        renderSiteAvatarLibrary();
+        previewAppearance();
+        $("#appearance-status").textContent = "头像已上传，请保存并应用。";
+      });
+    })
+    .catch(function(error){ $("#appearance-status").textContent = error.message; });
+}
 $("#site-edit-about").addEventListener("click",function(){$('.tabs button[data-tab=about]').click();});
 /* ══ AI 设置 ══
    provider / baseUrl / Key / LLM / VLM 都存在 D1，本地 AI 网关用桥接密钥读。

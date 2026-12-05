@@ -705,6 +705,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      }
    }
    const history=allRows.length>HISTORY_TRIGGER?allRows.slice(allRows.length-HISTORY_KEEP):allRows;
+   const compactedBefore=Boolean(summary)&&history.length<allRows.length;
    const userMsg={id:randomBytes(12).toString('hex'),role:'user',content,created_at:Date.now()};
    const meta={};if(images.length){meta.images=images.map(x=>({id:x.id,name:x.name,mime:x.mime,url:x.url}));}
    if(sticker)meta.sticker=sticker;
@@ -730,7 +731,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
    const ping=setInterval(()=>{try{if(!res.writableEnded)res.write('event: ping\ndata: {}\n\n');}catch(_){}},15000);ping.unref&&ping.unref();
    try {
      let vision='';
-     if(summary&&history.length<allRows.length)emit('notice',{message:'早期对话已压缩为摘要，要点仍保留'});
+     if(compactedBefore)emit('notice',{message:'早期对话已压缩为摘要，要点仍保留'});
      if(images.length){
        emit('vision_start',{count:images.length});
        vision=await describeImages(settings,images,abort.signal);

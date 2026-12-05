@@ -18,6 +18,7 @@ import { handleVoiceAPI, currentUser } from "./voice-auth.js";
 import { handleVoiceRealtime } from "./voice-realtime.js";
 import { verifyRoomTicket, publicUser } from "./voice-core.js";
 import { handleGalleryAPI, photoAccessible } from "./gallery.js";
+import { handleSiteAvatarsAPI } from "./site-avatars.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
 
@@ -377,13 +378,6 @@ const worker = {
       return Response.redirect(url.toString(), 301);
     }
 
-    // 首页按后台设置的主题分流：/ → /home/<主题>/
-    // 站点已从单页拆成 Home/ 下的多页结构，根地址只做一次分流。
-    if (p === "/") {
-      const theme = await siteTheme(env);
-      return Response.redirect(new URL("/home/" + theme + "/", url).toString(), 302);
-    }
-
     try {
       /* 本地 AI 网关同源代理：/api/ai/gw/* → 管理员配置的网关地址。
          手机浏览器会把 ai.xxx 域上的会话 Cookie 当第三方 Cookie 拦掉，
@@ -416,7 +410,12 @@ const worker = {
         if (res) return res;
         return L.fail("接口不存在", 404);
       }
-      if (p.indexOf("/media/gallery/") === 0) {
+      if (p.indexOf("/media/site-avatars/") === 0) {
+    const avatarRow = await env.DB.prepare("SELECT * FROM site_avatars WHERE path = ?")
+      .bind(decodeURIComponent(p.replace(/^\/+/, ""))).first();
+    if (!avatarRow) return new Response("Not Found", { status: 404 });
+  }
+  if (p.indexOf("/media/gallery/") === 0) {
         const photoRow = await env.DB.prepare("SELECT * FROM gallery_photos WHERE path = ?")
           .bind(decodeURIComponent(p.replace(/^\/+/, ""))).first();
         if (photoRow && !(await photoAccessible(env, request, photoRow.id, canSeePrivate))) {
@@ -667,6 +666,8 @@ async function handleAPI(request, env, ctx, url) {
 
   const galleryRes = await handleGalleryAPI(request, env, ctx, url, canSeePrivate);
   if (galleryRes) return galleryRes;
+  const avatarRes = await handleSiteAvatarsAPI(request, env, ctx, url);
+  if (avatarRes) return avatarRes;
   const aiActionRes = await handleAISiteAction(request, env, url);
   if (aiActionRes) return aiActionRes;
 

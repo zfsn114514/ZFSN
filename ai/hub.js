@@ -133,10 +133,10 @@
   }
 
   var el = {};
-  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect','context-note'].forEach(function (id) {
+  ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, compacted: false, busy: { connect: false, newChat: false, bootstrap: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
   var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
@@ -379,7 +379,7 @@
       await API.deleteConversation(id);
       state.conversations = state.conversations.filter(function (c) { return c.id !== id; });
       if (state.conversationId === id) {
-        state.conversationId = null; setCompactedNote(false); el.welcome.hidden = false; el.messages.hidden = true; el.messages.replaceChildren();
+        state.conversationId = null; el.welcome.hidden = false; el.messages.hidden = true; el.messages.replaceChildren();
         if (state.conversations[0]) await switchConversation(state.conversations[0].id, true);
       }
       renderConversations(state.conversations); updateComposer(); toast('会话已删除');
@@ -453,17 +453,22 @@
     catch (error) { showError('会话消息读取失败：' + error.message); setService('会话读取失败', 'offline'); }
     updateComposer();
   }
-  function setCompactedNumber(conversation) {
+  function compactedFromConversation(conversation) {
     var summary = conversation && (conversation.summary !== undefined ? conversation.summary : conversation.summary_text);
     var count = Number(conversation && conversation.summary_count) || 0;
-    setCompactedNote(!!String(summary || '').trim() || count > 0);
+    return !!String(summary || '').trim() || count > 0;
   }
 
-  function setCompactedNote(compacted) {
-    state.compacted = !!compacted;
-    if (!el['context-note']) return;
-    el['context-note'].hidden = !state.compacted;
-    el['context-note'].textContent = state.compacted ? '早期对话已压缩为摘要，要点仍保留' : '';
+  function appendCompactedNote(afterElement) {
+    var note = document.createElement('p');
+    note.className = 'context-note';
+    note.textContent = '早期对话已压缩为摘要，要点仍保留';
+    if (afterElement) {
+      el.messages.insertBefore(note, afterElement);
+    } else {
+      el.messages.appendChild(note);
+    }
+    return note;
   }
 
   /* 切人格/开会话后要停在最新一条，而不是回到顶部。
@@ -501,7 +506,7 @@
 
   function renderMessages(messages, conversation) {
     el.messages.replaceChildren();
-    setCompactedNumber(conversation);
+    var compacted = compactedFromConversation(conversation);
     if (!messages.length) {
       var empty = document.createElement('p');
       empty.className = 'empty-messages';
@@ -509,6 +514,7 @@
       el.messages.appendChild(empty);
       return;
     }
+    var renderedCount = 0;
     messages.forEach(function (item) {
       if (!item || (item.role !== 'user' && item.role !== 'assistant') || typeof item.content !== 'string') return;
       /* 服务端把附件存在 meta.images（[{id,name,mime}]），没有 url；
@@ -525,10 +531,15 @@
           var bubble = appendMessage('assistant', segment, item.id, index === segments.length - 1 ? attachments : null, item.created_at);
           if (meta.vision && index === 0) appendVisionNote(bubble, meta.vision);
         });
+        renderedCount += segments.length;
         return;
       }
       var bubble = appendMessage(item.role, item.content, item.id, attachments, item.created_at);
-      if (meta.vision) appendVisionNote(bubble, meta.vision);    });
+      if (meta.vision) appendVisionNote(bubble, meta.vision);
+      renderedCount += 1;
+    });
+    /* 压缩提示只作为一段历史分隔线，插到最早可见消息上方；不再常驻输入框上方。 */
+    if (compacted && renderedCount > 0) appendCompactedNote(el.messages.firstChild);
     stickToBottom();
   }
   /* 图片理解摘要：贴在该条用户消息下面，明确表示"模型看到的是这段描述"。 */
@@ -829,8 +840,13 @@
         else if (event.type === 'vision_start') setService('正在理解图片…', 'generating');
         else if (event.type === 'notice') {
           if (event.message) {
-            if (/压缩|摘要|上下文/.test(textOf(event.message))) setCompactedNumber({ summary: textOf(event.message), summary_count: 1 });
-            toast(textOf(event.message));
+            var noticeText = textOf(event.message);
+            if (/压缩|摘要|上下文/.test(noticeText)) {
+              if (!el.messages.querySelector('.context-note')) appendCompactedNote(el.messages.firstChild);
+              toast(noticeText);
+            } else {
+              toast(noticeText);
+            }
           }
         }
         else if (event.type === 'vision' && event.summary) appendVisionNote(userBubble, event.summary);

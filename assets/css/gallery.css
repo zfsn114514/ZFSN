@@ -45,6 +45,16 @@
 .gallery-preview-chip .remove{position:absolute;right:4px;top:4px;width:20px;height:20px;border:0;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;cursor:pointer}
 .msg{color:var(--muted);font-size:11px}
 
+/* 相册管理弹窗：HTML 里 #gallery-modal 是 .modal 直接挂在 body 末尾，
+   没有遮罩层定位，打开后会被排在文档最底下（视口外），看着像「点了没反应」。
+   这里补成固定遮罩 + 居中卡片；[hidden] 要显式写，否则被 display:grid 覆盖。 */
+#gallery-modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;width:auto;max-width:none;max-height:none;margin:0;padding:24px;border:0;border-radius:0;background:rgba(4,4,8,.74);box-shadow:none;overflow-y:auto;animation:none;backdrop-filter:blur(6px)}
+#gallery-modal[hidden]{display:none}
+#gallery-modal .modal-card{position:relative;width:min(560px,100%);max-height:86vh;overflow-y:auto;padding:26px 28px 22px;border:1px solid var(--line2);border-radius:18px;background:linear-gradient(165deg,#0f0f17,#0a0a11 60%,#08080d);box-shadow:0 40px 100px rgba(0,0,0,.8);animation:mfi2 .3s ease}
+#gallery-modal .modal-card h3{margin:0 0 2px;font-size:19px}
+#gallery-modal .modal-close{position:absolute;right:12px;top:10px;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
+#gallery-modal .modal-close:hover{color:var(--text);border-color:var(--line2);background:var(--surface2)}
+
 @media(max-width:760px){
   .gallery-folder-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
   .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
