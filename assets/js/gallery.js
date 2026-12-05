@@ -269,7 +269,7 @@
     if (!box) return;
     var list = visibleFolders();
     box.innerHTML = list.map(function (f) {
-      var cover = f.cover ? '<img src="' + esc(mediaUrl(f.cover)) + '" alt="">' : '<img alt="">';
+      var cover = f.cover ? '<img src="' + esc(mediaUrl(f.cover)) + '" alt="">' : '<span class="gallery-admin-nocover">空</span>';
       return '<div class="gallery-admin-item" data-id="' + esc(f.id) + '">' + cover +
         '<div class="gallery-admin-item-body"><b>' + esc(f.name) + (Number(f.private) ? " 🔒" : "") + "</b>" +
         "<small>" + esc((f.photos || 0) + " 张 · " + (categoryName(f.categoryId) || "未分类")) + "</small></div>" +

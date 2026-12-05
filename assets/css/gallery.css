@@ -46,6 +46,51 @@
 .gallery-preview-chip .remove{position:absolute;right:4px;top:4px;width:20px;height:20px;border:0;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;cursor:pointer}
 .msg{color:var(--muted);font-size:11px}
 
+/* 表单控件统一成站点暗色风格：浏览器默认的灰底白框/亮边框放在深色面板里非常突兀 */
+#gallery-modal input[type=text],
+#gallery-modal input[type=number],
+#gallery-modal select,
+#gallery-modal textarea{
+  min-height:38px;
+  padding:8px 11px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background-color:rgba(255,255,255,.04);
+  color:var(--text);
+  font:inherit;
+  font-size:12px;
+  outline:none;
+  transition:border-color .16s,background-color .16s,box-shadow .16s;
+}
+#gallery-modal input[type=text]:hover,
+#gallery-modal select:hover{border-color:var(--line2)}
+#gallery-modal input[type=text]::placeholder,
+#gallery-modal textarea::placeholder{color:var(--muted)}
+#gallery-modal select{
+  appearance:none;-webkit-appearance:none;
+  padding-right:30px;
+  background-image:linear-gradient(45deg,transparent 50%,#8b8b9a 50%),linear-gradient(135deg,#8b8b9a 50%,transparent 50%);
+  background-position:calc(100% - 16px) calc(50% + 1px),calc(100% - 11px) calc(50% + 1px);
+  background-size:5px 5px,5px 5px;
+  background-repeat:no-repeat;
+  cursor:pointer;
+}
+#gallery-modal select option{background:#12121a;color:var(--text)}
+#gallery-modal input[type=text]:focus,
+#gallery-modal input[type=number]:focus,
+#gallery-modal select:focus,
+#gallery-modal textarea:focus{
+  border-color:rgba(255,45,74,.55);
+  background-color:rgba(255,255,255,.06);
+  box-shadow:0 0 0 3px rgba(255,45,74,.08);
+}
+#gallery-modal input[type=checkbox]{
+  width:15px;height:15px;margin:0;
+  accent-color:var(--red);
+  cursor:pointer;
+}
+.gallery-admin-nocover{width:52px;height:52px;flex:0 0 52px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.03);color:var(--muted);font-size:10px}
+
 /* 上传面板：目标相册 + 拖拽区（.drop 主站没有基础样式，这里补齐） */
 .gallery-upload-target{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
 .gallery-upload-target select{min-width:170px}

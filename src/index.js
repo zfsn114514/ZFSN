@@ -98,6 +98,125 @@ function normFileList(arr, max) {
   return out;
 }
 
+async function countTable(db, sql, args) {
+  if (!db) return 0;
+  const row = await db.prepare(sql).bind(...(args || [])).first();
+  return row && typeof row.c === "number" ? row.c : 0;
+}
+
+async function sumColumn(db, table, column) {
+  if (!db) return 0;
+  const row = await db.prepare(`SELECT COALESCE(SUM(${column}), 0) AS s FROM ${table}`).first();
+  return Number(row && row.s) || 0;
+}
+
+/**
+ * 后台存储用量。
+ * 作品/留言附件按 D1 JSON 中记录的 size 汇总；相册/头像按 D1 size 汇总；
+ * KV 清单只做对象数核对，分片本体大小以 D1 元数据为准。
+ */
+async function storageSummary(env, tz) {
+  const media = {
+    works: { bytes: 0, files: 0 },
+    gallery: { bytes: 0, files: 0 },
+    avatars: { bytes: 0, files: 0 },
+    messages: { bytes: 0, files: 0 },
+    voice: { bytes: 0, files: 0 },
+    other: { bytes: 0, files: 0 }
+  };
+  let kvKeys = 0;
+  let kvListTruncated = false;
+
+  if (env.DB) {
+    const [workRows, galleryBytes, galleryFiles, avatarBytes, avatarFiles] = await Promise.all([
+      env.DB.prepare("SELECT images, video, files FROM works").all(),
+      sumColumn(env.DB, "gallery_photos", "size"),
+      countTable(env.DB, "SELECT COUNT(*) AS c FROM gallery_photos"),
+      sumColumn(env.DB, "site_avatars", "size"),
+      countTable(env.DB, "SELECT COUNT(*) AS c FROM site_avatars")
+    ]);
+
+    const workSet = new Map();
+    for (const w of workRows.results || []) {
+      for (const f of normFileList(parseJSON(w.images, []), 30)) workSet.set(f.path, f.size);
+      const videoRaw = typeof w.video === "string" ? { path: w.video, size: 0 } : (w.video || {});
+      const video = normalizeMediaPath(videoRaw.path);
+      if (video) workSet.set(video, Number(videoRaw.size) || 0);
+      for (const f of normFileList(parseJSON(w.files, []), 10)) workSet.set(f.path, f.size);
+    }
+    media.works.bytes = [...workSet.values()].reduce((a, b) => a + (Number(b) || 0), 0);
+    media.works.files = workSet.size;
+    media.gallery.bytes = galleryBytes;
+    media.gallery.files = galleryFiles;
+    media.avatars.bytes = avatarBytes;
+    media.avatars.files = avatarFiles;
+    media.messages.bytes = 0;
+    media.messages.files = 0;
+
+  }
+
+  if (env.MEDIA && typeof env.MEDIA.list === "function") {
+    const prefixes = [
+      ["works", "media/works/"],
+      ["gallery", "media/gallery/"],
+      ["avatars", "media/site-avatars/"],
+      ["messages", "msg/"],
+      ["voice", "voice/"]
+    ];
+    let cursor = undefined;
+    let pages = 0;
+    do {
+      let r;
+      try {
+        r = await env.MEDIA.list({ prefix: "", cursor, limit: 1000 });
+      } catch (_) {
+        kvListTruncated = true;
+        break;
+      }
+      for (const k of r.keys || []) {
+        kvKeys += 1;
+        const name = String(k.name || "");
+        let bucket = "other";
+        for (const [label, prefix] of prefixes) {
+          if (name.indexOf(prefix) === 0) { bucket = label; break; }
+        }
+        media[bucket].files += 1;
+      }
+      cursor = r.list_complete ? undefined : r.cursor;
+      pages += 1;
+      if (cursor && pages >= 10) kvListTruncated = true;
+    } while (cursor && pages < 10);
+  }
+
+  // D1 没有完整的表大小 API；这里的 KV 字节是可统计媒体文件的元数据大小。
+  const kvBytes = Object.values(media).reduce((sum, v) => sum + (v && v.bytes ? v.bytes : 0), 0);
+  const d1 = env.DB ? {
+    works: await countTable(env.DB, "SELECT COUNT(*) AS c FROM works"),
+    messages: await countTable(env.DB, "SELECT COUNT(*) AS c FROM messages WHERE deleted = 0"),
+    gallery: await countTable(env.DB, "SELECT COUNT(*) AS c FROM gallery_photos"),
+    avatars: await countTable(env.DB, "SELECT COUNT(*) AS c FROM site_avatars"),
+    comments: await countTable(env.DB, "SELECT COUNT(*) AS c FROM comments"),
+    likes: await countTable(env.DB, "SELECT COUNT(*) AS c FROM likes"),
+    sessions: await countTable(env.DB, "SELECT COUNT(*) AS c FROM sessions WHERE exp > ?", [L.now()])
+  } : { works: 0, messages: 0, gallery: 0, avatars: 0, comments: 0, likes: 0, sessions: 0 };
+
+  return {
+    kv: {
+      bytes: kvBytes,
+      sizeText: L.humanSize(kvBytes),
+      keys: kvKeys,
+      truncated: kvListTruncated,
+      categories: Object.fromEntries(Object.entries(media).map(([k, v]) => [k, {
+        bytes: v.bytes || 0,
+        sizeText: L.humanSize(v.bytes || 0),
+        files: v.files || 0
+      }]))
+    },
+    d1,
+    updated: L.stamp(L.now(), tz || 8)
+  };
+}
+
 /* ── 行 → 前端期望的对象 ─────────────────────────────────────── */
 
 function rowToMessage(r) {
@@ -646,7 +765,7 @@ async function handleMedia(request, env, url) {
    /api/* —— 全部接口
    ══════════════════════════════════════════════════════════════ */
 
-async function handleAPI(request, env, ctx, url) {
+export async function handleAPI(request, env, ctx, url) {
   const p = url.pathname;
   const method = request.method.toUpperCase();
   const ip = L.clientIP(request);
@@ -1571,12 +1690,15 @@ async function handleAPI(request, env, ctx, url) {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 12);
 
+    const storage = await storageSummary(env, tz);
+
     return L.ok({
       messages: mc ? mc.c : 0,
       works: wc ? wc.c : 0,
       updated: L.stamp(L.now(), tz),
       sessions: sc ? sc.c : 0,
-      regions
+      regions,
+      storage
     });
   }
 

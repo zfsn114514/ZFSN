@@ -136,6 +136,20 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 }
 .st .k{font-size:10.5px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-top:8px}
 
+.storage-panel{
+  margin:-12px 0 28px;padding:20px 22px;border-radius:15px;
+  background:var(--surface);border:1px solid var(--line);
+}
+.storage-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.storage-head h3{font-size:14px;font-weight:600;letter-spacing:.04em}
+.storage-head .desc{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.7}
+.storage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.storage-item{padding:15px 16px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
+.storage-item .s-name{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.storage-item .s-size{font-size:20px;font-weight:700;margin-top:7px;letter-spacing:.01em}
+.storage-item .s-meta{font-size:11px;color:var(--dim);margin-top:5px}
+.storage-note{margin-top:13px;font-size:11px;color:var(--dim);line-height:1.7}
+
 /* 标签页 */
 .tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:26px;border-bottom:1px solid var(--line);padding-bottom:0}
 .tabs button{
@@ -647,6 +661,20 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <div class="st"><div class="v" id="k-work">—</div><div class="k">个作品</div></div>
       <div class="st"><div class="v" id="k-region">—</div><div class="k">个地区来源</div></div>
       <div class="st"><div class="v" id="k-sess">—</div><div class="k">活跃会话</div></div>
+      <div class="st"><div class="v" id="k-kv">—</div><div class="k">KV 媒体占用</div></div>
+      <div class="st"><div class="v" id="k-kv-keys">—</div><div class="k">KV 对象数</div></div>
+    </div>
+
+    <div class="storage-panel" id="storage-panel">
+      <div class="storage-head">
+        <div>
+          <h3>存储占用</h3>
+          <div class="desc">作品图片/视频、相册、头像、留言附件与语音头像；D1 另统计表内记录数。</div>
+        </div>
+        <button class="btn sm" id="refresh-storage">刷新用量</button>
+      </div>
+      <div class="storage-grid" id="storage-grid"></div>
+      <div class="storage-note" id="storage-note"></div>
     </div>
 
     <!-- 标签 -->
@@ -1819,6 +1847,37 @@ if ($("#refresh-ai")) $("#refresh-ai").addEventListener("click", runAiCheck);
 
 /* ══════ 概览 ══════ */
 
+function renderStorage(storage){
+  if (!storage) return;
+  var kv = storage.kv || { categories: {}, sizeText: "—", keys: 0 };
+  var cats = kv.categories || {};
+  var labels = {
+    works: "作品媒体",
+    gallery: "相册照片",
+    avatars: "站点头像",
+    messages: "留言附件",
+    voice: "语音头像",
+    other: "其他 KV"
+  };
+  var order = ["works", "gallery", "avatars", "messages", "voice", "other"];
+  $("#k-kv").textContent = kv.sizeText || "—";
+  $("#k-kv-keys").textContent = kv.keys || 0;
+  $("#storage-grid").innerHTML = order.map(function(key){
+    var item = cats[key] || { bytes: 0, sizeText: "0 B", files: 0 };
+    return '<div class="storage-item">' +
+      '<div class="s-name">' + esc(labels[key] || key) + "</div>" +
+      '<div class="s-size">' + esc(item.sizeText || "0 B") + "</div>" +
+      '<div class="s-meta">' + Number(item.files || 0) + " 个对象</div>" +
+    "</div>";
+  }).join("");
+  var note = "D1 记录：作品 " + Number(storage.d1 && storage.d1.works || 0) +
+    "、留言 " + Number(storage.d1 && storage.d1.messages || 0) +
+    "、评论 " + Number(storage.d1 && storage.d1.comments || 0) +
+    "、点赞 " + Number(storage.d1 && storage.d1.likes || 0) + "。";
+  if (kv.truncated) note += " KV 清单较多，本次仅统计前 10000 个对象。";
+  $("#storage-note").textContent = note;
+}
+
 function loadStats(){
   return api("/api/admin/stats").then(function(d){
     $("#k-msg").textContent = d.messages;
@@ -1826,6 +1885,7 @@ function loadStats(){
     $("#k-region").textContent = (d.regions || []).length;
     $("#k-sess").textContent = d.sessions;
     $("#s-updated").value = d.updated || "—";
+    renderStorage(d.storage);
 
     var box = $("#dist");
     if (!d.regions || !d.regions.length){
@@ -1841,6 +1901,9 @@ function loadStats(){
     throw e;
   });
 }
+
+var storageRefresh = $("#refresh-storage");
+if (storageRefresh) storageRefresh.addEventListener("click", function(){ loadStats().catch(function(){}); });
 
 /* ══════ 留言管理 ══════ */
 
