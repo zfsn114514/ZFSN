@@ -88,6 +88,10 @@ export function makeTerrain(seed, worldType = { flat: false, biomeScale: 1 }){
 
   /* 对称平滑 + 步长封顶（不依赖遍历方向）。返回平滑后的高度，纯函数。 */
   const _cache = new Map();
+  /* 无限世界会走过越来越多列，缓存不封顶就是一条只涨不降的内存曲线
+     （玩一两个小时后开始频繁 GC，表现为周期性卡顿）。
+     这些值全部是 x 的纯函数，清空只会多算几次，不会改变世界。 */
+  const SHAPE_CACHE_MAX = 80000;
   function smoothHeight(x){
     const key = x;
     if (_cache.has(key)) return _cache.get(key);
@@ -106,6 +110,7 @@ export function makeTerrain(seed, worldType = { flat: false, biomeScale: 1 }){
       for (let i = 0; i < arr.length; i++) arr[i] = next[i];
     }
     const out = arr[R];
+    if (_cache.size >= SHAPE_CACHE_MAX) _cache.clear();
     _cache.set(key, out);
     return out;
   }

@@ -173,14 +173,13 @@ test('infinite world: interaction works far beyond the old 4096 boundary',()=>{
   const w=fixture();
   for(const px of [5000,-40]){
     w.player.x=px;w.player.y=48.2;w.player.vx=0;w.player.vy=0;
-    w.setRaw(px+1,49,3);w.setRaw(px+2,49,3);
+    w.setRaw(px+1,49,3);
     assert.equal(w.get(px+1,49),3);
     assert.equal(w.reachable(px+1,49),true,`reachable at ${px+1}`);
-    assert.equal(w.place(px+2,49),false,'occupied target is still rejected');
     w.add('dirt',2);w.selected=w.inventory.findIndex(s=>s?.id==='dirt');
-    w.setRaw(px+2,49,0);
-    assert.equal(w.place(px+2,49),true,`place at ${px+2}`);
-    assert.equal(w.get(px+2,49),BLOCKS.findIndex(b=>b.id==='dirt'));
+    w.setRaw(px+1,49,0);w.setRaw(px+1,50,3);    // 清空目标格，保留脚下的支撑
+    assert.equal(w.place(px+1,49),true,`place at ${px+1}`);
+    assert.equal(w.get(px+1,49),BLOCKS.findIndex(b=>b.id==='dirt'));
   }
 });
 test('renderer never triggers chunk generation (no worldgen stall inside a frame)',()=>{

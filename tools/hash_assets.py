@@ -145,15 +145,18 @@ def main():
         os.path.basename(rel): os.path.basename(newrel)
         for rel, newrel, _h in plan if rel in theme_rels
     }
-    theme_meta = '<meta name="theme-assets" content="' + \
-        json.dumps(theme_assets, separators=(",", ":")) + '">'
+    # 属性值必须用单引号包裹：JSON 里本身就带双引号，
+    # 用 content="{"a":"b"}" 会让属性在第一个 " 处被截断（只剩 "{"），
+    # appearance.js 解析不到哈希清单，主题包就只能走未哈希路径。
+    theme_meta = "<meta name=\"theme-assets\" content='" + \
+        json.dumps(theme_assets, separators=(",", ":")) + "'>"
     for html in ("index.html",):
         hp = os.path.join(root, html)
         if not os.path.exists(hp):
             continue
         with open(hp, "r", encoding="utf-8") as f:
             t = f.read()
-        t2 = re.sub(r'<meta name="theme-assets" content="[^"]*">',
+        t2 = re.sub(r'<meta name="theme-assets" content=[\'"][^\'"]*[\'"]>',
                     theme_meta.replace("\\", "\\\\"), t)
         if t2 != t:
             stale_html.append(html)

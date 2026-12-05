@@ -64,16 +64,20 @@
     return result;
   }
 
-  /* ── 主题样式表按需加载（Promise 缓存，避免同一主题重复请求） ───────────── */
-  var cssCache = {};   // theme → 已挂载的 link；不再把一次失败的 Promise 永久缓存
-  var activeLink = null; // 当前已挂载并生效的主题 <link>
+  /* ── 主题样式表按需加载 ──────────────────────────────────────────────
+   * 每个主题包只加载一次，之后常驻 <head>，用 media 开关控制生效：
+   *   media="all"      → 当前主题，样式生效
+   *   media="not all"  → 已加载但不参与渲染
+   * 这样切换主题不需要"删旧 link / 插新 link"，不会出现样式被删除后
+   * 回落到默认主题的闪烁，也不会重复请求同一份 CSS。 */
+  var cssCache = {};    // theme → 已加载的 link
+  var activeLink = null;
 
-  /* 经典主题由 app.css 兜底；其他主题必须卸载旧包后再挂新包。
-   * 旧逻辑保留了上一个主题的 <link>，切到另一个主题时两份 CSS 同时生效，
-   * 后加载/高优先级规则可能把界面留在旧风格上。 */
-  function clearThemeLinks() {
-    if (activeLink) { activeLink.remove(); activeLink = null; }
-    document.head.querySelectorAll('link[data-zfs-theme]').forEach(function(link){ link.remove(); });
+  function setActiveThemeLink(theme) {
+    document.head.querySelectorAll('link[data-zfs-theme]').forEach(function(link){
+      link.media = link.dataset.zfsTheme === theme ? 'all' : 'not all';
+    });
+    activeLink = cssCache[theme] || null;
   }
 
   function attachThemeLink(theme, href) {
@@ -81,6 +85,7 @@
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.dataset.zfsTheme = theme;
+      link.media = 'not all';     // 加载期间不参与渲染，避免未选中主题抢样式
       link.href = href;
       link.addEventListener('load', function () { resolve(link); }, { once: true });
       link.addEventListener('error', function () { reject(new Error('theme css failed: ' + href)); }, { once: true });
@@ -93,14 +98,13 @@
     if (!raw) return Promise.resolve(null); // classic：基础主题，无需加载
     if (cssCache[theme]) return Promise.resolve(cssCache[theme]);
     var href = resolveHref(raw);
-    var promise = attachThemeLink(theme, href).then(function (link) {
+    return attachThemeLink(theme, href).then(function (link) {
       cssCache[theme] = link;
       return link;
     }).catch(function (err) {
       delete cssCache[theme];
       throw err;
     });
-    return promise;
   }
 
   function syncBrand(){
@@ -173,22 +177,18 @@
     var seq = ++requestSeq;
     var theme = settings.theme;
 
-    /* 经典主题由 app.css 兜底；其余主题包已经缓存为 <link>。
-     * 这里同步切换 data-theme 与缓存 link，避免等异步请求期间旧主题样式残留。 */
+    /* 已加载过的主题（含 classic）同步生效，不等网络。 */
     if (theme === 'classic' || cssCache[theme]) {
-      if (seq !== requestSeq) return Promise.resolve();
-      clearThemeLinks();
-      activeLink = cssCache[theme] || null;
       currentSettings = settings;
+      setActiveThemeLink(theme);
       applyBody(settings);
       return Promise.resolve();
     }
 
-    return loadThemeCss(theme).then(function (link) {
+    return loadThemeCss(theme).then(function () {
       if (seq !== requestSeq) return; // 有更新的切换，丢弃本次结果
-      clearThemeLinks();
-      activeLink = link || null;
       currentSettings = settings;
+      setActiveThemeLink(theme);
       applyBody(settings);
     }).catch(function () {
       if (seq !== requestSeq) return;

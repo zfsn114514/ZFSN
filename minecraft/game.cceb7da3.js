@@ -1864,6 +1864,9 @@ export class World {
     const p=this.player,vy=Math.abs(p._landVy||0);
     p._landVy=0;
     if(this.mode==='creative')return;
+    /* /tp 落在高处、第一次落地不结算摔落伤害：原版传送会清掉落体距离，
+       否则「用 /tp 赶路」等于自杀。 */
+    if(p.teleportSafe){p.teleportSafe=false;return;}
     if(p.inWater||p.inLava)return;               // 入水/入岩浆清零摔落（原版行为）
     this.fallDamageFrom(vy,C.GRAVITY);
   }
@@ -1938,6 +1941,9 @@ export class World {
       }
       return out;
     };
+    /* 旧档迁移时整张地图会「底对齐底」下移 H-oldH 行，玩家坐标要跟着走，
+       否则读老档会从半空中掉下来（还可能摔死）。 */
+    let legacyShiftY=0;
     if(data.version>=6){
       /* ── 新格式（v6）：分块式 ─────────────────────────────────────────
        * 只恢复「玩家改动过的区块」；其余区域按存档头的 worldgenVersion 重新生成。
@@ -2004,6 +2010,7 @@ export class World {
       }
       /* 旧世界第 y 行（y 向下）对应的「新游戏 y」（y 向下）= H-oldH+y。 */
       const oldYOffset=H-oldH;
+      legacyShiftY=oldYOffset;
       /* 旧方块 id（BLOCKS 下标）→ worldgen 调色板下标。 */
       const mapIndex=(id)=>{
         const name=WG_BLOCK_TO_NAME[id];
@@ -2049,7 +2056,7 @@ export class World {
       w.migrated=true;
       w.legacyImport={width:oldW,height:oldH};
     }
-    Object.assign(w.player,{x:clamp(p.x,-SAFE_X,SAFE_X),y:clamp(p.y,-20,H-2),health:p.health,food:p.food,crouch:false});
+    Object.assign(w.player,{x:clamp(p.x,-SAFE_X,SAFE_X),y:clamp(p.y+legacyShiftY,-20,H-2),health:p.health,food:p.food,crouch:false});
     /* 穿着的盔甲逐部位校验：部位不匹配或当前版本不认识的 id 一律丢弃成空槽，
        耐久缺字段时按满耐久补 —— 老档没有 armor 字段就保持初始全空。 */
     const armorIn=data.player?.armor;
@@ -4446,11 +4453,11 @@ async function boot(){
           for(let yy=1;yy<H-2;yy++)if(world.solid(px,yy)){py=yy-p.h-.2;break;}
           if(py===null)py=world.surfaceAt(Math.floor(px))-2;
         }
-        p.x=px;p.y=py;p.vx=0;p.vy=0;
+        p.x=px;p.y=py;p.vx=0;p.vy=0;p._landVy=0;p.teleportSafe=true;
         ok(`已传送到 X ${px.toFixed(1)} / Y ${(H-py).toFixed(1)}`);
         break;
       }
-      case 'spawn':p.x=world.spawn.x;p.y=world.spawn.y;p.vx=0;p.vy=0;ok('已回到出生点');break;
+      case 'spawn':p.x=world.spawn.x;p.y=world.spawn.y;p.vx=0;p.vy=0;p._landVy=0;p.teleportSafe=true;ok('已回到出生点');break;
       case 'give':{
         const id=(parts[0]||'').toLowerCase(),item=ITEMS[id];
         if(!item){err(`没有叫「${id}」的物品。试试 oak_log / stone / cobblestone / diamond_pickaxe`);break;}
@@ -4608,9 +4615,11 @@ async function boot(){
   let frameFaultAt=0,frameFaultMsg='',slowSeconds=0,lowQuality=false;
   function frameFault(error){
     const msg=String(error?.message||error);
-    console.error('[ZFSN Minecraft] 帧循环异常：',error);
     const now=performance.now();
-    if(msg!==frameFaultMsg||now-frameFaultAt>15000){
+    /* 同一个错误连续每帧炸时不要每帧都打日志（会自己把帧率拖下去），
+       10 秒一次足够定位，提示条也只弹一次。 */
+    if(msg!==frameFaultMsg||now-frameFaultAt>10000){
+      console.error('[ZFSN Minecraft] 帧循环异常：',error);
       frameFaultMsg=msg;frameFaultAt=now;
       notify(`已从一次错误中恢复：${msg.slice(0,48)}`);
     }
@@ -4733,6 +4742,8 @@ async function boot(){
     /* 图标渲染器（探针要采样三面亮度，验证「顶面绿、侧面暗」） */
     icons,
     get playing(){return playing;},get held(){return cursor();},get chatOpen(){return chatOpen;},runCommand,refreshInv(){inventory();hud(true);},
+    /* 帧循环最近一次被捕获的异常（调试/验收用；null 表示没出过错） */
+    get lastFrameError(){return frameFaultMsg||null;},
     /* 世界坐标 → 屏幕像素。探针要靠它把鼠标精确点到某个方块上，
        不然只能靠猜屏幕位置（相机跟随玩家，位置一直在变）。 */
     screenOf(wx,wy){return{x:Math.round(wx*tile-camX),y:Math.round(wy*tile-camY)};},

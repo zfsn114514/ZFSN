@@ -113,6 +113,10 @@ export function makeBiomeSampler(seed, worldType = { biomeScale: 1 }){
   const _climateCache = new Map();
   const _biomeCache = new Map();
   const _cellBiome = new Map();
+  /* 同 terrain：无限世界里这些缓存必须有上限，否则一路走一路涨。
+     全是纯函数的记忆化，清空只会重算。 */
+  const BIOME_CACHE_MAX = 60000;
+  const pruneCache = (map) => { if (map.size >= BIOME_CACHE_MAX) map.clear(); };
 
   /* 群系单元格：基础宽 256 格，扭曲幅度 ±40 → 实际宽度约 176~336 格（落在 150~600 内）。 */
   const BIOME_CELL = 256;
@@ -126,6 +130,7 @@ export function makeBiomeSampler(seed, worldType = { biomeScale: 1 }){
       t += temp(x + dx); h += humid(x + dx); c += contin(x + dx); e += eros(x + dx); n++;
     }
     const out = { temperature: t/n, humidity: h/n, continental: c/n, erosion: e/n };
+    pruneCache(_climateCache);
     _climateCache.set(x, out);
     return out;
   }
@@ -227,6 +232,7 @@ export function makeBiomeSampler(seed, worldType = { biomeScale: 1 }){
     if (id !== undefined) return id;
     const cl = smoothedClimate(Math.round((ci + 0.5) * BIOME_CELL));
     id = pickFromZone(ci, pickZone(ci, cl, true));
+    pruneCache(_cellBiome);
     _cellBiome.set(ci, id);
     return id;
   }
@@ -248,6 +254,7 @@ export function makeBiomeSampler(seed, worldType = { biomeScale: 1 }){
       if (BIOMES[id].isOcean) id = pickFromZone(ci, pickZone(ci, cl, false));
     }
     _biomeCache.set(x, id);
+    pruneCache(_biomeCache);
     return id;
   }
 

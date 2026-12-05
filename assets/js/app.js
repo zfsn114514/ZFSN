@@ -561,7 +561,27 @@
     }
   }
 
-  function navigate(key){ go(key); }
+  function navigate(key){ if (!pages[key]) return; syncHash(key); go(key); }
+
+  /* ═══ 地址栏同步 ═══
+   * 以前只有「作品详情」会写 hash，普通页面切换完全不动地址栏。
+   * 于是只要点过一次作品页（hash 变成 #works）再回首页，hash 还留着，
+   * 一刷新就又被路由回作品页 —— 首页成了"刷不过去的坑"。
+   * 现在每次点导航都把 hash 对齐到页面 key：首页就是 #home。
+   * 用 replaceState 而不是 location.hash：不产生历史记录、不触发 hashchange，
+   * 连点十次导航也不会污染浏览器的后退按钮。
+   * 首次直接打开站点（hash 为空）不动地址栏，保持链接干净。
+   */
+  function syncHash(key){
+    if (key === "work") return;   // 作品详情是 #work/<id>，由 __zfsnOpenWork 单独写
+    var want = "#" + key;
+    if (location.hash === want) return;
+    try {
+      history.replaceState(null, "", location.pathname + location.search + want);
+    } catch (e) {
+      location.hash = key;        // file:// 之类限制了 replaceState 时退化
+    }
+  }
 
   navBtns.forEach(function(b){ b.addEventListener("click", function(){ navigate(b.dataset.go); }); });
   $(".topbar .mark").addEventListener("click", function(){ navigate("home"); });
@@ -601,6 +621,7 @@
     var m = h.match(/^work\/([a-f0-9]+)$/i);
     if (m) { openWorkById(m[1]); return; }
     if (pages[h]) { go(h); return; }
+    syncHash("home");
     go("home");
   }
 
