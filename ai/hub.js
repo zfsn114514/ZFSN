@@ -490,6 +490,15 @@
     }, 4000);
   }
 
+  /* 统一滚动入口。force=true：无条件贴底（发消息、生成中都用它）；
+     force=false：只在已经靠近底部时跟随，避免用户正在翻历史被拽回去。 */
+  function scrollChatToBottom(force) {
+    var chat = document.getElementById('chat-main');
+    if (!chat) return;
+    if (!force && chat.scrollHeight - chat.scrollTop - chat.clientHeight > 120) return;
+    chat.scrollTop = chat.scrollHeight;
+  }
+
   function renderMessages(messages, conversation) {
     el.messages.replaceChildren();
     setCompactedNumber(conversation);
@@ -742,6 +751,8 @@
     /* 消息一旦提交就先清掉草稿和附件，避免流还没结束时再次回车，把同一批图片重复发出。 */
     el['message-input'].value = ''; autoGrowInput(); clearAttachments();
     var userBubble = appendMessage('user', userContent || '（图片）', null, uploaded); clearError();
+    /* 发出就翻到底：新气泡 + 附件图列表本身有高度，图加载完还要再贴一次。 */
+    stickToBottom();
     await streamAssistant(userBubble, { content: userContent, persona_id: state.personaId, attachments: uploaded });
     state.sending = false;
   }
@@ -754,6 +765,7 @@
     var bubble = appendMessage('user', '', null, [{ kind: 'sticker', name: sticker.name, mime: sticker.mime, url: sticker.url }]);
     var emptyBody = bubble.body.querySelector('.message-body'); if (emptyBody) emptyBody.remove();
     clearError();
+    scrollChatToBottom(true);
     await streamAssistant(bubble, { content: '', persona_id: state.personaId, sticker_id: sticker.id });
   }
 
@@ -768,6 +780,8 @@
       showError('生成超时，已中止。请检查本地 AI 网关或稍后重试。');
     }, 150000);
     var assistant = appendMessage('assistant', ''); var received = ''; var bubbles = [assistant]; var anyText = ''; var hasMedia = false;
+    /* 空气泡（含三点波浪）一出现就翻到底，别让「正在回复」被挡在视口外面。 */
+    scrollChatToBottom(true);
     /* 等第一个字期间，在气泡里放三点波浪；首字一到就撤掉。 */
     var typing = null;
     (function () {
@@ -790,17 +804,18 @@
         received = received.slice(idx + SEGMENT_MARK.length).replace(/^\s+/, '');
         assistant = appendMessage('assistant', '');
         bubbles.push(assistant);
+        scrollToBottom();
       }
     }
-    var chatMain = document.getElementById('chat-main');
     var scrollPending = false;
-    /* 每个 token 都 scrollTo 会触发大量重排；每帧最多滚一次。 */
+    /* 每个 token 都 scrollTo 会触发大量重排；每帧最多滚一次。
+       生成期间强制贴底（用户要求的「边生成边往下翻」），不判断当前是否在底部。 */
     function scrollToBottom() {
       if (scrollPending) return;
       scrollPending = true;
       requestAnimationFrame(function () {
         scrollPending = false;
-        if (chatMain) chatMain.scrollTop = chatMain.scrollHeight;
+        scrollChatToBottom(true);
       });
     }
     try {
@@ -845,6 +860,8 @@
     } finally {
       clearTimeout(watchdog);
       bubbles.forEach(function (item) { if (item.article.parentNode) appendTime(item.body, Date.now()); });
+      /* 收尾补一次时间戳会让内容再高一截；人本来就贴着底部时顺势滚到最新一条。 */
+      scrollChatToBottom(false);
       state.controller = null; state.generating = false;
       setService(state.online ? '在线' : '离线', state.online ? 'online' : 'offline');
       el['stop-button'].hidden = true; el['stop-button'].disabled = true;
