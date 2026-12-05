@@ -342,6 +342,27 @@ async function proxyAiGateway(request, env, url, p) {
   return new Response(up.body, { status: up.status, statusText: up.statusText, headers: out });
 }
 
+const THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring"];
+/* 首页要 302 到「后台当前主题」对应的页面。设置存在 D1 的 config 表，
+   每次访问都查一次会白白多一次 D1 读 —— 实例内缓存 60 秒足够，
+   管理后台改主题后最多 1 分钟生效。 */
+let themeCache = { value: "classic", ts: 0 };
+async function siteTheme(env) {
+  const now = Date.now();
+  if (now - themeCache.ts < 60000) return themeCache.value;
+  let theme = "classic";
+  try {
+    const row = await env.DB.prepare("SELECT v FROM config WHERE k = 'appearance'").first();
+    if (row) {
+      const saved = JSON.parse(row.v);
+      const t = saved && saved.settings && saved.settings.theme;
+      if (THEMES.includes(t)) theme = t;
+    }
+  } catch (_) { /* 读不到就用经典主题，首页永远有兜底 */ }
+  themeCache = { value: theme, ts: now };
+  return theme;
+}
+
 const worker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -351,6 +372,13 @@ const worker = {
     if (url.hostname === WORKERS_HOST) {
       url.hostname = CANON_HOST;
       return Response.redirect(url.toString(), 301);
+    }
+
+    // 首页按后台设置的主题分流：/ → /home/<主题>/
+    // 站点已从单页拆成 Home/ 下的多页结构，根地址只做一次分流。
+    if (p === "/") {
+      const theme = await siteTheme(env);
+      return Response.redirect(new URL("/home/" + theme + "/", url).toString(), 302);
     }
 
     try {

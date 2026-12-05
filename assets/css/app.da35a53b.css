@@ -1892,8 +1892,15 @@ footer .rss{
 footer .rss:hover{color:var(--red-soft)}
 footer .rss svg{width:11px;height:11px;flex:0 0 11px}
 
-.reveal{opacity:0;transform:translateY(22px);animation:rise .9s var(--ease) forwards}
-@keyframes rise{to{opacity:1;transform:none}}
+/* ⚠ 不要把 opacity:0 写在基础声明里。
+   以前是 `.reveal{opacity:0;animation:rise ... forwards}`，可见性完全靠那条
+   动画的 forwards 填充维持。于是任何主题给同一个元素加了 `:hover{animation:…}`
+   （深潜协议的卡片 dd-ping、赛博朋克的标题 signal-title）都会把 rise 换掉，
+   opacity 立刻掉回 0 —— 表现就是「鼠标一放上去，作品 / 视频卡片直接消失」。
+   现在把起始态写进 keyframes，用 `both` 填充：动画开跑前保持 from（不可见），
+   结束后保持 to（可见），基础态始终是可见的，换掉动画也不会消失。 */
+.reveal{animation:rise .9s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
 .d1{animation-delay:.05s}.d2{animation-delay:.18s}.d3{animation-delay:.31s}.d4{animation-delay:.44s}.d5{animation-delay:.57s}
 
 @media (max-width:760px){

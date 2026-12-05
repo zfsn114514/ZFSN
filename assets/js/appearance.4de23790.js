@@ -149,9 +149,10 @@
 
     var seq = ++requestSeq;
 
-    return loadThemeCss(settings.theme).then(function (link) {
+    /* 固定主题的页面已经在 <head> 静态引入了主题包，不必再动态插一次。 */
+    return (FIXED ? Promise.resolve(null) : loadThemeCss(settings.theme)).then(function (link) {
       if (seq !== requestSeq) return; // 有更新的切换，丢弃本次结果
-      swapActiveLink(link);           // 加载成功后才替换主题包，避免样式真空
+      if (!FIXED) swapActiveLink(link);  // 加载成功后才替换主题包，避免样式真空
       currentSettings = settings;
       applyBody(settings);
     }).catch(function () {
@@ -168,6 +169,12 @@
   var preferred = null;
   try { preferred = localStorage.getItem(preferenceKey); } catch (_) {}
   if (!themes.includes(preferred)) preferred = null;
+  /* 多页页面把主题钉在 URL 上（/home/nightcity/…），主题由页面自己决定，
+     不再读访客偏好、也不能被后台站点默认值覆盖 —— 否则点开 /home/nightcity/
+     会被改回经典主题。 */
+  var FIXED = (window.__ZFS_HOME_THEME && themes.includes(window.__ZFS_HOME_THEME))
+    ? window.__ZFS_HOME_THEME : null;
+  if (FIXED) preferred = FIXED;
   var site = defaults('classic');
   function effective(){
     if (!preferred || isPreview) return site;

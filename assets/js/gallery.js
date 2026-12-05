@@ -426,6 +426,10 @@
 
   async function init() {
     if (!$("#page-gallery")) return;
+    /* 多页模式下每个页面都带着完整的 DOM 壳，但只有相册页才该拉相册数据；
+       否则打开首页也会顺带请求分类/文件夹（正是要避免的"进站加载所有东西"）。 */
+    var mpa = /^\/home\/(classic|cyberpunk|nightcity|deepdive|eldenring)(?:\/|$)/.test(location.pathname);
+    if (mpa && (document.body.getAttribute("data-page") || "home") !== "gallery") return;
     bindEvents();
     await refreshAdminState();
     await loadCategories();

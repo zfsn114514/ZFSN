@@ -10,6 +10,22 @@
   var $  = function(s){ return document.querySelector(s); };
   var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
+  /* ═══ 多页模式（Home/<主题>/<栏目>/）═══
+   * 站点已从单页拆成「每个主题 × 每个栏目一个 HTML」：
+   *   · HOME_PAGE：当前页是哪个栏目，决定只初始化哪一栏的数据请求
+   *   · HOME_BASE：当前主题的根地址，导航点击时直接跳过去，不再原地切 section
+   * 直接在 /index.html 打开（老单页）时两者为空，行为与旧版完全一致。
+   */
+  var HOME_PAGE = document.body.getAttribute("data-page") || "home";
+  var HOME_BASE = (function(){
+    var m = location.pathname.match(/^\/home\/(classic|cyberpunk|nightcity|deepdive|eldenring)(?:\/|$)/);
+    return m ? "/home/" + m[1] + "/" : null;
+  })();
+  function onPage(){ return HOME_BASE ? HOME_PAGE : null; }
+  /* 多页模式下每个页面只拉自己那一栏的数据；单页模式（null）保持旧行为，
+     首页概览卡本来就要三份统计，所以首页仍然全拉。 */
+  function needFeed(page){ var p = onPage(); return !p || p === "home" || p === page; }
+
   /* 数据 JSON 的缓存策略：
    * 旧写法 `?_=Date.now()` + cache:"no-store" 每次访问都换个新 URL 全量重下，
    * CDN 和浏览器缓存全部作废（steam_family.json 有 230 KB）。
@@ -18,7 +34,9 @@
    * 新鲜度和原来完全一样，但 URL 稳定、可命中 CDN，重复访问几乎零流量。
    * （_headers 里这几个 JSON 本来就配了 must-revalidate，语义一致。） */
   function fetchSiteData(file){
-    return fetch(file, { cache: "no-cache" });
+    /* 多页页面在 /home/<主题>/<栏目>/ 下，相对路径会解析到那层目录直接 404，
+       统一按站点根取。 */
+    return fetch(file.charAt(0) === "/" ? file : "/" + file, { cache: "no-cache" });
   }
 
   /* 把「首屏不急着要」的重活推迟到浏览器空闲时再做。
@@ -530,11 +548,21 @@
     }
   }
 
-  navBtns.forEach(function(b){ b.addEventListener("click", function(){ go(b.dataset.go); }); });
-  $(".topbar .mark").addEventListener("click", function(){ go("home"); });
+  /* 多页模式下导航就是普通跳转；单页模式下仍是原地切 section。 */
+  function navigate(key){
+    if (HOME_BASE){
+      if (key === "work" || key === "workdetail") { location.href = HOME_BASE + "works/"; return; }
+      location.href = HOME_BASE + (key === "home" ? "" : key + "/");
+      return;
+    }
+    go(key);
+  }
+
+  navBtns.forEach(function(b){ b.addEventListener("click", function(){ navigate(b.dataset.go); }); });
+  $(".topbar .mark").addEventListener("click", function(){ navigate("home"); });
 
   $$(".profile-actions a[data-go], .game-main-menu a[data-go]").forEach(function(link){
-    link.addEventListener("click", function(e){ e.preventDefault(); go(link.dataset.go); });
+    link.addEventListener("click", function(e){ e.preventDefault(); navigate(link.dataset.go); });
   });
 
   $(".game-main-menu").addEventListener("keydown", function(event){
@@ -546,7 +574,7 @@
   });
   // 首页三平台概览卡 → 点击跳转到对应页面
   $$(".hs-card").forEach(function(c){
-    c.addEventListener("click", function(){ go(c.dataset.go); });
+    c.addEventListener("click", function(){ navigate(c.dataset.go); });
   });
 
   /* ═══ 地址栏路由（作品详情可分享）═══
@@ -2344,8 +2372,9 @@
   }
 
   /* 首屏只先画首页；三份游戏/视频数据推迟到空闲帧再拉取与渲染，
-   * 避免和首屏绘制抢主线程。首页概览卡会在数据就绪后自动填上。 */
-  whenIdle(loadSteamData, 2500);
+   * 避免和首屏绘制抢主线程。首页概览卡会在数据就绪后自动填上。
+   * 多页模式下只有「游戏」页和首页需要这份数据。 */
+  if (needFeed("steam")) whenIdle(loadSteamData, 2500);
 
   /* ═══ B站数据 ═══
      数据结构（由 tools/build_bili.py 生成）：
@@ -2572,7 +2601,7 @@
     return loadBiliDataPending;
   }
 
-  whenIdle(loadBiliData, 2500);
+  if (needFeed("bili")) whenIdle(loadBiliData, 2500);
 
   /* ═══ Xbox 数据 ═══ */
   var xgrid = $("#xgrid"), xcount = $("#xbox-count");
@@ -2672,7 +2701,7 @@
     return loadXboxDataPending;
   }
 
-  whenIdle(loadXboxData, 2500);
+  if (needFeed("steam")) whenIdle(loadXboxData, 2500);
 
   function addDataRefresh(label, loader){
     if (!label) return;
@@ -2914,8 +2943,8 @@
     API_READY.then(function(base){
       API_BASE = (base === null) ? null : (base || "");
       if (window.__zfsnOnAPIReady) window.__zfsnOnAPIReady(base);
-      // 作品墙依赖后端数据，等地址确定后再加载
-      if (window.__zfsnLoadGallery) window.__zfsnLoadGallery();
+      // 作品墙依赖后端数据，等地址确定后再加载（多页模式下只在作品页需要）
+      if (needFeed("works") && window.__zfsnLoadGallery) window.__zfsnLoadGallery();
     });
 
     return API_READY;
@@ -3563,9 +3592,8 @@
   /* 页面打开就预探测后端，这样点「写留言」时已经就绪 */
   detectAPI();
   /* 留言板列表与「我的位置」都只在留言页/写留言弹窗里用到，首屏不需要，
-   * 推迟到空闲帧再拉，避免和首屏抢主线程与网络。 */
-  whenIdle(loadMessages, 3000);
-  whenIdle(loadMyGeo, 3000);
+   * 推迟到空闲帧再拉；多页模式下别的页面根本不该发起这两个请求。 */
+  if (needFeed("guest")) { whenIdle(loadMessages, 3000); whenIdle(loadMyGeo, 3000); }
 
   /* 首次进入也计一次 —— 页面刚打开时不会触发 setActive（没有页面切换），
      只靠 setActive 里的上报会漏掉「直接打开首页/直接打开分享的作品链接」
