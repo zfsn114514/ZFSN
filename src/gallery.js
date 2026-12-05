@@ -9,7 +9,9 @@ import * as M from "./media.js";
 
 const GALLERY_IMAGE_LIMIT = 12 * 1024 * 1024;
 const COMPRESS_THRESHOLD = 2 * 1024 * 1024;
-const MAX_UPLOAD_FILES = 20;
+/* 不再限制单次张数，改按整包字节数兜底：Workers 请求体上限 100MB（免费版），
+   留 20MB 余量给 multipart 头和压缩误差，超过就提示分批。 */
+const MAX_UPLOAD_BYTES = 80 * 1024 * 1024;
 
 const normalizeName = (v, max) => L.clean(v, max || 60);
 const normalizeDescription = (v) => L.clean(v, 500);
@@ -306,7 +308,10 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
       if (v && typeof v === "object" && typeof v.arrayBuffer === "function") files.push(v);
     }
     if (!files.length) return L.fail("没有收到图片");
-    if (files.length > MAX_UPLOAD_FILES) return L.fail("一次最多上传 " + MAX_UPLOAD_FILES + " 张图片");
+    const totalBytes = files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+    if (totalBytes > MAX_UPLOAD_BYTES) {
+      return L.fail("单次上传总大小超过 " + Math.round(MAX_UPLOAD_BYTES / 1024 / 1024) + "MB，请分批上传");
+    }
 
     const category = await getCategory(form.get("categoryId") || "");
     const title = L.clean(form.get("title") || "", 120);

@@ -373,6 +373,7 @@
     state.pendingFiles.forEach(function (f) { if (f.url) URL.revokeObjectURL(f.url); });
     state.pendingFiles = [];
     renderPendingFiles();
+    setUploadProgress(null);
     switchAdminTab("upload");
   }
 
@@ -392,20 +393,26 @@
     });
   }
 
+  /* 单批上限按总字节数算：不再卡张数，只防整包超过 Workers 请求体上限 */
+  var MAX_BATCH_BYTES = 80 * 1024 * 1024;
+
   function addFiles(fileList) {
     var files = Array.from(fileList || []).filter(function (f) { return /^image\//.test(f.type); });
     var added = 0;
+    var tooBig = 0;
+    var totalBytes = state.pendingFiles.reduce(function (sum, x) { return sum + ((x.file && x.file.size) || 0); }, 0);
     files.forEach(function (file) {
-      if (state.pendingFiles.length >= 20) return;
       /* 拖拽事件会从拖拽区冒泡到弹窗，同一次拖放可能进来两遍同一批文件，按名字+大小+时间戳去重 */
       var key = file.name + "|" + file.size + "|" + (file.lastModified || 0);
       if (state.pendingFiles.some(function (x) { return x.key === key; })) return;
+      if (totalBytes + (file.size || 0) > MAX_BATCH_BYTES) { tooBig++; return; }
+      totalBytes += file.size || 0;
       var url = URL.createObjectURL(file);
       state.pendingFiles.push({ file: file, url: url, name: file.name, key: key });
       added++;
     });
     renderPendingFiles();
-    if (added < files.length && state.pendingFiles.length >= 20) toast("一次最多 20 张，多余的已忽略", true);
+    if (tooBig) toast("单次上传总大小上限 80MB，超出的 " + tooBig + " 张先没加进来，可以分批上传", true);
   }
 
   async function compressIfNeeded(file) {
@@ -425,6 +432,42 @@
     } catch (e) { return file; }
   }
 
+  /* 上传进度条：percent=null 收起；done=true 绿色完成态 */
+  function setUploadProgress(percent, label, done) {
+    var wrap = $("#gphoto-progress");
+    if (!wrap) return;
+    if (percent === null) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var p = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    var fill = $("#gphoto-progress-fill");
+    var text = $("#gphoto-progress-text");
+    var track = $("#gphoto-progress-track");
+    if (fill) fill.style.width = p + "%";
+    if (text) { text.textContent = label || p + "%"; text.classList.toggle("done", !!done); }
+    if (track) { track.classList.toggle("done", !!done); track.setAttribute("aria-valuenow", String(p)); }
+  }
+
+  /* fetch 拿不到上传进度，改用 XHR：xhr.upload.onprogress 才是真实字节进度 */
+  function uploadWithProgress(url, form, token, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      if (token) xhr.setRequestHeader("X-Admin-Token", token);
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
+      };
+      xhr.onload = function () {
+        var d;
+        try { d = JSON.parse(xhr.responseText || "{}"); } catch (_) { return reject(new Error("服务返回异常")); }
+        if (xhr.status < 200 || xhr.status >= 300 || d.ok === false) return reject(new Error(d.error || "HTTP " + xhr.status));
+        resolve(d);
+      };
+      xhr.onerror = function () { reject(new Error("网络错误，上传中断")); };
+      xhr.onabort = function () { reject(new Error("上传已取消")); };
+      xhr.send(form);
+    });
+  }
+
   async function uploadPhotos() {
     if (state.uploading) return;
     if (!state.pendingFiles.length) return toast("请先选择照片", true);
@@ -441,32 +484,33 @@
         return toast(error.message, true);
       }
       var form = new FormData();
-      for (var i = 0; i < state.pendingFiles.length; i++) {
+      var total = state.pendingFiles.length;
+      for (var i = 0; i < total; i++) {
+        setUploadProgress(0, "压缩 " + (i + 1) + "/" + total);
         var compressed = await compressIfNeeded(state.pendingFiles[i].file);
         form.append("file", compressed);
       }
-      msg.textContent = "正在上传 " + state.pendingFiles.length + " 张…";
+      setUploadProgress(0, "上传中…");
       form.set("categoryId", $("#gphoto-category").value || "");
       form.set("title", $("#gphoto-title").value || "");
       var token = "";
       try { token = localStorage.getItem("zfsn_admin_token") || ""; } catch (e) {}
       var base = window.ZFSN && window.ZFSN.getBase ? window.ZFSN.getBase() : "";
-      var res = await fetch(base + "/api/admin/gallery/folders/" + state.uploadFolder + "/photos", {
-        method: "POST",
-        headers: token ? { "X-Admin-Token": token } : {},
-        body: form
+      var d = await uploadWithProgress(base + "/api/admin/gallery/folders/" + state.uploadFolder + "/photos", form, token, function (ratio) {
+        setUploadProgress(ratio * 100, Math.round(ratio * 100) + "%");
       });
-      var d = await res.json().catch(function () { throw new Error("服务返回异常"); });
-      if (!res.ok || d.ok === false) throw new Error(d.error || ("HTTP " + res.status));
       state.pendingFiles.forEach(function (f) { if (f.url) URL.revokeObjectURL(f.url); });
       state.pendingFiles = [];
       renderPendingFiles();
+      setUploadProgress(100, "完成", true);
+      window.setTimeout(function () { setUploadProgress(null); }, 1600);
       msg.textContent = "已上传 " + ((d.photos || []).length) + " 张";
       await Promise.all([loadFolders(), loadAdminFolders()]);
       renderUploadFolders();
       if (state.activeFolder === state.uploadFolder) openFolder(state.uploadFolder);
     } catch (error) {
       msg.textContent = "";
+      setUploadProgress(null);
       toast("上传失败：" + (error.message || "网络错误"), true);
     } finally {
       state.uploading = false;

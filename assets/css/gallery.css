@@ -56,6 +56,15 @@
 #gallery-modal .drop .dt{font-size:13px;color:var(--text)}
 #gallery-modal .drop .ds{margin-top:7px;font-size:11px;line-height:1.7;color:var(--muted)}
 
+/* 上传进度条 */
+.gallery-progress{display:flex;align-items:center;gap:10px;margin:10px 0 2px}
+.gallery-progress[hidden]{display:none}
+.gallery-progress-bar{flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.gallery-progress-bar span{display:block;width:0;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--red),#ff8a9a);transition:width .16s ease}
+.gallery-progress-bar.done span{background:linear-gradient(90deg,#3ec47e,#7ee2ac)}
+.gallery-progress-text{min-width:56px;text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gallery-progress-text.done{color:#7ee2ac}
+
 /* 相册管理弹窗：HTML 里 #gallery-modal 是 .modal 直接挂在 body 末尾，
    没有遮罩层定位，打开后会被排在文档最底下（视口外），看着像「点了没反应」。
    这里补成固定遮罩 + 居中卡片；[hidden] 要显式写，否则被 display:grid 覆盖。 */

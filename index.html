@@ -125,7 +125,7 @@
 <script src="assets/js/site-settings-browser.75c5eeac.js"></script>
 <script src="assets/js/appearance.bdbbf4f8.js"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
-<link rel="stylesheet" href="assets/css/gallery.css?v=20261205c">
+<link rel="stylesheet" href="assets/css/gallery.css?v=20261205d">
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -447,13 +447,17 @@
         <input type="file" id="gphoto-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden>
         <div class="drop-empty">
           <div class="dt">点击选择照片，或直接把照片拖进来</div>
-          <div class="ds">JPG / PNG / WebP / GIF / AVIF · 单张最大 12MB · 超过 2MB 自动压缩 · 一次最多 20 张</div>
+          <div class="ds">JPG / PNG / WebP / GIF / AVIF · 单张最大 12MB · 超过 2MB 自动压缩 · 单次总大小 ≤ 80MB</div>
         </div>
       </div>
       <div id="gphoto-preview" class="gallery-preview-strip"></div>
       <div class="gallery-admin-row">
         <select id="gphoto-category"></select>
         <input id="gphoto-title" type="text" maxlength="120" placeholder="照片标题（可选，留空用文件名）">
+      </div>
+      <div class="gallery-progress" id="gphoto-progress" hidden>
+        <div class="gallery-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gphoto-progress-track"><span id="gphoto-progress-fill"></span></div>
+        <span class="gallery-progress-text" id="gphoto-progress-text">0%</span>
       </div>
       <div class="gallery-admin-row">
         <span class="msg" id="gphoto-msg"></span>
@@ -731,7 +735,7 @@
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
   <script defer src="assets/js/app.76f07364.js"></script>
-  <script defer src="assets/js/gallery.js?v=20261205c"></script>
+  <script defer src="assets/js/gallery.js?v=20261205d"></script>
   <script defer src="assets/js/visitor-theme.7a7d036e.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>
