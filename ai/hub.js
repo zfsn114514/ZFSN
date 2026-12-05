@@ -466,6 +466,30 @@
     el['context-note'].textContent = state.compacted ? '早期对话已压缩为摘要，要点仍保留' : '';
   }
 
+  /* 切人格/开会话后要停在最新一条，而不是回到顶部。
+     DOM 刚替换时高度还没算准、图片又是异步加载的，所以：立刻贴一次 → 下一帧再贴一次
+     → 没加载完的图片 onload 再贴。用户一旦自己滚动就放弃，不跟人抢滚动条。 */
+  function stickToBottom() {
+    var chat = document.getElementById('chat-main');
+    if (!chat) return;
+    var cancelled = false;
+    var cancel = function () { cancelled = true; };
+    var pin = function () { if (!cancelled) chat.scrollTop = chat.scrollHeight; };
+    chat.addEventListener('wheel', cancel, { passive: true, once: true });
+    chat.addEventListener('touchmove', cancel, { passive: true, once: true });
+    pin();
+    requestAnimationFrame(pin);
+    el.messages.querySelectorAll('img').forEach(function (img) {
+      if (img.complete) return;
+      img.addEventListener('load', pin, { once: true });
+      img.addEventListener('error', pin, { once: true });
+    });
+    setTimeout(function () {
+      chat.removeEventListener('wheel', cancel);
+      chat.removeEventListener('touchmove', cancel);
+    }, 4000);
+  }
+
   function renderMessages(messages, conversation) {
     el.messages.replaceChildren();
     setCompactedNumber(conversation);
@@ -496,6 +520,7 @@
       }
       var bubble = appendMessage(item.role, item.content, item.id, attachments, item.created_at);
       if (meta.vision) appendVisionNote(bubble, meta.vision);    });
+    stickToBottom();
   }
   /* 图片理解摘要：贴在该条用户消息下面，明确表示"模型看到的是这段描述"。 */
   function appendVisionNote(bubble, summary) {
