@@ -389,9 +389,26 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
   font-size:11px;color:var(--muted);
 }
 .avatar-crop-controls input[type=range]{
-  flex:1;min-width:0;height:4px;margin:0;
-  accent-color:var(--red);
+  -webkit-appearance:none;appearance:none;
+  flex:1;min-width:0;height:18px;margin:0;
   background:transparent;cursor:pointer;
+}
+.avatar-crop-controls input[type=range]::-webkit-slider-runnable-track{
+  height:4px;border-radius:2px;background:rgba(255,255,255,.16);
+}
+.avatar-crop-controls input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:14px;height:14px;margin-top:-5px;border-radius:50%;
+  background:var(--red);border:2px solid #0b0a10;
+  box-shadow:0 0 0 1px var(--red),0 2px 6px rgba(0,0,0,.5);
+}
+.avatar-crop-controls input[type=range]::-moz-range-track{
+  height:4px;border-radius:2px;background:rgba(255,255,255,.16);
+}
+.avatar-crop-controls input[type=range]::-moz-range-thumb{
+  width:14px;height:14px;border-radius:50%;
+  background:var(--red);border:2px solid #0b0a10;
+  box-shadow:0 0 0 1px var(--red);
 }
 .avatar-crop-controls output{
   min-width:44px;text-align:right;
@@ -3301,7 +3318,7 @@ function showCropModal(originName, sourceImg){
     cropImg.style.width = w + "px";
     cropImg.style.height = h + "px";
     cropImg.style.transform = "translate(" + tx + "px," + ty + "px)";
-    output.textContent = Math.round(scale * 100) + "%";
+    output.textContent = Math.round((scale / minScale) * 100) + "%";
   }
   function center(){
     var w = sourceImg.naturalWidth * scale;
