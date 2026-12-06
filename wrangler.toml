@@ -79,6 +79,10 @@ run_worker_first = [
   "/board",
   "/board/",
   "/board/index.html",
+  # 歌词标签排版器：独立页面，同上。
+  "/lyric",
+  "/lyric/",
+  "/lyric/index.html",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js

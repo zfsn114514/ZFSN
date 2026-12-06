@@ -248,15 +248,61 @@
   }
 
   /* ── 光标 ─────────────────────────────────────────────────── */
+  /* 不能用 offsetLeft/offsetTop：拼音模式的 .ty-unit.han 是 position:relative，
+     .ch 的 offsetParent 因此变成词卡本身，每个词都会从 0 重新计数，
+     光标就会跳回词首或第一行。统一走 getBoundingClientRect，再换算到
+     滚动容器的内容坐标。 */
+  function contentRect(el) {
+    var r = el.getBoundingClientRect();
+    var lr = els.lines.getBoundingClientRect();
+    return {
+      x: r.left - lr.left + els.lines.scrollLeft,
+      y: r.top - lr.top + els.lines.scrollTop,
+      w: r.width,
+      h: r.height
+    };
+  }
+
+  function caretAnchor(index) {
+    var c = chars[index];
+    if (!c) return null;
+
+    /* 空格是一个空内容的 inline-block，高度为 0，没法当锚点。空格本身
+       没有可见字形，直接锚定到前一个字的右缘：敲下空格之前，光标应紧贴
+       已打完的单词；敲下之后 idx 到下一个词，光标才跨过空格。
+       只有行首空格没有前字时才用后一个字的左缘。 */
+    if (c.ch === ' ') {
+      var prev = null, next = null;
+      for (var j = index - 1; j >= 0; j--) {
+        if (chars[j].ch !== ' ') { prev = chars[j]; break; }
+      }
+      if (prev) {
+        var pr = contentRect(prev.el);
+        return { x: pr.x + pr.w, y: pr.y, h: pr.h, edge: 'right' };
+      }
+      for (var i = index + 1; i < chars.length; i++) {
+        if (chars[i].ch !== ' ') { next = chars[i]; break; }
+      }
+      if (next) {
+        var nr = contentRect(next.el);
+        return { x: nr.x, y: nr.y, h: nr.h, edge: 'left' };
+      }
+    }
+
+    var own = contentRect(c.el);
+    return { x: own.x, y: own.y, w: own.w, h: own.h, edge: 'left' };
+  }
+
   function moveCaret() {
     var caret = els.caret;
     if (!chars.length) { caret.classList.remove('ready'); return; }
 
-    var el = chars[Math.min(idx, chars.length - 1)].el;
     var atEnd = idx >= chars.length;
-    var h = Math.round(el.offsetHeight * 0.92) || 26;
-    var x = el.offsetLeft + (atEnd ? el.offsetWidth : 0);
-    var y = el.offsetTop + (el.offsetHeight - h) / 2;
+    var anchor = caretAnchor(Math.min(idx, chars.length - 1));
+    if (!anchor) { caret.classList.remove('ready'); return; }
+    var h = Math.round(anchor.h * 0.92) || 26;
+    var x = anchor.edge === 'right' ? anchor.x : anchor.x + (atEnd ? anchor.w || 0 : 0);
+    var y = anchor.y + (anchor.h - h) / 2;
 
     if (Math.abs(y - caretLineY) > 4 && caretLineY !== -1) {
       caret.style.transition = 'none';            // 换行直接跳，不横向滑动
@@ -272,10 +318,10 @@
     caret.classList.add('ready');
 
     // 跟随滚动：始终让当前行落在可视区中部
-    var near = el.offsetTop + el.offsetHeight;
+    var near = anchor.y + anchor.h;
     var view = els.lines.clientHeight;
     if (near > els.lines.scrollTop + view - 8) {
-      els.lines.scrollTop = Math.max(0, el.offsetTop - view / 2);
+      els.lines.scrollTop = Math.max(0, anchor.y - view / 2);
     }
   }
 

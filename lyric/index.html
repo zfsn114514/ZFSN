@@ -1,0 +1,1355 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>歌词 / 小抄 标签排版器 · ZFSN LYRIC LABEL</title>
+<meta name="description" content="把歌词或知识点粘进来，自动算出 50×70mm 标签上的最大可读字号：歌词居中大字，小抄靠左上密排、尽量填满整格。纯浏览器本地处理，不上传任何内容。">
+<meta name="theme-color" content="#07070b"/>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{
+  --bg:#07070b; --panel:#09090f; --panel2:#101017;
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
+  --txt:#e9e9f2; --dim:#78788c;
+  --accent:#ff2d4a; --accent-soft:#ff96a3;
+  --ok:#4fd39a; --warn:#f2c552; --bad:#ff5f6d;
+  --mono:ui-monospace,"Cascadia Code",Consolas,"Courier New",monospace;
+  --ease:cubic-bezier(.2,.8,.3,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:
+    radial-gradient(900px 520px at 50% -8%, rgba(255,45,74,.09), transparent 62%),
+    var(--bg);
+  color:var(--txt);
+  font:13px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+a{color:inherit}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;
+  min-height:50px;padding:10px 20px;
+  border-bottom:1px solid var(--line);
+  background:rgba(7,7,11,.88);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.brand{
+  display:inline-flex;align-items:baseline;gap:7px;text-decoration:none;
+  font-family:var(--mono);font-size:12.5px;letter-spacing:.2em;color:var(--txt);
+}
+.brand i{
+  width:7px;height:7px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 10px rgba(255,45,74,.85);align-self:center;
+}
+.brand span{color:var(--dim);letter-spacing:.14em;font-size:10.5px}
+.tb-title{font-size:13.5px;font-weight:650;letter-spacing:.02em;white-space:nowrap}
+.tb-title em{
+  font-style:normal;font-family:var(--mono);font-size:10px;letter-spacing:.18em;
+  color:var(--dim);margin-left:10px;text-transform:uppercase;
+}
+.tb-meta{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:11.5px;color:var(--dim)}
+.tb-meta a{color:var(--dim);text-decoration:none;border-bottom:1px solid transparent;transition:.16s var(--ease)}
+.tb-meta a:hover{color:var(--txt);border-bottom-color:var(--line2)}
+.tb-meta .sep{opacity:.35}
+
+/* ---------- 主体 ---------- */
+.app{display:flex;height:calc(100vh - 51px);overflow:hidden}
+
+/* 左侧控制面板 */
+.panel{
+  width:392px;min-width:392px;display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.024),rgba(255,255,255,0) 240px),var(--panel);
+  border-right:1px solid var(--line);
+}
+.panel-head{padding:15px 16px 11px;border-bottom:1px solid var(--line)}
+.panel-head h1{margin:0;font-size:14.5px;font-weight:650;letter-spacing:.02em}
+.panel-head p{margin:5px 0 0;font-size:11.5px;color:var(--dim)}
+.panel-body{padding:14px 16px 26px;overflow:auto;flex:1;scrollbar-width:thin}
+.panel-body::-webkit-scrollbar{width:9px}
+.panel-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:99px}
+
+.field{margin-bottom:13px}
+.field>label{display:block;font-size:11.5px;color:var(--dim);margin-bottom:5px;letter-spacing:.02em}
+select,textarea,input[type=number]{
+  width:100%;background:var(--panel2);color:var(--txt);
+  border:1px solid var(--line);border-radius:9px;padding:9px 11px;
+  font:12.5px/1.5 inherit;outline:none;transition:.16s var(--ease);
+}
+select:focus,textarea:focus,input[type=number]:focus{
+  border-color:rgba(255,45,74,.5);
+  box-shadow:0 0 0 3px rgba(255,45,74,.12);
+}
+textarea{height:176px;resize:vertical;font-family:var(--mono);font-size:12px;white-space:pre;overflow:auto}
+input[type=number]{text-align:center;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+button{
+  background:rgba(255,255,255,.04);color:var(--txt);
+  border:1px solid var(--line);border-radius:9px;padding:8px 10px;
+  font:12.5px inherit;cursor:pointer;transition:.16s var(--ease);
+}
+button:hover{background:rgba(255,255,255,.085);border-color:var(--line2)}
+button:active{transform:translateY(1px)}
+button.primary{
+  background:linear-gradient(180deg,rgba(255,45,74,.24),rgba(255,45,74,.13));
+  border-color:rgba(255,45,74,.5);color:#ffd9de;font-weight:650;
+}
+button.primary:hover{
+  background:linear-gradient(180deg,rgba(255,45,74,.34),rgba(255,45,74,.18));
+  border-color:rgba(255,45,74,.66);
+}
+button.ghost{background:transparent}
+button.ghost:hover{background:rgba(255,255,255,.06)}
+.slider{display:flex;align-items:center;gap:9px}
+.slider input[type=range]{flex:1;accent-color:var(--accent);height:18px}
+.slider .val{width:64px;text-align:right;font-size:11.5px;color:var(--accent-soft);
+  font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#c8ccd8;
+  padding:5px 0;cursor:pointer;user-select:none}
+.chk input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+.divider{height:1px;background:var(--line);margin:16px 0 14px}
+.sec-title{
+  font-size:10px;letter-spacing:.22em;color:#5f5f72;text-transform:uppercase;
+  margin:0 0 10px;font-family:var(--mono);
+}
+
+/* 右侧舞台 */
+.stage{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;overflow:auto;padding:28px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255,45,74,.07), transparent 58%),
+    repeating-linear-gradient(45deg,#06060a 0 10px,#090910 10px 20px);
+}
+.labelBox{transform:scale(var(--zoom,2.2));transform-origin:center center;
+  transition:transform .12s var(--ease);will-change:transform}
+.label{
+  width:50mm;height:70mm;background:#fff;color:#000;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;border-radius:1.2mm;
+  box-shadow:0 20px 50px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.1);
+  font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;
+}
+/* 小抄模式：文字靠左上排，块级布局才不会被 flex 居中 */
+.label.top{display:block}
+.label.top .labelText{text-align:left;text-align-last:left}
+.labelText{width:100%;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;
+  text-align:center;font-variant-numeric:tabular-nums}
+.cutmark{position:absolute;inset:0;pointer-events:none}
+
+/* 缩放条 */
+.zoomwrap{
+  position:absolute;right:18px;top:16px;display:flex;align-items:center;gap:9px;
+  background:rgba(12,12,18,.86);border:1px solid var(--line);border-radius:10px;
+  padding:7px 11px;font-size:11px;color:var(--dim);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+.zoomwrap input{width:98px;accent-color:var(--accent)}
+
+/* 状态条 */
+.statusbar{
+  position:absolute;left:0;right:0;bottom:0;padding:11px 18px;
+  background:linear-gradient(to top,rgba(7,7,11,.96),rgba(7,7,11,.6) 68%,transparent);
+  display:flex;gap:18px;align-items:center;flex-wrap:wrap;
+  font-size:11.5px;color:var(--dim);
+}
+.stat{display:flex;align-items:center;gap:6px}
+.stat b{color:#e2e6ef;font-weight:600;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:11.5px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.dot.ok{background:var(--ok);box-shadow:0 0 9px rgba(79,211,154,.9)}
+.dot.warn{background:var(--warn);box-shadow:0 0 9px rgba(242,197,82,.9)}
+.dot.bad{background:var(--bad);box-shadow:0 0 9px rgba(255,95,109,.9)}
+
+/* 翻页条 */
+.pager{position:absolute;left:0;right:0;bottom:54px;display:flex;gap:8px;
+  align-items:center;justify-content:center;pointer-events:none}
+.pager>*{pointer-events:auto}
+.pager button{padding:5px 13px;font-size:12px;border-radius:9px;
+  background:rgba(12,12,18,.92);border:1px solid var(--line)}
+.pager button:disabled{opacity:.3;cursor:default}
+.pager #pgInfo{
+  min-width:66px;text-align:center;font-size:12.5px;font-weight:700;color:var(--accent-soft);
+  font-variant-numeric:tabular-nums;font-family:var(--mono);
+  background:rgba(12,12,18,.92);border:1px solid var(--line);border-radius:9px;padding:5px 10px;
+}
+.pager #pgNote{font-size:11px;color:var(--dim);margin-left:6px}
+
+/* 快速打印 FAB */
+.fabPrint{
+  position:fixed;right:24px;bottom:76px;z-index:45;
+  width:54px;height:54px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(158deg,#ff3d59,#dd0b2b);
+  border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;
+  box-shadow:0 14px 34px rgba(255,45,74,.36),inset 0 1px 0 rgba(255,255,255,.22);
+  transition:transform .18s var(--ease),box-shadow .18s var(--ease),opacity .18s var(--ease);
+}
+.fabPrint svg{width:25px;height:25px;display:block}
+.fabPrint:hover{transform:translateY(-2px) scale(1.045);box-shadow:0 18px 42px rgba(255,45,74,.5),inset 0 1px 0 rgba(255,255,255,.28)}
+.fabPrint:active{transform:translateY(0) scale(.965)}
+.fabPrint.off{opacity:.34;pointer-events:none}
+
+/* 快捷键 */
+.kbChip{
+  font-size:11px;color:var(--dim);background:rgba(255,255,255,.04);
+  border:1px solid var(--line);border-radius:20px;padding:3px 10px;cursor:pointer;
+  font-family:var(--mono);letter-spacing:.02em;transition:.16s var(--ease);
+}
+.kbChip:hover{color:#e8ecf5;border-color:var(--line2);background:rgba(255,255,255,.08)}
+.kbSheet{
+  position:fixed;right:24px;bottom:144px;z-index:70;width:290px;
+  background:rgba(10,10,16,.96);border:1px solid var(--line2);border-radius:13px;
+  box-shadow:0 26px 66px rgba(0,0,0,.72);padding:13px 15px 11px;
+  opacity:0;transform:translateY(8px) scale(.985);pointer-events:none;transition:.18s var(--ease);
+}
+.kbSheet.on{opacity:1;transform:none;pointer-events:auto}
+.kbSheet h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;color:var(--dim);
+  font-family:var(--mono);font-weight:600;text-transform:uppercase}
+.kbRow{display:flex;justify-content:space-between;align-items:center;gap:14px;
+  font-size:12.5px;color:#c3c8d6;padding:3.5px 0;border-top:1px solid rgba(255,255,255,.05)}
+.kbRow:first-of-type{border-top:0}
+.kbRow .kk{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.kbRow .kk i{font-style:normal;color:#6e7484;font-size:11px}
+.kbRow>span:last-child{color:#8f95a6;font-size:12px;text-align:right}
+.kbRow kbd{
+  font-family:var(--mono);font-size:11px;color:#e9edf7;background:rgba(255,255,255,.07);
+  border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;
+  padding:1px 6px;min-width:20px;text-align:center;
+}
+
+/* 批量 */
+.tabs{display:flex;gap:6px;margin-top:12px}
+.tab{padding:5px 13px;font-size:12px;border-radius:20px;background:transparent}
+.tab.on{
+  background:rgba(255,45,74,.16);border-color:rgba(255,45,74,.5);
+  color:#ffd9de;font-weight:600;
+}
+#batchPanel{display:none}
+#batchPanel.on{display:block}
+.bItem{margin-bottom:9px;border:1px solid var(--line);border-radius:10px;
+  padding:9px 10px 8px;background:rgba(255,255,255,.028)}
+.bItem .bHead{display:flex;justify-content:space-between;align-items:center;
+  font-size:11.5px;color:#ccd0dc;margin-bottom:5px;gap:6px}
+.bItem .bHead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bItem .bHead em{font-style:normal;color:var(--dim);font-size:10px;flex:0 0 auto;
+  border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-family:var(--mono)}
+.bItem textarea{height:62px;font-size:11px;padding:6px 8px;border-radius:8px}
+.bItem .bMeta{font-size:10.5px;color:var(--dim);margin-top:5px;
+  font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.bItem .bMeta.bad{color:var(--bad)}
+.bItem .bMeta.ok{color:var(--ok)}
+.batchStage{display:none;flex-wrap:wrap;gap:24px;justify-content:center;
+  align-content:flex-start;width:100%;height:100%;overflow:auto;padding:26px 26px 92px}
+.batchStage.on{display:flex}
+.bWrap{width:50mm;height:70mm;flex:0 0 auto}
+.tag{position:absolute;left:50%;transform:translateX(-50%);top:-19px;
+  font-size:9px;color:var(--dim);white-space:nowrap;font-family:var(--mono);letter-spacing:.04em}
+
+.presetbtn{font-size:11.5px;padding:6px 4px}
+
+/* 弹层 / 提示 */
+.dlg-mask{
+  position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+  background:rgba(4,4,8,.72);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);padding:24px;
+}
+.dlg-mask.on{display:flex}
+.dlg-box{
+  width:min(420px,100%);background:#0c0c12;border:1px solid var(--line2);border-radius:14px;
+  box-shadow:0 30px 80px rgba(0,0,0,.75);overflow:hidden;
+  animation:dlgIn .18s var(--ease);
+}
+@keyframes dlgIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+.dlg-t{padding:15px 17px 0;font-size:14px;font-weight:650}
+.dlg-b{padding:8px 17px 16px;font-size:12.5px;color:#b9bdcb;line-height:1.6}
+.dlg-f{display:flex;gap:9px;padding:0 17px 16px;justify-content:flex-end}
+.dlg-f button{min-width:88px}
+.toast{
+  position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);z-index:90;
+  background:#111119;border:1px solid var(--line2);color:var(--txt);
+  padding:9px 16px;border-radius:10px;font-size:12.5px;opacity:0;pointer-events:none;
+  transition:.22s var(--ease);box-shadow:0 16px 44px rgba(0,0,0,.6);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 打印 */
+#printSheet{display:none}
+@media print{
+  .topbar,.app,.zoomwrap,.statusbar,.pager,.fabPrint{display:none!important}
+  body{background:#fff}
+  #printSheet{display:block}
+  #printSheet .label{box-shadow:none;border-radius:0;position:relative;
+    break-after:page;page-break-after:always}
+  #printSheet .label:last-child{break-after:auto;page-break-after:auto}
+  #printSheet .cutmark{display:none}
+}
+
+/* 手机 / 窄屏 */
+@media (max-width:880px){
+  .topbar{padding:9px 14px;gap:10px;flex-wrap:wrap}
+  .tb-title em{display:none}
+  .tb-meta{font-size:11px;gap:12px;width:100%;order:3;justify-content:space-between}
+  .app{flex-direction:column;height:auto;overflow:visible}
+  .panel{width:100%;min-width:0;border-right:0;border-bottom:1px solid var(--line);max-height:none}
+  .panel-body{max-height:none;overflow:visible}
+  .stage{min-height:58vh;padding:20px 14px 92px;overflow-x:hidden}
+  textarea{white-space:pre-wrap;overflow-wrap:break-word}
+  .zoomwrap{top:10px;right:10px;padding:6px 9px}
+  .zoomwrap input{width:74px}
+  .statusbar{position:static;padding:12px 14px;gap:12px;
+    background:none;border-top:1px solid var(--line);margin-top:14px;flex-wrap:wrap}
+  .pager{position:static;margin:14px 0 4px;flex-wrap:wrap}
+  .fabPrint{right:16px;bottom:86px;width:50px;height:50px}
+  .fabPrint svg{width:23px;height:23px}
+  .labelBox{--zoom:1.7}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/"><i aria-hidden="true"></i>ZFSN<span>ARCHIVE</span></a>
+  <div class="tb-title">歌词 / 小抄标签排版器<em>Lyric Label</em></div>
+  <div class="tb-meta">
+    <span>50×70mm · 本地处理</span>
+    <button class="kbChip" id="btnKeys" title="快捷键一览（?）">? 快捷键</button>
+    <a href="/#apps">应用中心 ↗</a>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="panel">
+    <div class="panel-head">
+      <h1 id="panelTitle">50 × 70mm 歌词标签</h1>
+      <p id="panelSub">粘贴歌词 → 自动算最大可读字号 → 一键打印</p>
+      <div class="tabs" id="purposeTabs">
+        <button id="tabLyric" class="tab on">歌词</button>
+        <button id="tabSheet" class="tab">小抄</button>
+      </div>
+      <div class="tabs" id="modeTabs" style="margin-top:6px">
+        <button id="tabSingle" class="tab on">单首</button>
+        <button id="tabBatch" class="tab">批量 6 首</button>
+      </div>
+    </div>
+    <div class="panel-body">
+
+      <div id="singleBox">
+      <div class="field" id="songField">
+        <label>曲目</label>
+        <select id="song">
+          <option value="believer">Believer — Imagine Dragons（英文）</option>
+          <option value="wmyb">What Makes You Beautiful — One Direction（英文）</option>
+          <option value="htd">Hey There Delilah — Plain White T's（英文）</option>
+          <option value="sjlt">Something Just Like This — The Chainsmokers &amp; Coldplay（英文）</option>
+          <option value="cs">Counting Stars — OneRepublic（英文）</option>
+          <option value="nd">Night Dancer — imase（日文·用罗马音）</option>
+          <option value="custom">自定义</option>
+        </select>
+        <div class="hint" id="songHint"></div>
+      </div>
+
+      <div class="field">
+        <label id="srcLabel">歌词正文（粘贴到这里，草稿自动存在本机）</label>
+        <textarea id="src" spellcheck="false" placeholder="把歌词粘贴进来…&#10;&#10;段落之间空一行，工具会自动识别并折叠重复的副歌。"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="btnPaste" class="ghost">从剪贴板粘贴</button>
+          <button id="btnClear" class="ghost">清空</button>
+        </div>
+      </div>
+      </div>
+
+      <div id="batchPanel">
+        <div class="hint" style="margin-bottom:10px">
+          6 首各一个框，内容自动保存在本机浏览器里，关掉页面也不丢。
+          填几首就印几首，一次连续出纸。
+        </div>
+        <div id="batchList"></div>
+        <button id="btnBatchPrint" class="primary" style="width:100%;padding:11px;margin-top:6px">
+          生成 6 张并连续打印
+        </button>
+        <div class="row" style="margin-top:8px">
+          <button id="btnBatchClear" class="ghost">全部清空</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <p class="sec-title">Paper / Printer</p>
+
+      <div class="field">
+        <label>标签纸 宽 × 高（mm）</label>
+        <div class="row">
+          <input type="number" id="pw" value="50" min="20" max="120" step="0.5">
+          <span style="align-self:center;color:var(--dim)">×</span>
+          <input type="number" id="ph" value="70" min="20" max="300" step="0.5">
+        </div>
+        <div class="row" style="margin-top:7px">
+          <button class="presetbtn" data-preset="48,70">48 × 70（T260L 实宽）</button>
+          <button class="presetbtn" data-preset="50,70">50 × 70</button>
+        </div>
+        <div class="hint">
+          打印对话框里的纸张列表来自打印机驱动。HPRT 卷筒机要先在
+          Windows「打印首选项 → 纸张大小」里新建 48×70 或 50×70 规格，
+          之后列表里才会出现。此处的宽高会同步写进打印页面设置。
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <p class="sec-title">Layout</p>
+
+      <div class="field">
+        <label>边距</label>
+        <div class="slider"><input type="range" id="pad" min="0" max="4.5" step="0.1" value="2.4">
+          <span class="val" id="padVal">2.4mm</span></div>
+      </div>
+
+      <div class="field">
+        <label>行距倍数</label>
+        <div class="slider"><input type="range" id="lh" min="1" max="1.7" step="0.02" value="1.18">
+          <span class="val" id="lhVal">1.18</span></div>
+      </div>
+
+      <div class="field">
+        <label>最小字号下限（内容太多时不会低于此值）</label>
+        <div class="slider"><input type="range" id="minf" min="6" max="11" step="0.1" value="7.6">
+          <span class="val" id="minfVal">7.6px</span></div>
+      </div>
+
+      <label class="chk"><input type="checkbox" id="bold" checked>粗体（热敏/低清打印机更清楚）</label>
+      <label class="chk"><input type="checkbox" id="collapse" checked>折叠重复段落（副歌只占一份空间）</label>
+      <label class="chk"><input type="checkbox" id="stripTags" checked>删除 [Verse]（Chorus）这类段落标记</label>
+      <label class="chk"><input type="checkbox" id="showTitle">在顶部显示歌名</label>
+
+      <div class="field" id="alignField" style="margin-top:10px">
+        <label>对齐</label>
+        <select id="align">
+          <option value="center">居中</option>
+          <option value="left">左对齐</option>
+        </select>
+        <div class="hint" id="sheetAlignHint" hidden>小抄模式固定靠左上，字号顶到最大、行距撑满整格。</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row" style="margin-bottom:8px">
+        <button id="btnCopy" title="复制本页正文 · 快捷键 C">复制本页</button>
+        <button id="btnReset" title="重新自动排 · 快捷键 R">重新自动排</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <button id="btnTrim" class="ghost">只保留第 1 页</button>
+        <button id="btnPrintAll" title="打印全部页 · 快捷键 Shift + P">打印全部页</button>
+      </div>
+      <button id="btnPrint" class="primary" style="width:100%;padding:11px" title="打印当前这一页 · 快捷键 P">打印当前这一页</button>
+      <div class="hint" style="margin-top:10px">
+        整首歌词粘进来会自动分页，用中间的 ◀ ▶ 翻页（也可用键盘左右键）。
+        打印时选：纸张 = 标签机里的 50×70mm、缩放 = 100%（不要「适合页面」）、
+        页边距 = 无。
+      </div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="zoomwrap">
+      <span>缩放</span>
+      <input type="range" id="zoom" min="1.4" max="3.6" step="0.1" value="2.2">
+    </div>
+
+    <div class="labelBox" id="labelBox">
+      <div class="label" id="label">
+        <div class="labelText" id="labelText">把歌词粘贴进来</div>
+      </div>
+    </div>
+
+    <div class="batchStage" id="batchStage"></div>
+
+    <div class="pager" id="pager">
+      <button id="pgPrev" title="上一页">◀</button>
+      <span id="pgInfo">0 / 0</span>
+      <button id="pgNext" title="下一页">▶</button>
+      <span id="pgNote"></span>
+    </div>
+
+    <button class="fabPrint" id="fabPrint" title="快速打印 · 快捷键 P（单首=当前页，批量=全部）" aria-label="快速打印">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 9V4h10v5"/>
+        <path d="M7 18H5.5A1.5 1.5 0 0 1 4 16.5v-5A1.5 1.5 0 0 1 5.5 10h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17"/>
+        <rect x="7" y="14" width="10" height="6.5" rx="1"/>
+        <circle cx="17" cy="12.4" r=".7" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+
+    <div class="statusbar">
+      <div class="stat"><span class="dot" id="dot"></span><span id="fitMsg">等待内容</span></div>
+      <div class="stat">字号 <b id="mSize">—</b></div>
+      <div class="stat">行数 <b id="mLines">—</b></div>
+      <div class="stat">字数 <b id="mChars">—</b></div>
+      <div class="stat">203dpi <b id="mDots">—</b></div>
+    </div>
+  </main>
+</div>
+
+<div id="printSheet"></div>
+
+<div class="kbSheet" id="kbSheet" role="dialog" aria-label="快捷键一览">
+  <h4>Keyboard</h4>
+  <div class="kbRow"><span class="kk"><kbd>P</kbd></span><span>快速打印（批量时=全部）</span></div>
+  <div class="kbRow"><span class="kk"><kbd>Shift</kbd><i>+</i><kbd>P</kbd></span><span>打印全部页</span></div>
+  <div class="kbRow"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>上一页 / 下一页</span></div>
+  <div class="kbRow"><span class="kk"><kbd>C</kbd></span><span>复制本页正文</span></div>
+  <div class="kbRow"><span class="kk"><kbd>R</kbd></span><span>重新自动排</span></div>
+  <div class="kbRow"><span class="kk"><kbd>1</kbd><kbd>2</kbd></span><span>歌词 / 小抄</span></div>
+  <div class="kbRow"><span class="kk"><kbd>S</kbd><kbd>B</kbd></span><span>单首 / 批量 6 首</span></div>
+  <div class="kbRow"><span class="kk"><kbd>+</kbd><kbd>−</kbd></span><span>预览缩放</span></div>
+  <div class="kbRow"><span class="kk"><kbd>?</kbd></span><span>显示 / 收起本表</span></div>
+</div>
+
+<div class="dlg-mask" id="dlgMask" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="dlg-box">
+    <div class="dlg-t" id="dlgTitle">确认</div>
+    <div class="dlg-b" id="dlgBody"></div>
+    <div class="dlg-f">
+      <button id="dlgNo">取消</button>
+      <button id="dlgYes" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+var PX_PER_MM = 96 / 25.4;
+
+var SONG_META = {
+  believer: {title:"Believer", artist:"Imagine Dragons", lang:"EN",
+    hint:"英文歌：只排英文原文。建议 Verse 1 前 4 句 + Pre-Chorus 2 句 + 副歌，约 90–110 词即可铺满。"},
+  wmyb: {title:"What Makes You Beautiful", artist:"One Direction", lang:"EN",
+    hint:"建议保留副歌 + 第二段副歌，副歌重复部分会被自动折叠成 (×2)。"},
+  htd: {title:"Hey There Delilah", artist:"Plain White T's", lang:"EN",
+    hint:"这首歌句子短、重复多，折叠后信息密度很高，通常能放下完整主歌 + 副歌。"},
+  sjlt: {title:"Something Just Like This", artist:"The Chainsmokers & Coldplay", lang:"EN",
+    hint:"建议副歌完整 + 主歌各取 2 句。"},
+  cs: {title:"Counting Stars", artist:"OneRepublic", lang:"EN",
+    hint:"副歌的 \"Lately I been, I been losing sleep…\" 重复多，折叠后能省一大半空间。"},
+  nd: {title:"Night Dancer", artist:"imase", lang:"JA",
+    hint:"日文歌：按你的要求排罗马音、不翻译。罗马音比汉字长 1.8 倍左右，务必只挑副歌 + 1 段主歌。"},
+  custom: {title:"", artist:"", lang:"EN", hint:""}
+};
+
+var $ = function(id){ return document.getElementById(id); };
+var elSrc = $("src"), elLabel = $("label"), elText = $("labelText");
+var elBox = $("labelBox"), elPrint = $("printSheet");
+
+/* ---------- 轻量弹层 / 提示（手机也能用，不依赖原生 confirm） ---------- */
+var dlgResolve = null;
+function ask(title, body, okText){
+  $("dlgTitle").textContent = title;
+  $("dlgBody").innerHTML = body;
+  $("dlgYes").textContent = okText || "确定";
+  $("dlgMask").classList.add("on");
+  $("dlgMask").setAttribute("aria-hidden", "false");
+  return new Promise(function(resolve){ dlgResolve = resolve; });
+}
+function closeDlg(v){
+  $("dlgMask").classList.remove("on");
+  $("dlgMask").setAttribute("aria-hidden", "true");
+  var r = dlgResolve; dlgResolve = null;
+  if (r) r(v);
+}
+$("dlgYes").addEventListener("click", function(){ closeDlg(true); });
+$("dlgNo").addEventListener("click", function(){ closeDlg(false); });
+$("dlgMask").addEventListener("click", function(e){ if (e.target === this) closeDlg(false); });
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape" && $("dlgMask").classList.contains("on")) closeDlg(false);
+});
+
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("on"); }, 1800);
+}
+
+// 用于精确测量的隐藏量块
+var meas = document.createElement("div");
+meas.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;" +
+  "white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;text-align:center;";
+document.body.appendChild(meas);
+
+var state = { raw:"", clean:"", px:10, pages:[], page:0 };
+
+/* 用途：lyric = 歌词（居中大字，按页翻）；sheet = 小抄（靠左上，尽量填满整格） */
+var purpose = "lyric";
+
+/* 纸张设置（可在面板里改） */
+var paper = { w: 50, h: 70 };
+
+// 动态 @page：纸宽高变了就重写打印页面规则
+var pageStyle = document.createElement("style");
+document.head.appendChild(pageStyle);
+function applyPageCss(){
+  // @page 必须是顶层规则：Chromium 在部分版本里会忽略写在 @media print 内部的 @page size
+  pageStyle.textContent =
+    "@page{size:" + paper.w + "mm " + paper.h + "mm;margin:0}" +
+    "@media print{" +
+    "@page{size:" + paper.w + "mm " + paper.h + "mm;margin:0}" +
+    "html,body{width:" + paper.w + "mm;height:" + paper.h + "mm;margin:0;padding:0;" +
+    "background:#fff;overflow:hidden}" +
+    "}";
+}
+
+function labelW(){ return paper.w * PX_PER_MM; }
+function labelH(){ return paper.h * PX_PER_MM; }
+function applyLabelSize(el){
+  el.style.width = paper.w + "mm";
+  el.style.height = paper.h + "mm";
+}
+
+function num(id){ return parseFloat($(id).value); }
+function padPx(){ return num("pad") * PX_PER_MM; }
+function contentW(){ return labelW() - padPx()*2; }
+function contentH(){ return labelH() - padPx()*2; }
+function isBold(){ return $("bold").checked; }
+
+function cleanText(raw, titleOverride){
+  var t = String(raw || "").replace(/\r\n?/g, "\n");
+
+  if ($("stripTags").checked){
+    t = t.split("\n").filter(function(l){
+      return !/^\s*[\[\(（【<].{0,60}[\]\)）】>]\s*$/.test(l);
+    }).join("\n");
+  }
+
+  t = t.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  if (!t) return "";
+
+  if ($("collapse").checked){
+    var blocks = t.split(/\n\s*\n/).map(function(b){ return b.trim(); }).filter(Boolean);
+    var order = [], map = {};
+    blocks.forEach(function(b){
+      var key = b.toLowerCase().replace(/\s+/g, " ");
+      if (key in map){ map[key].n++; }
+      else { map[key] = {text:b, n:1}; order.push(map[key]); }
+    });
+    t = order.map(function(o){
+      var body = o.n > 1 ? o.text + " (×" + o.n + ")" : o.text;
+      // 连续重复行也折叠
+      var lines = body.split("\n"), out = [], prev = null, cnt = 0;
+      lines.forEach(function(l){
+        var k = l.trim().toLowerCase();
+        if (prev !== null && k === prev && k !== ""){ cnt++; }
+        else {
+          if (cnt > 0) out[out.length-1] = out[out.length-1] + " (×" + (cnt+1) + ")";
+          out.push(l); prev = k; cnt = 0;
+        }
+      });
+      if (cnt > 0) out[out.length-1] = out[out.length-1] + " (×" + (cnt+1) + ")";
+      return out.join("\n");
+    }).join("\n\n");
+  }
+
+  /* 小抄：空行纯属浪费，直接压掉（段落折叠在它之前已经处理完） */
+  if (purpose === "sheet") t = t.replace(/\n{2,}/g, "\n");
+
+  if ($("showTitle").checked){
+    var tt = titleOverride;
+    if (tt === undefined){
+      var m = SONG_META[$("song").value];
+      tt = m ? m.title : "";
+    }
+    if (tt) t = tt + "\n\n" + t;
+  }
+  return t;
+}
+
+function setFont(el, px, lh){
+  el.style.fontSize = px + "px";
+  el.style.lineHeight = String(lh == null ? num("lh") : lh);
+  el.style.fontWeight = isBold() ? "700" : "400";
+}
+
+function measureH(text, px, lh){
+  meas.style.width = contentW() + "px";
+  meas.style.whiteSpace = "pre-wrap";
+  setFont(meas, px, lh);
+  meas.textContent = text;
+  return meas.offsetHeight;
+}
+
+function rowsOfLine(line, px){
+  if (!line || !line.trim()) return 1;
+  var h = measureH(line, px);
+  return Math.max(1, Math.round(h / (px * num("lh"))));
+}
+
+function rowsPerPage(px){
+  return Math.max(1, Math.floor(contentH() / (px * num("lh"))));
+}
+
+/* 小抄：内容本来没占满整格时，把行距往上撑，让文字一直排到格子底部。
+   上限 1.9 倍，避免几个字被拉成大字报；行距只影响纵向留白，不改字号。 */
+var SHEET_LH_MAX = 1.9;
+function stretchedLh(text, px){
+  var base = num("lh");
+  if (purpose !== "sheet") return base;
+  var h = measureH(text, px, base);
+  var box = contentH();
+  if (!(h > 0) || h >= box - 0.5) return base;
+  return Math.min(SHEET_LH_MAX, base * (box / h));
+}
+
+var MAX_PX = 20;
+
+/* 按行把整篇歌词切成一页一页 */
+function paginate(text, px){
+  var lines = text.split("\n");
+  var cap = rowsPerPage(px);
+  var pages = [], cur = [], curRows = [], rows = 0;
+
+  function push(){
+    if (!cur.length) return;
+    var t = cur.join("\n").replace(/^\s+|\s+$/g, "");
+    if (t) pages.push(t);
+    cur = []; curRows = []; rows = 0;
+  }
+
+  for (var i = 0; i < lines.length; i++){
+    var r = rowsOfLine(lines[i], px);
+    if (rows + r > cap && cur.length){
+      // 尽量在空行（段落分界）处断开，避免一句歌词被拆到两页
+      var back = -1;
+      for (var j = cur.length - 1; j >= Math.max(0, cur.length - 4); j--){
+        if (!cur[j].trim()){ back = j; break; }
+      }
+      if (back > 0){
+        var moved = cur.slice(back + 1);
+        var movedRows = curRows.slice(back + 1);
+        cur = cur.slice(0, back);
+        push();
+        cur = moved; curRows = movedRows;
+        rows = movedRows.reduce(function(a, b){ return a + b; }, 0);
+      } else {
+        push();
+      }
+      if (rows + r > cap && cur.length) push();
+    }
+    cur.push(lines[i]);
+    curRows.push(r);
+    rows += r;
+  }
+  push();
+  return pages.length ? pages : [text];
+}
+
+/* 先求出「最少需要几页」，再把字号顶到「仍在这个页数内」的最大值 */
+function layout(text){
+  var lo = num("minf");
+  var base = paginate(text, lo);
+  var minPages = Math.max(1, base.length);
+
+  var a = lo, b = MAX_PX;
+  for (var i = 0; i < 14; i++){
+    var mid = (a + b) / 2;
+    if (paginate(text, mid).length <= minPages) a = mid; else b = mid;
+  }
+  var px = a, pages = paginate(text, px);
+  if (pages.length > minPages){ px = lo; pages = base; }
+  return {px: px, pages: pages, minPages: minPages};
+}
+
+
+function render(){
+  state.raw = elSrc.value;
+  var clean = cleanText(state.raw);
+  state.clean = clean;
+
+  if (!clean){
+    state.pages = []; state.page = 0;
+    elLabel.classList.toggle("top", purpose === "sheet");
+    elText.textContent = purpose === "sheet"
+      ? "把知识点粘到左侧\n\n会自动压缩空行\n从上到下排满整格"
+      : "把整首歌词粘贴到左侧\n\n写满一页就自动\n接到下一页";
+    elText.style.fontSize = "11px";
+    elText.style.lineHeight = "1.6";
+    elText.style.textAlign = purpose === "sheet" ? "left" : "center";
+    elText.style.fontWeight = "400";
+    setStatus(null, 0, 0);
+    updatePager();
+    syncPrint();
+    return;
+  }
+
+  var L = layout(clean);
+  state.pages = L.pages;
+  state.px = L.px;
+  if (state.page >= L.pages.length) state.page = L.pages.length - 1;
+  if (state.page < 0) state.page = 0;
+  drawPage();
+}
+
+function drawPage(){
+  if (!state.pages.length) return;
+  var txt = state.pages[state.page];
+
+  applyLabelSize(elLabel);
+  elLabel.style.padding = padPx() + "px";
+  elLabel.classList.toggle("top", purpose === "sheet");
+
+  elText.textContent = txt;
+
+  var px = state.px;
+  var lhEff = stretchedLh(txt, px);
+  setFont(elText, px, lhEff);
+  elText.style.textAlign = purpose === "sheet" ? "left" : $("align").value;
+
+  var rows = Math.round(measureH(txt, px, lhEff) / (px * lhEff));
+  var cap = Math.max(1, Math.floor(contentH() / (px * lhEff)));
+
+  setStatus({px: px, fill: rows / cap}, rows, txt.replace(/\s/g, "").length);
+  updatePager();
+  syncPrint();
+}
+
+function updatePager(){
+  var n = state.pages.length;
+  $("pgInfo").textContent = n ? (state.page + 1) + " / " + n : "0 / 0";
+  $("pgPrev").disabled = n === 0 || state.page <= 0;
+  $("pgNext").disabled = n === 0 || state.page >= n - 1;
+  $("pgNote").textContent = n > 1 ? "共 " + n + " 页 · 翻到哪页印哪页" : "";
+}
+
+function setStatus(info, rows, chars){
+  var dot = $("dot"), msg = $("fitMsg");
+  dot.className = "dot";
+
+  if (info === null){
+    msg.textContent = "等待内容";
+    $("mSize").textContent = "—"; $("mLines").textContent = "—";
+    $("mChars").textContent = "—"; $("mDots").textContent = "—";
+    return;
+  }
+
+  var mm = info.px / PX_PER_MM;
+  var pt = info.px * 0.75;
+  $("mSize").textContent = mm.toFixed(2) + "mm / " + pt.toFixed(1) + "pt";
+  $("mLines").textContent = rows;
+  $("mChars").textContent = chars;
+  $("mDots").textContent = Math.round(mm * 8) + "dot";
+
+  var pct = Math.round(Math.min(1, info.fill || 0) * 100);
+
+  /* 小抄本来就是小字密排，用另一套阈值判断「能不能看清」 */
+  if (purpose === "sheet"){
+    if (mm >= 1.7){
+      dot.classList.add("ok");
+      msg.textContent = "密排清晰 · 本页约 " + pct + "% 满";
+    } else if (mm >= 1.35){
+      dot.classList.add("warn");
+      msg.textContent = "偏小但可读 · 本页约 " + pct + "% 满";
+    } else {
+      dot.className = "dot bad";
+      msg.textContent = "太小了，建议减少内容 · 本页约 " + pct + "% 满";
+    }
+    return;
+  }
+
+  if (state.pages.length > 1) dot.classList.add("warn");
+
+  if (mm >= 2.6){
+    if (state.pages.length === 1) dot.classList.add("ok");
+    msg.textContent = "字号舒适 · 本页约 " + pct + "% 满";
+  } else if (mm >= 2.2){
+    if (!state.pages.length) dot.classList.add("warn");
+    msg.textContent = "勉强可读 · 本页约 " + pct + "% 满";
+  } else {
+    dot.className = "dot bad";
+    msg.textContent = "字号偏小 · 本页约 " + pct + "% 满";
+  }
+}
+
+function syncPrint(){
+  syncFab();
+  elPrint.innerHTML = "";
+  if (!state.pages.length) return;
+  var clone = elLabel.cloneNode(true);
+  clone.style.transform = "none";
+  elPrint.appendChild(clone);
+}
+
+/* 右下角快速打印按钮的可用状态 */
+function syncFab(){
+  var on;
+  if (batchMode){
+    on = BATCH_KEYS.some(function(k){ return !!cleanText(batchData[k] || "", SONG_META[k].title); });
+  } else {
+    on = state.pages.length > 0;
+  }
+  var fab = $("fabPrint");
+  if (fab) fab.classList.toggle("off", !on);
+}
+
+/* 只保留前 N 页（N 不传则只留第 1 页） */
+function trimToPage(n){
+  var clean = cleanText(elSrc.value);
+  if (!clean) return;
+  var L = layout(clean);
+  var keep = L.pages.slice(0, Math.max(1, n || 1)).join("\n\n");
+  if (keep === clean.trim()){ render(); return; }
+  elSrc.value = keep;
+  state.page = 0;
+  render();
+  saveDraft();
+}
+
+/* 全部页连续打印 */
+function printAll(){
+  if (!state.pages.length) return;
+  elPrint.innerHTML = "";
+  state.pages.forEach(function(txt){
+    var d = makePageLabel(txt, state.px);
+    elPrint.appendChild(d);
+  });
+  window.print();
+}
+
+function makePageLabel(text, px){
+  var d = document.createElement("div");
+  d.className = "label" + (purpose === "sheet" ? " top" : "");
+  applyLabelSize(d);
+  d.style.padding = padPx() + "px";
+  var inner = document.createElement("div");
+  inner.className = "labelText";
+  inner.textContent = text;
+  inner.style.fontSize = px + "px";
+  inner.style.lineHeight = String(stretchedLh(text, px));
+  inner.style.fontWeight = isBold() ? "700" : "400";
+  inner.style.textAlign = purpose === "sheet" ? "left" : $("align").value;
+  d.appendChild(inner);
+  return d;
+}
+
+/* ---------- 草稿：单首正文 + 版面设置 ---------- */
+var DRAFT_KEY = "lyricLabel.single.v1";
+
+function saveDraft(){
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      purpose: purpose,
+      text: elSrc.value,
+      song: $("song").value,
+      paper: [paper.w, paper.h],
+      pad: $("pad").value,
+      lh: $("lh").value,
+      minf: $("minf").value,
+      bold: $("bold").checked,
+      collapse: $("collapse").checked,
+      stripTags: $("stripTags").checked,
+      showTitle: $("showTitle").checked,
+      align: $("align").value
+    }));
+  } catch(e){}
+}
+
+function loadDraft(){
+  var d = null;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch(e){ d = null; }
+  if (!d || typeof d !== "object") return false;
+  applyPurpose(d.purpose === "sheet" ? "sheet" : "lyric", true);
+  if (typeof d.text === "string") elSrc.value = d.text;
+  if (d.song && SONG_META[d.song]) $("song").value = d.song;
+  if (d.paper && d.paper.length === 2) setPaper(d.paper[0], d.paper[1], true);
+  if (d.pad) $("pad").value = d.pad;
+  if (d.lh) $("lh").value = d.lh;
+  if (d.minf) $("minf").value = d.minf;
+  if (typeof d.bold === "boolean") $("bold").checked = d.bold;
+  if (typeof d.collapse === "boolean") $("collapse").checked = d.collapse;
+  if (typeof d.stripTags === "boolean") $("stripTags").checked = d.stripTags;
+  if (typeof d.showTitle === "boolean") $("showTitle").checked = d.showTitle;
+  if (d.align) $("align").value = d.align;
+  syncLabels();
+  return true;
+}
+
+function syncLabels(){
+  $("padVal").textContent = num("pad").toFixed(1) + "mm";
+  $("lhVal").textContent = num("lh").toFixed(2);
+  $("minfVal").textContent = num("minf").toFixed(1) + "px";
+}
+
+/* ---------- 用途切换：歌词 / 小抄 ---------- */
+var LYRIC_PRESET = { pad:"2.4", lh:"1.18", minf:"7.6", bold:true,  collapse:true,  stripTags:true,  showTitle:false, align:"center" };
+var SHEET_PRESET = { pad:"1.6", lh:"1.08", minf:"6.2", bold:true,  collapse:false, stripTags:true,  showTitle:false, align:"left"  };
+
+function applyPurpose(p, quiet){
+  purpose = (p === "sheet") ? "sheet" : "lyric";
+  var isSheet = purpose === "sheet";
+
+  $("tabLyric").classList.toggle("on", !isSheet);
+  $("tabSheet").classList.toggle("on", isSheet);
+  $("songField").style.display = isSheet ? "none" : "";
+  $("alignField").style.display = isSheet ? "none" : "";
+  $("sheetAlignHint").hidden = !isSheet;
+  $("modeTabs").style.display = isSheet ? "none" : "flex";
+  $("panelTitle").textContent = isSheet ? "50 × 70mm 小抄标签" : "50 × 70mm 歌词标签";
+  $("panelSub").textContent = isSheet
+    ? "粘贴知识点 → 字号自动往大里顶 → 靠左上排满整格"
+    : "粘贴歌词 → 自动算最大可读字号 → 一键打印";
+  $("srcLabel").textContent = isSheet
+    ? "知识点正文（粘贴到这里，草稿自动存在本机）"
+    : "歌词正文（粘贴到这里，草稿自动存在本机）";
+  $("src").placeholder = isSheet
+    ? "把要背的公式、定义、重点粘进来…\n\n小抄模式会自动压掉空行，从左上密排、尽量填满整格。"
+    : "把歌词粘贴进来…\n\n段落之间空一行，工具会自动识别并折叠重复的副歌。";
+
+  if (quiet) return;
+
+  var d = isSheet ? SHEET_PRESET : LYRIC_PRESET;
+  $("pad").value = d.pad;
+  $("lh").value = d.lh;
+  $("minf").value = d.minf;
+  $("bold").checked = d.bold;
+  $("collapse").checked = d.collapse;
+  $("stripTags").checked = d.stripTags;
+  $("showTitle").checked = d.showTitle;
+  $("align").value = d.align;
+  syncLabels();
+
+  if (isSheet && batchMode) setMode(false);
+  state.page = 0;
+  render();
+  saveDraft();
+}
+
+$("tabLyric").addEventListener("click", function(){ applyPurpose("lyric"); });
+$("tabSheet").addEventListener("click", function(){ applyPurpose("sheet"); });
+
+/* ---------- 事件绑定 ---------- */
+["pad","lh","minf"].forEach(function(id){
+  $(id).addEventListener("input", function(){
+    if (id === "pad") $("padVal").textContent = num("pad").toFixed(1) + "mm";
+    if (id === "lh") $("lhVal").textContent = num("lh").toFixed(2);
+    if (id === "minf") $("minfVal").textContent = num("minf").toFixed(1) + "px";
+    render();
+    saveDraft();
+  });
+});
+
+["bold","collapse","stripTags","showTitle"].forEach(function(id){
+  $(id).addEventListener("change", function(){ render(); saveDraft(); });
+});
+$("align").addEventListener("change", function(){ render(); saveDraft(); });
+
+/* 纸张尺寸 */
+function setPaper(w, h, quiet){
+  paper.w = Math.min(120, Math.max(20, w || 50));
+  paper.h = Math.min(300, Math.max(20, h || 70));
+  $("pw").value = paper.w;
+  $("ph").value = paper.h;
+  applyPageCss();
+  render();
+  if (!quiet) saveDraft();
+  if (batchMode){ BATCH_KEYS.forEach(updateBatchMeta); renderBatchStage(); }
+}
+$("pw").addEventListener("change", function(){ setPaper(parseFloat(this.value), paper.h); });
+$("ph").addEventListener("change", function(){ setPaper(paper.w, parseFloat(this.value)); });
+Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function(b){
+  b.addEventListener("click", function(){
+    var p = this.getAttribute("data-preset").split(",");
+    setPaper(parseFloat(p[0]), parseFloat(p[1]));
+  });
+});
+
+applyPageCss();
+
+var typeTimer = null;
+elSrc.addEventListener("input", function(){
+  clearTimeout(typeTimer);
+  typeTimer = setTimeout(function(){ render(); saveDraft(); }, 200);
+});
+
+$("pgPrev").addEventListener("click", function(){
+  if (state.page > 0){ state.page--; drawPage(); }
+});
+$("pgNext").addEventListener("click", function(){
+  if (state.page < state.pages.length - 1){ state.page++; drawPage(); }
+});
+/* ---------- 快捷键 ---------- */
+function isTypingElsewhere(e){
+  var t = (e && e.target) || {};
+  var tag = (t.tagName || "").toUpperCase();
+  return !!t.isContentEditable || tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
+}
+function toggleKeys(force){
+  var box = $("kbSheet");
+  var on = (typeof force === "boolean") ? force : !box.classList.contains("on");
+  box.classList.toggle("on", on);
+}
+function nudgeZoom(d){
+  var z = $("zoom");
+  var v = Math.min(3.6, Math.max(1.4, (parseFloat(z.value) || 2.2) + d));
+  z.value = v.toFixed(1);
+  z.dispatchEvent(new Event("input", { bubbles: true }));
+}
+$("btnKeys").addEventListener("click", function(e){ e.stopPropagation(); toggleKeys(); });
+document.addEventListener("click", function(e){
+  var box = $("kbSheet");
+  if (!box.classList.contains("on")) return;
+  if (box.contains(e.target) || e.target === $("btnKeys")) return;
+  toggleKeys(false);
+});
+
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape"){
+    if ($("kbSheet").classList.contains("on")) toggleKeys(false);
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (isTypingElsewhere(e)) return;
+  if ($("dlgMask").classList.contains("on")) return;
+
+  var k = e.key;
+
+  if (k === "?"){ toggleKeys(); return; }
+
+  if (k === "ArrowLeft" || k === "["){ if (!batchMode) $("pgPrev").click(); return; }
+  if (k === "ArrowRight" || k === "]"){ if (!batchMode) $("pgNext").click(); return; }
+  if (k === "+" || k === "="){ nudgeZoom(0.1); return; }
+  if (k === "-" || k === "_"){ nudgeZoom(-0.1); return; }
+
+  if (k === "P" || k === "p"){
+    if (e.shiftKey && !batchMode){ printAll(); } else { $("fabPrint").click(); }
+    return;
+  }
+  if (k === "c" || k === "C"){ $("btnCopy").click(); return; }
+  if (k === "r" || k === "R"){ $("btnReset").click(); return; }
+  if (k === "1"){ $("tabLyric").click(); return; }
+  if (k === "2"){ $("tabSheet").click(); return; }
+  if (k === "s" || k === "S"){ $("tabSingle").click(); return; }
+  if (k === "b" || k === "B"){ $("tabBatch").click(); return; }
+});
+
+$("song").addEventListener("change", function(){
+  var m = SONG_META[this.value];
+  $("songHint").textContent = m ? m.hint : "";
+  render();
+  saveDraft();
+});
+
+$("zoom").addEventListener("input", function(){
+  elBox.style.setProperty("--zoom", this.value);
+});
+/* 手机上 50mm 的标签放大 2 倍就会超出屏幕，按窗口宽度收一档 */
+var narrowScreen = window.matchMedia("(max-width:880px)").matches;
+if (narrowScreen){
+  var zEl = $("zoom");
+  zEl.min = "1.1"; zEl.max = "1.85"; zEl.value = "1.5";
+}
+elBox.style.setProperty("--zoom", $("zoom").value);
+
+$("btnPaste").addEventListener("click", function(){
+  if (navigator.clipboard && navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(t){
+      if (t) { elSrc.value = t; render(); saveDraft(); }
+    }).catch(function(){ elSrc.focus(); });
+  } else { elSrc.focus(); }
+});
+
+$("btnClear").addEventListener("click", function(){
+  elSrc.value = ""; render(); saveDraft();
+});
+$("btnTrim").addEventListener("click", function(){
+  ask("只保留第 1 页", "后面所有页的歌词会被删掉，正文只留第一页的内容。", "只留第 1 页")
+    .then(function(ok){ if (!ok) return; trimToPage(1); toast("已裁到第 1 页"); });
+});
+$("btnPrintAll").addEventListener("click", printAll);
+$("btnReset").addEventListener("click", render);
+$("btnPrint").addEventListener("click", function(){ window.print(); });
+/* 右下角快速打印：单首模式 = 打当前这一页；批量模式 = 打全部 6 首 */
+$("fabPrint").addEventListener("click", function(){
+  if (batchMode){ $("btnBatchPrint").click(); return; }
+  if (!state.pages.length){ toast("还没有内容可以打印"); return; }
+  window.print();
+});
+$("btnCopy").addEventListener("click", function(){
+  var t = cleanText(elSrc.value);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){
+      toast("已复制本页正文");
+    });
+  }
+});
+
+$("songHint").textContent = SONG_META.believer.hint;
+/* 有草稿就按草稿恢复（含上次用的用途）；没有就看 ?mode=sheet 这类参数 */
+var draftRestored = loadDraft();
+if (!draftRestored){
+  var qsMode = "";
+  try { qsMode = new URLSearchParams(location.search).get("mode") || ""; } catch(e){ qsMode = ""; }
+  applyPurpose(qsMode === "sheet" ? "sheet" : "lyric");
+}
+render();
+
+/* ================= 批量模式 ================= */
+var BATCH_KEYS = ["believer","wmyb","htd","sjlt","cs","nd"];
+var BKEY = "lyricLabelBatch.v1";
+var batchData = {};
+try { batchData = JSON.parse(localStorage.getItem(BKEY) || "{}") || {}; } catch(e){ batchData = {}; }
+
+function saveBatch(){
+  try { localStorage.setItem(BKEY, JSON.stringify(batchData)); } catch(e){}
+}
+
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function buildBatchPanel(){
+  var html = "";
+  BATCH_KEYS.forEach(function(k){
+    var m = SONG_META[k];
+    html += '<div class="bItem">' +
+      '<div class="bHead"><span>' + esc(m.title) + '</span><em>' +
+        (m.lang === "JA" ? "罗马音" : "英文") + '</em></div>' +
+      '<textarea data-k="' + k + '" spellcheck="false" placeholder="粘贴 ' +
+        esc(m.title) + ' 的' + (m.lang === "JA" ? "罗马音" : "英文") + '歌词，段落间空一行…">' +
+        esc(batchData[k] || "") + '</textarea>' +
+      '<div class="bMeta" data-meta="' + k + '">—</div>' +
+    '</div>';
+  });
+  $("batchList").innerHTML = html;
+
+  Array.prototype.forEach.call($("batchList").querySelectorAll("textarea"), function(ta){
+    ta.addEventListener("input", function(){
+      batchData[this.getAttribute("data-k")] = this.value;
+      saveBatch();
+      updateBatchMeta(this.getAttribute("data-k"));
+      if (batchMode) renderBatchStage();
+    });
+  });
+}
+
+function updateBatchMeta(k){
+  var node = $("batchList").querySelector('[data-meta="' + k + '"]');
+  if (!node) return;
+  var t = cleanText(batchData[k] || "", SONG_META[k].title);
+  node.className = "bMeta";
+  if (!t){ node.textContent = "空"; return; }
+  var L = layout(t);
+  var mm = L.px / PX_PER_MM;
+  var chars = t.replace(/\s/g, "").length;
+  node.classList.add(mm >= 2.4 ? "ok" : "");
+  node.textContent = chars + " 字 · 共 " + L.pages.length + " 页 · " +
+    mm.toFixed(2) + "mm / " + (L.px * 0.75).toFixed(1) + "pt";
+}
+
+var batchMode = false;
+
+function renderBatchStage(){
+  var stage = $("batchStage");
+  stage.innerHTML = "";
+  var any = false;
+  BATCH_KEYS.forEach(function(k){
+    var t = cleanText(batchData[k] || "", SONG_META[k].title);
+    if (t){
+      any = true;
+      var L = layout(t);
+      L.pages.forEach(function(pg, idx){
+        var holder = document.createElement("div");
+        holder.className = "bWrap";
+        holder.style.position = "relative";
+        holder.style.width = paper.w + "mm";
+        holder.style.height = paper.h + "mm";
+        holder.appendChild(makePageLabel(pg, L.px));
+        var tag = document.createElement("div");
+        tag.className = "tag";
+        tag.textContent = SONG_META[k].title +
+          (L.pages.length > 1 ? " · " + (idx + 1) + "/" + L.pages.length : "");
+        holder.appendChild(tag);
+        stage.appendChild(holder);
+      });
+      return;
+    }
+
+    var w = document.createElement("div");
+    w.className = "bWrap";
+    w.style.width = paper.w + "mm";
+    w.style.height = paper.h + "mm";
+    var ph = document.createElement("div");
+    ph.className = "label";
+    ph.style.cssText += "display:flex;align-items:center;justify-content:center;" +
+      "color:#c2c2c2;font-size:5px;letter-spacing:.5px";
+    ph.textContent = SONG_META[k].title + " · 空";
+    w.appendChild(ph);
+    stage.appendChild(w);
+  });
+  return any;
+}
+
+function setMode(isBatch){
+  batchMode = isBatch;
+  $("tabSingle").classList.toggle("on", !isBatch);
+  $("tabBatch").classList.toggle("on", isBatch);
+  $("singleBox").style.display = isBatch ? "none" : "";
+  $("batchPanel").classList.toggle("on", isBatch);
+  $("labelBox").style.display = isBatch ? "none" : "";
+  $("batchStage").classList.toggle("on", isBatch);
+  $("pager").style.display = isBatch ? "none" : "flex";
+  if (isBatch){
+    BATCH_KEYS.forEach(updateBatchMeta);
+    renderBatchStage();
+  } else {
+    render();
+  }
+  syncFab();
+}
+
+$("tabSingle").addEventListener("click", function(){ setMode(false); });
+$("tabBatch").addEventListener("click", function(){ setMode(true); });
+
+$("btnBatchPrint").addEventListener("click", function(){
+  elPrint.innerHTML = "";
+  var n = 0;
+  BATCH_KEYS.forEach(function(k){
+    var t = cleanText(batchData[k] || "", SONG_META[k].title);
+    if (!t) return;
+    var L = layout(t);
+    L.pages.forEach(function(pg){
+      elPrint.appendChild(makePageLabel(pg, L.px));
+      n++;
+    });
+  });
+  if (!n){ toast("还没有填任何歌词"); return; }
+  window.print();
+});
+
+$("btnBatchClear").addEventListener("click", function(){
+  ask("清空全部歌词", "6 首的批量草稿都会被删除，无法撤销。", "全部清空")
+    .then(function(ok){
+      if (!ok) return;
+      batchData = {};
+      saveBatch();
+      buildBatchPanel();
+      BATCH_KEYS.forEach(updateBatchMeta);
+      renderBatchStage();
+      toast("已清空 6 首草稿");
+    });
+});
+
+buildBatchPanel();
+BATCH_KEYS.forEach(updateBatchMeta);
+
+})();
+</script>
+</body>
+</html>
+
