@@ -738,7 +738,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
 <script src="../assets/js/site-settings-browser.acb2af01.js"></script>
-<script src="../assets/js/appearance.516554d9.js"></script>
+<script src="../assets/js/appearance.79b643de.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.d5cc88ba.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -1493,16 +1493,40 @@ function apiCandidates(){
   }
 
 function probe(base){
-  return new Promise(function(resolve){
-    var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    // 3500ms：走 CF 隧道实测 TTFB ≈ 1.0s，2200ms 余量太薄（同 index.html）
-    var timer = setTimeout(function(){ if (ctl) ctl.abort(); resolve(null); }, 3500);
-    var url = (base || "") + "/api/health" + (base ? "" : "?_=" + Date.now());
-    fetch(url, { signal: ctl ? ctl.signal : undefined, cache: "no-store" })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){ clearTimeout(timer); resolve(d && d.ok ? (base || "") : null); })
-      .catch(function(){ clearTimeout(timer); resolve(null); });
-  });
+  /* ★ 超时 10s + 失败重试一次（与 assets/js/app.js 的探测一致）。
+     本机 IIS 用 ARR 把 /api 反代到 Cloudflare 时，请求要过
+     http.sys → ARR → 境外边缘，冷连接实测 2.4~7.0s，复用连接才 0.3s。
+     原来单次 3500ms 预算，上行一拥塞就把「慢但可用」判成「没后端」，
+     后台首页直接报「无法连接 Cloudflare 后端」。
+     另外 ARR 偶发 502 属于快速失败，也算可重试，不直接判死。 */
+  function attempt(left){
+    return new Promise(function(resolve){
+      var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timedOut = false;
+      var timer = setTimeout(function(){
+        timedOut = true;
+        if (ctl) ctl.abort();
+        resolve(null);
+      }, 10000);
+      var url = (base || "") + "/api/health" + (base ? "" : "?_=" + Date.now());
+      fetch(url, { signal: ctl ? ctl.signal : undefined, cache: "no-store" })
+        .then(function(r){
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function(d){
+          clearTimeout(timer);
+          resolve(d && d.ok ? (base || "") : null);
+        })
+        .catch(function(){
+          clearTimeout(timer);
+          if (timedOut) { resolve(null); return; }
+          if (left > 0) { resolve(attempt(left - 1)); return; }
+          resolve(null);
+        });
+    });
+  }
+  return attempt(1);
 }
 
 function detectAPI(){

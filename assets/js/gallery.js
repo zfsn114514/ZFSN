@@ -171,9 +171,9 @@
       box.innerHTML = "";
       return;
     }
-    box.innerHTML = list.map(function (f) {
+    box.innerHTML = list.map(function (f, index) {
       var cover = f.cover
-        ? '<img src="' + esc(mediaUrl(f.cover)) + '" alt="' + esc(f.name) + '" loading="lazy">'
+        ? '<img src="' + esc(mediaUrl(f.cover)) + '" alt="' + esc(f.name) + '" loading="' + (index < 3 ? "eager" : "lazy") + '" decoding="async">'
         : '<span class="folder-empty-cover">还没有照片</span>';
       var lock = Number(f.private) ? '<span class="folder-lock">🔒</span>' : "";
       var cat = categoryName(f.categoryId);

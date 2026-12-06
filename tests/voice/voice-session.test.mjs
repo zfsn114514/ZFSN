@@ -327,20 +327,27 @@ await test("登录页 head 有同步预登录脚本，且带两个「保持登�
   const html = read("voice/index.html");
   assert.match(html, /<script>[\s\S]*zf_voice_si=1[\s\S]*<\/script>/);
   assert.match(html, /data-voice-authed/, "需要同步打标记，不能等 defer 脚本");
-  assert.match(html, /id="restore-mask"/);
+  assert.doesNotMatch(html, /id="restore-mask"/, "不再显示全屏「正在恢复登录态」遮罩");
   assert.match(html, /id="login-remember"[^>]*checked/);
   assert.match(html, /id="reg-remember"[^>]*checked/);
   // 缓存版本号：每次改前端脚本都要同步提升，否则老用户仍跑缓存里的旧代码。
   assert.match(html, /auth\.js\?v=20261129a/, "脚本版本号要更新，否则用户仍用缓存旧版");
 });
 
-await test("CSS 里预登录视图规则与恢复遮罩齐全", function () {
+await test("CSS 只保留预登录视图规则，恢复遮罩已移除", function () {
   const css = read("voice/voice.css");
   assert.match(css, /html\[data-voice-authed="1"\] #auth-view/);
   assert.match(css, /html\[data-voice-authed="1"\] #app-view\[hidden\]/);
-  assert.match(css, /html\[data-voice-authed="1"\] \.restore-mask/);
-  assert.match(css, /\.restore-mask\{display:none/, "默认不能挡住登录页");
+  assert.doesNotMatch(css, /\.restore-mask/, "全屏恢复遮罩不应再出现");
   assert.match(css, /\.auth-remember/);
+});
+
+await test("语音页用本地缓存秒开频道列表，再静默刷新", function () {
+  const js = read("voice/voice.js");
+  assert.match(js, /zf_voice_boot_cache_v1/);
+  assert.match(js, /readBootCache\(cached\.id\)/);
+  assert.match(js, /writeBootCache\(user, d\)/);
+  assert.match(js, /正在同步频道/);
 });
 
 await test("前端并行取 /config 与 /me，已登录时跳过验证码", function () {

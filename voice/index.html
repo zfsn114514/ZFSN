@@ -4,15 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07070b">
+<meta name="robots" content="noindex,nofollow">
 <title>ZF语音 · ZFSN</title>
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/voice/voice.css?v=20261129a">
+<link rel="stylesheet" href="/voice/voice.css?v=20261206e">
+<!-- 自建频道的 LiveKit SDK 有 400KB+，以前是点「加入」那一刻才开始下载，
+     进频道的头一两秒全耗在这一步。这里提前低优先级预取，点下去时基本已进缓存。 -->
+<link rel="prefetch" as="script" href="/voice/vendor/livekit-client.umd.js?v=20261129a">
 <script>
 /* ── 保持登录：同步预登录判断 ──────────────────────────────────────
    这个脚本必须放在 <head> 且不能 defer：HTML 一解析到登录页就要决定
    显不显示。Cookie 里只有一个不含身份信息的标记（zf_voice_si=1），
    它跟 HttpOnly 会话 Cookie 同生共死；真正的身份仍由 /api/voice/me
-   用 HttpOnly Cookie 校验，伪造标记最多只是多闪一下恢复动画。
+   用 HttpOnly Cookie 校验，伪造标记最多只是先显示一下应用壳。
 
    除 Cookie 外再看一眼 localStorage 的「最近登录过」时间戳：浏览器清掉
    Cookie、或从另一个同站子域进来时，标记会丢，但本地痕迹还在。此时先
@@ -81,11 +85,8 @@
 <body>
 <a class="skip-link" href="#voice-main">跳到主内容</a>
 
-<!-- 预登录期间盖住空白应用壳，等 /me 回来再撤掉 -->
-<div id="restore-mask" class="restore-mask" role="status" aria-live="polite">
-  <span class="restore-spin" aria-hidden="true"></span>
-  <div class="restore-text"><strong>正在恢复登录态…</strong><small>已记住这台设备，马上进入语音大厅</small></div>
-</div>
+<!-- 预登录期间不再盖全屏「恢复登录态」遮罩：直接用同步脚本切到应用壳，
+     /me 与 /bootstrap 在后台并行校验；万一会话失效再跳登录页。 -->
 
 <!-- ══ 未登录：登录 / 注册 ══════════════════════════════════════ -->
 <section id="auth-view" class="auth-view" aria-labelledby="auth-title">
@@ -203,18 +204,7 @@
   </header>
 
   <div class="v-layout" id="v-layout">
-    <!-- 最左窄栏：后端来源切换 -->
-    <nav class="rail" aria-label="频道后端分组">
-      <button type="button" class="rail-btn active" data-group="all" aria-label="全部频道" aria-pressed="true" title="全部频道">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8"/></svg>
-      </button>
-      <button type="button" class="rail-btn" data-group="cloudflare" aria-label="Cloudflare 频道" aria-pressed="false" title="Cloudflare 频道">云</button>
-      <button type="button" class="rail-btn" data-group="self" aria-label="自建频道" aria-pressed="false" title="自建频道">自</button>
-      <span class="rail-sep" aria-hidden="true"></span>
-      <button type="button" class="rail-btn rail-add" id="btn-add" aria-label="添加私有频道" title="添加私有频道">+</button>
-    </nav>
-
-    <!-- 第二栏：频道列表 -->
+    <!-- 频道列表 -->
     <aside class="channels" id="channels-panel" aria-label="频道列表">
       <!-- 手机端才显示：顶部大 banner 卡（服务器名 + 在线人数）+ 邀请按钮 -->
       <div class="ch-banner m-only">
@@ -231,7 +221,7 @@
       </button>
       <div class="panel-head"><span>频道</span><span class="count" id="channel-count">0</span></div>
       <div class="group-head"><span>语音分组</span><button type="button" class="mini-add" id="btn-add-2" aria-label="添加私有频道" title="添加私有频道">+</button></div>
-      <ul class="channel-list" id="channel-list"></ul>
+      <ul class="channel-list" id="channel-list"><li class="empty-list">正在同步频道…</li></ul>
       <div class="panel-foot">后端全在 Cloudflare Worker · 你的电脑只添加私有频道</div>
     </aside>
 
@@ -245,7 +235,7 @@
         <p class="welcome-desc">左侧选一个语音频道就能加入。朋友说话时头像会亮起绿色光环；有人共享屏幕，这里会自动切成大画面。</p>
         <div class="welcome-cards">
           <div class="wcard"><strong>Cloudflare 频道</strong><span>开箱即用，鉴权、信令、成员状态与媒体转发全部在 Cloudflare Worker。</span></div>
-          <div class="wcard"><strong>私有频道</strong><span>点左下「+」创建，配置只存在 Worker 数据库里；你的电脑不需要跑任何服务。</span></div>
+          <div class="wcard"><strong>私有频道</strong><span>点频道列表里的「+」创建，配置只存在 Worker 数据库里；你的电脑不需要跑任何服务。</span></div>
           <div class="wcard"><strong>小圈子</strong><span>注册需要邀请码，只有拿到码的人才能进来。</span></div>
         </div>
         <p class="welcome-tip">提示：手机端用左上角按钮展开频道列表；iOS Safari 只能观看他人共享屏幕。</p>
@@ -510,9 +500,12 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<!-- 2026-12-06：取消全屏「正在恢复登录态」遮罩，频道列表改用本地缓存秒开 -->
 <!-- 2026-11-29a：升级缓存版本号，强制浏览器拉取全新脚本，避免新旧静态资源混用 -->
 <script defer src="/voice/auth.js?v=20261129a"></script>
 <script defer src="/voice/transport.js?v=20261129a"></script>
-<script defer src="/voice/voice.js?v=20261129b"></script>
+<script defer src="/voice/voice.js?v=20261206a"></script>
 </body>
 </html>
+
+

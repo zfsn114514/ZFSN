@@ -13,8 +13,9 @@
  *           打印后台「自建 SFU 服务器」该填什么、Worker 该注入哪些密钥。
  *    doctor 自检：二进制 / 配置 / 端口 / 隧道 / 公网出口 / UDP 限制。
  *    print  打印当前密钥与后台填写值（密钥只在本机显示，绝不进仓库）。
+ *    tunnel 把临时 trycloudflare 域名升级成固定域名的命名隧道（跑一次）。
  *
- *  用法：node tools/livekit/voice-media-server.mjs <setup|run|doctor|print|stop>
+ *  用法：node tools/livekit/voice-media-server.mjs <setup|run|tunnel|doctor|print|stop>
  *        或直接双击 tools/livekit/start.bat（等价于 run）
  *
  *  安全：livekit.yaml / server.json / *.exe 含真实密钥或可执行文件，
@@ -458,6 +459,125 @@ function readTunnelEnv() {
   return out;
 }
 
+/* 命名隧道的「本地配置」文件。相比 --token 模式，ingress 写在本地，
+   不依赖 Cloudflare 控制台里那条隧道的远端公开主机名配置——
+   少一个「隧道建好了但忘了点公开主机名，于是全站 404」的坑。 */
+const CF_NAMED_CFG = path.join(HERE, "named-tunnel.yml");
+const CF_CERT = path.join(os.homedir(), ".cloudflared", "cert.pem");
+
+function cfRun(args, opts) {
+  opts = opts || {};
+  return new Promise(function (resolve) {
+    const p = spawn(CF_EXE, args, {
+      cwd: HERE, env: cleanEnv(), windowsHide: true,
+      stdio: opts.inherit ? "inherit" : ["ignore", "pipe", "pipe"]
+    });
+    let out = "";
+    if (!opts.inherit) {
+      p.stdout.setEncoding("utf8"); p.stdout.on("data", function (d) { out += d; });
+      p.stderr.setEncoding("utf8"); p.stderr.on("data", function (d) { out += d; });
+    }
+    p.on("error", function (e) { resolve({ code: -1, out: out + "\n" + e.message }); });
+    p.on("exit", function (code) { resolve({ code: code, out: out }); });
+  });
+}
+
+/* ── tunnel：把临时隧道升级成固定域名的命名隧道 ───────────────
+   交互式，只需要跑一次；成功后 run 里会自动走命名隧道分支。 */
+async function tunnelSetup() {
+  if (!fs.existsSync(CF_EXE)) {
+    C.err("缺少 cloudflared.exe，先跑一次 setup（会自动下载）");
+    return;
+  }
+  const readline = await import("node:readline/promises");
+  const headless = !!String(process.env.ZF_TUNNEL_HOST || "").trim();
+  const rl = headless ? null : readline.createInterface({ input: process.stdin, output: process.stdout });
+  const ask = async function (q, dflt) {
+    if (!rl) return dflt || "";
+    const hint = dflt ? "（默认 " + dflt + "，回车即可）" : "（必填）";
+    const a = String(await rl.question("  " + q + hint + "：")).trim();
+    return a || dflt || "";
+  };
+  try {
+    C.title("第 1 步：授权 Cloudflare 账号（浏览器点一次「允许」，只需一次）");
+    if (fs.existsSync(CF_CERT)) {
+      C.ok("已有授权：" + CF_CERT);
+    } else {
+      C.info("接下来会打开浏览器，请选择站点所在的域名（例如 dpdns.org 那个域）并点允许。");
+      await cfRun(["tunnel", "login"], { inherit: true });
+      if (!fs.existsSync(CF_CERT)) {
+        C.err("没拿到 cert.pem，授权没完成，先重跑一次 tunnel 命令");
+        return;
+      }
+      C.ok("授权完成");
+    }
+
+    const name = await ask("隧道名字（同一账号下唯一）", "zf-voice");
+    const host = String(process.env.ZF_TUNNEL_HOST || await ask(
+      "给语音用的固定域名，必须已托管在这个 Cloudflare 账号里，且不要再给别的东西用",
+      "voice.zfsnnb.dpdns.org")).replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    if (!host) { C.err("没填域名，退出"); return; }
+
+    C.title("第 2 步：创建 / 复用命名隧道 " + name);
+    let list = await cfRun(["tunnel", "list", "--output", "json"]);
+    let rows = [];
+    try { rows = JSON.parse(list.out.slice(list.out.indexOf("["))); } catch (_) {}
+    let row = rows.find(function (x) { return x.name === name; });
+    if (!row) {
+      C.info("账号里还没有叫 " + name + " 的隧道，创建一条…");
+      const cr = await cfRun(["tunnel", "create", name]);
+      if (cr.code !== 0) { C.err("创建失败：" + cr.out.trim()); return; }
+      list = await cfRun(["tunnel", "list", "--output", "json"]);
+      try { rows = JSON.parse(list.out.slice(list.out.indexOf("["))); } catch (_) {}
+      row = rows.find(function (x) { return x.name === name; });
+    }
+    if (!row || !row.id) { C.err("拿不到隧道 ID，`cloudflared tunnel list` 的输出：\n" + list.out); return; }
+    const uuid = row.id;
+    const creds = path.join(os.homedir(), ".cloudflared", uuid + ".json");
+    C.ok("隧道 " + name + "（" + uuid + "）");
+
+    C.title("第 3 步：把 " + host + " 的 DNS 指到这条隧道");
+    /* 必须传隧道 UUID 而不是名字：cloudflared 读得到 ~/.cloudflared/config.yml
+       时，按名字解析会串到那份配置里的隧道（实测把人指向了留言板那条），
+       再叠加 --overwrite-dns，避免旧的 CNAME 残留指错。 */
+    const dns = await cfRun(["tunnel", "route", "dns", "--overwrite-dns", uuid, host]);
+    if (dns.code === 0) C.ok(dns.out.trim().split(/\r?\n/).pop());
+    else if (/already exists|record with that host already exists/i.test(dns.out)) C.ok("DNS 记录已存在，跳过");
+    else { C.warn("DNS 自动添加失败，需要手动加一条 CNAME：" + host + " → " + uuid + ".cfargotunnel.com"); C.info(dns.out.trim()); }
+
+    C.title("第 4 步：写本地 ingress 配置与 tunnel.env");
+    const cfg =
+      "# ZF语音命名隧道（本地 ingress）。由 voice-media-server.mjs tunnel 生成。\n" +
+      "# 目的：只把信令转给本机 " + PORT + "，不读全局 ~/.cloudflared/config.yml。\n" +
+      "# protocol= http2：默认走 QUIC(UDP 7844)，国内网络对 UDP 限速/阻断时握手要好几秒，\n" +
+      "# 实测比 http2 慢一倍以上；这里跟留言板那条隧道保持一致，强制 TCP。\n" +
+      "protocol: http2\n" +
+      "tunnel: " + uuid + "\n" +
+      "credentials-file: " + creds.replace(/\\/g, "/") + "\n" +
+      "ingress:\n" +
+      "  - hostname: " + host + "\n" +
+      "    service: http://127.0.0.1:" + PORT + "\n" +
+      "  - service: http_status:404\n";
+    fs.writeFileSync(CF_NAMED_CFG, cfg, "utf8");
+    fs.writeFileSync(TUNNEL_ENV,
+      "# 由 `node tools/livekit/voice-media-server.mjs tunnel` 生成；含隧道标识，勿提交\n" +
+      "ZF_TUNNEL_NAME=" + name + "\n" +
+      "ZF_TUNNEL_CONFIG=" + CF_NAMED_CFG + "\n" +
+      "ZF_TUNNEL_HOST=" + host + "\n", "utf8");
+    C.ok("已写 " + CF_NAMED_CFG);
+    C.ok("已写 " + TUNNEL_ENV);
+
+    C.title("完成。接下来这样做");
+    C.info("① 关掉当前的 start.bat 窗口，重新双击 start.bat（会自动用固定域名）");
+    C.info("② 后台「自建 SFU 服务器」那一条改成：域名 " + host + " / 端口 443 / 勾选 TLS");
+    C.info("③ 以后重启域名都不变，信令 RTT 也会从 ~250ms 降到 ~30ms，加入频道快很多");
+    C.info("想让它自动写回后台：启动前设置 ZF_SYNC_D1=1 ZF_D1_ID=<后台那条服务器记录 id>");
+  } finally {
+    if (rl) rl.close();
+  }
+}
+
+
 /* ── run：LiveKit + Tunnel 一起跑 ────────────────────────────── */
 async function run() {
   let st = readState();
@@ -547,6 +667,10 @@ async function run() {
     const token = String(process.env.ZF_TUNNEL_TOKEN || tenv.ZF_TUNNEL_TOKEN || "").trim();
     const fixedHost = String(process.env.ZF_TUNNEL_HOST || tenv.ZF_TUNNEL_HOST || "").trim()
       .replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    /* 命名隧道两种模式：本地 config（tunnel 命令生成的，推荐）或 --token */
+    const namedCfg = String(process.env.ZF_TUNNEL_CONFIG || tenv.ZF_TUNNEL_CONFIG || "").trim();
+    const namedName = String(process.env.ZF_TUNNEL_NAME || tenv.ZF_TUNNEL_NAME || "").trim();
+    const useNamedCfg = !!(namedCfg && fixedHost && fs.existsSync(namedCfg));
 
     /* 两种模式共用的收尾提示 */
     const announce = function () {
@@ -566,7 +690,32 @@ async function run() {
       }
     };
 
-    if (token && fixedHost) {
+    if (useNamedCfg) {
+      /* 命名隧道（本地 ingress 配置）：域名固定、重启不变。
+         ingress 就在 named-tunnel.yml 里，不走云端的远端配置，少一处漏配。 */
+      C.title("启动 Cloudflare Tunnel（固定域名 " + fixedHost + "）");
+      const args = ["tunnel", "--no-autoupdate", "--config", namedCfg, "run"];
+      if (namedName) args.push(namedName);
+      cf = spawn(CF_EXE, args,
+        { cwd: HERE, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: cleanEnv() });
+      let announced = false;
+      const useFixed = function () {
+        if (announced) return;
+        announced = true;
+        st.publicHost = fixedHost;
+        st.tunnelUrl = "https://" + fixedHost;
+        st.publicPort = 443;
+        announce();
+      };
+      const onNamed = function (d) {
+        const t = String(d);
+        if (/Registered tunnel connection|Connection [0-9a-f-]+ registered/i.test(t)) useFixed();
+        else if (/failed|error|invalid|Unauthorized/i.test(t) && process.env.ZF_VERBOSE) C.warn("[隧道] " + t.trim());
+      };
+      cf.stdout.setEncoding("utf8"); cf.stdout.on("data", onNamed);
+      cf.stderr.setEncoding("utf8"); cf.stderr.on("data", onNamed);
+      setTimeout(useFixed, 8000);
+    } else if (token && fixedHost) {
       /* 命名隧道：域名固定，重启不变，也不用担心随机子域名被运营商拦 */
       C.title("启动 Cloudflare Tunnel（固定域名 " + fixedHost + "）");
       cf = spawn(CF_EXE, ["tunnel", "--no-autoupdate", "run", "--token", token],
@@ -592,7 +741,7 @@ async function run() {
     } else {
       C.title("启动 Cloudflare Tunnel（给 HTTPS 站点一个可信的 wss 域名）");
       if (!fixedHost) {
-        C.info("想固定域名（推荐，重启不变且更少被运营商拦）：在 tools/livekit/tunnel.env 填 ZF_TUNNEL_TOKEN / ZF_TUNNEL_HOST。");
+        C.info("想固定域名（推荐，重启不变且加入快很多）：跑一次 node tools/livekit/voice-media-server.mjs tunnel");
       }
       ensureQuickCfg();
       cf = spawn(CF_EXE, ["tunnel", "--no-autoupdate",
@@ -731,10 +880,11 @@ try {
   else if (cmd === "run") await run();
   else if (cmd === "doctor") await doctor();
   else if (cmd === "print") print();
+  else if (cmd === "tunnel") await tunnelSetup();
   else if (cmd === "stop") await stop();
   else {
     C.err("未知命令：" + cmd);
-    C.info("可用：setup / run / doctor / print / stop");
+    C.info("可用：setup / run / tunnel / doctor / print / stop");
     process.exitCode = 1;
   }
 } catch (e) {

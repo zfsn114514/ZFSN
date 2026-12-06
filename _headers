@@ -1,3 +1,13 @@
+# ── 全局安全响应头 ────────────────────────────────────────────
+# CSP 只写 frame-ancestors：站点还有大量内联脚本，完整 script-src
+# 需要单独做 nonce/hash，先不在这里冒险收紧。
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(self)
+
 # ── HTML 必须显式声明 charset ──────────────────────────────────
 #
 # ⚠ 这是个真实故障，不是防御性写法：
@@ -66,6 +76,10 @@
 # 缓存 30 天安全。JS / CSS / HTML 不加 Cache-Control —— 改完要能立刻生效。
 
 /assets/*.jpg
+  Cache-Control: public, max-age=2592000
+
+# 子目录里的背景图：上面的 `*` 不跨目录分隔符，单独补一条
+/assets/backgrounds/*.jpg
   Cache-Control: public, max-age=2592000
 
 /assets/*.jpeg
@@ -223,13 +237,13 @@
 /assets/css/guest-media.c4f8d2a0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/app.b1d87df5.js
+/assets/js/app.d224db68.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/danmaku.de1add44.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/appearance.516554d9.js
+/assets/js/appearance.79b643de.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/site-settings-browser.acb2af01.js
@@ -247,7 +261,7 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.70b69048.css
+/assets/css/app.283c1b6d.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
@@ -271,7 +285,7 @@
 /assets/css/guestbook-themes.04e7e5d0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/visitor-theme.abd5478b.css
+/assets/css/visitor-theme.e257e98f.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/work-editor.f25be757.css
@@ -299,12 +313,8 @@
 
 /fizzdoc/index.html
   Content-Type: text/html; charset=utf-8
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
 
 /fizzdoc/*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin
 
 # 构建产物的文件名带内容哈希，缓存一年。

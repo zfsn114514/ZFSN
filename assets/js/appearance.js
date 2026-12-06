@@ -205,11 +205,27 @@
   }
 
   var preferenceKey = 'zfsn_visitor_theme_v1';
+  var siteCacheKey = 'zfsn_site_appearance_v1';
   var preferred = null;
   var siteLoaded = false;
+  var siteCacheLoaded = false;
   try { preferred = localStorage.getItem(preferenceKey); } catch (_) {}
   if (!themes.includes(preferred)) preferred = null;
   var site = defaults('classic');
+  /* 2026-12-06：首屏先用上次的站点外观兜底。
+   * 以前必须等 /api/appearance 返回（冷启动约 1s）才 apply，
+   * 访客会先看到 classic 红黑、再整页闪成赛博朋克，CLS 0.24。
+   * 缓存只用于「跟随站点默认」的访客；手动选过主题的人本来就会
+   * 在下面的 preferred 分支里立即生效。 */
+  if (!isPreview) {
+    try {
+      var cachedSite = JSON.parse(localStorage.getItem(siteCacheKey) || 'null');
+      if (cachedSite && typeof cachedSite === 'object') {
+        site = normalize(cachedSite);
+        siteCacheLoaded = true;
+      }
+    } catch (_) {}
+  }
   function effective(){
     if (!preferred || isPreview) return site;
     var palette = themeDefaults(preferred);
@@ -218,6 +234,9 @@
   function setSite(value){
     siteLoaded = true;
     site = normalize(value);
+    if (!isPreview) {
+      try { localStorage.setItem(siteCacheKey, JSON.stringify(site)); } catch (_) {}
+    }
     /* 站点设置更新只刷新“跟随默认”的访客；已经手动选了主题的人不能被回弹。
      * 旧逻辑这里直接 apply(effective())，而 chooseTheme 后异步返回的 /api/appearance
      * 会再触发一次 setSite，把刚闪出来的手动主题覆盖回站点默认主题。 */
@@ -250,6 +269,7 @@
     setSite:setSite, chooseTheme:chooseTheme, preference:function(){return preferred;}, siteTheme:function(){return site.theme;}, siteSettings:function(){return site;} };
   if (!isPreview) {
     if (preferred) apply(effective());
+    else if (siteCacheLoaded) apply(effective());
     window.addEventListener('storage',function(event){
       if (event.key !== preferenceKey && event.key !== null) return;
       preferred = themes.includes(event.newValue) ? event.newValue : null;

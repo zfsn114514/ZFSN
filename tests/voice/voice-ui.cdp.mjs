@@ -285,18 +285,21 @@ try {
       attr: document.documentElement.getAttribute("data-voice-authed"),
       authHidden: document.getElementById("auth-view").hidden,
       appHidden: document.getElementById("app-view").hidden,
-      mask: getComputedStyle(document.getElementById("restore-mask")).display,
+      maskRemoved: !document.getElementById("restore-mask"),
       channels: document.querySelectorAll("#channel-list li").length,
       meName: (document.getElementById("me-name")||{}).textContent || "",
       hasRemember: !!document.getElementById("login-remember")
     })`);
     assert.equal(r.flash.length, 1, "没记录到 DOMContentLoaded 埋点：" + JSON.stringify(r));
     assert.equal(r.flash[0].display, "none", "登录页在首屏闪了一下：" + JSON.stringify(r));
-    assert.equal(r.flash[0].attr, "1", "head 同步脚本没有打上预登录标记：" + JSON.stringify(r));
-    assert.equal(r.attr, "ready", "恢复遮罩没有被撤掉：" + JSON.stringify(r));
+    // 有本地频道缓存时，init 会在同一个 DOMContentLoaded 里直接 showApp()，
+    // 标记可能已经从 "1" 走到 "ready"；两者都表示登录页没有参与首屏渲染。
+    assert.ok(r.flash[0].attr === "1" || r.flash[0].attr === "ready",
+      "head 同步脚本没有打上预登录标记：" + JSON.stringify(r));
+    assert.equal(r.attr, "ready", "应用壳没有进入 ready 状态：" + JSON.stringify(r));
     assert.equal(r.authHidden, true);
     assert.equal(r.appHidden, false);
-    assert.equal(r.mask, "none", "恢复动画仍盖着应用：" + JSON.stringify(r));
+    assert.equal(r.maskRemoved, true, "仍存在全屏「正在恢复登录态」遮罩：" + JSON.stringify(r));
     assert.ok(r.channels >= 3, "频道列表未加载：" + JSON.stringify(r));
     assert.equal(r.hasRemember, true, "登录表单缺少「保持登录」勾选");
     assert.equal(r.meName.trim().length > 0, true, "用户栏没填上昵称");

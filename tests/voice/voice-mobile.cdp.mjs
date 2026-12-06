@@ -2,7 +2,7 @@
  *  ZF语音 —— 手机端布局回归（2026-11-15 移动版重排）
  *
  *  用户给的参考是黑盒语音的移动版，落地成这几条硬指标：
- *   1) 左栏是圆角方形服务器图标，选中态带光环；
+ *   1) 已移除左侧服务器图标栏，频道抽屉直接从左侧贴边展开；
  *   2) 频道抽屉顶部有大 banner 卡（名字 + 在线人数）和整宽「邀请」按钮；
  *   3) 频道行 ≥44px 可点、右侧显示 人数/上限；
  *   4) 进频道后顶栏让位给吸顶频道条（← / 频道名 / 共享·成员·全屏）；
@@ -95,8 +95,7 @@ try {
         invite: ri ? { w: Math.round(ri.width), text: invite.innerText.trim() } : null,
         rows: rows.slice(0, 4),
         rowCount: rows.length,
-        railRound: getComputedStyle(document.querySelector(".rail-btn")).borderRadius,
-        railShadow: getComputedStyle(document.querySelector(".rail-btn.active")).boxShadow
+        rail: !!document.querySelector(".rail")
       };
     })()`);
     assert.ok(r.banner && r.banner.h >= 100, "banner 卡没渲染出来：" + JSON.stringify(r));
@@ -109,25 +108,22 @@ try {
       assert.ok(row.h >= 44, "频道行太矮，手指点不准：" + JSON.stringify(row));
       assert.match(row.n, /^(\d+\/\d+|—)$/, "频道行右侧要显示 人数/上限：" + JSON.stringify(row));
     }
-    assert.ok(/^\d+px$/.test(r.railRound) && parseInt(r.railRound, 10) >= 10,
-      "左栏图标应是圆角方形：" + r.railRound);
-    assert.ok(r.railShadow && r.railShadow !== "none", "选中的服务器图标缺少光环：" + r.railShadow);
+    assert.equal(r.rail, false, "左侧服务器图标栏已移除");
   });
 
   await p.screenshot(path.join(SHOTS, "voice-mobile-list.png"));
 
-  await step("点菜单按钮从左侧滑出频道抽屉（贴在图标栏右边）", async () => {
+  await step("点菜单按钮从左侧滑出整宽频道抽屉", async () => {
     await p.click("#btn-menu");
     await wait(500);
     const r = await p.evaluate(`(function(){
       var ch = document.getElementById("channels-panel");
-      var rail = document.querySelector(".rail");
-      var rc = ch.getBoundingClientRect(), rr = rail.getBoundingClientRect();
-      return { left: Math.round(rc.left), railW: Math.round(rr.width),
+      var rc = ch.getBoundingClientRect();
+      return { left: Math.round(rc.left),
                visible: getComputedStyle(ch).transform, w: Math.round(rc.width),
                bottom: Math.round(rc.bottom), vh: window.innerHeight };
     })()`);
-    assert.ok(Math.abs(r.left - r.railW) <= 2, "抽屉应紧贴图标栏右侧：" + JSON.stringify(r));
+    assert.ok(Math.abs(r.left) <= 2, "抽屉应从左侧贴边展开：" + JSON.stringify(r));
     assert.ok(r.bottom >= r.vh - 2, "抽屉应通到底部（不再给底栏留口子）：" + JSON.stringify(r));
     assert.ok(r.w >= 280, "抽屉宽度太窄：" + JSON.stringify(r));
     await p.screenshot(path.join(SHOTS, "voice-mobile-drawer.png"));

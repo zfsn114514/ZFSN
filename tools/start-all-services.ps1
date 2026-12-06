@@ -5,7 +5,13 @@
 #  启动顺序：
 #    1. 本地 AI 网关（127.0.0.1:8787）—— AI Hub 的执行端
 #    2. Cloudflare 隧道（ai.zfsnnb.dpdns.org）—— 把 AI 网关暴露给线上站点
-#    3. 语音后端（LiveKit + 语音专用临时隧道）—— 前台运行，关窗即停
+#    3. 语音固定域名（首次运行时配置一次，之后跳过）
+#    4. 语音后端（LiveKit + 语音专用命名隧道）—— 前台运行，关窗即停
+#
+#  为什么第 3 步存在：语音的「加入频道」要经过信令隧道，临时
+#  trycloudflare 域名每次重启都会变、而且要多绕一跳，加入要 3–6 秒。
+#  配成固定域名的命名隧道后域名不再变，后台记录也不用每次手改
+#  （start-selfhost.bat 里的 ZF_SYNC_D1 会自动写回 D1）。
 #
 #  AI 网关与 AI 隧道启动后会留在后台；语音后端保持前台，
 #  这样关闭本窗口只会停止语音，不会把站点的 AI 一起停掉。
@@ -34,7 +40,8 @@ $CfDir     = Split-Path -Parent $CfExe
 $CfErr     = Join-Path $CfDir "cf_err.log"
 
 $VoiceBat  = Join-Path $SiteRoot "tools\livekit\start-selfhost.bat"
-$VoiceHealth = "http://127.0.0.1:7880/"
+$VoiceMjs  = Join-Path $SiteRoot "tools\livekit\voice-media-server.mjs"
+$TunnelEnv = Join-Path $SiteRoot "tools\livekit\tunnel.env"
 
 function Write-Step([string]$n, [string]$text) {
     Write-Host ""
@@ -74,13 +81,36 @@ function Wait-Url([string]$url, [int]$seconds) {
     return $false
 }
 
+# LiveKit 的 `/` 会返回 404（它只认 /rtc/*），Test-Url 要求 <400，
+# 所以「语音是否已在跑」不能靠 HTTP 判断，直接探端口。
+function Test-Port([string]$targetHost, [int]$port, [int]$timeoutMs = 1200) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $iar = $client.BeginConnect($targetHost, $port, $null, $null)
+        $ok = $iar.AsyncWaitHandle.WaitOne($timeoutMs)
+        if ($ok -and $client.Connected) { $client.Close(); return $true }
+        $client.Close()
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Get-NodeExe() {
+    $exe = "C:\Program Files\nodejs\node.exe"
+    if (Test-Path -LiteralPath $exe) { return $exe }
+    $cmd = Get-Command node -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
 Write-Host ""
 Write-Host "  ============================================" -ForegroundColor DarkCyan
 Write-Host "     ZFSN 一键启动：AI 网关 + 隧道 + 语音" -ForegroundColor White
 Write-Host "  ============================================" -ForegroundColor DarkCyan
 
 # ── 1. 本地 AI 网关 ────────────────────────────────────────────────
-Write-Step "1/3" "本地 AI 网关（127.0.0.1:8787）"
+Write-Step "1/4" "本地 AI 网关（127.0.0.1:8787）"
 
 if (Test-Url $AiHealth) {
     Write-Ok "已经在运行，跳过启动"
@@ -93,11 +123,7 @@ if (Test-Url $AiHealth) {
         Start-Sleep -Seconds 1
     }
 
-    $nodeExe = "C:\Program Files\nodejs\node.exe"
-    if (-not (Test-Path -LiteralPath $nodeExe)) {
-        $cmd = Get-Command node -ErrorAction SilentlyContinue
-        if ($cmd) { $nodeExe = $cmd.Source }
-    }
+    $nodeExe = Get-NodeExe
 
     if (-not $nodeExe -or -not (Test-Path -LiteralPath $nodeExe)) {
         Write-Err "找不到 Node.js，无法启动 AI 网关"
@@ -124,7 +150,7 @@ if (Test-Url $AiHealth) {
 }
 
 # ── 2. Cloudflare 隧道（AI 域名） ──────────────────────────────────
-Write-Step "2/3" "Cloudflare 隧道（ai.zfsnnb.dpdns.org）"
+Write-Step "2/4" "Cloudflare 隧道（ai.zfsnnb.dpdns.org）"
 
 if (Test-Url $AiPublic) {
     Write-Ok "公网已经可达，跳过启动"
@@ -177,14 +203,45 @@ if (Test-Url $AiPublic) {
     }
 }
 
-# ── 3. 语音后端（前台运行） ────────────────────────────────────────
-Write-Step "3/3" "语音后端（LiveKit + 语音隧道）"
+# ── 3. 语音固定域名（首次配置一次） ───────────────────────────────
+Write-Step "3/4" "语音固定域名（命名隧道）"
+
+if ($SkipVoice) {
+    Write-Info "已指定 -SkipVoice：跳过语音链路配置。"
+} elseif (Test-Path -LiteralPath $TunnelEnv) {
+    $fixedHost = ""
+    foreach ($line in (Get-Content -LiteralPath $TunnelEnv -ErrorAction SilentlyContinue)) {
+        if ($line -match '^\s*ZF_TUNNEL_HOST\s*=\s*(.+?)\s*$') { $fixedHost = $Matches[1] }
+    }
+    if ($fixedHost) { Write-Ok ("已配置：https://" + $fixedHost + "（重启不变，后台记录会自动同步）") }
+    else { Write-Ok "已配置命名隧道（tunnel.env 存在）" }
+} elseif (-not (Test-Path -LiteralPath $VoiceMjs)) {
+    Write-Warn ("找不到 " + $VoiceMjs + "，跳过固定域名配置")
+} else {
+    $nodeExe = Get-NodeExe
+    if (-not $nodeExe) {
+        Write-Err "找不到 Node.js，无法配置固定域名（语音仍会用临时隧道启动）"
+    } else {
+        Write-Info "还没有固定域名。现在配一次，以后重启不用再动："
+        Write-Info "  · 浏览器会打开一次 Cloudflare 授权（已授权过则跳过）"
+        Write-Info "  · 然后输入要用的域名，例如 voice.zfsnnb.dpdns.org"
+        Write-Info "想先用临时域名跑：按 Ctrl+C 退出，然后单独运行 tools\livekit\start.bat。"
+        Write-Host ""
+        & $nodeExe --no-warnings $VoiceMjs tunnel
+        Write-Host ""
+        if (Test-Path -LiteralPath $TunnelEnv) { Write-Ok "固定域名配置完成" }
+        else { Write-Warn "没有生成 tunnel.env，本次仍按临时隧道启动（不影响使用）" }
+    }
+}
+
+# ── 4. 语音后端（前台运行） ────────────────────────────────────────
+Write-Step "4/4" "语音后端（LiveKit + 语音隧道）"
 
 if ($SkipVoice) {
     Write-Info "已指定 -SkipVoice：本次只启动 AI 网关与隧道，不启动语音。"
 } elseif (-not (Test-Path -LiteralPath $VoiceBat)) {
     Write-Err ("找不到语音启动脚本：" + $VoiceBat)
-} elseif (Test-Url $VoiceHealth) {
+} elseif (Test-Port "127.0.0.1" 7880) {
     Write-Ok "语音后端已经在运行（7880），跳过启动"
     Write-Info "要重启语音：先关掉原来的语音窗口，再运行本脚本。"
 } else {

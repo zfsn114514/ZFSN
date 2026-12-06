@@ -117,8 +117,45 @@
     stats: { rttMs: null, lossPct: 0 }, statsTimer: null, statsSeq: 0,
     memberWatchTimer: null, memberWatchFirst: null,
     speakingTimer: null, demoTimer: null, lastSpeakSent: 0,
-    sharing: false, shareParams: null, sharerId: null
+    sharing: false, shareParams: null, sharerId: null,
+    // 首次进入且没有本地频道缓存时，频道列表显示「正在同步…」而不是「还没有频道」
+    channelsLoading: false
   };
+
+  /* ── 进厅加速：缓存上一份频道列表 ───────────────────────────
+     /api/voice/bootstrap 要查会话、频道、每个频道的设置与房间状态，
+     冷启动能到 1.5 秒。打开页面时先用本机缓存把大厅画出来，网络回来
+     再静默替换；缓存按 userId 隔离，退出登录 / 会话失效时清掉。
+     缓存只用于 UI，真正的权限与数据仍以 Worker 返回为准。 */
+  var BOOT_CACHE_KEY = "zf_voice_boot_cache_v1";
+  var BOOT_CACHE_MAX_AGE = 7 * 24 * 3600 * 1000;
+
+  function readBootCache(userId) {
+    try {
+      if (!userId) return null;
+      var o = JSON.parse(localStorage.getItem(BOOT_CACHE_KEY) || "null");
+      if (!o || o.userId !== userId || !Array.isArray(o.channels)) return null;
+      if (!o.at || Date.now() - o.at > BOOT_CACHE_MAX_AGE) return null;
+      return o;
+    } catch (_) { return null; }
+  }
+
+  function writeBootCache(user, data) {
+    try {
+      if (!user || !user.id || !data) return;
+      localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({
+        userId: user.id,
+        channels: Array.isArray(data.channels) ? data.channels : [],
+        capabilities: data.capabilities || {},
+        settings: data.settings || {},
+        at: Date.now()
+      }));
+    } catch (_) { /* 隐私模式 / 配额满：不影响正常进入 */ }
+  }
+
+  function clearBootCache() {
+    try { localStorage.removeItem(BOOT_CACHE_KEY); } catch (_) {}
+  }
 
   /* ── 小工具 ────────────────────────────────────────────────── */
   var toastTimer;
@@ -301,7 +338,9 @@
       }
       html += "</li>";
     });
-    $("#channel-list").innerHTML = html || '<li class="empty-list">还没有频道，点左下「+」添加一个私有频道</li>';
+    $("#channel-list").innerHTML = html || (state.channelsLoading
+      ? '<li class="empty-list">正在同步频道…</li>'
+      : '<li class="empty-list">还没有频道，点左下「+」添加一个私有频道</li>');
   }
 
   function renderMemberList() {
@@ -539,8 +578,11 @@
     leaveChannel(true).catch(function () {});
     state.user = null;
     state.channels = [];
+    state.channelsLoading = false;
     state.current = null;
     clearInterval(state.demoTimer);
+    // 会话已经失效：本机缓存的频道列表也一并清掉，避免换账号后短暂看到旧频道
+    clearBootCache();
     // 清掉预登录标记与用户资料缓存，并按需初始化验证码 / Turnstile
     VoiceAuth.session.guest();
     // 登录页有独立地址：从应用视图掉线时直接跳过去（整页重载），
@@ -1015,6 +1057,7 @@
     btn.addEventListener("click", async function () {
       closeDlg("dlg-settings");
       closeAllDialogs();
+      clearBootCache();
       try { await VoiceAuth.logout(); } catch (_) { /* 网络失败也照常回登录页 */ }
       // 退出后直接回登录页地址：/voice 里不留任何登录壳，刷新也不会倒退
       location.replace("/voice/login");
@@ -1032,8 +1075,16 @@
       state.capabilities = d.capabilities || {};
       state.settings = d.settings || {};
       state.channels = d.channels || [];
-      state.user = user;
-      showApp(user, state.capabilities.sfu ? "Cloudflare SFU" : "本地直连降级 · 未配置 SFU");
+      state.channelsLoading = false;
+      if (user) writeBootCache(user, d);
+      if (state.current) {
+        // 用户已经从本地缓存的频道列表点进了房间：只刷新数据，不要把他踢回大厅
+        state.user = user;
+        renderAll();
+        VoiceAuth.session.ready();
+      } else {
+        showApp(user, state.capabilities.sfu ? "Cloudflare SFU" : "本地直连降级 · 未配置 SFU");
+      }
     } catch (e) {
       toast("无法读取频道配置：" + (e.message || "网络错误"));
       showAuth("error");
@@ -1603,7 +1654,8 @@
       $("#btn-test-conn").hidden = !isSelf;
       $("#add-alert").hidden = true;
     }
-    $("#btn-add").addEventListener("click", openAdd);
+    var addBtn = $("#btn-add");
+    if (addBtn) addBtn.addEventListener("click", openAdd);
     $("#btn-add-2").addEventListener("click", openAdd);
     $("#add-backend").addEventListener("change", syncAddBackend);
     $("#add-host").addEventListener("input", function () { $("#add-alert").hidden = true; });
@@ -1751,11 +1803,27 @@
     }
     if (VoiceAuth.session.hinted()) {
       // <head> 里的同步脚本已经把视图切成「预登录」，登录页一次都不会闪。
-      // 先用本地缓存把用户栏填上，恢复动画盖住还没加载完的频道列表。
+      // 现在不再盖全屏「正在恢复登录态」遮罩：有本地缓存就直接把大厅画出来，
+      // 没有缓存也立刻显示应用壳 + 「正在同步频道…」，网络回来只做静默刷新。
       var cached = VoiceAuth.session.cached();
+      var boot = cached ? readBootCache(cached.id) : null;
+      if (boot) {
+        state.capabilities = boot.capabilities || {};
+        state.settings = boot.settings || {};
+        state.channels = boot.channels || [];
+        state.channelsLoading = false;
+      } else {
+        state.channelsLoading = true;
+      }
       if (cached) { state.user = cached; renderUserbar(); }
       $("#auth-view").hidden = true;
       $("#app-view").hidden = false;
+      if (cached && boot) {
+        // 秒开：先用上一份频道列表渲染，/me 与 /bootstrap 在后台继续跑
+        showApp(cached, state.capabilities.sfu ? "Cloudflare SFU" : "本地直连降级 · 未配置 SFU");
+      } else {
+        renderAll();
+      }
       // 关键提速：先把 /api/voice/bootstrap 发出去，和 VoiceAuth 内部的 /me
       // 并行跑。以前是 /me 回来 → showApp 之前再等 /bootstrap，两个 RTT 串着，
       // 刷新页面就明显卡一下。

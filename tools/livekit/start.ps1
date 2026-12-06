@@ -1,7 +1,7 @@
 # ZFVoice local media backend launcher (PowerShell 5.1 compatible, ASCII-only).
 # Chinese output comes from voice-media-server.mjs; full docs are in README.md.
 param(
-    [ValidateSet('run', 'setup', 'doctor', 'print', 'stop')]
+    [ValidateSet('run', 'setup', 'tunnel', 'doctor', 'print', 'stop')]
     [string] $Command = 'run'
 )
 

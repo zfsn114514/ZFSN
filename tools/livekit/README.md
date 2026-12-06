@@ -152,30 +152,36 @@ Get-NetFirewallRule -DisplayName 'ZFVoice*' | Select DisplayName,Enabled,Action
 
 ---
 
-## 6. 想要固定域名（可选，进阶）
+## 6. 想要固定域名（推荐做一次）
 
-临时 `trycloudflare.com` 域名重启会变。要固定域名，用 Named Tunnel
-（需要你的 Cloudflare 账号里已托管一个域名，例如站点用的 `zfsnnb.dpdns.org`）：
+临时 `trycloudflare.com` 域名每次重启都会变，而且**加入频道的信令（取票、LiveKit 握手）全部走这条隧道**：
+实测 TCP 建连 230–260 ms、TLS 再加 450 ms、一个请求首字节 1.2–1.4 s，一次加入要 5–8 个这样的往返，
+所以「连得上但进频道要 3–6 秒」。声音媒体是直连 UDP，不经过隧道，所以进去之后延迟反而很低。
+
+换成固定域名的命名隧道后，信令 RTT 会回到 30–50 ms，加入时间大约 1.5 秒，而且域名不再变。
+
+**一键生成**（交互式，跑一次就够）：
 
 ```powershell
-.\cloudflared.exe tunnel login          # 浏览器授权，选域名
-.\cloudflared.exe tunnel create zf-voice
-.\cloudflared.exe tunnel route dns zf-voice voice.zfsnnb.dpdns.org
+双击 tools\livekit\setup-tunnel.bat
 ```
 
-写 `config.yml`：
+它会依次做四件事：
 
-```yaml
-tunnel: <TUNNEL-UUID>
-credentials-file: C:\path\to\<TUNNEL-UUID>.json
-ingress:
-  - hostname: voice.zfsnnb.dpdns.org
-    service: http://127.0.0.1:7880
-  - service: http_status:404
-```
+1. `cloudflared tunnel login`：浏览器授权一次，选托管域名的那个 zone；
+2. 创建（或复用）名为 `zf-voice` 的隧道；
+3. 给固定域名加 DNS 记录（CNAME → `<UUID>.cfargotunnel.com`）；
+4. 写 `tools/livekit/named-tunnel.yml`（本地 ingress，只转 `127.0.0.1:7880`）和 `tools/livekit/tunnel.env`。
 
-启动 `cloudflared.exe tunnel --config config.yml run zf-voice`，
-后台固定填 `voice.zfsnnb.dpdns.org` + 端口 `443` + 勾选 TLS，以后就不用改了。
+之后照常双击 `start-selfhost.bat`（或 `start.bat`）启动，日志里会直接出现
+「固定域名 xxx」。后台那条「自建 SFU 服务器」记录：域名填这个固定域名、端口 `443`、勾选 TLS
+（`start-selfhost.bat` 里开了 `ZF_SYNC_D1=1` 的话会自己写回 D1，不用手改）。
+
+想换域名 / 换隧道名：删掉 `tunnel.env` 和 `named-tunnel.yml`，重跑一次 `setup-tunnel.bat`。
+不想用了：删掉这两个文件，就会退回临时隧道。
+
+> 域名不一定要挂在站点域名下——只要是同一个 Cloudflare 账号里托管的域，
+> 单独给语音用一个也不会影响网站本身。
 
 ---
 
@@ -200,10 +206,13 @@ ingress:
 |---|---|
 | `voice-media-server.mjs` | 主程序：下载 / 生成密钥 / 启动 / 隧道 / 自检，零第三方 npm 依赖 |
 | `start.bat` / `start.ps1` | 一键启动（内容刻意保持 ASCII，避免 Windows 编码乱码） |
+| `start-selfhost.bat` | 同上，并且启动后把隧道域名自动写回 D1 的后台记录 |
+| `setup-tunnel.bat` | 一次性把临时隧道升级成固定域名的命名隧道 |
 | `livekit.example.yaml` | 配置模板，可改 UDP 范围与房间上限 |
 | `livekit.yaml` | **自动生成的真实配置，含密钥** |
 | `server.json` | 运行时状态（密钥、隧道域名），**含密钥** |
 | `worker-secrets.txt` | 供复制注入 Worker 的密钥，**含密钥** |
+| `tunnel.env` / `named-tunnel.yml` | 命名隧道的本机配置（域名 / 隧道 UUID），已忽略，勿提交 |
 | `livekit-server.exe` / `cloudflared.exe` | 自动下载的官方二进制 |
 
 后四类文件已全部加入 `.gitignore`，`tools/` 也被 `.assetsignore` 排除，

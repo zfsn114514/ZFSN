@@ -843,12 +843,11 @@ async function listChannels(env, user) {
   } catch (_) {
     rows = await env.DB.prepare("SELECT * FROM channels ORDER BY ord, created_at").all();
   }
-  const out = [];
-  for (const row of (rows.results || [])) {
-    if (!canSee(row, user)) continue;
-    const st = await settingsFor(env, row.id);
-    const rs = await roomState(env, row.id);
-    out.push(publicChannel(row, user, st, rs));
-  }
-  return out;
+  const visible = (rows.results || []).filter(function (row) { return canSee(row, user); });
+  /* 每个频道都要查一次设置 + 房间状态。以前串行 await，频道一多就线性变慢；
+     这两类查询互不依赖，改成整体并发，打开语音页能少等一大截。 */
+  return await Promise.all(visible.map(async function (row) {
+    const pair = await Promise.all([settingsFor(env, row.id), roomState(env, row.id)]);
+    return publicChannel(row, user, pair[0], pair[1]);
+  }));
 }

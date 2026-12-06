@@ -760,6 +760,12 @@
     imgEl.src = placeholder(paletteIdx);
 
     var real = new Image();
+    var started = false;
+    function startReal(){
+      if (started) return;
+      started = true;
+      real.src = realSrc;
+    }
     // 解码在后台线程做，避免图片一到达就在主线程解码造成掉帧
     if ("decode" in real) {
       real.decoding = "async";
@@ -781,8 +787,27 @@
       // 真图挂了：留在占位图上，并标记出来便于排查
       imgEl.setAttribute("data-perr", "1");
     };
-    real.src = realSrc;
+    /* 只在图片接近视口时才发真图请求。
+     * 2026-12-06：以前这里直接 real.src = realSrc，虽然 <img> 有
+     * loading="lazy"，但 new Image() 不受它约束 —— 首页会把作品页、
+     * 游戏页里所有不可见的图也一起下完（实测约 2MB）。改成
+     * IntersectionObserver 后，隐藏页面里的图不会在首屏发请求；
+     * 页面切过去、卡片进入视口时再加载。 */
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function(entries){
+        for (var i = 0; i < entries.length; i++) {
+          if (!entries[i].isIntersecting) continue;
+          io.disconnect();
+          startReal();
+          return;
+        }
+      }, { rootMargin: "400px 0px" });
+      io.observe(imgEl);
+    } else {
+      startReal();
+    }
   }
+
 
   /**
    * 把图片的真实像素宽高写回 width/height 属性（用于防 CLS）。
@@ -3633,7 +3658,7 @@
     /* 只要首页那一组：游戏库页面里还有一组 .links，不能误伤 */
     var wrap = document.querySelector(".portal-label + .links") || document.querySelector(".links");
     if (!wrap || !document.querySelector(".portal-label")) return;
-    var label = document.querySelector(".portal-label span:last-child");
+    var label = document.querySelector(".portal-label .portal-count");
 
     // 内置图标池：先把静态模板里那 8 个 SVG 收下，再补一批通用图标
     var ICONS = {};
@@ -3706,7 +3731,10 @@
         nodes = window.ZFSNSiteSettings && window.ZFSNSiteSettings.nodeDefaults;
       }
       if (!Array.isArray(nodes) || !nodes.length) return;
-      var list = nodes.slice(0, 12);
+      /* 首页只保留前 8 个快捷入口（桌面正好两行 4 列）。
+       * 2026-12-06：以前最多铺 12 个，手机首页会拉得很长，而且和应用中心
+       * 重复。第 9 个之后仍可从「全部应用」或底部「应用」进入。 */
+      var list = nodes.slice(0, 8);
       list.forEach(function(n, i){ paint(ensureCard(i), n); });
       var cards = wrap.querySelectorAll(".card");
       for (var i = list.length; i < cards.length; i++) cards[i].remove();
