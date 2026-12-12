@@ -26,7 +26,7 @@ html[data-block-theme=on]{
   --mc-grass:url('/assets/mc/textures/grass_block_side.png');
   --mc-button:url('/assets/mc/textures/gui_button.png');
   --mc-button-hover:url('/assets/mc/textures/gui_button_hover.png');
-  --mc-slot:url('/assets/mc/textures/gui_hotbar_selection.png');
+  --mc-slot-frame:url('/assets/mc/textures/gui_hotbar_selection.png');
   --mc-cobble:url('/assets/mc/textures/cobblestone.png');
 }
 
@@ -319,7 +319,7 @@ html[data-block-theme=on] .card > svg{
   width:26px;height:26px;padding:7px;box-sizing:content-box;
   flex:0 0 auto;
   background-color:#8c8c8c;
-  background-image:var(--mc-slot);
+  background-image:var(--mc-slot-frame);
   background-size:100% 100%;background-repeat:no-repeat;
   image-rendering:pixelated;
   border:2px solid #0a0a0a;
@@ -353,7 +353,7 @@ html[data-block-theme=on] .hs-card:hover{
 html[data-block-theme=on] .hs-ic{
   border-radius:0;
   background-color:#8c8c8c !important;
-  background-image:var(--mc-slot) !important;
+  background-image:var(--mc-slot-frame) !important;
   background-size:100% 100% !important;
   background-repeat:no-repeat !important;
   image-rendering:pixelated;
