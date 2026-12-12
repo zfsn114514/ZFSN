@@ -19,9 +19,11 @@ import { handleVoiceRealtime } from "./voice-realtime.js";
 import { verifyRoomTicket, publicUser } from "./voice-core.js";
 import { handleGalleryAPI, photoAccessible } from "./gallery.js";
 import { handleSiteAvatarsAPI } from "./site-avatars.js";
+import { handleGameAPI } from "./games.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
 export { BoardDO } from "./board.js";
+export { GameMatchDO } from "./game-match.js";
 
 /* ── 常量（与旧后端保持一致，避免前端行为突变）───────────────── */
 const MAX_NAME = 24;
@@ -516,6 +518,9 @@ const worker = {
          走到站点自己域名下后，网关会话就变成第一方 Cookie，登录状态才稳。 */
       if (p.indexOf("/api/ai/gw") === 0) return await proxyAiGateway(request, env, url, p);
       if (p.indexOf("/api/") === 0) {
+        /* 游戏战绩 / PK：打字和扫雷共用一套身份与榜单；未命中返回 null。 */
+        const gameRes = await handleGameAPI(request, env, ctx, url);
+        if (gameRes) return gameRes;
         /* 公共画板：一块板、所有人共享。WebSocket 升级后交给 BoardDO，
            增量补丁在那里合并并广播给其他在线的人。 */
         if (p === "/api/board/ws") {
@@ -1896,7 +1901,7 @@ export default {
            否则留言板等接口会被预检 403 拦掉。apex 与 www 同属本站，放行无安全影响。 */
         allowed = origin === url.origin &&
           (url.protocol === "http:" || url.protocol === "https:") &&
-          (["localhost", "127.0.0.1", "[::1]", CANON_HOST, "zfsnnb.dpdns.org"].includes(url.hostname) ||
+          (["localhost", "127.0.0.1", "[::1]", CANON_HOST, "zfsnnb.dpdns.org", "games.zfsnnb.dpdns.org"].includes(url.hostname) ||
            origin === "http://192.168.0.100:88");
       } catch (_) { /* An opaque or invalid origin is not a local web preview. */ }
     }
@@ -1926,6 +1931,7 @@ export default {
     headers.append("Vary", "Origin");
     if (allowed) {
       headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Access-Control-Allow-Credentials", "true");
       headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, Range");
       headers.set("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Disposition");

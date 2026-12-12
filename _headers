@@ -347,11 +347,21 @@
 /assets/css/admin-studio.3908d4c5.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/typing.787771c6.js
+/assets/js/typing.c1443e55.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/typing.dcc6d4b4.css
+/assets/css/typing.ff1a711d.css
   Cache-Control: public, max-age=31536000, immutable
+
+# ── 战绩榜（/records/，游戏公开记录）──────────────────────────
+/records
+  Content-Type: text/html; charset=utf-8
+
+/records/
+  Content-Type: text/html; charset=utf-8
+
+/records/index.html
+  Content-Type: text/html; charset=utf-8
 
 # ── 本地文件工具箱（/fizzdoc/，fizzdoc 的静态构建）────────────
 # 目录路径要单独写：_headers 按请求 URL 匹配，`/fizzdoc/` 不等于 `/fizzdoc/index.html`。

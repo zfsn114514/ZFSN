@@ -75,6 +75,10 @@ run_worker_first = [
   "/typing",
   "/typing/",
   "/typing/index.html",
+  # 游戏公开战绩榜。
+  "/records",
+  "/records/",
+  "/records/index.html",
   # 在线画板（tldraw）：独立页面，同上。
   "/board",
   "/board/",
@@ -138,6 +142,17 @@ class_name = "BoardDO"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["BoardDO"]
+
+# ══ 游戏 PK：Durable Object（匹配队列 + 同局内容 + 结果合并）══════
+# 打字和扫雷共用同一个 DO，按 game/mode/difficulty 分队列。
+# 必须先生成 D1 的 0010_games.sql（战绩、对局、游戏会话），否则 /api/games/* 会报错。
+[[durable_objects.bindings]]
+name = "GAME_MATCH"
+class_name = "GameMatchDO"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["GameMatchDO"]
 
 [vars]
 # PBKDF2 迭代次数（SHA-512）。

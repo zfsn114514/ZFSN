@@ -42,6 +42,10 @@
     "gallery:d1:local": "wrangler d1 execute zfsn-db --local --file=./schema/0006_gallery.sql",
     "gallery:d1:nest": "wrangler d1 execute zfsn-db --remote --file=./schema/0009_gallery_tree.sql",
     "gallery:d1:nest:local": "wrangler d1 execute zfsn-db --local --file=./schema/0009_gallery_tree.sql",
+    "games:d1": "wrangler d1 execute zfsn-db --remote --file=./schema/0010_games.sql",
+    "games:d1:local": "wrangler d1 execute zfsn-db --local --file=./schema/0010_games.sql",
+    "games:test": "node --no-warnings tests/games.test.mjs",
+    "minesweeper:test": "node --no-warnings tests/minesweeper.cdp.mjs",
     "ai:test:all": "npm run ai:test && npm run ai:test:openai && npm run ai:test:settings && npm run gallery:test && node --no-warnings tests/voice/voice-ai-assertion.test.mjs",
 
     "kv:create": "wrangler kv namespace create zfsn-media",

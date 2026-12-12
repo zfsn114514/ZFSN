@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写，appearance.js 据此加载对应哈希 CSS。 -->
 <meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.79048109.css","eldenring.css":"eldenring.ca5c1292.css"}'>
-<link rel="stylesheet" href="assets/css/typing.dcc6d4b4.css">
+<link rel="stylesheet" href="assets/css/typing.ff1a711d.css">
 </head>
 <body>
 <div class="ty-bg" aria-hidden="true">
@@ -32,6 +32,8 @@
       <span>打字练习场</span>
     </div>
     <div class="ty-tools">
+      <button type="button" id="ty-pk-open" class="ty-toggle ty-pk-open" title="和别人打同一段内容">⚔ PK</button>
+      <a class="ty-toggle" href="/records/" title="查看公开战绩榜">🏆 战绩</a>
       <button type="button" id="ty-sound" class="ty-toggle" aria-pressed="false" title="按键音效">♪ 音效</button>
       <button type="button" id="ty-fx-toggle" class="ty-toggle" aria-pressed="true" title="光效开关">✦ 光效</button>
       <details class="ty-style" id="ty-style">
@@ -60,9 +62,10 @@
 
   <section class="ty-modes" aria-label="练习模式">
     <div class="ty-chipgroup" id="ty-mode-group">
-      <button type="button" class="ty-chip" data-mode="pinyin" aria-pressed="true"><b>拼音</b><small>看汉字打拼音</small></button>
+      <button type="button" class="ty-chip" data-mode="pinyin" aria-pressed="true"><b>中文单词</b><small>看汉字打拼音</small></button>
+      <button type="button" class="ty-chip" data-mode="zh-sentence" aria-pressed="false"><b>中文单句</b><small>整句连续输入</small></button>
       <button type="button" class="ty-chip" data-mode="words" aria-pressed="false"><b>英文单词</b><small>高频词库</small></button>
-      <button type="button" class="ty-chip" data-mode="sentence" aria-pressed="false"><b>英文句子</b><small>整句连贯输入</small></button>
+      <button type="button" class="ty-chip" data-mode="sentence" aria-pressed="false"><b>英文单句</b><small>整句连贯输入</small></button>
       <button type="button" class="ty-chip" data-mode="symbol" aria-pressed="false"><b>符号代码</b><small>数字 / 标点 / 命令</small></button>
       <button type="button" class="ty-chip" data-mode="custom" aria-pressed="false" id="ty-mode-custom"><b>文章</b><small>预设 / 粘贴自己的</small></button>
     </div>
@@ -121,6 +124,11 @@
           <div><small>用时</small><b id="tr-time">0s</b><span>练习时长</span></div>
         </div>
         <div class="ty-result-bar"><i id="tr-best"></i></div>
+        <div class="ty-result-save" id="tr-save-row">
+          <label><input type="checkbox" id="tr-public"> 保存到公开榜</label>
+          <button type="button" class="ty-btn small" id="tr-save">保存战绩</button>
+          <span id="tr-save-state">默认只存本机；公开榜需登录 ZF 语音</span>
+        </div>
         <div class="ty-result-actions">
           <button type="button" class="ty-btn primary" id="ty-again">再来一局 <kbd>Esc</kbd></button>
           <button type="button" class="ty-btn" id="ty-next-mode">换个模式 <kbd>Tab</kbd></button>
@@ -139,8 +147,34 @@
     <button type="button" class="ty-btn" id="ty-custom-apply">使用这段文本</button>
   </section>
 
+  <div class="ty-pk-panel" id="ty-pk-panel" role="dialog" aria-modal="true" aria-labelledby="ty-pk-title" hidden>
+    <div class="ty-pk-card">
+      <div class="ty-pk-head">
+        <div>
+          <small>ZFSN GAME ARENA</small>
+          <h2 id="ty-pk-title">PK 对战</h2>
+        </div>
+        <button type="button" class="ty-pk-close" id="ty-pk-close" aria-label="关闭">×</button>
+      </div>
+      <p class="ty-pk-desc">双方拿到同一段文本，打完各自结算。排名按 CPM，公开榜需要登录 ZF 语音。</p>
+      <div class="ty-pk-mode" id="ty-pk-mode"></div>
+      <div class="ty-pk-status" id="ty-pk-status">准备匹配同一模式的对手</div>
+      <div class="ty-pk-vs" id="ty-pk-vs" hidden>
+        <div><small>你</small><b id="ty-pk-me">—</b><span id="ty-pk-me-score">等待中</span></div>
+        <strong>VS</strong>
+        <div><small>对手</small><b id="ty-pk-op">—</b><span id="ty-pk-op-score">等待中</span></div>
+      </div>
+      <div class="ty-pk-actions">
+        <button type="button" class="ty-btn primary" id="ty-pk-start">开始匹配</button>
+        <button type="button" class="ty-btn" id="ty-pk-cancel" hidden>取消匹配</button>
+        <a class="ty-btn" href="/records/" id="ty-pk-board">查看战绩榜</a>
+      </div>
+      <p class="ty-pk-login" id="ty-pk-login" hidden>公开榜与 PK 需要先登录 ZF 语音。<a href="/voice/login/?next=/typing/">去登录</a></p>
+    </div>
+  </div>
+
   <footer class="ty-foot">
-    <span>Esc 重开</span><span>Tab 切换模式</span><span>Backspace 改错</span><span>数据只存在本机</span>
+    <span>Esc 重开</span><span>Tab 切换模式</span><span>Backspace 改错</span><span>公开榜需登录 ZF 语音</span>
   </footer>
 </div>
 
@@ -150,6 +184,6 @@
 
 <script src="assets/js/site-settings-browser.acb2af01.js"></script>
 <script src="assets/js/appearance.79b643de.js"></script>
-<script src="assets/js/typing.787771c6.js"></script>
+<script src="assets/js/typing.c1443e55.js"></script>
 </body>
 </html>

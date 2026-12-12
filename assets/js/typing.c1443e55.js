@@ -79,6 +79,14 @@
     'A calm mind types faster than a hurried one.'
   ];
 
+  // 中文单句：按词拆开，汉字提示，拼音连续输入；一句结束用空格隔开下一句。
+  var ZH_SENTENCES = [
+    [['今天', 'jintian'], ['的', 'de'], ['天气', 'tianqi'], ['很', 'hen'], ['好', 'hao'], ['适合', 'shihe'], ['安静', 'anjing'], ['地', 'de'], ['练习', 'lianxi'], ['打字', 'dazi']],
+    [['把', 'ba'], ['每', 'mei'], ['一个', 'yige'], ['字', 'zi'], ['打', 'da'], ['准', 'zhun'], ['比', 'bi'], ['打', 'da'], ['得', 'de'], ['快', 'kuai'], ['更', 'geng'], ['重要', 'zhongyao']],
+    [['窗外', 'chuangwai'], ['的', 'de'], ['雨', 'yu'], ['声', 'sheng'], ['让', 'rang'], ['人', 'ren'], ['心里', 'xinli'], ['变得', 'biande'], ['很', 'hen'], ['平静', 'pingjing']],
+    [['保持', 'baochi'], ['自己', 'ziji'], ['的', 'de'], ['节奏', 'jiezou'], ['不要', 'buyao'], ['被', 'bei'], ['别人', 'bieren'], ['的', 'de'], ['速度', 'sudu'], ['打乱', 'daluan']]
+  ];
+
   // 符号 / 代码模式：短片段，避免整行溢出
   var SYMBOLS = [
     '#ff2d4a', 'const', 'let', 'function', 'return', '=>', '{a:b}', '[i]', '(x+y)', '<div>', '</div>',
@@ -126,7 +134,13 @@
     soundBtn: $('#ty-sound'), fxBtn: $('#ty-fx-toggle'),
     toast: $('#ty-toast'), articles: $('#ty-articles'), customFile: $('#ty-custom-file'),
     bgRow: $('#ty-bg-row'), fontRow: $('#ty-font-row'), fontVal: $('#ty-font-val'),
-    modeCustom: $('#ty-mode-custom'), stylePanel: $('#ty-style')
+    modeCustom: $('#ty-mode-custom'), stylePanel: $('#ty-style'),
+    pkPanel: $('#ty-pk-panel'), pkStatus: $('#ty-pk-status'), pkMode: $('#ty-pk-mode'),
+    pkStart: $('#ty-pk-start'), pkCancel: $('#ty-pk-cancel'), pkClose: $('#ty-pk-close'),
+    pkLogin: $('#ty-pk-login'), pkVs: $('#ty-pk-vs'), pkMe: $('#ty-pk-me'),
+    pkMeScore: $('#ty-pk-me-score'), pkOp: $('#ty-pk-op'), pkOpScore: $('#ty-pk-op-score'),
+    trPublic: $('#tr-public'), trSave: $('#tr-save'), trSaveRow: $('#tr-save-row'),
+    trSaveState: $('#tr-save-state')
   };
 
   /* ── 状态 ─────────────────────────────────────────────────── */
@@ -140,6 +154,14 @@
   var customTokens = [];
   var customIdx = 0;
   var sentenceQueue = [];
+  var zhSentenceQueue = [];
+  var zhSentencePos = 0;
+  var lastResult = null;
+  var pk = {
+    active: false, pending: false, begun: false, submitted: false,
+    ws: null, mode: '', matchId: '', content: null, opponent: null,
+    savedDuration: 30, loggedIn: false, user: null
+  };
   var lastTimeText = '', lastWpmText = '', lastAccText = '', lastComboText = '';
   var rafTick = 0, lastHudAt = 0;
   var soundOn = false, fxOn = true;
@@ -171,6 +193,20 @@
     if (mode === 'pinyin') {
       var p = pick(PINYIN);
       return { text: p[1], han: p[0] };
+    }
+    if (mode === 'zh-sentence') {
+      if (!zhSentenceQueue.length) {
+        zhSentenceQueue = pick(ZH_SENTENCES).slice();
+        zhSentencePos = 0;
+      }
+      var pair = zhSentenceQueue.shift();
+      zhSentencePos++;
+      return {
+        text: pair[1],
+        han: pair[0],
+        // 同一句内的拼音连续输入；新句子开头补一个空格，句与句才分得开。
+        gap: zhSentencePos > 1 ? false : tokenCount > 0
+      };
     }
     if (mode === 'words') return { text: pick(WORDS) };
     if (mode === 'sentence') {
@@ -213,8 +249,8 @@
       var text = String(t.text || '');
       if (!text) return;
 
-      // 词与词之间补一个空格字符，用户需要真的敲空格
-      if (tokenCount > 0) {
+      // 词与词之间补一个空格字符；中文单句内部不补，句首才补。
+      if (tokenCount > 0 && t.gap !== false) {
         var gap = document.createElement('span');
         gap.className = 'ty-ch ch space ty-gap';
         els.lines.insertBefore(gap, accentSpan);
@@ -476,6 +512,13 @@
     els.caret.classList.remove('ready');
 
     var s = stats();
+    lastResult = {
+      mode: mode,
+      cpm: s.cpm,
+      accuracy: s.acc,
+      combo: maxCombo,
+      elapsedMs: Math.round(elapsedMs)
+    };
     els.trWpm.textContent = s.cpm;
     els.trAcc.textContent = s.acc + '%';
     els.trCombo.textContent = maxCombo;
@@ -493,10 +536,21 @@
     requestAnimationFrame(function () {
       els.trBest.style.width = (best ? Math.min(100, (s.cpm / best) * 100) : 0) + '%';
     });
-    els.trTitle.textContent = isNew && s.cpm > 0 ? '新纪录' : '本局结束';
-    els.trSub.textContent = isNew && s.cpm > 0
-      ? '比之前的自己更快了，保持这个手感。'
-      : (best ? '本机最佳 ' + best + ' 字/分，继续逼近它。' : '保持节奏，下一局会更稳。');
+
+    if (pk.active) {
+      els.trTitle.textContent = '已交卷';
+      els.trSub.textContent = '等待对手完成；双方都交卷后按 CPM 判定胜负。';
+      if (els.trSaveRow) els.trSaveRow.hidden = true;
+      pkSubmit(lastResult);
+    } else {
+      if (els.trSaveRow) els.trSaveRow.hidden = false;
+      if (els.trPublic) els.trPublic.checked = false;
+      if (els.trSaveState) els.trSaveState.textContent = '默认只存本机；公开榜需登录 ZF 语音';
+      els.trTitle.textContent = isNew && s.cpm > 0 ? '新纪录' : '本局结束';
+      els.trSub.textContent = isNew && s.cpm > 0
+        ? '比之前的自己更快了，保持这个手感。'
+        : (best ? '本机最佳 ' + best + ' 字/分，继续逼近它。' : '保持节奏，下一局会更稳。');
+    }
 
     els.result.classList.add('show');
   }
@@ -594,7 +648,10 @@
     maxCombo = 0;
     elapsedMs = 0;
     sentenceQueue = [];
+    zhSentenceQueue = [];
+    zhSentencePos = 0;
     customIdx = 0;
+    lastResult = null;
     lastWpmText = lastAccText = lastComboText = lastTimeText = '';
     cancelAnimationFrame(rafTick);
     rafTick = 0;
@@ -604,6 +661,15 @@
     els.caret.classList.remove('ready');
     els.lines.scrollTop = 0;
     clearStage();
+
+    // PK 只打服务端下发的固定内容，不再本地续词。
+    if (pk.active && pk.content && pk.content.tokens) {
+      appendTokens(pk.content.tokens);
+      updateHud(true);
+      moveCaret();
+      focusInput();
+      return;
+    }
 
     // 整段模式：自定义文本按原文长度给（上限 120 词），其它模式固定 90 词
     var n = duration === 0
@@ -628,12 +694,12 @@
       b.setAttribute('aria-pressed', String(Number(b.dataset.duration) === duration));
     });
     els.custom.hidden = mode !== 'custom';
-    // 拼音模式行距更松，让「汉字提示」明显属于它下面那行拼音
-    els.lines.classList.toggle('han-mode', mode === 'pinyin');
+    // 中文模式行距更松，让「汉字提示」明显属于它下面那行拼音
+    els.lines.classList.toggle('han-mode', mode === 'pinyin' || mode === 'zh-sentence');
   }
 
   function setMode(next) {
-    if (!next) return;
+    if (!next || pk.active || pk.pending) return;
     if (next === 'custom' && siteTyping.allowArticles === false) next = 'words';
     var enteringArticles = next === 'custom' && mode !== 'custom';
     mode = next;
@@ -665,7 +731,7 @@
   function loadPref() {
     try {
       var p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {};
-      if (['pinyin', 'words', 'sentence', 'symbol', 'custom'].indexOf(p.mode) >= 0) mode = p.mode;
+      if (['pinyin', 'zh-sentence', 'words', 'sentence', 'symbol', 'custom'].indexOf(p.mode) >= 0) mode = p.mode;
       if ([15, 30, 60, 0].indexOf(Number(p.duration)) >= 0) duration = Number(p.duration);
       soundOn = !!p.sound;
       if (typeof p.fx === 'boolean') fxOn = p.fx;
@@ -772,7 +838,7 @@
   });
 
   function modeOrder() {
-    var list = ['pinyin', 'words', 'sentence', 'symbol', 'custom'];
+    var list = ['pinyin', 'zh-sentence', 'words', 'sentence', 'symbol', 'custom'];
     return siteTyping.allowArticles === false ? list.filter(function (m) { return m !== 'custom'; }) : list;
   }
   function nextMode() {
@@ -782,6 +848,10 @@
 
   document.addEventListener('keydown', function (e) {
     var inCustom = e.target === els.customText;
+    if (pk.active || pk.pending) {
+      if (e.key === 'Escape') e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape') {
       if (inCustom) { els.customText.blur(); return; }
       e.preventDefault();
@@ -946,7 +1016,315 @@
     }
   });
 
-  /* ── 初始化 ───────────────────────────────────────────────── */
+  /* ── PK 对战 / 公开战绩 ───────────────────────────────────── */
+  var PK_MODES = ['pinyin', 'zh-sentence', 'words', 'sentence'];
+  var PK_LABELS = { pinyin: '中文单词', 'zh-sentence': '中文单句', words: '英文单词', sentence: '英文单句' };
+
+  function pkSetStatus(text) {
+    if (els.pkStatus) els.pkStatus.textContent = text;
+  }
+
+  function pkShow(show) {
+    if (!els.pkPanel) return;
+    els.pkPanel.hidden = !show;
+    if (show) {
+      pkRenderModes();
+      pkRenderSession();
+    }
+  }
+
+  function pkRenderModes() {
+    if (!els.pkMode) return;
+    els.pkMode.replaceChildren();
+    PK_MODES.forEach(function (m) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ty-chip slim';
+      b.textContent = PK_LABELS[m];
+      b.dataset.pkMode = m;
+      b.setAttribute('aria-pressed', String(mode === m));
+      b.addEventListener('click', function () {
+        if (pk.pending || pk.active) return;
+        setMode(m);
+        pkRenderModes();
+      });
+      els.pkMode.appendChild(b);
+    });
+  }
+
+  function pkRenderSession() {
+    if (!els.pkLogin) return;
+    els.pkLogin.hidden = !!pk.loggedIn;
+    if (els.pkStart) els.pkStart.disabled = !!pk.pending;
+    if (els.pkCancel) els.pkCancel.hidden = !pk.pending;
+    if (els.pkVs && !pk.active && !pk.matchId) els.pkVs.hidden = true;
+  }
+
+  async function pkCheckSession() {
+    try {
+      var res = await fetch('/api/games/session', { credentials: 'include', headers: { accept: 'application/json' } });
+      var data = await res.json();
+      pk.loggedIn = !!(data && data.ok && data.loggedIn);
+      pk.user = data && data.user || null;
+    } catch (_) {
+      pk.loggedIn = false;
+      pk.user = null;
+    }
+    pkRenderSession();
+    return pk.loggedIn;
+  }
+
+  function pkReset(keepPanel) {
+    if (pk.ws) {
+      try { pk.ws.onclose = null; pk.ws.close(); } catch (_) {}
+      pk.ws = null;
+    }
+    pk.active = false;
+    pk.pending = false;
+    pk.begun = false;
+    pk.submitted = false;
+    pk.matchId = '';
+    pk.content = null;
+    pk.opponent = null;
+    if (els.pkStart) { els.pkStart.disabled = false; els.pkStart.textContent = '开始匹配'; }
+    if (els.pkCancel) els.pkCancel.hidden = true;
+    if (!keepPanel) pkSetStatus('准备匹配同一模式的对手');
+  }
+
+  function pkOpenSocket() {
+    var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    var ws;
+    try {
+      ws = new WebSocket(proto + '//' + location.host + '/api/games/pk/ws');
+    } catch (_) {
+      pkSetStatus('当前浏览器无法建立 PK 连接');
+      return;
+    }
+    pk.ws = ws;
+    ws.onopen = function () {
+      ws.send(JSON.stringify({ type: 'join', game: 'typing', mode: pk.mode }));
+    };
+    ws.onmessage = function (ev) {
+      var msg;
+      try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      pkOnMessage(msg);
+    };
+    ws.onclose = function () {
+      if (pk.active && !pk.submitted) {
+        pkSetStatus('连接已断开，本局按弃权处理');
+        pk.active = false;
+      } else if (pk.pending) {
+        pkSetStatus('匹配连接已断开，请重试');
+      }
+      pk.pending = false;
+      pkRenderSession();
+    };
+    ws.onerror = function () {
+      if (!pk.active) pkSetStatus('PK 连接失败，请确认已登录 ZF 语音');
+    };
+  }
+
+  function pkStart() {
+    if (pk.pending || pk.active) return;
+    pkCheckSession().then(function (logged) {
+      if (!logged) {
+        pkSetStatus('请先登录 ZF 语音，再开始 PK');
+        return;
+      }
+      if (PK_MODES.indexOf(mode) < 0) setMode('pinyin');
+      pk.mode = PK_MODES.indexOf(mode) >= 0 ? mode : 'pinyin';
+      pkReset(true);
+      pk.pending = true;
+      pkSetStatus('正在匹配 ' + PK_LABELS[pk.mode] + ' 对手…');
+      if (els.pkStart) { els.pkStart.disabled = true; els.pkStart.textContent = '匹配中…'; }
+      if (els.pkCancel) els.pkCancel.hidden = false;
+      if (els.pkVs) els.pkVs.hidden = true;
+      pkOpenSocket();
+    });
+  }
+
+  function pkBeginRound() {
+    if (!pk.active || pk.begun) return;
+    pk.begun = true;
+    pk.savedDuration = duration;
+    duration = 0;
+    syncChips();
+    pkShow(false);
+    restart();
+    pkSetStatus('对局开始，打完自动交卷');
+    focusInput();
+  }
+
+  function pkSubmit(result) {
+    if (!pk.active || pk.submitted) return;
+    pk.submitted = true;
+    if (els.pkMeScore) els.pkMeScore.textContent = result.cpm + ' CPM · ' + result.accuracy + '%';
+    pkSetStatus('已交卷，等待对手完成…');
+    if (pk.ws && pk.ws.readyState === 1) {
+      pk.ws.send(JSON.stringify({ type: 'result', result: result }));
+    }
+  }
+
+  function pkOnMessage(msg) {
+    if (!msg || !msg.type) return;
+    if (msg.type === 'queued') {
+      pk.pending = true;
+      pkSetStatus('匹配中 · 当前在线 ' + (msg.online || 1) + ' 人');
+      if (els.pkCancel) els.pkCancel.hidden = false;
+      return;
+    }
+    if (msg.type === 'matched') {
+      pk.pending = false;
+      pk.active = true;
+      pk.begun = false;
+      pk.submitted = false;
+      pk.matchId = msg.matchId || '';
+      pk.content = msg.content || null;
+      pk.opponent = msg.opponent || null;
+      if (els.pkCancel) els.pkCancel.hidden = true;
+      if (els.pkVs) els.pkVs.hidden = false;
+      if (els.pkMe) els.pkMe.textContent = (pk.user && (pk.user.displayName || pk.user.username)) || '你';
+      if (els.pkOp) els.pkOp.textContent = pk.opponent ? (pk.opponent.displayName || '对手') : '对手';
+      if (els.pkMeScore) els.pkMeScore.textContent = '准备中';
+      if (els.pkOpScore) els.pkOpScore.textContent = '准备中';
+      pkSetStatus('找到对手，倒计时后开始');
+      var delay = Math.max(0, Number(msg.startAt) - Date.now());
+      setTimeout(pkBeginRound, delay);
+      return;
+    }
+    if (msg.type === 'start') {
+      pkBeginRound();
+      return;
+    }
+    if (msg.type === 'result_saved') {
+      pkSetStatus(msg.waiting ? '已交卷，等待对手完成…' : '双方已交卷，正在结算');
+      return;
+    }
+    if (msg.type === 'opponent_submitted') {
+      if (els.pkOpScore) els.pkOpScore.textContent = '已交卷';
+      pkSetStatus('对手已交卷，等待结算');
+      return;
+    }
+    if (msg.type === 'finish') {
+      pkFinish(msg);
+      return;
+    }
+    if (msg.type === 'error') {
+      pkSetStatus(msg.message || 'PK 服务返回错误');
+    }
+  }
+
+  function pkFinish(msg) {
+    var saved = pk.savedDuration || 30;
+    pk.active = false;
+    pk.pending = false;
+    pk.begun = false;
+    pk.submitted = false;
+    duration = saved;
+    syncChips();
+    pkShow(true);
+    if (els.pkVs) els.pkVs.hidden = false;
+    var players = Array.isArray(msg.players) ? msg.players : [];
+    var me = null, op = null;
+    players.forEach(function (p) {
+      if (pk.user && p.id === pk.user.id) me = p;
+      else if (!op) op = p;
+    });
+    if (!me) me = players[0] || null;
+    if (!op) op = players[1] || null;
+    if (els.pkMe && me) els.pkMe.textContent = me.displayName || '你';
+    if (els.pkOp && op) els.pkOp.textContent = op.displayName || '对手';
+    if (els.pkMeScore && me) {
+      els.pkMeScore.textContent = me.metrics ? (Math.round(me.metrics.cpm) + ' CPM · ' + Math.round(me.metrics.accuracy) + '%') : '—';
+    }
+    if (els.pkOpScore && op) {
+      els.pkOpScore.textContent = op.metrics ? (Math.round(op.metrics.cpm) + ' CPM · ' + Math.round(op.metrics.accuracy) + '%') : '—';
+    }
+    var outcome = msg.outcome || '';
+    pkSetStatus(outcome === 'win' ? '你赢了 · 战绩已记录' : outcome === 'loss' ? '这局输了 · 再来一次' : '平局 · 双方都很快');
+    if (els.pkStart) els.pkStart.textContent = '再来一局';
+    if (pk.ws) {
+      try { pk.ws.close(); } catch (_) {}
+      pk.ws = null;
+    }
+  }
+
+  function pkCancel() {
+    if (pk.ws && pk.ws.readyState === 1) {
+      try { pk.ws.send(JSON.stringify({ type: 'leave' })); } catch (_) {}
+    }
+    var wasActive = pk.active;
+    pkReset(false);
+    if (wasActive) {
+      duration = pk.savedDuration || 30;
+      syncChips();
+      restart();
+    }
+    if (els.pkStart) els.pkStart.textContent = '开始匹配';
+    pkSetStatus('已取消，随时可以重新匹配');
+    pkRenderSession();
+  }
+
+  function pkClose() {
+    if (pk.active || pk.pending) pkCancel();
+    pkShow(false);
+  }
+
+  function saveSoloRecord() {
+    if (pk.active || !lastResult) return;
+    if (!els.trPublic || !els.trPublic.checked) {
+      if (els.trSaveState) els.trSaveState.textContent = '未勾选公开：本局只保留在本机';
+      toast('未勾选公开榜，本机最佳已保存');
+      return;
+    }
+    pkCheckSession().then(function (logged) {
+      if (!logged) {
+        if (els.trSaveState) els.trSaveState.textContent = '请先登录 ZF 语音，再保存到公开榜';
+        toast('公开榜需要登录 ZF 语音');
+        return;
+      }
+      var variant = (mode === 'pinyin' || mode === 'zh-sentence') ? 'zh' : 'en';
+      fetch('/api/games/records', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          game: 'typing', mode: mode, variant: variant, difficulty: '',
+          cpm: lastResult.cpm, accuracy: lastResult.accuracy,
+          combo: lastResult.combo, elapsedMs: lastResult.elapsedMs
+        })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) throw new Error(d && d.error || '保存失败');
+        if (els.trSaveState) els.trSaveState.textContent = '已保存到公开榜，可在「战绩」查看';
+        toast('战绩已保存');
+      }).catch(function (e) {
+        if (els.trSaveState) els.trSaveState.textContent = e.message || '保存失败，请稍后再试';
+        toast(e.message || '保存战绩失败');
+      });
+    });
+  }
+
+  if (els.pkStart) els.pkStart.addEventListener('click', pkStart);
+  if (els.pkCancel) els.pkCancel.addEventListener('click', pkCancel);
+  if (els.pkClose) els.pkClose.addEventListener('click', pkClose);
+  var pkOpenBtn = document.getElementById('ty-pk-open');
+  if (pkOpenBtn) {
+    pkOpenBtn.addEventListener('click', function () {
+      pkShow(true);
+      pkCheckSession();
+    });
+  }
+  if (els.pkPanel) {
+    els.pkPanel.addEventListener('click', function (e) {
+      if (e.target === els.pkPanel) pkClose();
+    });
+  }
+  if (els.trSave) els.trSave.addEventListener('click', saveSoloRecord);
+
+  /* 初始化时先静默拿一次登录态，但不强弹登录框。 */
+  pkCheckSession();
+
+
   loadPref();
   if (savedArticle) {
     els.customText.value = savedArticle;

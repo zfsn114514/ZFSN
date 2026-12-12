@@ -106,6 +106,38 @@ try {
     assert.equal(s.ok, 8, '回删只撤销最后一个字符');
   });
 
+  await step('切到「中文单句」：汉字字号明显大于旧版，且句内拼音连续', async function () {
+    await tab.evaluate(`document.querySelector('[data-mode="zh-sentence"]').click()`);
+    await wait(500);
+    const info = await tab.evaluate(`(function(){
+      var han = document.querySelector('#ty-lines .ty-han');
+      var chars = Array.prototype.map.call(document.querySelectorAll('#ty-lines .ch'), function (el) {
+        return el.classList.contains('space') ? ' ' : (el.textContent || '');
+      }).join('');
+      return { fontSize: han ? parseFloat(getComputedStyle(han).fontSize) : 0,
+        han: document.querySelectorAll('#ty-lines .ty-han').length,
+        chars: chars };
+    })()`);
+    console.log('    ' + JSON.stringify({ fontSize: info.fontSize, han: info.han, head: info.chars.slice(0, 40) }));
+    assert.ok(info.han > 0, '中文单句应显示汉字提示');
+    assert.ok(info.fontSize >= 16, '汉字字号应放大到至少 16px，实际 ' + info.fontSize);
+    assert.equal(info.chars.slice(0, 10).indexOf(' '), -1, '中文单句句内不应插入空格');
+  });
+
+  await step('PK 面板可打开，并提示登录 ZF 语音', async function () {
+    await tab.evaluate(`document.getElementById('ty-pk-open').click()`);
+    await wait(500);
+    const state = await tab.evaluate(`(function(){
+      var p = document.getElementById('ty-pk-panel');
+      var login = document.getElementById('ty-pk-login');
+      return { open: !p.hidden, loginVisible: !login.hidden, status: document.getElementById('ty-pk-status').textContent };
+    })()`);
+    console.log('    ' + JSON.stringify(state));
+    assert.equal(state.open, true, 'PK 面板应打开');
+    assert.equal(state.loginVisible, true, '未登录时应显示登录提示');
+    await tab.evaluate(`document.getElementById('ty-pk-close').click()`);
+  });
+
   await step('切到「英文单词」：汉字提示消失、内容重建', async function () {
     await tab.evaluate(`document.querySelector('[data-mode="words"]').click()`);
     await wait(500);
@@ -149,6 +181,13 @@ try {
     assert.ok(s.resultOpen, '打完后应弹出结算面板');
     const wpm = await tab.evaluate(`document.getElementById('tr-wpm').textContent`);
     assert.ok(Number(wpm) > 0, '结算应显示速度');
+    const save = await tab.evaluate(`(function(){
+      return { checked: document.getElementById('tr-public').checked,
+        rowHidden: document.getElementById('tr-save-row').hidden,
+        text: document.getElementById('tr-save-state').textContent };
+    })()`);
+    assert.equal(save.checked, false, '公开保存应默认关闭');
+    assert.equal(save.rowHidden, false, '单人结算应显示保存入口');
   });
 
   await step('再来一局可重置', async function () {
