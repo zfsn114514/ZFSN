@@ -20,7 +20,8 @@ node --no-warnings ulb/tools/validate-data.mjs
 | `phases` | array | 阶段列表，顺序即界面顺序 |
 | `phases[].id` | string | 唯一 id，也用于 `?phase=xxx` 直达 |
 | `phases[].label` | string | 按钮上的名字，如 `PHASE 1.5` |
-| `phases[].desc` | string | 按钮下的一行小字 |
+| `phases[].note` | string | 按钮下的一行小字（选关卡片副标题） |
+| `phases[].clearText` | string | 通关结算页显示的一句话 |
 | `phases[].file` | string | 相对 `ulb/data/` 的文件名 |
 | `phases[].status` | `open` \| `soon` | `soon` 显示为「制作中」且不可点 |
 
