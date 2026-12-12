@@ -38,6 +38,7 @@ const LAYOUT_KEY = "zfsn.rhythm.editor.layout";
 const LAYOUT_LIMITS = {
   left: [140, 420],
   right: [220, 520],
+  stage: [240, 900],
   wave: [90, 300],
   timeline: [140, 560]
 };
@@ -565,7 +566,10 @@ function quickAddSpear(t, kind = "normal") {
 function stageCoords(e) {
   const rect = els.stage.getBoundingClientRect();
   const s = stagePoint();
-  return { x: (e.clientX - rect.left) / rect.width * s.w, y: (e.clientY - rect.top) / rect.height * s.h };
+  return {
+    x: clamp((e.clientX - rect.left) / rect.width * s.w, 0, s.w),
+    y: clamp((e.clientY - rect.top) / rect.height * s.h, 0, s.h)
+  };
 }
 
 function snapMove(comp, dx, dy) {
@@ -1977,7 +1981,24 @@ function layoutRoot() {
 }
 
 function layoutProp(key) {
-  return { left: "--editor-left", right: "--editor-right", wave: "--wave-height", timeline: "--timeline-height" }[key];
+  return { left: "--editor-left", right: "--editor-right", stage: "--stage-height", wave: "--wave-height", timeline: "--timeline-height" }[key];
+}
+
+function fitStageCanvas() {
+  const wrap = els.stageWrap;
+  const root = layoutRoot();
+  if (!wrap || !els.stage) return;
+  const locked = root?.style.getPropertyValue("--stage-height") || "";
+  if (!locked.trim()) {
+    els.stage.style.width = "";
+    els.stage.style.height = "";
+    return;
+  }
+  const rect = wrap.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const scale = Math.min(rect.width / 960, rect.height / 600);
+  els.stage.style.width = `${Math.max(1, Math.round(960 * scale * 100) / 100)}px`;
+  els.stage.style.height = `${Math.max(1, Math.round(600 * scale * 100) / 100)}px`;
 }
 
 function layoutClamp(key, value) {
@@ -2005,6 +2026,7 @@ function scheduleLayoutRedraw() {
   if (layoutRedrawFrame) return;
   layoutRedrawFrame = requestAnimationFrame(() => {
     layoutRedrawFrame = 0;
+    fitStageCanvas();
     if (!state.chart) return;
     drawWaveformView();
     drawTimeline();
@@ -2017,7 +2039,8 @@ function setLayoutValue(key, value, persist = false) {
   if (!root || !prop) return;
   root.style.setProperty(prop, `${layoutClamp(key, value)}px`);
   if (persist) saveLayout();
-  if (key === "left" || key === "right") scheduleLayoutRedraw();
+  if (key === "stage") fitStageCanvas();
+  else if (key === "left" || key === "right") scheduleLayoutRedraw();
 }
 
 function saveLayout() {
@@ -2041,6 +2064,7 @@ function initLayout() {
     const value = Number(saved[key]);
     if (Number.isFinite(value)) root.style.setProperty(layoutProp(key), `${layoutClamp(key, value)}px`);
   }
+  requestAnimationFrame(fitStageCanvas);
 }
 
 function reflowLayout() {
@@ -2060,6 +2084,7 @@ function reflowLayout() {
     saveLayout();
     scheduleLayoutRedraw();
   }
+  fitStageCanvas();
 }
 
 function resetLayout(notify = true) {
@@ -2068,6 +2093,7 @@ function resetLayout(notify = true) {
     for (const key of Object.keys(LAYOUT_LIMITS)) root.style.removeProperty(layoutProp(key));
   }
   try { localStorage.removeItem(LAYOUT_KEY); } catch (_) {}
+  fitStageCanvas();
   scheduleLayoutRedraw();
   if (notify) toast("编辑器布局已恢复默认", "ok");
 }
@@ -2083,9 +2109,10 @@ function setupResizers() {
       const startY = e.clientY;
       const startLeft = document.querySelector(".library-panel")?.getBoundingClientRect().width || 188;
       const startRight = document.querySelector(".inspector-panel")?.getBoundingClientRect().width || 292;
+      const startStage = els.stageWrap?.getBoundingClientRect().height || 600;
       const startWave = els.wave?.getBoundingClientRect().height || 140;
       const startTimeline = document.querySelector(".timeline-body")?.getBoundingClientRect().height || 240;
-      const row = key === "wave" || key === "timeline";
+      const row = key === "stage" || key === "wave" || key === "timeline";
       let moved = false;
       document.body.classList.add("editor-resizing");
       if (row) document.body.classList.add("editor-resizing-row");
@@ -2094,7 +2121,8 @@ function setupResizers() {
         let next = 0;
         if (key === "left") next = startLeft + ev.clientX - startX;
         else if (key === "right") next = startRight - (ev.clientX - startX);
-        else if (key === "wave") next = startWave + (ev.clientY - startY);
+        else if (key === "stage") next = startStage + ev.clientY - startY;
+        else if (key === "wave") next = startWave + ev.clientY - startY;
         else if (key === "timeline") next = startTimeline - (ev.clientY - startY);
         if (!moved && Math.abs(key === "left" || key === "right" ? ev.clientX - startX : ev.clientY - startY) < 2) return;
         moved = true;
