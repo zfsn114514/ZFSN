@@ -26,6 +26,8 @@ html[data-block-theme=on]{
   --mc-grass:url('/assets/mc/textures/grass_block_side.png');
   --mc-button:url('/assets/mc/textures/gui_button.png');
   --mc-button-hover:url('/assets/mc/textures/gui_button_hover.png');
+  --mc-slot:url('/assets/mc/textures/gui_hotbar_selection.png');
+  --mc-cobble:url('/assets/mc/textures/cobblestone.png');
 }
 
 /* ── 1. 世界背景 ────────────────────────────────────────────────
@@ -79,8 +81,8 @@ html[data-block-theme=on][data-block-mode=night] .sgame,
 html[data-block-theme=on][data-block-mode=night] .panel,
 html[data-block-theme=on][data-block-mode=night] .hs-card{
   background-image:
-    linear-gradient(180deg,rgba(6,8,14,.56),rgba(3,5,10,.66)),
-    var(--mc-stone);
+    linear-gradient(180deg,rgba(6,8,14,.52),rgba(3,5,10,.62)),
+    var(--mc-stone-bricks);
 }
 html[data-block-theme=on][data-block-mode=night] .home-about{
   filter:brightness(.78) saturate(.86);
@@ -96,9 +98,30 @@ html[data-block-theme=on][data-block-mode=night] #visitor-theme-toggle,
 html[data-block-theme=on][data-block-mode=night] #danmaku-toggle{
   filter:brightness(.82);
 }
-/* 切到作品 / 相册等页面时把壁纸再压暗一档，卡片和正文更好读 */
+html[data-block-theme=on][data-block-mode=night] .card > svg,
+html[data-block-theme=on][data-block-mode=night] .hs-ic{
+  filter:brightness(.78) saturate(.9);
+}
+/* 切到作品 / 相册 / 应用等页面：壁纸换成压暗的泥土，像 Minecraft 的菜单底 */
+html[data-block-theme=on] body:not([data-page=home]) .mc-world{
+  background-color:#191008;
+  background-image:
+    linear-gradient(180deg,rgba(8,5,3,.52),rgba(8,5,3,.66)),
+    var(--mc-dirt);
+  background-size:auto,48px 48px;
+  background-repeat:repeat;
+  filter:none;
+}
 html[data-block-theme=on] body:not([data-page=home]) .mc-world::before{
-  background:linear-gradient(180deg,rgba(10,7,4,.84),rgba(10,7,4,.62));
+  background:linear-gradient(180deg,rgba(10,7,4,.28),rgba(10,7,4,.46));
+}
+/* 顶栏下面压一条全宽草沿，像从草方块侧面看过去 */
+html[data-block-theme=on] body:not([data-page=home])::before{
+  content:"";position:fixed;top:64px;left:0;right:0;height:14px;z-index:40;
+  background:url('/assets/mc/textures/grass_block_side.png') repeat-x 0 0/48px 14px;
+  image-rendering:pixelated;
+  box-shadow:0 2px 0 rgba(0,0,0,.35);
+  pointer-events:none;
 }
 
 /* ── 2. 顶栏：深橡木横梁 ───────────────────────────────────── */
@@ -218,8 +241,13 @@ html[data-block-theme=on] .rings{display:none}
 html[data-block-theme=on] .face{border-radius:0}
 html[data-block-theme=on] .face.front img{
   border-radius:0;
-  border:4px solid #150e08;
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.22), 0 10px 0 rgba(0,0,0,.38), 0 0 0 2px rgba(255,255,255,.10);
+  border:14px solid #5b3d22;
+  image-rendering:pixelated;
+  box-shadow:
+    inset 0 0 0 3px #96683a,
+    inset 0 0 0 7px #34200f,
+    0 10px 0 rgba(0,0,0,.38),
+    0 0 0 2px rgba(255,255,255,.10);
 }
 html[data-block-theme=on] .face.back{
   border-radius:0;
@@ -286,13 +314,25 @@ html[data-block-theme=on] .card .s{color:#c9c3b3}
 html[data-block-theme=on] .card .arrow{color:#cfc7b2}
 html[data-block-theme=on] .card:hover .arrow{color:#ffd75e}
 html[data-block-theme=on] .card:hover svg{transform:scale(1.08)}
+/* 卡片图标装进原版快捷栏格子，远看就是一组物品栏 */
+html[data-block-theme=on] .card > svg{
+  width:26px;height:26px;padding:7px;box-sizing:content-box;
+  flex:0 0 auto;
+  background-color:#8c8c8c;
+  background-image:var(--mc-slot);
+  background-size:100% 100%;background-repeat:no-repeat;
+  image-rendering:pixelated;
+  border:2px solid #0a0a0a;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.42), inset -2px -2px 0 rgba(0,0,0,.5);
+}
+html[data-block-theme=on] .card:hover > svg{transform:none}
 
 /* 三平台数据卡 */
 html[data-block-theme=on] .hs-card{
   background-color:rgba(26,26,28,.58);
   background-image:
-    linear-gradient(180deg,rgba(20,20,22,.32),rgba(10,10,12,.44)),
-    var(--mc-stone);
+    linear-gradient(180deg,rgba(20,20,22,.30),rgba(10,10,12,.42)),
+    var(--mc-stone-bricks);
   background-size:auto,48px 48px;
   background-repeat:repeat;
   image-rendering:pixelated;
@@ -306,14 +346,19 @@ html[data-block-theme=on] .hs-card{
 html[data-block-theme=on] .hs-card:hover{
   transform:none;
   background-image:
-    linear-gradient(180deg,rgba(26,26,28,.26),rgba(12,12,14,.36)),
-    var(--mc-stone);
+    linear-gradient(180deg,rgba(26,26,28,.24),rgba(12,12,14,.36)),
+    var(--mc-stone-bricks);
   border-color:#e0b24a;
 }
 html[data-block-theme=on] .hs-ic{
   border-radius:0;
-  border:2px solid rgba(0,0,0,.55);
-  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.42);
+  background-color:#8c8c8c !important;
+  background-image:var(--mc-slot) !important;
+  background-size:100% 100% !important;
+  background-repeat:no-repeat !important;
+  image-rendering:pixelated;
+  border:2px solid #0a0a0a;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.4), inset -2px -2px 0 rgba(0,0,0,.48);
 }
 html[data-block-theme=on] .hs-k{color:#cfc8b6}
 html[data-block-theme=on] .hs-v{color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
@@ -350,10 +395,10 @@ html[data-block-theme=on] .ha-k{
   box-shadow:inset 1px 1px 0 rgba(255,255,255,.5), 1px 1px 0 rgba(0,0,0,.25);
 }
 html[data-block-theme=on] .ha-k::before{
-  content:"";display:block;width:15px;height:15px;flex:0 0 auto;
-  background:url('/assets/mc/textures/torch.png') center/100% 100% no-repeat;
+  content:"";display:block;width:16px;height:16px;flex:0 0 auto;
+  background:url('/assets/mc/textures/written_book.png') center/100% 100% no-repeat;
   image-rendering:pixelated;
-  filter:drop-shadow(0 0 1px rgba(0,0,0,.6));
+  filter:drop-shadow(1px 1px 0 rgba(0,0,0,.5));
 }
 html[data-block-theme=on] .ha-b{color:#3b3222;opacity:1;line-height:1.9}
 html[data-block-theme=on] .ha-b a{color:#7a5a18}
@@ -481,6 +526,88 @@ html[data-block-theme=on] #danmaku-toggle{
 html[data-block-theme=on] #danmaku-toggle:hover{
   background-image:var(--mc-button-hover);
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.62), 2px 2px 0 rgba(0,0,0,.42);
+}
+
+/* 管理 / 详情弹窗也换成石质面板，不再是暗玻璃 */
+html[data-block-theme=on] .modal{
+  border-radius:0;
+  border:4px solid #0a0a0a;
+  background-color:#1b1a18;
+  background-image:
+    linear-gradient(180deg,rgba(22,20,17,.28),rgba(8,7,5,.46)),
+    var(--mc-stone);
+  background-size:auto,48px 48px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.14),
+    inset -3px -3px 0 rgba(0,0,0,.55),
+    0 30px 80px rgba(0,0,0,.65);
+  color:#f1ede2;
+}
+html[data-block-theme=on] .modal h3{color:#fff;text-shadow:2px 2px 0 #000}
+html[data-block-theme=on] .modal .modal-kicker{color:#ffd76a}
+html[data-block-theme=on] .modal p,
+html[data-block-theme=on] .modal .muted{color:#d7d0be}
+html[data-block-theme=on] .modal label{color:#d7d0be}
+html[data-block-theme=on] .modal-loc{
+  border-radius:0;
+  border:2px solid #090909;
+  background:rgba(0,0,0,.36);
+  color:#cfc7b6;
+}
+html[data-block-theme=on] .modal-loc b{color:#ffd76a}
+/* 弹窗里的输入框统一深色槽位，别把白天的浅灰石头搬进来 */
+html[data-block-theme=on] .modal input[type=text],
+html[data-block-theme=on] .modal input[type=password],
+html[data-block-theme=on] .modal input[type=search],
+html[data-block-theme=on] .modal input[type=email],
+html[data-block-theme=on] .modal input[type=number],
+html[data-block-theme=on] .modal input[type=url],
+html[data-block-theme=on] .modal input[type=tel],
+html[data-block-theme=on] .modal textarea,
+html[data-block-theme=on] .modal select{
+  background-color:#171717;
+  background-image:none;
+  color:#f1ede2;
+  border:2px solid #090909;
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.65), inset -2px -2px 0 rgba(255,255,255,.08);
+}
+html[data-block-theme=on] .modal input::placeholder,
+html[data-block-theme=on] .modal textarea::placeholder{color:#9a9284}
+html[data-block-theme=on] .modal input:focus,
+html[data-block-theme=on] .modal textarea:focus,
+html[data-block-theme=on] .modal select:focus{
+  box-shadow:
+    inset 2px 2px 0 rgba(0,0,0,.65),
+    inset -2px -2px 0 rgba(255,255,255,.08),
+    0 0 0 2px #f2c94c,
+    0 0 10px rgba(242,201,76,.3);
+}
+html[data-block-theme=on] .modal .btn.primary{
+  background-color:#5fa93a !important;
+  background-image:none !important;
+  color:#10240a !important;
+  font-weight:700;
+  border:2px solid #0a0a0a;
+  text-shadow:1px 1px 0 rgba(255,255,255,.35);
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.3),
+    inset -2px -2px 0 rgba(0,0,0,.35),
+    0 3px 0 #2f5c1d;
+}
+
+/* 滚动条做成灰色像素滑块 */
+html[data-block-theme=on] ::-webkit-scrollbar{width:14px;height:14px}
+html[data-block-theme=on] ::-webkit-scrollbar-track{
+  background-color:#1b1b1b;
+  background-image:var(--mc-cobble);
+  background-size:32px 32px;
+}
+html[data-block-theme=on] ::-webkit-scrollbar-thumb{
+  background:var(--mc-button) center/100% 100% no-repeat;
+  border:2px solid #0a0a0a;
+  border-radius:0;
 }
 
 @media (max-width:760px){

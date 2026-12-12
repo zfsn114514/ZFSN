@@ -20,7 +20,7 @@
   'use strict';
 
   var THEME = 'blockcraft';
-  var VERSION = '20261213f';
+  var VERSION = '20261213g';
   var CSS = [
     '/assets/css/block/tokens.css?v=' + VERSION,
     '/assets/css/block/components.css?v=' + VERSION,
