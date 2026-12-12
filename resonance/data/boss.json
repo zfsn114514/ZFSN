@@ -1,0 +1,75 @@
+{
+  "id": "resonance-protocol",
+  "version": 1,
+  "title": "残响协议",
+  "subtitle": "RESONANCE PROTOCOL",
+  "arena": { "x": 240, "y": 96, "w": 480, "h": 336 },
+
+  "player": {
+    "hp": 14,
+    "speed": 3.1,
+    "radius": 6.5,
+    "hitRadius": 4.2,
+    "iframes": 1.0,
+    "dash": { "distance": 64, "cooldown": 4.5, "invuln": 0.22 }
+  },
+
+  "palette": {
+    "core": "#ff5f6d",
+    "coreDim": "#7a2430",
+    "player": "#e9f2ff",
+    "playerGlow": "#7fe0ff"
+  },
+
+  "phases": [
+    {
+      "id": "p1_carrier",
+      "name": "载波 · 漂移",
+      "duration": 24,
+      "bg": "#080a12",
+      "tint": "#7fe0ff",
+      "intro": {
+        "who": "失调之核",
+        "text": "信号还在。你听见的每一下，都是别人没说完的话。",
+        "duration": 2.6
+      },
+      "outro": "……你只是把噪声推远了一点。",
+      "attacks": ["a_burst_intro", "a_sine_curtain", "a_static_pool"]
+    },
+    {
+      "id": "p2_phase_shift",
+      "name": "相位 · 偏移",
+      "duration": 30,
+      "bg": "#0b0812",
+      "tint": "#b48cff",
+      "intro": {
+        "who": "失调之核",
+        "text": "站着不动，和一直乱跑，都是同一种失准。",
+        "duration": 2.4
+      },
+      "outro": "校准得不错。可惜塔已经不听你的了。",
+      "attacks": ["a_pulse_grid", "a_oneway_wall", "a_shard_accel", "a_pulse_grid_b"]
+    },
+    {
+      "id": "p3_terminal",
+      "name": "端点 · 失谐",
+      "duration": 34,
+      "bg": "#12080c",
+      "tint": "#ff5f6d",
+      "intro": {
+        "who": "失调之核",
+        "text": "最后一格载波。别让我把这段也删掉。",
+        "duration": 2.6
+      },
+      "outro": "……那就这样吧。把静默留给你。",
+      "attacks": ["a_orbit_cage", "a_homing_swarm", "a_final_wall", "a_static_storm", "a_last_burst"]
+    }
+  ],
+
+  "ui": {
+    "winTitle": "相位稳定",
+    "winText": "你把噪声推回了井底，塔重新亮起一格。",
+    "loseTitle": "信号丢失",
+    "loseText": "你被自己的噪声淹没了。"
+  }
+}

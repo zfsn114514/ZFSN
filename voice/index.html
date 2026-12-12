@@ -7,10 +7,14 @@
 <meta name="robots" content="noindex,nofollow">
 <title>ZF语音 · ZFSN</title>
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/voice/voice.css?v=20261206e">
+<link rel="stylesheet" href="/voice/voice.css?v=20261212a">
+<!-- 自建频道走 wss://voice.zfsnnb.dpdns.org：提前完成 DNS + TLS 握手，
+     点「加入」时不再把时间花在建连上。 -->
+<link rel="preconnect" href="https://voice.zfsnnb.dpdns.org" crossorigin>
 <!-- 自建频道的 LiveKit SDK 有 400KB+，以前是点「加入」那一刻才开始下载，
-     进频道的头一两秒全耗在这一步。这里提前低优先级预取，点下去时基本已进缓存。 -->
-<link rel="prefetch" as="script" href="/voice/vendor/livekit-client.umd.js?v=20261129a">
+     进频道的头一两秒全耗在这一步。现在频道全部走本机 LiveKit，
+     直接 preload 到缓存里，点「加入」时不再等这 400KB。 -->
+<link rel="preload" as="script" href="/voice/vendor/livekit-client.umd.js?v=20261129a">
 <script>
 /* ── 保持登录：同步预登录判断 ──────────────────────────────────────
    这个脚本必须放在 <head> 且不能 defer：HTML 一解析到登录页就要决定
@@ -265,6 +269,19 @@
           </div>
         </div>
 
+        <!-- 加入频道：连接中 / 失败重试（不把用户直接踢回大厅） -->
+        <div class="room-connect" id="room-connect" hidden role="status" aria-live="polite">
+          <div class="rc-card">
+            <span class="rc-spinner" id="room-connect-spinner" aria-hidden="true"></span>
+            <strong id="room-connect-title">正在加入频道…</strong>
+            <p id="room-connect-detail">正在向 Worker 申请票据，并建立媒体连接。</p>
+            <div class="rc-actions" id="room-connect-actions" hidden>
+              <button type="button" class="btn-primary" id="btn-join-retry">重试连接</button>
+              <button type="button" class="btn-ghost" id="btn-join-cancel">返回大厅</button>
+            </div>
+          </div>
+        </div>
+
         <!-- 成员卡片网格 -->
         <div class="member-grid" id="member-grid"></div>
 
@@ -279,7 +296,14 @@
             <button type="button" class="chat-new" id="chat-new" hidden>有新消息 ↓</button>
             <form class="chat-form" id="chat-form">
               <textarea id="chat-input" maxlength="500" rows="2" placeholder="发送频道消息…（Enter 发送，Shift+Enter 换行）"></textarea>
-              <div class="chat-compose"><small id="chat-remaining">500</small><button type="submit" class="btn-primary">发送</button></div>
+              <div class="chat-compose">
+                <input id="chat-file" type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,.txt,.md,.log,.json,.csv,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp3,.mp4">
+                <button type="button" class="chat-attach" id="btn-chat-file" aria-label="发送图片或文件" title="发送图片或文件">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6 12.6 20.4a6 6 0 0 1-8.5-8.5l8.5-8.5a4 4 0 0 1 5.7 5.7l-8.5 8.5a2 2 0 0 1-2.8-2.8l7.8-7.8"/></svg>
+                </button>
+                <small id="chat-remaining">500</small>
+                <button type="submit" class="btn-primary">发送</button>
+              </div>
             </form>
           </div>
         </section>
@@ -489,6 +513,21 @@
   <div class="dlg-actions"><button type="button" class="btn-ghost" id="btn-channel-edit">编辑设置</button><button type="button" class="btn-ghost" id="btn-channel-delete">删除频道</button></div>
 </dialog>
 
+<dialog class="dlg dlg-member" id="dlg-member" aria-labelledby="dlg-member-title">
+  <div class="dlg-head"><h2 id="dlg-member-title">成员设置</h2><button type="button" class="dlg-x" data-close="dlg-member" aria-label="关闭">×</button></div>
+  <p class="dlg-note" id="member-menu-sub">单独调整该成员的声音，不影响其他人。</p>
+  <label for="member-volume">成员音量 <span class="opt" id="member-volume-label">100%</span></label>
+  <input id="member-volume" type="range" min="0" max="300" step="1" value="100">
+  <p class="dlg-help">0% 静音，100% 原始音量，最高 300%（超过 100% 用 Web Audio GainNode 放大）。不能调整自己的音量。</p>
+  <div class="member-admin" id="member-admin" hidden>
+    <p class="dlg-note">管理员操作由服务端校验，普通成员即使伪造请求也会被拒绝。</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn-ghost" id="btn-member-mute">禁言该成员</button>
+      <button type="button" class="btn-ghost danger" id="btn-member-kick">踢出频道</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="dlg" id="dlg-password" aria-labelledby="dlg-password-title">
   <form id="form-password" novalidate>
     <div class="dlg-head"><h2 id="dlg-password-title">修改密码</h2><button type="button" class="dlg-x" data-close="dlg-password" aria-label="关闭">×</button></div>
@@ -503,8 +542,8 @@
 <!-- 2026-12-06：取消全屏「正在恢复登录态」遮罩，频道列表改用本地缓存秒开 -->
 <!-- 2026-11-29a：升级缓存版本号，强制浏览器拉取全新脚本，避免新旧静态资源混用 -->
 <script defer src="/voice/auth.js?v=20261129a"></script>
-<script defer src="/voice/transport.js?v=20261129a"></script>
-<script defer src="/voice/voice.js?v=20261206a"></script>
+<script defer src="/voice/transport.js?v=20261212c"></script>
+<script defer src="/voice/voice.js?v=20261212d"></script>
 </body>
 </html>
 

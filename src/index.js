@@ -1636,6 +1636,23 @@ export async function handleAPI(request, env, ctx, url) {
     return await doUpload(request, env, kind, form, tz);
   }
 
+  /* 管理员删除作品媒体（转码替换旧文件后清理 KV，避免 8MB 分片长期占空间） */
+  if (p === "/api/admin/media/delete" && method === "POST") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    let body;
+    try { body = await L.readJSON(request); } catch (_) { return L.fail("请求体格式错误"); }
+    const key = String((body && body.path) || "").replace(/^\/+/, "");
+    if (!/^media\/works\/(video|image|file)\//.test(key)) {
+      return L.fail("只能删除作品媒体目录下的文件", 400);
+    }
+    const keys = await M.listMedia(env, key);
+    if (!keys.length) return L.ok({ deleted: 0 });
+    await M.deleteMedia(env, keys);
+    return L.ok({ deleted: keys.length });
+  }
+
   /* ══ 管理员 ══ */
 
   if (p === "/api/admin/login" && method === "POST") {

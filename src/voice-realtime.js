@@ -293,13 +293,17 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
   if (p.indexOf(PREFIX) !== 0) return null;
   if (!OWNED.some(function (re) { return re.test(p); })) return null;
   const m = request.method.toUpperCase();
-  const settings = await getSettings(env);
+  // 设置只在引导页 / 创建频道 / 改频道上限时用到。以前放在这里会让
+  // **每一次语音请求**（包括最关键的 join）先多等一次 D1 查询；
+  // 现在按需加载，join 可以少一个串行往返。
   const sfu = sfuConfig(env);
 
   /* ── 前端一次性引导 ───────────────────────────────────────── */
   if (p === "/api/voice/bootstrap" && m === "GET") {
     // 打开页面必走的入口：顺便做滑动续期，常来的用户永远不用重新登录
-    const t = await touchSession(env, request);
+    // touchSession 可能要写 D1；settings 只是一次读，两者互不依赖，并行。
+    const both = await Promise.all([touchSession(env, request), getSettings(env)]);
+    const t = both[0], settings = both[1];
     const u = t.user;
     const user = u && u.status === "active" ? C.publicUser(u) : null;
     const channels = user ? await listChannels(env, u) : [];
@@ -336,6 +340,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
     if (!originOK(request)) return err("请求来源不合法（跨站请求已被拒绝）", 403);
     // 游客是临时身份，不允许创建会长期存在的频道
     if (wr.user.role === "guest") return err("游客身份不能创建频道，请用邀请码注册后再试", 403);
+    const settings = await getSettings(env);
     if (!await L.rateAllow(env, "voice:addch:" + wr.user.id, 10, 60000)) {
       return err("操作太频繁，请稍后再试", 429);
     }
@@ -416,6 +421,8 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
     }
     const b = await readBody(request);
     if (!b) return err("请求内容无效");
+    const needSettings = b.max_users !== undefined || b.maxUsers !== undefined;
+    const settings = needSettings ? await getSettings(env) : null;
     const sets = [], args = [];
     if (b.name !== undefined) {
       const nv = C.validateChannelName(b.name);
@@ -488,7 +495,28 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       return err("加入太频繁，请稍后再试", 429);
     }
     const channelId = decodeURIComponent(joinMatch[1]);
-    const row = await env.DB.prepare("SELECT * FROM channels WHERE id = ?").bind(channelId).first();
+    // 频道行（顺手把自建服务器一起 JOIN 出来）、频道设置、DO 成员、限流
+    // 互不依赖，全部并行。以前是 row → settings → roomState → server 四条
+    // 串行往返，慢网络下光排队就要几百毫秒；现在最慢的一条决定总耗时。
+    const rateP = L.rateAllow(env, "voice:join:" + wr.user.id, 20, 60000);
+    const rowP = env.DB.prepare(
+      "SELECT c.*, s.id AS srv_id, s.name AS srv_name, s.host AS srv_host, s.port AS srv_port, " +
+      "s.tls AS srv_tls, s.screen_host AS srv_screen_host, s.secret_ref AS srv_secret_ref, " +
+      "s.status AS srv_status FROM channels c " +
+      "LEFT JOIN self_hosted_servers s ON s.id = c.server_id WHERE c.id = ?"
+    ).bind(channelId).first();
+    const settingsP = settingsFor(env, channelId);
+    // 票据是纯 CPU 签名，不依赖数据库，先起跑。
+    const ticketP = C.signRoomTicket(env, {
+      u: wr.user.id, c: channelId, n: wr.user.display_name,
+      color: wr.user.avatar_color, r: wr.user.role,
+      avatarUrl: wr.user.avatar_ref ? "/api/voice/avatars/" + encodeURIComponent(wr.user.id) : null
+    });
+    const iceP = iceServers(env);
+    const joined = await Promise.all([rateP, rowP, settingsP, ticketP, iceP]);
+    if (!joined[0]) return err("加入太频繁，请稍后再试", 429);
+    const row = joined[1], st = joined[2];
+    const ticket = joined[3], ice = joined[4];
     if (!row) return err("频道不存在或已被删除", 404);
     const cj = canJoin(row, wr.user);
     if (!cj.ok) return err(cj.error, 403);
@@ -497,23 +525,20 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       const got = await C.sha256Hex("zfch|" + channelId + "|" + String(b && b.password || ""));
       if (!L.safeEqual(got, row.password_hash)) return err("私有频道口令不正确", 403);
     }
-    const st = await settingsFor(env, channelId);
+    // 确认频道存在且有权加入后再碰 DO，避免对不存在的频道创建空 DO 实例。
     const rs = await roomState(env, channelId);
     if (rs.count >= (Number(row.max_users) || 20) &&
       !rs.members.some(function (x) { return x.id === wr.user.id; })) {
       return err("频道已满（最多 " + (Number(row.max_users) || 20) + " 人）", 409);
     }
-    const ticket = await C.signRoomTicket(env, {
-      u: wr.user.id, c: channelId, n: wr.user.display_name,
-      color: wr.user.avatar_color, r: wr.user.role,
-      avatarUrl: wr.user.avatar_ref ? "/api/voice/avatars/" + encodeURIComponent(wr.user.id) : null
-    });
-    const ice = await iceServers(env);
     let selfHosted = null;
     if (row.backend === "self_hosted") {
-      const srv = await env.DB.prepare("SELECT * FROM self_hosted_servers WHERE id = ?")
-        .bind(row.server_id || "").first();
-      if (!srv) return err("该自建频道没有配置服务器，请联系管理员", 409);
+      if (!row.srv_id) return err("该自建频道没有配置服务器，请联系管理员", 409);
+      const srv = {
+        id: row.srv_id, name: row.srv_name, host: row.srv_host, port: row.srv_port,
+        tls: row.srv_tls, screen_host: row.srv_screen_host,
+        secret_ref: row.srv_secret_ref, status: row.srv_status
+      };
       const tk = await livekitToken(env, srv, wr.user, channelId);
       if (tk.error) return err(tk.error, 503);
       selfHosted = {

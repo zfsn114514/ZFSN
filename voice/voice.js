@@ -111,6 +111,8 @@
     membersCollapsed: false, drawer: "", watching: true, sounds: true,
     chatMessages: [], chatUnread: 0, chatOpen: window.matchMedia("(max-width:760px)").matches ? false : true, chatPinned: true,
     room: null, transport: null, join: null, channelSettings: null,
+    joining: false, joinError: "", mediaConnected: false, connState: "",
+    screenWin: null, screenWinId: null, screenWatchTimer: null,
     // 加入流程代号：每次切换 / 离开都自增，让还在网络请求中的旧加入流程立即作废，
     // 避免「来回切频道」时旧频道的 WebSocket 变成没人关闭的幽灵成员。
     joinSeq: 0,
@@ -158,6 +160,7 @@
   }
 
   /* ── 小工具 ────────────────────────────────────────────────── */
+  var memberMenuId = null;
   var toastTimer;
   function toast(text) {
     var el = $("#toast");
@@ -177,6 +180,105 @@
     if (!d) return;
     if (typeof d.close === "function" && d.open) d.close();
     else d.removeAttribute("open");
+  }
+
+  /** 频道列表 / 成员栏共用的「⋯」成员菜单。不能调自己；管理员按钮只在
+      前端隐藏，真正的踢人 / 禁言由 Durable Object 校验 role === "admin"。 */
+  function openMemberMenu(id) {
+    var mine = me().id;
+    if (!id || id === mine) { toast("不能调整自己的音量"); return; }
+    var m = roomMembers().filter(function (x) { return x.id === id; })[0];
+    if (!m) { toast("该成员已不在频道"); return; }
+    memberMenuId = id;
+    var stored = loadMemberVolumes()[id];
+    var gain = state.transport && state.transport.memberVolumes[id] != null
+      ? state.transport.memberVolumes[id]
+      : (stored != null ? stored / 100 : 1);
+    var pct = Math.round(gain * 100);
+    $("#member-menu-sub").textContent = "调整「" + m.name + "」的声音，仅本机生效。";
+    $("#member-volume").value = String(pct);
+    $("#member-volume-label").textContent = pct + "%";
+    $("#member-admin").hidden = !(isAdmin() && !state.preview && state.room);
+    openDlg("dlg-member");
+  }
+
+  function applyMemberMenuVolume() {
+    if (!memberMenuId) return;
+    var v = Number($("#member-volume").value);
+    if (!isFinite(v)) v = 100;
+    v = Math.max(0, Math.min(300, Math.round(v)));
+    $("#member-volume-label").textContent = v + "%";
+    saveMemberVolume(memberMenuId, v);
+    if (state.transport) state.transport.setMemberVolume(memberMenuId, v);
+  }
+
+  function closeScreenWindow(notify) {
+    clearInterval(state.screenWatchTimer);
+    state.screenWatchTimer = null;
+    var win = state.screenWin;
+    var id = state.screenWinId;
+    state.screenWin = null;
+    state.screenWinId = null;
+    if (id && state.transport) state.transport.setScreenWatch(id, false);
+    if (notify !== false && win && !win.closed) { try { win.close(); } catch (_) {} }
+  }
+
+  /** 打开独立共享观看窗口。同源窗口通过 opener 上的 bridge 直接取
+      MediaStream（postMessage 不能结构化克隆 MediaStreamTrack）。 */
+  function openScreenWindow(id) {
+    var m = roomMembers().filter(function (x) { return x.id === id; })[0];
+    if (!m || !m.sharing) { toast("该成员当前没有共享屏幕"); return; }
+    if (id === me().id) { toast("你正在共享，画面已在本机采集"); return; }
+    if (state.screenWin && !state.screenWin.closed) {
+      if (state.screenWinId === id) { state.screenWin.focus(); return; }
+      closeScreenWindow(true);
+    }
+    var url = "/voice/screen.html?member=" + encodeURIComponent(id) +
+      "&name=" + encodeURIComponent(m.name || "成员");
+    var win = window.open(url, "zf-screen-" + id,
+      "popup=yes,width=1180,height=760,menubar=no,toolbar=no,location=no,status=no");
+    if (!win) { toast("浏览器拦截了新窗口，请允许本站弹出窗口后重试"); return; }
+    state.screenWin = win;
+    state.screenWinId = id;
+    if (state.transport) state.transport.setScreenWatch(id, true);
+    window.__ZFVoiceScreenBridge = {
+      attach: function () {
+        if (state.screenWinId !== id || !state.transport) return null;
+        var media = state.transport.screenMedia(id);
+        if (!media || !media.video) return null;
+        var vTrack = media.video.mediaStreamTrack || media.video;
+        var out = { video: new MediaStream([vTrack]), audio: null,
+          name: m.name || "成员", quality: "auto" };
+        if (media.audio) {
+          var aTrack = media.audio.mediaStreamTrack || media.audio;
+          out.audio = new MediaStream([aTrack]);
+        }
+        return out;
+      },
+      control: function (action, value) {
+        if (!state.transport) return false;
+        if (action === "quality") {
+          return state.transport.setViewerScreenQuality(id, String(value));
+        }
+        return false;
+      },
+      stats: function () {
+        var s = state.stats || {};
+        return {
+          rttMs: s.rttMs == null ? null : Math.round(s.rttMs),
+          fps: s.recvFps == null ? null : Math.round(s.recvFps),
+          kbps: s.videoRecvKbps == null ? null : Math.round(s.videoRecvKbps),
+          width: Number(s.recvWidth) || 0, height: Number(s.recvHeight) || 0,
+          lost: s.lossPct == null ? null : Number(s.lossPct)
+        };
+      },
+      closed: function () {
+        if (state.screenWinId === id) closeScreenWindow(false);
+      }
+    };
+    state.screenWatchTimer = setInterval(function () {
+      if (!state.screenWin || state.screenWin.closed) closeScreenWindow(false);
+    }, 600);
   }
 
   /** 加入 / 离开提示音：WebAudio 生成短促双音，不依赖外部音频文件。
@@ -224,7 +326,7 @@
       mic: state.mic, deaf: state.deaf, speaking: false, sharing: state.sharing
     };
   }
-  /* 成员单独音量持久化：按成员 id 存 0~200 的百分比，换频道 / 刷新后不丢。
+  /* 成员单独音量持久化：按成员 id 存 0~300 的百分比，换频道 / 刷新后不丢。
      上限 50 条，避免长期积累；只存音量，不存任何身份信息。 */
   var VOL_KEY = "zf_voice_member_vol";
   function loadMemberVolumes() {
@@ -237,7 +339,7 @@
     try {
       var o = loadMemberVolumes();
       if (pct == null || Number(pct) === 100) delete o[id];
-      else o[id] = Math.max(0, Math.min(200, Number(pct) || 0));
+      else o[id] = Math.max(0, Math.min(300, Number(pct) || 0));
       var keys = Object.keys(o);
       if (keys.length > 50) delete o[keys[0]];
       localStorage.setItem(VOL_KEY, JSON.stringify(o));
@@ -329,10 +431,15 @@
       if (ms.length) {
         html += '<ul class="ch-members">';
         ms.forEach(function (m) {
+          var self = m.id === me().id;
           html += '<li class="' + (m.speaking ? "speaking" : "") + '"><span class="dot"></span>' +
-            "<span>" + esc(m.name) + "</span>" +
+            "<span class=\"ch-member-name\">" + esc(m.name) + "</span>" +
             (!m.mic ? '<span class="mini-tag">静音</span>' : "") +
-            (m.sharing ? '<span class="mini-tag">共享中</span>' : "") + "</li>";
+            (m.sharing ? '<span class="mini-tag">共享中</span>' : "") +
+            /* 只有当前所在频道的成员才有远端音轨可调，其它频道的条目不给「⋯」。 */
+            (self || !active ? "" : '<button type="button" class="member-more" data-member-menu="' + esc(m.id) +
+              '" aria-label="调整 ' + esc(m.name) + ' 的音量或管理" title="成员设置">⋯</button>') +
+            "</li>";
         });
         html += "</ul>";
       }
@@ -350,21 +457,35 @@
     $("#members-foot").textContent = ch ? (ch.name + " · " + (ch.descr || "")) : "选择频道查看成员";
     $("#member-list").innerHTML = list.map(function (m) {
       var mine = m.id === me().id;
-      var storedVol = loadMemberVolumes()[m.id];
-      var vol = Math.round((state.transport && state.transport.memberVolumes[m.id] != null
-        ? state.transport.memberVolumes[m.id]
-        : (storedVol != null ? storedVol / 100 : 1)) * 100);
-      return '<li class="' + (m.speaking ? "speaking" : "") + '" data-member="' + esc(m.id) + '">' +
+      var sharing = !!m.sharing;
+      return '<li class="' + (m.speaking ? "speaking" : "") + (sharing ? " sharing" : "") +
+        '" data-member="' + esc(m.id) + '">' +
         avatarHTML(m) + '<span class="m-text"><strong>' + esc(m.name) + "</strong><small>" +
-        (m.sharing ? "正在共享屏幕" : (m.speaking ? "正在说话" : (m.deaf ? "耳机已关闭" : "在线"))) +
+        (sharing ? "正在共享屏幕" : (m.speaking ? "正在说话" : (m.deaf ? "耳机已关闭" : "在线"))) +
         "</small></span>" + statusIcons(m) +
-        '<div class="m-controls">' +
-        (mine ? "" : '<label class="vol-mini" title="单独音量"><input type="range" min="0" max="200" value="' + vol +
-          '" data-vol="' + esc(m.id) + '" aria-label="调整 ' + esc(m.name) + ' 的音量"></label>') +
-        (isAdmin() && !mine && !state.preview ? '<button class="mini-btn" data-act="mute" data-id="' + esc(m.id) + '" aria-label="禁言 ' + esc(m.name) + '">禁言</button>' +
-          '<button class="mini-btn danger" data-act="kick" data-id="' + esc(m.id) + '" aria-label="踢出 ' + esc(m.name) + '">踢出</button>' : "") +
-        "</div></li>";
+        (mine ? '<span class="member-self-tag">我</span>' :
+          '<button type="button" class="member-more" data-member-menu="' + esc(m.id) +
+          '" aria-label="调整 ' + esc(m.name) + ' 的音量或管理" title="成员设置">⋯</button>') +
+        "</li>";
     }).join("");
+  }
+
+  /** 连接质量状态机：连接中 / 良好 / 一般 / 较差 / 断开。
+      RTT 只取媒体 PeerConnection（transport.collectStats），不拿信令 WS 的
+      rtt 冒充；统计还没回来时显示「已连接」，不把 UI 卡在「连接中…」。 */
+  function connectionQuality() {
+    if (!state.current) return { label: "—", cls: "idle" };
+    if (state.joinError) return { label: "连接失败", cls: "bad" };
+    if (state.joining) return { label: "连接中…", cls: "connecting" };
+    if (state.connState === "disconnected") return { label: "断开", cls: "bad" };
+    if (state.connState === "reconnecting" || !state.mediaConnected) return { label: "连接中…", cls: "connecting" };
+    var s = state.stats || {};
+    var rtt = s.rttMs == null ? null : Number(s.rttMs);
+    var loss = s.lossPct == null ? 0 : Number(s.lossPct) || 0;
+    if (rtt == null || !isFinite(rtt)) return { label: "已连接", cls: "good" };
+    if (rtt < 80 && loss < 2) return { label: "良好", cls: "good" };
+    if (rtt < 180 && loss < 5) return { label: "一般", cls: "fair" };
+    return { label: "较差", cls: "poor" };
   }
 
   function renderRoom() {
@@ -382,55 +503,61 @@
     $("#room-backend").className = "badge " + (ch.offline ? "offline" : (ch.backend === "cloudflare" ? "cloud" : "self"));
     var list = roomMembers();
     $("#room-online").textContent = list.length + " / " + (ch.maxUsers || 20) + " 人在线";
-    var q = state.stats;
-    $("#room-quality").textContent = "连接质量：" +
-     (q.rttMs == null ? (state.join ? "连接中…" : "—") :
-       Math.round(q.rttMs) + " ms · 丢包 " + (q.lossPct == null ? "—" : Number(q.lossPct).toFixed(1) + "%"));
+    var qi = connectionQuality();
+    var qel = $("#room-quality");
+    qel.textContent = "连接质量：" + qi.label;
+    qel.className = "quality-" + qi.cls;
+    qel.title = state.stats && state.stats.rttMs != null
+      ? "媒体 RTT " + Math.round(state.stats.rttMs) + " ms · 丢包 " +
+        (state.stats.lossPct == null ? "—" : Number(state.stats.lossPct).toFixed(1) + "%")
+      : "媒体链路统计尚未返回";
 
     $("#member-grid").innerHTML = list.map(function (m) {
       var flags = statusIcons(m);
+      var shared = !!m.sharing;
+      var mine = m.id === me().id;
       /* 头像在左、名字与状态在右：横向卡片，一屏能放下更多人，也更像成员条目。 */
-      return '<div class="member-card' + (m.speaking ? " speaking" : "") + (m.sharing ? " sharing" : "") + '">' +
+      return '<div class="member-card' + (m.speaking ? " speaking" : "") +
+        (shared ? " shared" : "") + '">' +
         avatarHTML(m) +
         '<div class="m-body"><span class="name">' + esc(m.name) + "</span>" +
-        '<span class="tags">' + (m.id === me().id ? "我" : "成员") +
+        '<span class="tags">' + (mine ? "我" : "成员") +
         (m.speaking ? " · 说话中" : "") + "</span>" +
-        (flags ? '<span class="m-flags">' + flags + "</span>" : "") + "</div></div>";
+        (flags ? '<span class="m-flags">' + flags + "</span>" : "") + "</div>" +
+        (shared && !mine ? '<button type="button" class="watch-screen" data-watch="' + esc(m.id) +
+          '">观看共享</button>' : (shared && mine ? '<span class="watch-self">共享中</span>' : "")) +
+        "</div>";
     }).join("");
 
     var sharer = list.filter(function (m) { return m.sharing; })[0];
     state.sharerId = sharer ? sharer.id : null;
-    var showScreen = !!sharer;
+    if (!sharer && state.screenWinId) closeScreenWindow(true);
+    if (state.screenWinId && !list.some(function (m) { return m.id === state.screenWinId && m.sharing; })) {
+      closeScreenWindow(true);
+    }
+    /* 共享画面只在独立窗口观看，主页面不再自动展开舞台。 */
     var stage = $("#screen-stage");
-    stage.hidden = !showScreen;
-    /* 有共享画面时聊天固定高度、画面吃满剩余空间（见 .room.has-screen） */
+    if (stage) stage.hidden = true;
     var roomEl = $("#room");
-    if (roomEl) roomEl.classList.toggle("has-screen", showScreen);
-    $("#member-grid").hidden = showScreen;
-    if (sharer) {
-      $("#screen-owner").textContent = sharer.name + " 正在共享屏幕";
-      $("#screen-strip").innerHTML = list.map(function (m) {
-        return '<div class="strip-item">' + avatarHTML(m) + "<span>" + esc(m.name) + "</span></div>";
-      }).join("");
-    }
-    var video = $("#screen-video");
-    var ph = $("#screen-placeholder");
-    var sub = $("#screen-sub");
-    if (video) {
-      var hasStream = !!(video.srcObject && video.srcObject.getVideoTracks().length);
-      var readyFrame = !!(video.videoWidth && video.videoHeight && video.readyState >= 2);
-      ph.hidden = hasStream && state.watching && readyFrame;
-      video.style.opacity = (hasStream && state.watching) ? "1" : "0";
-      if (sub) {
-        if (!state.watching) sub.textContent = "已停止观看，点击「重新观看」恢复";
-        else if (state.sharing && state.sharerId === me().id) sub.textContent = "你正在共享屏幕";
-        else if (!hasStream) sub.textContent = sharer ? "正在连接对方画面…" : "等待画面…";
-        else if (!readyFrame) sub.textContent = "等待首帧…";
-        else sub.textContent = video.videoWidth + "×" + video.videoHeight;
-      }
-    }
+    if (roomEl) roomEl.classList.remove("has-screen");
+    $("#member-grid").hidden = false;
     $("#btn-stop-share").hidden = !state.sharing;
-    $("#btn-stop-watch").textContent = state.watching ? "不观看" : "重新观看";
+
+    var rc = $("#room-connect");
+    if (rc) {
+      rc.hidden = !(state.joining || state.joinError);
+      rc.classList.toggle("error", !!state.joinError);
+      var spinner = $("#room-connect-spinner");
+      if (spinner) spinner.hidden = !!state.joinError;
+      var rcTitle = $("#room-connect-title");
+      var rcDetail = $("#room-connect-detail");
+      var rcActions = $("#room-connect-actions");
+      if (rcTitle) rcTitle.textContent = state.joinError ? "加入频道失败" : "正在加入频道…";
+      if (rcDetail) rcDetail.textContent = state.joinError
+        ? state.joinError
+        : (state.room ? "正在建立媒体连接，请稍候…" : "正在向 Worker 申请频道票据…");
+      if (rcActions) rcActions.hidden = !state.joinError;
+    }
   }
 
   /** 日期分隔文案：今天 / 昨天 / M月D日（跨年份再带年份） */
@@ -445,6 +572,30 @@
     return (d.getFullYear() === now.getFullYear() ? "" : d.getFullYear() + "年") + (d.getMonth() + 1) + "月" + d.getDate() + "日";
   }
 
+  function formatBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / 1024 / 1024).toFixed(1) + " MB";
+  }
+  function chatFileHTML(f) {
+    if (!f || typeof f !== "object") return "";
+    var id = String(f.id || "");
+    if (!/^[a-f0-9]{16,64}$/i.test(id)) return "";
+    var url = "/api/voice/files/" + id;
+    var name = String(f.name || "附件");
+    var type = String(f.type || "");
+    var size = formatBytes(f.size);
+    if (type.indexOf("image/") === 0) {
+      return '<a class="chat-image" href="' + url + '" target="_blank" rel="noopener noreferrer">' +
+        '<img src="' + url + '" alt="' + esc(name) + '" loading="lazy"></a>' +
+        '<span class="chat-file-meta">' + esc(name) + " · " + size + "</span>";
+    }
+    return '<a class="chat-file" href="' + url + '" download="' + esc(name) + '" rel="noopener">' +
+      '<span class="chat-file-icon" aria-hidden="true">↓</span>' +
+      '<span class="chat-file-text"><strong>' + esc(name) + "</strong><small>" + size +
+      (type ? " · " + esc(type) : "") + "</small></span></a>";
+  }
   function renderChat() {
     var list = $("#chat-messages"), html = "", lastDay = "";
     state.chatMessages.forEach(function (m) {
@@ -459,11 +610,12 @@
       html += '<article class="chat-message' + (own ? " own" : "") + '">' +
         avatarHTML({ name: m.name, color: m.color, avatarUrl: m.avatarUrl }, "chat-avatar") +
         '<div class="chat-content"><div class="chat-meta"><strong>' + esc(m.name) + "</strong><time>" + esc(time) +
-        '</time></div><p></p></div></article>';
+        "</time></div>" +
+        (m.text ? "<p>" + esc(m.text) + "</p>" : "") +
+        (m.file ? chatFileHTML(m.file) : "") +
+        "</div></article>";
     });
     list.innerHTML = html || '<p class="chat-empty">还没有消息，打个招呼吧</p>';
-    var texts = list.querySelectorAll(".chat-content p");
-    state.chatMessages.forEach(function (m, i) { if (texts[i]) texts[i].textContent = m.text; });
     $("#chat-unread").hidden = state.chatUnread < 1 || state.chatOpen;
     $("#chat-unread").textContent = state.chatUnread ? String(state.chatUnread) : "";
     $("#chat-mobile-unread").hidden = state.chatUnread < 1;
@@ -506,10 +658,13 @@
     deaf.classList.toggle("off", state.deaf);
     $("#me-status").textContent = state.deaf ? "耳机已关闭" : (state.ptt ? "按键说话" : "在线");
     $("#call-info").hidden = !state.current;
-    $("#conn-text").textContent = state.current ? (state.transport ? "已连接" : "连接中") : "未连接";
-    var q = state.stats;
-    $("#rtt-text").textContent = q.rttMs == null ? "延迟 — ms"
-      : "延迟 " + Math.round(q.rttMs) + " ms · 丢包 " + (q.lossPct == null ? "—" : Number(q.lossPct).toFixed(1) + "%");
+    $("#conn-text").textContent = state.joinError ? "连接失败"
+      : (state.joining || !state.mediaConnected ? "连接中" : "已连接");
+    var q = state.stats || {};
+    $("#rtt-text").textContent = !state.mediaConnected
+      ? "延迟 — ms"
+      : (q.rttMs == null ? "延迟 统计中…"
+        : "延迟 " + Math.round(q.rttMs) + " ms · 丢包 " + (q.lossPct == null ? "—" : Number(q.lossPct).toFixed(1) + "%"));
   }
 
   function renderAll() {
@@ -771,10 +926,10 @@
     state.memberWatchTimer = null;
   }
 
-  async function joinChannel(id) {
+  async function joinChannel(id, force) {
     var ch = channelById(id);
     if (!ch) return;
-    if (state.current === id) return;
+    if (state.current === id && !force) return;
     if (ch.offline) { toast("该自建频道当前离线，不影响其他频道"); return; }
     if (state.preview) { previewJoin(id); return; }
 
@@ -805,11 +960,16 @@
     // 作废了本次加入；进频道前必须再确认一次，否则会把 UI 切到一个已作废的房间。
     if (cancelled()) return;
     state.current = id;
+    state.joining = true;
+    state.joinError = "";
+    state.mediaConnected = false;
+    state.connState = "";
     state.expanded[id] = true;
     state.drawer = "";
     state.watching = true;
     state.members = [];
     state.channelSettings = ch.settings;
+    state.stats = { rttMs: null, lossPct: null };
     $("#welcome").hidden = true;
     $("#room").hidden = false;
     $("#screen-stage").hidden = true;
@@ -882,9 +1042,17 @@
       room.on("error", function (e) { if (!cancelled()) toast(e.message || "房间连接异常"); });
       // 主动离开时 room.closed 为 true，不要再显示「重连中…」
       room.on("close", function () {
-        if (!cancelled() && !room.closed) $("#conn-text").textContent = "重连中…";
+        if (!cancelled() && !room.closed) {
+          state.connState = "reconnecting";
+          renderAll();
+        }
       });
-      room.on("open", function () { if (!cancelled()) $("#conn-text").textContent = "已连接"; });
+      room.on("open", function () {
+        if (!cancelled()) {
+          if (state.connState === "reconnecting") state.connState = "";
+          renderAll();
+        }
+      });
       transport = VoiceTransport.create(room, {
         join: join, me: state.user,
         deviceId: localStorage.getItem("zf_voice_mic") || "",
@@ -893,6 +1061,13 @@
         agc: localStorage.getItem("zf_voice_agc") !== "0"
       });
       state.transport = transport;
+      transport.on("connected", function () {
+        if (cancelled()) return;
+        state.mediaConnected = true;
+        state.connState = "";
+        renderAll();
+      });
+      transport.on("track", function () { if (!cancelled()) renderRoom(); });
       // 先把说话方式 / 激活阈值交给传输层，再等它采集麦克风，
       // 否则进频道最初那几秒会无视阈值一直发声音。
       syncVoiceGate();
@@ -918,14 +1093,36 @@
       });
       transport.on("error", function (e) { if (!cancelled()) toast(e.message || "媒体连接异常"); });
       transport.on("notice", function (m) { if (!cancelled() && m.text) toast(m.text); });
-      transport.on("reconnecting", function () { if (!cancelled()) { $("#conn-text").textContent = "媒体重连中…"; toast("媒体连接中断，正在自动恢复"); } });
-      transport.on("reconnected", function () { if (!cancelled()) { $("#conn-text").textContent = "已连接"; toast("媒体连接已恢复"); } });
-      transport.on("disconnected", function () { if (!cancelled()) { $("#conn-text").textContent = "媒体已断开"; toast("媒体连接已断开，请重新加入频道"); } });
+      transport.on("reconnecting", function () {
+        if (!cancelled()) {
+          state.mediaConnected = false; state.connState = "reconnecting";
+          renderAll();
+          toast("媒体连接中断，正在自动恢复");
+        }
+      });
+      transport.on("reconnected", function () {
+        if (!cancelled()) {
+          state.mediaConnected = true; state.connState = "";
+          renderAll();
+          toast("媒体连接已恢复");
+        }
+      });
+      transport.on("disconnected", function () {
+        if (!cancelled()) {
+          state.mediaConnected = false; state.connState = "disconnected";
+          renderAll();
+          toast("媒体连接已断开，请重新加入频道");
+        }
+      });
       var roomReady = room.connect();
       var mediaReady = transport.connect();
       var ready = await Promise.all([roomReady, mediaReady]);
       void ready;
       if (cancelled()) { dispose(); return; }
+      state.joining = false;
+      state.joinError = "";
+      state.mediaConnected = true;
+      state.connState = "";
       transport.setInputVolume(Number(localStorage.getItem("zf_voice_vol") || 100));
       transport.setDeaf(state.deaf);
       // 回填上次保存的成员音量（成员列表还没渲染时先记在 transport 上，attach 时会读取）
@@ -954,8 +1151,13 @@
     } catch (e) {
       // 已被更新的切换作废：只清理自己建立的连接，不弹旧频道的错误、不重置新频道 UI
       if (cancelled()) { dispose(); return; }
-      toast("加入失败：" + (e && e.message || "未知错误"));
-      await leaveChannel(true);
+      dispose();
+      state.joining = false;
+      state.mediaConnected = false;
+      state.connState = "disconnected";
+      state.joinError = (e && e.message) || "未知错误";
+      toast("加入失败：" + state.joinError);
+      renderAll();
     }
   }
 
@@ -974,6 +1176,8 @@
     state.room = null; state.transport = null; state.join = null;
     state.members = []; state.sharing = false; state.shareParams = null; state.sharerId = null;
     state.current = null; state.watching = true; state.stats = { rttMs: null, lossPct: 0 };
+    state.joining = false; state.joinError = ""; state.mediaConnected = false; state.connState = "";
+    closeScreenWindow(true);
     // 先同步关掉 WebSocket：这是「从旧频道退出」最关键的一步，不能等
     // 媒体清理（可能要等音频设备 / SFU 请求）完成后才执行。
     if (room) room.close();
@@ -1245,6 +1449,12 @@
       deleteChannel(ch);
     });
     $("#channel-list").addEventListener("click", function (e) {
+      var mm = e.target.closest("[data-member-menu]");
+      if (mm) {
+        e.preventDefault(); e.stopPropagation();
+        openMemberMenu(mm.getAttribute("data-member-menu"));
+        return;
+      }
       var menu = e.target.closest("[data-channel-menu]");
       if (menu) {
         var channel = channelById(menu.getAttribute("data-channel-menu"));
@@ -1271,6 +1481,43 @@
     });
     $("#chat-input").addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#chat-form").requestSubmit(); }
+    });
+    async function uploadChatFile(file) {
+      if (!state.current || !state.room) { toast("请先加入频道"); return null; }
+      if (!file) return null;
+      if (file.size > 8 * 1024 * 1024) { toast("单个文件不能超过 8 MB"); return null; }
+      var fd = new FormData();
+      fd.append("channelId", state.current);
+      fd.append("file", file);
+      var btn = $("#btn-chat-file");
+      if (btn) btn.disabled = true;
+      $("#chat-remaining").textContent = "上传中…";
+      try {
+        var r = await fetch("/api/voice/files", { method: "POST", credentials: "same-origin", body: fd });
+        var raw = await r.text(), d = {};
+        try { d = raw ? JSON.parse(raw) : {}; } catch (_) {}
+        if (!r.ok || !d.file) throw new Error((d && d.error) || httpMessage(r.status, "/api/voice/files"));
+        return d.file;
+      } catch (e) {
+        toast("附件上传失败：" + (e.message || "网络错误"));
+        return null;
+      } finally {
+        if (btn) btn.disabled = false;
+        $("#chat-remaining").textContent = String(500 - ($("#chat-input").value || "").length);
+      }
+    }
+
+    $("#btn-chat-file").addEventListener("click", function () { $("#chat-file").click(); });
+    $("#chat-file").addEventListener("change", async function (e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      var uploaded = await uploadChatFile(file);
+      if (!uploaded || !state.room) return;
+      var caption = ($("#chat-input").value || "").trim().slice(0, 500);
+      state.room.send({ t: "chat", text: caption, file: uploaded });
+      if (caption) { $("#chat-input").value = ""; $("#chat-remaining").textContent = "500"; }
+      toast("附件已发送");
     });
     $("#chat-form").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -1354,23 +1601,35 @@
       if (state.drawer) { state.drawer = ""; renderAll(); }
     });
 
-    /* 成员栏：单独音量 / 管理员踢人禁言 */
-    $("#member-list").addEventListener("input", function (e) {
-      var t = e.target;
-      if (!t.matches("[data-vol]")) return;
-      var id = t.getAttribute("data-vol");
-      saveMemberVolume(id, Number(t.value));
-      if (state.transport) state.transport.setMemberVolume(id, Number(t.value));
-    });
+    /* 成员栏：⋯ 菜单 / 观看共享 */
     $("#member-list").addEventListener("click", function (e) {
-      var b = e.target.closest("[data-act]");
-      if (!b || !state.room) return;
-      var id = b.getAttribute("data-id");
-      if (b.getAttribute("data-act") === "kick") {
-        if (!window.confirm("确定把该成员移出频道？")) return;
-        state.room.kick(id); toast("已发送踢出指令");
-      } else { state.room.mute(id); toast("已禁言该成员"); }
+      var mm = e.target.closest("[data-member-menu]");
+      if (mm) { openMemberMenu(mm.getAttribute("data-member-menu")); return; }
+      var watch = e.target.closest("[data-watch]");
+      if (watch) { openScreenWindow(watch.getAttribute("data-watch")); return; }
     });
+    $("#member-grid").addEventListener("click", function (e) {
+      var watch = e.target.closest("[data-watch]");
+      if (watch) openScreenWindow(watch.getAttribute("data-watch"));
+    });
+    $("#member-volume").addEventListener("input", applyMemberMenuVolume);
+    $("#btn-member-mute").addEventListener("click", function () {
+      if (!state.room || !memberMenuId || !isAdmin()) return;
+      state.room.mute(memberMenuId);
+      toast("已发送禁言指令");
+      closeDlg("dlg-member");
+    });
+    $("#btn-member-kick").addEventListener("click", function () {
+      if (!state.room || !memberMenuId || !isAdmin()) return;
+      if (!window.confirm("确定把该成员移出频道？")) return;
+      state.room.kick(memberMenuId);
+      toast("已发送踢出指令");
+      closeDlg("dlg-member");
+    });
+    $("#btn-join-retry").addEventListener("click", function () {
+      if (state.current) joinChannel(state.current, true);
+    });
+    $("#btn-join-cancel").addEventListener("click", function () { leaveChannel(false); });
 
     /* 屏幕共享 */
     $("#btn-share").addEventListener("click", function () {

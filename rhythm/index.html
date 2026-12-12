@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>节拍护盾 · ZFSN RHYTHM LAB</title>
+<meta name="description" content="ZFSN 的原创像素音乐游戏：绿色心形、旋转护盾、随节拍出现的矛。选曲后直接开打。">
+<meta name="theme-color" content="#07070b">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="stylesheet" href="/rhythm/style.css">
+</head>
+<body class="rhythm-page select-page">
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-orb a"></span>
+  <span class="ambient-orb b"></span>
+  <span class="ambient-grid"></span>
+</div>
+<div class="scanlines" aria-hidden="true"></div>
+
+<main class="shell">
+  <header class="topbar">
+    <a class="back-link" href="/">← 返回站点</a>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◈</span>
+      <span>ZFSN <b>RHYTHM LAB</b></span>
+    </div>
+    <span class="build-tag">SCHEMA v1</span>
+  </header>
+
+  <section class="intro">
+    <p class="eyebrow">ORIGINAL PIXEL RHYTHM / 01</p>
+    <h1>节拍护盾</h1>
+    <p class="lede">绿色心形不动。把护盾转向矛来的方向，别让白框里的光熄灭。</p>
+  </section>
+
+  <section class="select-layout" aria-label="选曲">
+    <div class="panel track-panel">
+      <div class="panel-head">
+        <span>曲目 / TRACKS</span>
+        <span id="track-count">…</span>
+      </div>
+      <div id="song-list" class="song-list" role="listbox" aria-label="歌曲列表" tabindex="0">
+        <div class="list-loading">正在读取谱面…</div>
+      </div>
+      <div class="panel-hints">
+        <span>↑ ↓ 选择</span>
+        <span>ENTER 开始</span>
+        <span>P 试听</span>
+      </div>
+    </div>
+
+    <div class="panel detail-panel">
+      <div class="detail-kicker">SELECTED TRACK</div>
+      <h2 id="song-title">—</h2>
+      <div id="song-artist" class="song-artist">—</div>
+      <div class="meta-grid">
+        <div><span class="meta-label">BPM</span><strong id="meta-bpm">—</strong></div>
+        <div><span class="meta-label">难度</span><strong id="meta-difficulty">—</strong></div>
+        <div><span class="meta-label">时长</span><strong id="meta-duration">—</strong></div>
+        <div><span class="meta-label">最高评级</span><strong id="meta-best" class="best-rating">—</strong></div>
+      </div>
+      <p id="song-desc" class="song-desc">正在读取曲目信息…</p>
+      <div class="detail-actions">
+        <button id="preview-btn" class="btn">试听 15 秒</button>
+        <button id="start-btn" class="btn primary">开始游戏</button>
+      </div>
+      <div id="preview-note" class="preview-note" role="status">首次试听会合成原创曲目，可能需要一两秒。</div>
+      <div class="detail-foot">
+        <span>原创合成曲 / WebAudio</span>
+        <span>键盘 · 鼠标 · 触屏</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-foot">
+    <span>ZFSN RHYTHM LAB · P1</span>
+    <span>护盾格挡机制 · 所有图形由代码绘制</span>
+  </footer>
+</main>
+
+<noscript><p class="noscript">这个页面需要 JavaScript 才能运行。</p></noscript>
+<script type="module" src="/rhythm/js/game/select.js"></script>
+</body>
+</html>

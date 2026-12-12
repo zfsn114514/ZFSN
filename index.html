@@ -125,7 +125,7 @@
 <script src="assets/js/site-settings-browser.acb2af01.js"></script>
 <script src="assets/js/appearance.79b643de.js"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
-<link rel="stylesheet" href="assets/css/gallery.css?v=20261206a">
+<link rel="stylesheet" href="assets/css/gallery.css?v=20261212a">
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -210,7 +210,7 @@
       <a href="admin/"><span>管理终端</span><small>SETTINGS</small></a>
       <div class="game-menu-hint"><span>↑ ↓ 选择</span><span>ENTER 确认</span></div>
     </nav>
-    <div class="portal-label"><span>接入节点</span><span class="portal-count">EXTERNAL CONNECTIONS / 08</span><a class="portal-more" href="#apps" data-go="apps">全部应用 →</a></div>
+    <div class="portal-label"><span>接入节点</span><span class="portal-count">EXTERNAL CONNECTIONS / 09</span><a class="portal-more" href="#apps" data-go="apps">全部应用 →</a></div>
     <div class="links reveal d4">
       <a class="card ai-hub" data-icon="ai-hub" href="/ai/">
         <span class="c3d" aria-hidden="true"></span>
@@ -261,6 +261,14 @@
         <span class="c3d" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 7 12 12 2 7Z" fill="currentColor"/><path d="M2 7v10l10 5V12Z" fill="currentColor" opacity=".6"/><path d="M22 7v10l-10 5V12Z" fill="currentColor" opacity=".35"/></svg>
         <span class="txt"><span class="t">方块世界 2D</span><span class="s">原版贴图 · 沙盒生存</span></span>
+        <span class="arrow">▶</span>
+      </a>
+
+      <!-- 站内游戏：节拍护盾（原创像素音游 + 护盾格挡） -->
+      <a class="card rhythm" data-tone="green" href="/rhythm/">
+        <span class="c3d" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-3.7-7-9.1V5.5L12 3l7 2.5v6.4C19 17.3 12 21 12 21Z"/><path d="M12 8v5M9.5 10.5h5"/></svg>
+        <span class="txt"><span class="t">节拍护盾</span><span class="s">原创音游 · 护盾格挡</span></span>
         <span class="arrow">▶</span>
       </a>
 
@@ -429,7 +437,8 @@
       </div>
     </div>
 
-    <div class="gallery-folder-grid" id="gallery-folders"></div>
+    <div class="gallery-breadcrumb" id="gallery-breadcrumb" aria-label="相册路径"></div>
+    <div class="gallery-folder-grid gallery-entry-grid" id="gallery-folders"></div>
     <div class="gallery-photos" id="gallery-photos" hidden></div>
     <div class="gallery-empty" id="gallery-empty" hidden>相册还没有内容。</div>
   </div>
@@ -453,6 +462,8 @@
         <label class="gallery-private-check"><input type="checkbox" id="gf-private"> 私密</label>
         <button type="button" class="btn primary" id="gf-create">新建文件夹</button>
       </div>
+      <div class="gallery-breadcrumb" id="gf-breadcrumb" aria-label="管理路径"></div>
+      <div class="gallery-admin-hint">拖动左侧 ⋮⋮ 手柄排序；拖到文件夹中央可移入，拖到“移到上一层”可移出。双击文件夹进入。</div>
       <div id="gf-list" class="gallery-admin-list"></div>
     </section>
 
@@ -554,7 +565,7 @@
     <section class="app-sec" aria-labelledby="apps-games">
       <div class="app-sec-head">
         <h3 id="apps-games">游戏</h3>
-        <span>GAMES · 04</span>
+        <span>GAMES · 05</span>
       </div>
       <div class="links app-grid">
         <a class="card pvz" data-icon="pvz" href="/pvz/pvz-portable.html">
@@ -567,6 +578,12 @@
           <span class="c3d" aria-hidden="true"></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 7 12 12 2 7Z" fill="currentColor"/><path d="M2 7v10l10 5V12Z" fill="currentColor" opacity=".6"/><path d="M22 7v10l-10 5V12Z" fill="currentColor" opacity=".35"/></svg>
           <span class="txt"><span class="t">方块世界 2D</span><span class="s">原版贴图 · 沙盒生存</span></span>
+          <span class="arrow">▶</span>
+        </a>
+        <a class="card rhythm" data-tone="green" href="/rhythm/">
+          <span class="c3d" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-3.7-7-9.1V5.5L12 3l7 2.5v6.4C19 17.3 12 21 12 21Z"/><path d="M12 8v5M9.5 10.5h5"/></svg>
+          <span class="txt"><span class="t">节拍护盾</span><span class="s">原创音游 · 护盾格挡</span></span>
           <span class="arrow">▶</span>
         </a>
         <a class="card minesweeper" data-tone="rose" href="https://games.zfsnnb.dpdns.org/games/puzzle/minesweeper/index.html" target="_blank" rel="noopener">
@@ -862,8 +879,8 @@
   <script defer src="assets/vendor/marked-17.0.1.js"></script>
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
-  <script defer src="assets/js/app.d224db68.js"></script>
-  <script defer src="assets/js/gallery.js?v=20261206a"></script>
+  <script defer src="assets/js/app.615751fe.js"></script>
+  <script defer src="assets/js/gallery.js?v=20261212a"></script>
   <script defer src="assets/js/visitor-theme.ead9079c.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>

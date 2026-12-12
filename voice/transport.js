@@ -48,10 +48,10 @@
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  /* ── 媒体音量（0~200%）─────────────────────────────────────────
+  /* ── 媒体音量（0~300%）─────────────────────────────────────────
      HTMLMediaElement.volume 按规范只接受 0~1，超出会直接抛
      IndexSizeError（用户拖音量条时的报错就来自这里）。界面上的
-     音量条是 0~200%，所以超过 100% 的那部分用 WebAudio 的 GainNode
+     音量条是 0~300%，所以超过 100% 的那部分用 WebAudio 的 GainNode
      放大：元素自身音量固定在 1，增益全由 gain 节点给。
      100% 以内仍只用元素音量，不额外挂音频图（挂了也只是多一路空转）。 */
   var volCtx = null;
@@ -103,7 +103,7 @@
     if (!el) return;
     var g = Number(gainValue);
     if (!isFinite(g) || g < 0) g = 0;
-    if (g > 2) g = 2;
+    if (g > 3) g = 3;
     var node = volNodeOf(el);
     if (!node && g <= 1) {
       // 常规范围：交给元素自己
@@ -769,7 +769,7 @@
   VoiceTransportBase.prototype.setMemberVolume = function (id, v) {
     var g = Number(v) / 100;
     if (!isFinite(g)) g = 1;
-    this.memberVolumes[id] = Math.max(0, Math.min(2, g));
+    this.memberVolumes[id] = Math.max(0, Math.min(3, g));
     var vol = this.memberVolumes[id];
     var e = this.elements[id];
     if (e && e.audio) setElementVolume(e.audio, vol);
@@ -780,6 +780,71 @@
     }
     // LiveKit 路径下共享画面挂在舞台元素上（box.screenEl），不是临时 video
     if (e && e.screenEl) setElementVolume(e.screenEl, vol);
+  };
+  /** 取某位成员的共享媒体。LiveKit 存 RemoteVideoTrack / RemoteAudioTrack；
+      Mesh / Cloudflare 路径则回落到 attach() 生成的 <video>。 */
+  VoiceTransportBase.prototype.screenMedia = function (id) {
+    var box = this.elements[id] || {};
+    var video = box.screenTrack || null;
+    var audio = box.screenAudioTrack || null;
+    if (!video && box.video && box.video.srcObject) {
+      var tracks = box.video.srcObject.getVideoTracks ? box.video.srcObject.getVideoTracks() : [];
+      if (tracks.length) video = tracks[0];
+      var ats = box.video.srcObject.getAudioTracks ? box.video.srcObject.getAudioTracks() : [];
+      if (!audio && ats.length) audio = ats[0];
+    }
+    return { video: video, audio: audio, publication: box.screenPublication || null };
+  };
+  /** 观看端切档。LiveKit 用远端 publication 的 setVideoQuality；
+      其它传输回落到信令，请共享者调整发送端（会影响所有观看者）。 */
+  VoiceTransportBase.prototype.setViewerScreenQuality = function (id, value) {
+    if (!id) return Promise.resolve(false);
+    if (this.kind === "livekit" && this.remoteScreenPublications && this.remoteScreenPublications[id]) {
+      var pub = this.remoteScreenPublications[id];
+      var SDK = this.lk;
+      var q = { auto: "HIGH", "1080": "HIGH", "720": "MEDIUM", "480": "LOW", "360": "LOW" }[String(value)];
+      try {
+        if (pub.setVideoQuality && SDK && SDK.VideoQuality && SDK.VideoQuality[q]) {
+          pub.setVideoQuality(SDK.VideoQuality[q]);
+          return Promise.resolve(true);
+        }
+      } catch (_) {}
+    }
+    if (typeof this.requestScreenQuality === "function" &&
+        id !== (this.opts && this.opts.me && this.opts.me.id)) {
+      this.sharerIdentity = id;
+      return this.requestScreenQuality(value);
+    }
+    if (this.room && id !== (this.opts && this.opts.me && this.opts.me.id)) {
+      this.room.sendSignal(id, { kind: "quality", value: String(value) });
+      return Promise.resolve(true);
+    }
+    return Promise.resolve(false);
+  };
+  /** 观看端码率滑条：WebRTC 没有“只调某个订阅者码率”的标准 API，
+      这里请求共享者改发送端 maxBitrate，因此会影响该共享的所有观看者。 */
+  VoiceTransportBase.prototype.setViewerScreenBitrate = function (id, kbps) {
+    if (!id) return Promise.resolve(false);
+    if (id === (this.opts && this.opts.me && this.opts.me.id)) {
+      if (typeof this.setScreenBitrate === "function") this.setScreenBitrate(kbps);
+      return Promise.resolve(true);
+    }
+    if (typeof this.requestScreenBitrate === "function") {
+      this.sharerIdentity = id;
+      return this.requestScreenBitrate(kbps);
+    }
+    if (this.room) {
+      this.room.sendSignal(id, { kind: "bitrate", value: Number(kbps) || 0 });
+      return Promise.resolve(true);
+    }
+    return Promise.resolve(false);
+  };
+  /** 打开/关闭某人的共享订阅。关闭后 LiveKit 会停止接收视频，省流量。 */
+  VoiceTransportBase.prototype.setScreenWatch = function (id, on) {
+    var box = this.elements[id] || {};
+    var pub = box.screenPublication;
+    if (!pub || !pub.setEnabled) return;
+    try { pub.setEnabled(!!on); } catch (_) {}
   };
   VoiceTransportBase.prototype.attach = function (memberId, kind, track, label) {
     var key = memberId;
@@ -835,7 +900,8 @@
     // 延迟也算成上百毫秒。下面只统计真正承载音视频的 PeerConnection。
     var agg = { rttMs: null, lossPct: null, bytesSent: 0, bytesRecv: 0,
       videoBytesSent: 0, videoBytesRecv: 0, jitterMs: null, sendKbps: null, recvKbps: null,
-      videoSendKbps: null, videoRecvKbps: null, sendFps: null, recvFps: null };
+      videoSendKbps: null, videoRecvKbps: null, sendFps: null, recvFps: null,
+      recvWidth: 0, recvHeight: 0 };
     var received = 0, lost = 0, remoteReceived = 0, remoteLost = 0, remoteRtt = null;
     var videoFramesSent = 0, videoFramesRecv = 0, now = Date.now();
     for (var i = 0; i < (pcs || []).length; i++) {
@@ -844,7 +910,8 @@
       try {
         var rep = await pc.getStats();
         rep.forEach(function (s) {
-          if (s.type === "candidate-pair" && s.state === "succeeded" && s.currentRoundTripTime != null) {
+          if (s.type === "candidate-pair" && s.currentRoundTripTime != null &&
+              (s.state === "succeeded" || s.state === "in-progress" || s.nominated)) {
             agg.rttMs = agg.rttMs == null ? s.currentRoundTripTime * 1000
               : (agg.rttMs + s.currentRoundTripTime * 1000) / 2;
           }
@@ -853,6 +920,10 @@
             if (s.kind === "video" || s.mediaType === "video") {
               agg.videoBytesRecv += Number(s.bytesReceived) || 0;
               videoFramesRecv += Number(s.framesDecoded) || 0;
+              // 实际解码分辨率：观看端切 simulcast 档位后这里会跟着变，
+              // 用来给共享窗口显示真实画质，而不是只显示用户点的按钮。
+              if (Number(s.frameWidth) > agg.recvWidth) agg.recvWidth = Number(s.frameWidth);
+              if (Number(s.frameHeight) > agg.recvHeight) agg.recvHeight = Number(s.frameHeight);
             }
             if (s.type !== "remote-inbound-rtp") {
               received += Number(s.packetsReceived) || 0;
@@ -1075,6 +1146,8 @@
       } else if (data.kind === "quality") {
         // 观看端通过 Worker 的 DO 中继请求画质；由共享者本地调整编码层
         this.setScreenQuality(data.value);
+      } else if (data.kind === "bitrate") {
+        if (typeof this.setScreenBitrate === "function") this.setScreenBitrate(data.value);
       } else if (data.kind === "bye") {
         this.closePeer(peerId);
       }
@@ -1162,6 +1235,7 @@
     room.on("signal", function (m) {
       var data = m.data || {};
       if (data.kind === "quality") self.setScreenQuality(data.value);
+      if (data.kind === "bitrate" && typeof self.setScreenBitrate === "function") self.setScreenBitrate(data.value);
     });
   }
   CloudflareTransport.prototype = Object.create(VoiceTransportBase.prototype);
@@ -1334,6 +1408,7 @@
     this.lkRoom = null;
     this.micPublication = null;
     this.screenPublications = [];
+    this.remoteScreenPublications = {};
     this.localScreenTrack = null;
     this.qualityPending = {};
     this.deviceChangeHandler = null;
@@ -1378,24 +1453,27 @@
         var kind = track.kind === "video" ? "video" : "audio";
         if (!id || !track.attach) return;
         var box = self.elements[id] || {};
+        var sourceAPI = SDK.Track && SDK.Track.Source;
+        var isScreenAudio = kind === "audio" && pub && sourceAPI &&
+          pub.source === sourceAPI.ScreenShareAudio;
+        if (isScreenAudio) {
+          /* 共享音频不塞进主页面：它由新窗口播放器统一控制音量/静音。
+             这里只保存远端音轨，等用户点「观看共享」时再建 MediaStream。 */
+          box.screenAudioTrack = track;
+          self.elements[id] = box;
+          self.emit("track", { memberId: id, kind: kind, screen: true });
+          return;
+        }
         if (kind === "video") {
-          // 屏幕共享：直接把画面挂到页面上可见的舞台元素上。
-          // 以前是先 track.attach() 造一个从未插入 DOM 的 <video>（0×0），
-          // 再把 srcObject 复制给舞台。LiveKit 的 adaptiveStream 只按
-          // 「真正渲染在页面上的元素尺寸」挑订阅档位，0×0 会被判定为不可见，
-          // 订阅质量长期停在最低档甚至暂停接收——这正是「画面几乎不动」的根因。
-          var stage = document.getElementById("screen-video");
-          if (stage) {
-            try { track.attach(stage); }
-            catch (_) { stage.srcObject = new MediaStream([track.mediaStreamTrack]); }
-            stage.muted = self.deaf;
-            setElementVolume(stage, self.memberVolumes[id] == null ? 1 : self.memberVolumes[id]);
-            stage.play().catch(function () {});
-            box.screenEl = stage;
-            box.screenTrack = track;
-            self.elements[id] = box;
-          }
-          self.emit("track", { memberId: id, kind: kind });
+          /* 不再把画面挂到主页面舞台：观看端改在新窗口里播放。
+             这里保存 RemoteVideoTrack 与 publication；setVideoQuality
+             直接作用于观看端的订阅层，不再请求共享者改发送端。 */
+          box.screenTrack = track;
+          box.screenPublication = pub;
+          if (!self.remoteScreenPublications) self.remoteScreenPublications = {};
+          self.remoteScreenPublications[id] = pub;
+          self.elements[id] = box;
+          self.emit("track", { memberId: id, kind: kind, screen: true });
           return;
         }
         var el = box.audio;
@@ -1422,11 +1500,15 @@
         if (!box) return;
         if (track.kind === "video") {
           if (box.screenTrack !== track) return;
-          try { if (track.detach && box.screenEl) track.detach(box.screenEl); } catch (_) {}
-          if (box.screenEl) { try { box.screenEl.srcObject = null; } catch (_) {} }
           delete box.screenTrack;
-          delete box.screenEl;
-          if (!box.audio) delete self.elements[id];
+          delete box.screenPublication;
+          if (self.remoteScreenPublications) delete self.remoteScreenPublications[id];
+          if (!box.audio && !box.screenAudioTrack) delete self.elements[id];
+          return;
+        }
+        if (box.screenAudioTrack === track) {
+          delete box.screenAudioTrack;
+          if (!box.audio && !box.screenTrack) delete self.elements[id];
           return;
         }
         var el = box.audio;
@@ -1438,12 +1520,7 @@
       });
       room.on(SDK.RoomEvent.ParticipantDisconnected, function (participant) {
         var id = participant && participant.identity;
-        var box = id && self.elements[id];
-        var stage = document.getElementById("screen-video");
-        if (box && box.screenTrack) {
-          try { if (box.screenTrack.detach && stage) box.screenTrack.detach(stage); } catch (_) {}
-          if (stage) { try { stage.srcObject = null; } catch (_) {} }
-        }
+        if (self.remoteScreenPublications) delete self.remoteScreenPublications[id];
         self.detach(id);
       });
       room.on(SDK.RoomEvent.DataReceived, function (payload, participant) {
@@ -1458,7 +1535,18 @@
           pending.resolve(!!message.ok);
           return;
         }
-        if (message.kind !== "quality") return;
+        if (message.kind !== "quality" && message.kind !== "screen-bitrate") return;
+        if (message.kind === "screen-bitrate") {
+          var kbps = Math.max(100, Math.min(12000, Number(message.value) || 0));
+          self.screenPublications.forEach(function (p) {
+            if (!p.track || p.track.kind !== "video") return;
+            tuneSender(p.published && p.published.track && p.published.track.sender, {
+              maxBitrate: kbps * 1000,
+              maxFramerate: self.shareParams && self.shareParams.fps || 30
+            });
+          });
+          return;
+        }
         var scale = { auto: 1, "1080": 1, "720": 2, "360": 4 }[String(message.value)];
         var senders = self.getSendersBySource(SDK.Track && SDK.Track.Source && SDK.Track.Source.ScreenShare);
         if (scale == null || !senders.length) {
@@ -1523,17 +1611,13 @@
     }
   };
   /**
-   * 覆写基类 detach：LiveKit 的屏幕共享画面直接挂在页面里真实的
-   * #screen-video 上，它不是本 transport 自己创建的临时元素，绝不能
-   * remove()——否则整个共享舞台会从 DOM 中消失，之后谁也放不了共享。
+   * LiveKit 的共享轨道现在只保存在内存里，由新窗口的播放器取 stream；
+   * 不再挂到主页面 #screen-video，所以这里只清理远端音轨与 publication。
    */
   LiveKitTransport.prototype.detach = function (memberId) {
     var box = this.elements[memberId];
     if (!box) return;
-    if (box.screenTrack && box.screenEl) {
-      try { if (box.screenTrack.detach) box.screenTrack.detach(box.screenEl); } catch (_) {}
-      try { box.screenEl.srcObject = null; } catch (_) {}
-    }
+    if (this.remoteScreenPublications) delete this.remoteScreenPublications[memberId];
     if (box.audio) {
       try { box.audio.srcObject = null; box.audio.remove(); } catch (_) {}
     }
@@ -1567,7 +1651,6 @@
     // 「屏幕共享几乎不动」的主要诱因。尺寸/帧率已在采集时用 constraints
     // 指定，这里只读取真实值回填，供 UI 显示。
     var settingsNow = track.getSettings ? track.getSettings() : {};
-    var initialScale = { auto: 1, "1080": 1, "720": 2, "360": 4 }[String(this.currentScreenQuality || "auto")];
     // degradationPreference 决定「带宽不够时先牺牲谁」：
     //  · motion（游戏 / 视频）→ 保帧率，画面宁可糊也要动；
     //  · detail（代码 / 文档）→ balanced，让浏览器自己权衡。
@@ -1578,15 +1661,34 @@
       maxBitrate: (this.shareParams.bitrateKbps || 2500) * 1000,
       maxFramerate: this.shareParams.fps || 30
     };
+    /* 屏幕共享改发 simulcast 多档：高清 1080 + 中 720 + 低 360。
+       观看端用 RemoteTrackPublication.setVideoQuality 独立选层，
+       不再让共享者为了某一个人把所有人的画面一起降档。
+       老版本 SDK 没有 VideoPresets / screenShareSimulcastLayers 时自动退回单层。 */
+    var presets = this.lk && this.lk.VideoPresets;
+    var layers = presets && presets.h360 && presets.h720 ? [presets.h360, presets.h720] : null;
     var params = {
       source: source.ScreenShare, name: "screen", stopLocalTrackOnUnpublish: false,
       // 新版 SDK 认 videoEncoding，老版认 screenShareEncoding，两个都给，兼容任意版本。
       videoEncoding: encoding, screenShareEncoding: encoding,
-      // 屏幕共享不开 simulcast：多档只会让上行更紧张，观众端也用不上。
-      simulcast: false,
+      simulcast: !!layers,
       degradationPreference: degradation
     };
-    var published = await participant.publishTrack(track, params);
+    if (layers) params.screenShareSimulcastLayers = layers;
+    var published;
+    try {
+      published = await participant.publishTrack(track, params);
+    } catch (e) {
+      /* 某些自建版 SDK / 编码器不接受屏幕共享 simulcast 参数：
+         先回退单层，保证共享能开起来，而不是整个按钮直接报错。 */
+      if (!layers) throw e;
+      params.simulcast = false;
+      delete params.screenShareSimulcastLayers;
+      published = await participant.publishTrack(track, params);
+      layers = null;
+      this.emit("notice", { text: "当前 LiveKit 组件不支持多档屏幕共享，已回退单层" });
+    }
+    this.screenSimulcast = !!layers;
     this.localScreenTrack = track;
     this.screenPublications = [{ track: track, published: published }];
     try {
@@ -1599,16 +1701,16 @@
       }
       var sender = published && published.track && published.track.sender;
       await tuneSender(sender, { maxBitrate: encoding.maxBitrate,
-        maxFramerate: encoding.maxFramerate, scale: initialScale,
+        maxFramerate: encoding.maxFramerate,
         degradationPreference: degradation });
       var actual = settingsNow || {};
       this.shareParams.width = actual.width || this.shareParams.width;
       this.shareParams.height = actual.height || this.shareParams.height;
       this.shareParams.fps = actual.frameRate || this.shareParams.fps;
       if (sender && sender.getParameters) {
-        var encoding = sender.getParameters().encodings && sender.getParameters().encodings[0];
-        if (encoding && encoding.maxBitrate) this.shareParams.bitrateKbps = Math.round(encoding.maxBitrate / 1000);
-        if (encoding && encoding.maxFramerate) this.shareParams.fps = encoding.maxFramerate;
+        var enc = sender.getParameters().encodings && sender.getParameters().encodings[0];
+        if (enc && enc.maxBitrate) this.shareParams.bitrateKbps = Math.round(enc.maxBitrate / 1000);
+        if (enc && enc.maxFramerate) this.shareParams.fps = enc.maxFramerate;
       }
       this.emit("screenStarted", this.shareParams);
     } catch (e) {
@@ -1633,6 +1735,8 @@
   };
   LiveKitTransport.prototype.setScreenQuality = function (value) {
     var scale = VoiceTransportBase.prototype.setScreenQuality.call(this, value);
+    // simulcast 模式下档位由观看端订阅层决定，不能再把发送端所有层设成同一缩放。
+    if (this.screenSimulcast) return scale;
     var self = this;
     this.currentScreenQuality = String(value);
     this.currentScreenScale = scale;
@@ -1658,6 +1762,27 @@
         clearTimeout(timer); delete self.qualityPending[requestId]; resolve(false);
       });
     });
+  };
+  LiveKitTransport.prototype.setScreenBitrate = function (kbps) {
+    var n = Math.max(100, Math.min(12000, Number(kbps) || 0));
+    this.screenPublications.forEach(function (p) {
+      if (!p.track || p.track.kind !== "video") return;
+      tuneSender(p.published && p.published.track && p.published.track.sender, {
+        maxBitrate: n * 1000,
+        maxFramerate: this.shareParams && this.shareParams.fps || 30
+      });
+    }, this);
+    if (this.shareParams) this.shareParams.bitrateKbps = n;
+  };
+  LiveKitTransport.prototype.requestScreenBitrate = function (kbps) {
+    var sender = this.lkRoom && this.lkRoom.localParticipant;
+    if (!sender || !sender.publishData || !this.sharerIdentity ||
+        this.sharerIdentity === (this.opts.me && this.opts.me.id)) return Promise.resolve(false);
+    var data = new TextEncoder().encode(JSON.stringify({
+      kind: "screen-bitrate", value: Math.max(100, Math.min(12000, Number(kbps) || 0))
+    }));
+    return sender.publishData(data, { reliable: true, destinationIdentities: [this.sharerIdentity] })
+      .then(function () { return true; }, function () { return false; });
   };
   LiveKitTransport.prototype.onAudioTrackReplaced = async function (oldTrack, newTrack) {
     var participant = this.lkRoom && this.lkRoom.localParticipant;
@@ -1757,7 +1882,7 @@
         if (pc && typeof pc.getStats === "function" && pcs.indexOf(pc) < 0) pcs.push(pc);
       });
     }
-    if (!pcs.length) return Promise.resolve({ rttMs: this.roomRtt(), lossPct: null, bytesSent: null, bytesRecv: null, jitterMs: null });
+    if (!pcs.length) return Promise.resolve({ rttMs: null, lossPct: null, bytesSent: null, bytesRecv: null, jitterMs: null });
     return this.collectStats(pcs);
   };
   LiveKitTransport.prototype.disconnect = async function () {

@@ -1871,7 +1871,9 @@
     if (hasVideo){
       var vsrc = esc(mediaUrl(w.video));
       mediaInner =
-        '<video class="wd-video" id="wd-video" controls preload="metadata" playsinline' +
+        // preload="none"：详情页打开时不要为了拿时长去拉整个视频分片。
+        // 封面 poster 先显示，用户点播放才真正开始下载，移动端尤其明显。
+        '<video class="wd-video" id="wd-video" controls preload="none" playsinline' +
           (imgs.length ? ' poster="' + esc(imgs[0]) + '"' : '') + '>' +
           '<source src="' + vsrc + '">' +
           '你的浏览器不支持内嵌播放，<a href="' + vsrc + '" target="_blank" rel="noopener">点这里打开视频</a>' +

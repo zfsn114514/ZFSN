@@ -1,0 +1,91 @@
+{
+  "_comment": "弹幕模板：定义一颗弹幕长什么样、怎么飞、碰到时按什么规则扣血。attacks.json 里的攻击只负责决定「什么时候、从哪、几颗、朝哪」发。",
+
+  "t_noise": {
+    "name": "噪点",
+    "shape": "dot",
+    "size": 6,
+    "color": "#ff5a7a",
+    "life": 6,
+    "harm": "touch",
+    "damage": 1,
+    "mover": { "type": "linear" }
+  },
+
+  "t_static_field": {
+    "name": "静默场",
+    "shape": "ring",
+    "size": 12,
+    "color": "#7fe0ff",
+    "life": 9,
+    "harm": "move",
+    "damage": 1,
+    "mover": { "type": "linear" }
+  },
+
+  "t_pulse_field": {
+    "name": "脉冲场",
+    "shape": "cross",
+    "size": 10,
+    "color": "#ffd166",
+    "life": 8,
+    "harm": "idle",
+    "damage": 1,
+    "mover": { "type": "linear" }
+  },
+
+  "t_oneway": {
+    "name": "单向幕",
+    "shape": "chevron",
+    "size": 11,
+    "color": "#b48cff",
+    "life": 10,
+    "harm": "dir",
+    "damage": 1,
+    "mover": { "type": "linear" }
+  },
+
+  "t_shard": {
+    "name": "加速碎片",
+    "shape": "diamond",
+    "size": 5,
+    "color": "#ff9f6b",
+    "life": 7,
+    "harm": "touch",
+    "damage": 1,
+    "mover": { "type": "accel", "ax": 0, "ay": 46 }
+  },
+
+  "t_sine": {
+    "name": "波纹",
+    "shape": "dot",
+    "size": 4.5,
+    "color": "#6fe3c8",
+    "life": 8,
+    "harm": "touch",
+    "damage": 1,
+    "mover": { "type": "sine", "amp": 26, "freq": 0.55 }
+  },
+
+  "t_eye": {
+    "name": "追尾瞳",
+    "shape": "diamond",
+    "size": 7,
+    "color": "#ff77b0",
+    "life": 9,
+    "harm": "touch",
+    "damage": 1,
+    "mover": { "type": "homing", "turn": 42, "maxSpeed": 150 }
+  },
+
+  "t_orbit": {
+    "name": "环绕结",
+    "shape": "ring",
+    "size": 7,
+    "color": "#cfe4ff",
+    "life": 7,
+    "harm": "touch",
+    "damage": 1,
+    "mover": { "type": "ring", "speed": 34, "angular": 0.9 }
+  }
+}

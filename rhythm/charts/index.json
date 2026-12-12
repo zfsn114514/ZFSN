@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "charts": [
+    {
+      "id": "first-beat",
+      "title": "白框里的第一拍",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 132,
+      "difficulty": 2,
+      "duration": 43.64,
+      "description": "四方向护盾入门谱。先听两小节前奏，再把护盾举向矛来的方向。全曲 41 根普通矛，绿色心形不移动。",
+      "file": "first-beat.json",
+      "previewStart": 8.2
+    }
+  ]
+}

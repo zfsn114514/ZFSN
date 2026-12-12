@@ -33,3 +33,6 @@ livekit/backend.lock
 
 # 命名隧道凭据（含 token，绝不提交）
 livekit/tunnel.env
+
+# 本机语音聊天附件（可能含用户上传内容，绝不提交）
+voice-files/data/

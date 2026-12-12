@@ -109,6 +109,30 @@ Write-Host "  ============================================" -ForegroundColor Dar
 Write-Host "     ZFSN 一键启动：AI 网关 + 隧道 + 语音" -ForegroundColor White
 Write-Host "  ============================================" -ForegroundColor DarkCyan
 
+# 已经装成 Windows 服务时，直接拉起服务即可；不要再手工 Start-Process，
+# 否则会和 NSSM 抢 8787 / 7880 端口，甚至起出两份 cloudflared。
+$ServiceNames = @('ZFSN-AI-Gateway', 'ZFSN-LiveKit', 'ZFSN-Cloudflared-AI', 'ZFSN-Cloudflared-Voice')
+$Installed = @(Get-Service -Name $ServiceNames -ErrorAction SilentlyContinue)
+if ($Installed.Count -eq $ServiceNames.Count) {
+    Write-Step "服务模式" "检测到 ZFSN 系统服务，直接启动"
+    $ollamaSvc = Get-Service -Name 'ZFSN-Ollama' -ErrorAction SilentlyContinue
+    if ($ollamaSvc -and $ollamaSvc.Status -ne 'Running') { Start-Service -Name 'ZFSN-Ollama' -ErrorAction SilentlyContinue }
+    foreach ($svc in $Installed) {
+        if ($svc.Status -ne 'Running') {
+            Write-Host ("       启动 " + $svc.Name + " ...") -ForegroundColor Gray
+            Start-Service -Name $svc.Name -ErrorAction SilentlyContinue
+        } else {
+            Write-Ok ($svc.Name + " 已运行")
+        }
+    }
+    if (Wait-Url $AiHealth 25) { Write-Ok "AI 网关已就绪" } else { Write-Warn "AI 网关尚未响应，请查看服务日志" }
+    if (Wait-Url $AiPublic 25) { Write-Ok "AI 公网隧道已就绪" } else { Write-Warn "AI 公网隧道尚未就绪，稍等片刻" }
+    if (Test-Port "127.0.0.1" 7880) { Write-Ok "LiveKit 已就绪" } else { Write-Warn "LiveKit 尚未监听 7880" }
+    Write-Info "服务日志：D:\ZFSNwebsite\tools\services\logs"
+    Write-Info "管理命令：Get-Service ZFSN-* / Restart-Service ZFSN-LiveKit"
+    exit 0
+}
+
 # ── 1. 本地 AI 网关 ────────────────────────────────────────────────
 Write-Step "1/4" "本地 AI 网关（127.0.0.1:8787）"
 

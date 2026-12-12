@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { handleGalleryAPI } from '../src/gallery.js';
+import { handleGalleryAPI, photoAccessible } from '../src/gallery.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = new DatabaseSync(':memory:');
@@ -117,5 +117,142 @@ assert.equal(r.status, 200);
 r = await call('/api/gallery/folders');
 data = await json(r);
 assert.equal(data.folders[0].categoryId, '');
+
+/* 根层级上传：不指定 folderId 也能落库，folder_id 为空字符串。 */
+const rootForm = new FormData();
+rootForm.append('categoryId', daily.id);
+rootForm.append('title', '根层级照片');
+rootForm.append('file', new File([png], 'root.png', { type: 'image/png' }));
+r = await call('/api/admin/gallery/photos', { method: 'POST', token: ADMIN_TOKEN, form: rootForm });
+data = await json(r);
+assert.equal(r.status, 200);
+const rootPhoto = data.photos[0];
+assert.equal(rootPhoto.folderId, '');
+assert.equal(rootPhoto.parentId, '');
+
+/* 文件夹嵌套：父级下可创建子文件夹，公开混合列表同时返回子文件夹和照片。 */
+r = await call('/api/admin/gallery/folders', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { name: '子文件夹', parentId: publicFolder.id, categoryId: daily.id }
+});
+assert.equal(r.status, 200);
+const childFolder = (await json(r)).folder;
+assert.equal(childFolder.parentId, publicFolder.id);
+
+r = await call('/api/gallery/browse?parent=' + encodeURIComponent(publicFolder.id));
+data = await json(r);
+assert.equal(r.status, 200);
+assert.ok(data.items.some((x) => x.kind === 'folder' && x.id === childFolder.id));
+assert.ok(data.items.some((x) => x.kind === 'photo' && x.id === photo.id));
+
+/* 同一层级拖拽排序：文件夹与照片统一 ord，刷新读取顺序一致。 */
+r = await call('/api/admin/gallery/reorder', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { parentId: publicFolder.id, items: [{ kind: 'folder', id: childFolder.id }, { kind: 'photo', id: photo.id }] }
+});
+assert.equal(r.status, 200);
+r = await call('/api/gallery/browse?parent=' + encodeURIComponent(publicFolder.id));
+data = await json(r);
+assert.deepEqual(data.items.map((x) => x.kind), ['folder', 'photo']);
+
+/* 移动：文件夹可以移到根层级，也可以移回文件夹；循环嵌套必须被服务端拒绝。 */
+r = await call('/api/admin/gallery/folders/' + childFolder.id, {
+  method: 'POST', token: ADMIN_TOKEN, body: { parentId: '' }
+});
+assert.equal(r.status, 200);
+r = await call('/api/admin/gallery/move', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { kind: 'folder', id: childFolder.id, parentId: publicFolder.id }
+});
+assert.equal(r.status, 200);
+r = await call('/api/admin/gallery/move', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { kind: 'folder', id: publicFolder.id, parentId: childFolder.id }
+});
+assert.equal(r.status, 400);
+
+/* 照片也能移动：根层级照片进入文件夹，再移回根层级。 */
+r = await call('/api/admin/gallery/move', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { kind: 'photo', id: rootPhoto.id, parentId: publicFolder.id }
+});
+assert.equal(r.status, 200);
+r = await call('/api/gallery/browse?parent=' + encodeURIComponent(publicFolder.id));
+data = await json(r);
+assert.ok(data.items.some((x) => x.kind === 'photo' && x.id === rootPhoto.id));
+r = await call('/api/admin/gallery/move', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { kind: 'photo', id: rootPhoto.id, parentId: '' }
+});
+assert.equal(r.status, 200);
+
+/* 跨站写请求被 Origin 检查拒绝（无 Origin 的 curl/同源请求不受影响）。 */
+r = await call('/api/admin/gallery/folders', {
+  method: 'POST', token: ADMIN_TOKEN,
+  headers: { origin: 'https://evil.test' },
+  body: { name: '跨站请求' }
+});
+assert.equal(r.status, 403);
+
+/* 私密继承：父文件夹私密时，子文件夹自己的 private=0 也不能公开访问。 */
+r = await call('/api/admin/gallery/folders', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { name: '私密父级', private: true }
+});
+const privateParent = (await json(r)).folder;
+r = await call('/api/admin/gallery/folders', {
+  method: 'POST', token: ADMIN_TOKEN,
+  body: { name: '继承子级', parentId: privateParent.id }
+});
+const inheritedChild = (await json(r)).folder;
+
+const inheritedForm = new FormData();
+inheritedForm.append('folderId', inheritedChild.id);
+inheritedForm.append('title', '继承私密照片');
+inheritedForm.append('file', new File([png], 'inherited.png', { type: 'image/png' }));
+r = await call('/api/admin/gallery/photos', { method: 'POST', token: ADMIN_TOKEN, form: inheritedForm });
+data = await json(r);
+assert.equal(r.status, 200);
+const inheritedPhoto = data.photos[0];
+
+r = await call('/api/gallery/browse?parent=' + encodeURIComponent(privateParent.id));
+assert.equal(r.status, 404);
+r = await call('/api/gallery/browse?parent=' + encodeURIComponent(inheritedChild.id));
+assert.equal(r.status, 404);
+r = await call('/api/gallery/folders');
+data = await json(r);
+assert.ok(!data.folders.some((x) => x.id === inheritedChild.id));
+r = await call('/api/gallery/folders', { headers: { 'x-private-token': 'vault-token' } });
+data = await json(r);
+assert.ok(data.folders.some((x) => x.id === inheritedChild.id));
+r = await call('/api/gallery/photos/' + inheritedPhoto.id);
+assert.equal(r.status, 404);
+assert.equal(await photoAccessible(env, req('/media/gallery/test.png'), inheritedPhoto.id, canSeePrivate), false);
+assert.equal(await photoAccessible(env, req('/media/gallery/test.png', { headers: { 'x-private-token': 'vault-token' } }), inheritedPhoto.id, canSeePrivate), true);
+
+/* 删除文件夹二选一：move 模式把直接子内容移到上一层，cascade 模式连同后代删除。 */
+r = await call('/api/admin/gallery/folders', { method: 'POST', token: ADMIN_TOKEN, body: { name: '删除移动测试' } });
+const delMove = (await json(r)).folder;
+r = await call('/api/admin/gallery/folders', {
+  method: 'POST', token: ADMIN_TOKEN, body: { name: '删除移动子级', parentId: delMove.id }
+});
+const delMoveChild = (await json(r)).folder;
+r = await call('/api/admin/gallery/folders/' + delMove.id + '?mode=move', { method: 'DELETE', token: ADMIN_TOKEN });
+assert.equal(r.status, 200);
+r = await call('/api/admin/gallery/browse?parent=', { token: ADMIN_TOKEN });
+data = await json(r);
+assert.ok(data.items.some((x) => x.kind === 'folder' && x.id === delMoveChild.id));
+
+r = await call('/api/admin/gallery/folders', { method: 'POST', token: ADMIN_TOKEN, body: { name: '删除级联测试' } });
+const delCascade = (await json(r)).folder;
+r = await call('/api/admin/gallery/folders', {
+  method: 'POST', token: ADMIN_TOKEN, body: { name: '删除级联子级', parentId: delCascade.id }
+});
+const delCascadeChild = (await json(r)).folder;
+r = await call('/api/admin/gallery/folders/' + delCascade.id + '?mode=cascade', { method: 'DELETE', token: ADMIN_TOKEN });
+assert.equal(r.status, 200);
+r = await call('/api/gallery/folders', { headers: { 'x-private-token': 'vault-token' } });
+data = await json(r);
+assert.ok(!data.folders.some((x) => x.id === delCascade.id || x.id === delCascadeChild.id));
 
 console.log('gallery tests passed');

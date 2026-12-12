@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>残响协议 · RESONANCE PROTOCOL — ZFSN</title>
+<meta name="description" content="原创网页弹幕 Boss 战：在停摆的信号塔里躲开噪声，撑过三个阶段。键盘 / 触屏均可，纯前端运行。">
+<meta name="theme-color" content="#07070b">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<link rel="canonical" href="/resonance/">
+<style>
+/* ── 与主站一致的深色底 + 红色主色，页面自包含，不引外部 CSS ───────── */
+:root{
+  --bg:#07070b; --panel:#0b0b12; --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.18);
+  --txt:#e9ecf5; --dim:#8b91a3; --accent:#ff2d4a; --accent-soft:#ff6b7f;
+  --ok:#4fd39a; --warn:#f2c552; --bad:#ff5f6d;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:radial-gradient(120% 90% at 50% -10%,#141420 0%,#07070b 55%,#050508 100%);
+  color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  overflow:hidden;-webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* 顶栏 */
+.topbar{
+  position:fixed;left:0;right:0;top:0;height:46px;z-index:20;
+  display:flex;align-items:center;gap:14px;padding:0 16px;
+  border-bottom:1px solid var(--line);background:rgba(7,7,11,.72);
+}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--txt);
+  font-size:12px;letter-spacing:.16em;font-family:var(--mono)}
+.brand i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.brand span{color:var(--dim);font-size:10px}
+.tb-title{font-size:13px;font-weight:650}
+.tb-title em{font-style:normal;color:var(--dim);font-size:10px;letter-spacing:.18em;margin-left:8px;
+  font-family:var(--mono);text-transform:uppercase}
+.tb-meta{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:11.5px;color:var(--dim)}
+.tb-meta a{color:var(--dim);text-decoration:none}
+.tb-meta a:hover{color:#fff}
+
+/* 舞台 */
+.stage{
+  position:absolute;inset:46px 0 0 0;display:flex;align-items:center;justify-content:center;
+  padding:10px;
+}
+.frame{
+  position:relative;width:min(100%,calc((100dvh - 76px) * 16 / 9));aspect-ratio:16/9;
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:#050508;box-shadow:0 30px 90px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.03);
+}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+
+/* HUD */
+.hud{position:absolute;inset:0;pointer-events:none;padding:10px 12px;
+  display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:11px}
+.hud-row{display:flex;align-items:center;gap:10px}
+.hp{flex:1;max-width:280px;height:9px;border-radius:5px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.12);overflow:hidden}
+.hp b{display:block;height:100%;width:100%;border-radius:5px;
+  background:linear-gradient(90deg,#ff5f6d,#ff2d4a);transition:width .12s linear}
+.hp-lab{color:var(--dim);letter-spacing:.1em;font-size:10px}
+.phase-lab{color:var(--accent-soft);letter-spacing:.08em}
+.time-lab{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
+.pips{display:flex;gap:5px}
+.pip{width:22px;height:3px;border-radius:2px;background:rgba(255,255,255,.14)}
+.pip.done{background:var(--accent)}
+.pip.now{background:var(--accent-soft);box-shadow:0 0 8px rgba(255,107,127,.7)}
+.hud-btns{margin-left:auto;display:flex;gap:6px;pointer-events:auto}
+.iconbtn{
+  width:26px;height:26px;border-radius:7px;border:1px solid var(--line);color:var(--dim);
+  display:grid;place-items:center;background:rgba(10,10,16,.7);transition:.15s var(--ease);
+}
+.iconbtn:hover{color:#fff;border-color:var(--line2)}
+.iconbtn svg{width:14px;height:14px}
+
+/* 覆盖层 */
+.screen{
+  position:absolute;inset:0;z-index:10;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;
+  background:radial-gradient(70% 70% at 50% 45%,rgba(10,10,18,.86),rgba(5,5,8,.96) 70%);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+}
+.screen.on{display:flex;animation:fadeIn .22s var(--ease)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.screen h1{margin:0;font-size:clamp(22px,3.4vw,38px);letter-spacing:.06em}
+.screen h1 em{display:block;font-style:normal;font-size:11px;letter-spacing:.4em;
+  color:var(--dim);margin-top:10px;font-family:var(--mono);text-transform:uppercase}
+.screen p{margin:0;max-width:44ch;color:#a9aebd;font-size:13px;line-height:1.7}
+.screen .sub{color:var(--dim);font-size:11.5px;font-family:var(--mono);letter-spacing:.06em}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{
+  padding:11px 22px;border-radius:10px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.04);font-size:13px;transition:.16s var(--ease);
+}
+.btn:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.08)}
+.btn.primary{background:linear-gradient(160deg,#ff3d59,#d60b2b);border-color:rgba(255,255,255,.2);
+  box-shadow:0 12px 30px rgba(255,45,74,.3);font-weight:650}
+.btn.primary:hover{box-shadow:0 16px 36px rgba(255,45,74,.45)}
+kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
+  border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+
+/* 阶段提示 / 台词 */
+.cue{position:absolute;left:0;right:0;top:26%;z-index:8;text-align:center;pointer-events:none;
+  opacity:0;transition:.3s var(--ease)}
+.cue.on{opacity:1}
+.cue .who{font-size:10.5px;letter-spacing:.28em;color:var(--accent-soft);font-family:var(--mono)}
+.cue .what{margin-top:8px;font-size:clamp(15px,2vw,21px);line-height:1.5;text-shadow:0 2px 20px rgba(0,0,0,.8)}
+.cue .line{width:42px;height:1px;background:var(--accent);margin:12px auto 0;opacity:.7}
+
+/* 移动端控制 */
+.touch{position:absolute;inset:0;z-index:9;display:none;pointer-events:none}
+.touch.on{display:block}
+.stick{position:absolute;left:14px;bottom:14px;width:112px;height:112px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);pointer-events:auto;
+  touch-action:none}
+.stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;
+  border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);
+  transform:translate(var(--jx,0px),var(--jy,0px))}
+.dashbtn{position:absolute;right:16px;bottom:22px;width:74px;height:74px;border-radius:50%;
+  border:1px solid rgba(255,107,127,.5);background:rgba(255,45,74,.16);color:#ffd7de;
+  font-size:11px;letter-spacing:.1em;pointer-events:auto;touch-action:none;
+  display:grid;place-items:center;font-family:var(--mono)}
+.dashbtn.cd{opacity:.4}
+.dashbtn b{display:block;font-size:15px;font-weight:700;color:#fff}
+
+/* 提示条 */
+.tips{position:absolute;left:12px;bottom:10px;color:var(--dim);font-size:10.5px;
+  font-family:var(--mono);letter-spacing:.04em;pointer-events:none}
+.toast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,10px);z-index:30;
+  padding:8px 14px;border-radius:9px;border:1px solid var(--line2);background:rgba(14,14,22,.95);
+  font-size:12px;opacity:0;pointer-events:none;transition:.2s var(--ease)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 加载 / 报错 */
+.err{max-width:640px;text-align:left;font-family:var(--mono);font-size:11.5px;
+  color:#ffb4bd;background:rgba(255,45,74,.06);border:1px solid rgba(255,45,74,.28);
+  border-radius:10px;padding:12px 14px;white-space:pre-wrap;line-height:1.7;max-height:40vh;overflow:auto}
+
+/* 窄屏 */
+@media (max-width:700px){
+  .topbar{height:40px;padding:0 10px;gap:8px}
+  .tb-title{font-size:12px}
+  .tb-title em{display:none}
+  .tb-meta{font-size:10.5px;gap:8px}
+  .stage{inset:40px 0 0 0;padding:6px}
+  .frame{width:100%;height:100%;aspect-ratio:auto;border-radius:9px}
+  .hud{padding:8px 9px}
+  .hp{max-width:none}
+  .tips{display:none}
+  .screen p{font-size:12.5px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/"><i aria-hidden="true"></i>ZFSN<span>ARCHIVE</span></a>
+  <div class="tb-title">残响协议<em>Resonance Protocol</em></div>
+  <div class="tb-meta">
+    <span id="verLab">v1</span>
+    <a href="/#apps">应用中心 ↗</a>
+  </div>
+</header>
+
+<div class="stage">
+  <div class="frame" id="frame">
+    <canvas id="cv" width="960" height="540" aria-label="弹幕战斗区域"></canvas>
+
+    <!-- HUD -->
+    <div class="hud" id="hud" hidden>
+      <div class="hud-row">
+        <span class="hp-lab">HP</span>
+        <div class="hp"><b id="hpBar"></b></div>
+        <span class="phase-lab" id="phaseLab">—</span>
+        <span class="time-lab" id="timeLab">0.0s</span>
+        <div class="hud-btns">
+          <button class="iconbtn" id="btnMute" title="静音（M）" aria-label="静音">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9v6h3l5 4V5L7 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+          </button>
+          <button class="iconbtn" id="btnPause" title="暂停（空格 / P）" aria-label="暂停">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="hud-row">
+        <div class="pips" id="pips"></div>
+      </div>
+    </div>
+
+    <!-- 移动端 -->
+    <div class="touch" id="touch">
+      <div class="stick" id="stick"><i id="stickKnob"></i></div>
+      <button class="dashbtn" id="btnDash"><b>⇢</b>DASH</button>
+    </div>
+
+    <div class="cue" id="cue">
+      <div class="who" id="cueWho"></div>
+      <div class="what" id="cueWhat"></div>
+      <div class="line"></div>
+    </div>
+
+    <!-- 开始 -->
+    <div class="screen on" id="scStart">
+      <h1>残响协议<em>Resonance Protocol</em></h1>
+      <p>信号塔已经停摆。你是最后一名校准者，要在噪声的余波里撑过三段载波。<br>
+         躲开它，别让相位彻底失准。</p>
+      <div class="btnrow">
+        <button class="btn primary" id="btnStart">开始校准</button>
+      </div>
+      <div class="sub">方向键 / WASD 移动 · <kbd>Shift</kbd> 冲刺 · <kbd>空格</kbd> 暂停</div>
+    </div>
+
+    <!-- 暂停 -->
+    <div class="screen" id="scPause">
+      <h1>已暂停<em>Paused</em></h1>
+      <div class="btnrow">
+        <button class="btn primary" id="btnResume">继续</button>
+        <button class="btn" id="btnRestart2">重新开始</button>
+      </div>
+      <div class="sub"><kbd>空格</kbd> 或 <kbd>P</kbd> 继续</div>
+    </div>
+
+    <!-- 胜利 -->
+    <div class="screen" id="scWin">
+      <h1 id="winTitle">相位稳定<em>Signal Restored</em></h1>
+      <p id="winSub">你把噪声推回了井底。</p>
+      <div class="sub" id="winStat">用时 —</div>
+      <div class="btnrow">
+        <button class="btn primary" id="btnAgain">再来一次</button>
+      </div>
+    </div>
+
+    <!-- 失败 -->
+    <div class="screen" id="scLose">
+      <h1>信号丢失<em>Signal Lost</em></h1>
+      <p id="loseSub">你被自己的噪声淹没了。</p>
+      <div class="sub" id="loseStat">坚持 —</div>
+      <div class="btnrow">
+        <button class="btn primary" id="btnRetry">立即重开</button>
+      </div>
+    </div>
+
+    <!-- 加载 / 错误 -->
+    <div class="screen on" id="scLoad" style="background:rgba(5,5,8,.92)">
+      <h1 style="font-size:18px">正在读取载波…<em>Loading</em></h1>
+    </div>
+    <div class="screen" id="scErr">
+      <h1 style="font-size:18px">数据载入失败<em>Data Error</em></h1>
+      <div class="err" id="errBox"></div>
+      <div class="sub">检查 /resonance/data/*.json 是否存在，或运行 node resonance/tools/validate-data.mjs</div>
+    </div>
+
+    <div class="tips" id="tips">方向键 / WASD 移动 · Shift 冲刺 · 空格 暂停</div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+/* 谱面格式 v1 —— 校验与默认值
+ *
+ * 这个文件不碰 DOM、不碰 AudioContext，游戏、编辑器、Node 测试共用。
+ * 时间单位统一为秒；BPM 只用于编辑器网格和谱面生成，运行时不再换算。
+ */
+
+export const SCHEMA_NAME = "zfsn.rhythm.chart";
+export const SCHEMA_VERSION = 1;
+
+export const COMPONENT_TYPES = ["soul", "frame", "spear"];
+export const SPEAR_KINDS = ["normal", "reversal"];
+export const EASINGS = ["linear", "easeIn", "easeOut", "step"];
+export const EVENT_TYPES = [
+  "shake", "flash", "background", "zoom", "hue", "particles", "vignette", "text"
+];
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const ID = /^[a-z0-9][a-z0-9-_]{0,63}$/;
+
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const isStr = (v) => typeof v === "string" && v.trim().length > 0;
+const isBool = (v) => typeof v === "boolean";
+
+function add(errors, path, message) {
+  errors.push({ path, message });
+}
+
+function checkNumber(errors, value, path, min, max, { integer = false } = {}) {
+  if (!isNum(value)) {
+    add(errors, path, "必须是数字");
+    return false;
+  }
+  if (integer && !Number.isInteger(value)) {
+    add(errors, path, "必须是整数");
+    return false;
+  }
+  if (value < min || value > max) {
+    add(errors, path, `超出范围：${min} ~ ${max}`);
+    return false;
+  }
+  return true;
+}
+
+function checkColor(errors, value, path, { optional = false } = {}) {
+  if (optional && (value === undefined || value === null)) return true;
+  if (typeof value !== "string" || !HEX.test(value)) {
+    add(errors, path, "必须是 #RRGGBB 颜色");
+    return false;
+  }
+  return true;
+}
+
+function checkKeyframes(errors, keys, path, duration) {
+  if (keys === undefined) return;
+  if (!Array.isArray(keys)) {
+    add(errors, path, "必须是数组");
+    return;
+  }
+  if (keys.length === 0) return;
+
+  let last = -Infinity;
+  keys.forEach((k, i) => {
+    const p = `${path}[${i}]`;
+    if (!isObj(k)) {
+      add(errors, p, "必须是对象");
+      return;
+    }
+    if (!checkNumber(errors, k.t, `${p}.t`, 0, duration)) return;
+    if (k.t < last) add(errors, `${p}.t`, "关键帧必须按时间升序排列");
+    last = k.t;
+
+    let properties = 0;
+    for (const key of ["x", "y", "w", "h", "rotation", "scale", "opacity"]) {
+      if (k[key] !== undefined) {
+        properties++;
+        const min = key === "opacity" ? 0 : key === "scale" ? 0.01 : -10000;
+        const max = key === "opacity" || key === "scale" ? 4 : 10000;
+        checkNumber(errors, k[key], `${p}.${key}`, min, max);
+      }
+    }
+    if (k.color !== undefined) {
+      properties++;
+      checkColor(errors, k.color, `${p}.color`);
+    }
+    if (k.ease !== undefined && !EASINGS.includes(k.ease)) {
+      add(errors, `${p}.ease`, `必须是 ${EASINGS.join(" / ")} 之一`);
+    }
+    if (!properties) add(errors, p, "关键帧至少要记录一个属性");
+  });
+}
+
+function checkSpear(errors, c, path, stage, duration) {
+  if (!SPEAR_KINDS.includes(c.kind)) {
+    add(errors, `${path}.kind`, `必须是 ${SPEAR_KINDS.join(" / ")} 之一`);
+  }
+  checkNumber(errors, c.start, `${path}.start`, 0, duration);
+  if (!isObj(c.from)) {
+    add(errors, `${path}.from`, "必须包含 x、y");
+  } else {
+    checkNumber(errors, c.from.x, `${path}.from.x`, -400, stage.width + 400);
+    checkNumber(errors, c.from.y, `${path}.from.y`, -400, stage.height + 400);
+  }
+  checkNumber(errors, c.speed, `${path}.speed`, 10, 4000);
+  checkNumber(errors, c.length, `${path}.length`, 4, 400);
+  if (c.damage !== undefined) checkNumber(errors, c.damage, `${path}.damage`, 0, 99, { integer: true });
+  if (c.blockable !== undefined && !isBool(c.blockable)) add(errors, `${path}.blockable`, "必须是布尔值");
+  if (c.aim !== undefined) {
+    if (c.aim !== "soul") checkNumber(errors, c.aim, `${path}.aim`, -Math.PI * 2, Math.PI * 2);
+  }
+  checkColor(errors, c.color, `${path}.color`, { optional: true });
+  checkKeyframes(errors, c.keyframes, `${path}.keyframes`, duration);
+}
+
+/**
+ * 校验一份谱面。返回 { ok, errors, warnings }，不修改输入。
+ * 错误路径尽量精确到 components[3].keyframes[2].t，方便编辑器直接定位。
+ */
+export function validateChart(raw, options = {}) {
+  const errors = [];
+  const warnings = [];
+  const stage = { width: 960, height: 600 };
+  const duration = isObj(raw) && isObj(raw.meta) && isNum(raw.meta.duration) ? raw.meta.duration : 900;
+
+  if (!isObj(raw)) {
+    return { ok: false, errors: [{ path: "$", message: "谱面必须是 JSON 对象" }], warnings };
+  }
+  if (raw.schema !== SCHEMA_NAME) {
+    add(errors, "schema", `必须是 "${SCHEMA_NAME}"`);
+  }
+  if (raw.version !== SCHEMA_VERSION) {
+    add(errors, "version", `当前只支持版本 ${SCHEMA_VERSION}`);
+  }
+
+  if (!isObj(raw.meta)) {
+    add(errors, "meta", "缺少元信息对象");
+  } else {
+    const m = raw.meta;
+    if (!isStr(m.id) || !ID.test(m.id)) add(errors, "meta.id", "必须是 1~64 位小写字母/数字/-/_");
+    if (!isStr(m.title)) add(errors, "meta.title", "不能为空");
+    if (!isStr(m.artist)) add(errors, "meta.artist", "不能为空");
+    checkNumber(errors, m.bpm, "meta.bpm", 20, 400);
+    checkNumber(errors, m.duration, "meta.duration", 1, 900);
+    checkNumber(errors, m.offset, "meta.offset", -30, 30);
+    checkNumber(errors, m.difficulty, "meta.difficulty", 1, 10, { integer: true });
+    if (m.description !== undefined && typeof m.description !== "string") {
+      add(errors, "meta.description", "必须是字符串");
+    }
+    if (m.previewStart !== undefined) {
+      checkNumber(errors, m.previewStart, "meta.previewStart", 0, Math.min(m.duration, 900));
+    }
+    if (!isObj(m.audio)) {
+      add(errors, "meta.audio", "缺少音频引用");
+    } else {
+      if (m.audio.kind === "synth") {
+        if (!isStr(m.audio.id)) add(errors, "meta.audio.id", "合成曲需要 id");
+      } else if (m.audio.kind === "url") {
+        if (!isStr(m.audio.src)) add(errors, "meta.audio.src", "需要音频地址");
+        else if (/^data:/i.test(m.audio.src)) add(errors, "meta.audio.src", "不要把音频转成 data URL，请上传后引用 URL");
+        if (!isStr(m.audio.license)) warnings.push({
+          path: "meta.audio.license",
+          message: "建议填写素材授权说明（例如 CC0 / 本人原创）"
+        });
+      } else {
+        add(errors, "meta.audio.kind", '必须是 "synth" 或 "url"');
+      }
+    }
+  }
+
+  if (!isObj(raw.stage)) {
+    add(errors, "stage", "缺少舞台对象");
+  } else {
+    if (checkNumber(errors, raw.stage.width, "stage.width", 320, 1920)) stage.width = raw.stage.width;
+    if (checkNumber(errors, raw.stage.height, "stage.height", 240, 1080)) stage.height = raw.stage.height;
+    checkColor(errors, raw.stage.background, "stage.background", { optional: true });
+  }
+
+  const seenIds = new Set();
+  let soulCount = 0;
+  let frameCount = 0;
+
+  if (!Array.isArray(raw.components)) {
+    add(errors, "components", "必须是数组");
+  } else {
+    if (raw.components.length < 1) add(errors, "components", "至少需要一个组件");
+    if (raw.components.length > 2000) add(errors, "components", "组件数量不能超过 2000");
+    raw.components.forEach((c, i) => {
+      const p = `components[${i}]`;
+      if (!isObj(c)) {
+        add(errors, p, "必须是对象");
+        return;
+      }
+      if (!isStr(c.id) || !ID.test(c.id)) add(errors, `${p}.id`, "ID 必须是 1~64 位小写字母/数字/-/_");
+      else if (seenIds.has(c.id)) add(errors, `${p}.id`, `重复的组件 ID：${c.id}`);
+      else seenIds.add(c.id);
+
+      if (!COMPONENT_TYPES.includes(c.type)) {
+        add(errors, `${p}.type`, `未知组件类型；当前支持 ${COMPONENT_TYPES.join(" / ")}`);
+        return;
+      }
+
+      if (c.type === "soul") {
+        soulCount++;
+        checkNumber(errors, c.x, `${p}.x`, 0, stage.width);
+        checkNumber(errors, c.y, `${p}.y`, 0, stage.height);
+        checkNumber(errors, c.hp, `${p}.hp`, 1, 999, { integer: true });
+        checkNumber(errors, c.maxHp, `${p}.maxHp`, 1, 999, { integer: true });
+        checkNumber(errors, c.hitRadius, `${p}.hitRadius`, 4, 80);
+        checkColor(errors, c.color, `${p}.color`, { optional: true });
+        checkKeyframes(errors, c.keyframes, `${p}.keyframes`, duration);
+      } else if (c.type === "frame") {
+        frameCount++;
+        checkNumber(errors, c.x, `${p}.x`, 0, stage.width);
+        checkNumber(errors, c.y, `${p}.y`, 0, stage.height);
+        checkNumber(errors, c.w, `${p}.w`, 20, stage.width);
+        checkNumber(errors, c.h, `${p}.h`, 20, stage.height);
+        checkNumber(errors, c.lineWidth, `${p}.lineWidth`, 1, 16);
+        checkColor(errors, c.color, `${p}.color`, { optional: true });
+        checkKeyframes(errors, c.keyframes, `${p}.keyframes`, duration);
+      } else if (c.type === "spear") {
+        checkSpear(errors, c, p, stage, duration);
+      }
+    });
+  }
+
+  if (soulCount !== 1) add(errors, "components", `必须且只能有一个 soul 组件，当前 ${soulCount} 个`);
+  if (frameCount > 1) add(errors, "components", `frame 组件最多一个，当前 ${frameCount} 个`);
+
+  if (raw.events !== undefined) {
+    if (!Array.isArray(raw.events)) add(errors, "events", "必须是数组");
+    else raw.events.forEach((e, i) => {
+      const p = `events[${i}]`;
+      if (!isObj(e)) return add(errors, p, "必须是对象");
+      checkNumber(errors, e.t, `${p}.t`, 0, duration);
+      if (!EVENT_TYPES.includes(e.type)) add(errors, `${p}.type`, `未知全局事件类型：${e.type}`);
+    });
+  }
+
+  if (raw.settings !== undefined) {
+    if (!isObj(raw.settings)) add(errors, "settings", "必须是对象");
+    else {
+      const shield = raw.settings.shield;
+      if (shield !== undefined) {
+        if (!isObj(shield)) add(errors, "settings.shield", "必须是对象");
+        else {
+          checkNumber(errors, shield.radius, "settings.shield.radius", 10, 240);
+          checkNumber(errors, shield.widthDeg, "settings.shield.widthDeg", 10, 360);
+          checkNumber(errors, shield.transition, "settings.shield.transition", 0.01, 1);
+        }
+      }
+      if (raw.settings.invincible !== undefined) {
+        checkNumber(errors, raw.settings.invincible, "settings.invincible", 0, 10);
+      }
+    }
+  }
+
+  if (options.warnUnimplemented !== false && isObj(raw.meta) && Array.isArray(raw.components)) {
+    if (raw.components.some((c) => c && c.type === "spear" && c.kind === "reversal")) {
+      warnings.push({ path: "components", message: "reversal 矛已写入格式，但 P1 引擎尚未实现，游戏会拒绝播放" });
+    }
+    if (Array.isArray(raw.events) && raw.events.length) {
+      warnings.push({ path: "events", message: "全局事件已写入格式，但 P1 引擎尚未实现，游戏会拒绝播放" });
+    }
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+export function normalizeChart(raw) {
+  const v = validateChart(raw);
+  if (!v.ok) {
+    const err = new Error("谱面校验失败：" + v.errors.map((e) => `${e.path} ${e.message}`).join("；"));
+    err.name = "ChartValidationError";
+    err.errors = v.errors;
+    throw err;
+  }
+  const chart = structuredClone(raw);
+  chart.stage.background ??= "#07070b";
+  chart.events ??= [];
+  chart.settings ??= {};
+  chart.settings.shield ??= {};
+  chart.settings.shield.radius ??= 58;
+  chart.settings.shield.widthDeg ??= 90;
+  chart.settings.shield.transition ??= 0.09;
+  chart.settings.invincible ??= 1;
+  for (const c of chart.components) {
+    if (c.type === "soul") {
+      c.color ??= "#5cff8a";
+      c.hitRadius ??= 17;
+    }
+    if (c.type === "frame") {
+      c.color ??= "#f5f5f5";
+      c.lineWidth ??= 3;
+    }
+    if (c.type === "spear") {
+      c.color ??= "#f5f5f5";
+      c.damage ??= 5;
+      c.blockable ??= true;
+      c.length ??= 34;
+      c.aim ??= "soul";
+    }
+  }
+  return chart;
+}
+
+export function parseChart(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    const err = new Error("谱面不是合法 JSON：" + e.message);
+    err.name = "ChartParseError";
+    throw err;
+  }
+  return normalizeChart(raw);
+}

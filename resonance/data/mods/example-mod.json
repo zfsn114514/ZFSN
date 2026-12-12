@@ -1,0 +1,48 @@
+{
+  "id": "mod-slice",
+  "name": "静噪切片",
+  "author": "ZFSN",
+  "note": "示例模组：新增一个模板、一条攻击、一个阶段，并把第二阶段的时长从 30s 改短成 26s。用法见 DATA.md。",
+
+  "templates": {
+    "t_lancet": {
+      "name": "细针",
+      "shape": "diamond",
+      "size": 5,
+      "color": "#9ef0c0",
+      "life": 6,
+      "harm": "touch",
+      "damage": 1,
+      "mover": { "type": "linear" }
+    }
+  },
+
+  "attacks": {
+    "a_lancet_fan": {
+      "name": "细针扇",
+      "at": 1.5,
+      "template": "t_lancet",
+      "repeat": { "interval": 1.2, "count": 10 },
+      "spawn": { "from": "edge", "edge": "top", "jitter": 200 },
+      "params": { "count": 9, "spread": 120, "angle": 90, "speed": 138, "speedVar": 12 }
+    }
+  },
+
+  "phases": [
+    { "id": "p2_phase_shift", "duration": 26 },
+    {
+      "id": "p4_slice",
+      "name": "切片 · 静噪",
+      "duration": 18,
+      "bg": "#08120f",
+      "tint": "#9ef0c0",
+      "intro": {
+        "who": "失调之核",
+        "text": "把噪声切成薄片，你就能看见里面剩下什么。",
+        "duration": 2.2
+      },
+      "outro": "……薄片里什么都没有。",
+      "attacks": ["a_lancet_fan", "a_static_pool"]
+    }
+  ]
+}

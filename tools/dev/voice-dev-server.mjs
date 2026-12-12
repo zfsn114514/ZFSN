@@ -241,6 +241,11 @@ const env = {
   TURNSTILE_SITE_KEY: "",
   VOICE_CAPTCHA_SECRET: "zf-voice-dev-only",
   AI_BRIDGE_SECRET: process.env.AI_BRIDGE_SECRET || "",
+  /* 可选：指向本机 tools/voice-files/server.mjs（例如
+     http://127.0.0.1:8791/voice-files）。不配则附件走本地 MEDIA 目录，
+     和线上默认的 KV 路径行为一致。 */
+  VOICE_FILE_BASE: process.env.VOICE_FILE_BASE || "",
+  VOICE_FILE_SECRET: process.env.VOICE_FILE_SECRET || "",
   // 本地不配置 SFU / TURN / LiveKit 密钥：前端自动使用「本地直连降级模式」，
   // 可以用两台无头浏览器真实建立 WebRTC 通话，不需要任何外部凭据。
   VOICE_ROOM: {

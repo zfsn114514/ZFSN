@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>战斗 · 节拍护盾 · ZFSN RHYTHM LAB</title>
+<meta name="description" content="节拍护盾游戏画面：绿色心形、旋转护盾、普通矛与 HP 判定。">
+<meta name="theme-color" content="#07070b">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="stylesheet" href="/rhythm/style.css">
+</head>
+<body class="rhythm-page play-page">
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-orb a"></span>
+  <span class="ambient-orb b"></span>
+  <span class="ambient-grid"></span>
+</div>
+<div class="scanlines" aria-hidden="true"></div>
+
+<main class="play-shell">
+  <header class="play-top">
+    <a class="back-link" href="/rhythm/">← 选曲</a>
+    <div class="play-track">
+      <span id="play-title">正在读取谱面…</span>
+      <small id="play-meta">—</small>
+    </div>
+    <div class="play-hud" aria-live="polite">
+      <div class="hud-hp">
+        <span class="hud-label">HP</span>
+        <div class="hp-track"><i id="hp-bar"></i></div>
+        <span id="hp-text" class="hud-value">60/60</span>
+      </div>
+      <div class="hud-stat">SCORE <b id="score">0</b></div>
+      <div class="hud-stat">COMBO <b id="combo">0</b></div>
+    </div>
+  </header>
+
+  <div class="stage-frame" id="stage-frame">
+    <canvas id="stage" width="960" height="600" aria-label="节拍护盾战斗区域"></canvas>
+    <div id="game-hint" class="game-hint">方向键 / WASD 举盾 · 空格暂停</div>
+
+    <div id="start-overlay" class="overlay">
+      <div class="overlay-card">
+        <p class="overlay-kicker">READY / 护盾待机</p>
+        <h1 id="start-title">正在读取谱面…</h1>
+        <p id="start-desc">绿色心形固定在战斗框中央。把护盾转向矛来的方向，普通矛会被弹开。</p>
+        <div class="overlay-actions">
+          <button id="begin-btn" class="btn primary" disabled>合成曲目…</button>
+          <a class="btn ghost" href="/rhythm/">返回选曲</a>
+        </div>
+        <p id="start-note" class="overlay-note">首次会合成一段原创芯片曲，需要一两秒。</p>
+      </div>
+    </div>
+
+    <div id="pause-overlay" class="overlay" hidden>
+      <div class="overlay-card pause-card">
+        <p class="overlay-kicker">PAUSED / 暂停</p>
+        <h2>先喘口气</h2>
+        <div class="settings-grid">
+          <label class="setting-row">
+            <span>音量</span>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7">
+            <output id="volume-out">70%</output>
+          </label>
+          <label class="setting-row">
+            <span>音频延迟</span>
+            <input id="calibration" type="range" min="-200" max="200" step="5" value="0">
+            <output id="calibration-out">0 ms</output>
+          </label>
+          <label class="setting-row">
+            <span>盾弧宽度</span>
+            <select id="shield-width">
+              <option value="60">60° · 窄</option>
+              <option value="90" selected>90° · 标准</option>
+              <option value="120">120° · 宽</option>
+            </select>
+          </label>
+          <label class="setting-check">
+            <input id="free-rotate" type="checkbox">
+            <span>自由旋转（鼠标/触摸瞄准，A/D 微调）</span>
+          </label>
+        </div>
+        <div class="overlay-actions">
+          <button id="resume-btn" class="btn primary">继续</button>
+          <button id="restart-btn" class="btn">重新开始</button>
+          <a class="btn ghost" href="/rhythm/">返回选曲</a>
+        </div>
+        <p class="overlay-note">失焦会自动暂停。正延迟表示声音比画面慢，调大让谱面等一等声音。</p>
+      </div>
+    </div>
+
+    <div id="result-overlay" class="overlay" hidden>
+      <div class="overlay-card result-card">
+        <p class="overlay-kicker">RESULT / 结算</p>
+        <div id="result-rating" class="result-rating">S</div>
+        <h2 id="result-title">护盾守住了</h2>
+        <div class="result-grid">
+          <div><span>格挡</span><strong id="result-blocks">0</strong></div>
+          <div><span>受击</span><strong id="result-hits">0</strong></div>
+          <div><span>最大连击</span><strong id="result-combo">0</strong></div>
+          <div><span>分数</span><strong id="result-score">0</strong></div>
+        </div>
+        <div class="overlay-actions">
+          <button id="retry-btn" class="btn primary">再来一次</button>
+          <a class="btn" href="/rhythm/">返回选曲</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="error-overlay" class="overlay" hidden>
+      <div class="overlay-card">
+        <p class="overlay-kicker">ERROR / 谱面错误</p>
+        <h2>这份谱面播不了</h2>
+        <p id="error-text" class="error-text">—</p>
+        <div class="overlay-actions"><a class="btn primary" href="/rhythm/">返回选曲</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="touch-controls" class="touch-controls" aria-label="触摸护盾方向">
+    <button class="touch up" data-dir="up" aria-label="护盾向上">▲</button>
+    <button class="touch left" data-dir="left" aria-label="护盾向左">◀</button>
+    <button class="touch right" data-dir="right" aria-label="护盾向右">▶</button>
+    <button class="touch down" data-dir="down" aria-label="护盾向下">▼</button>
+    <span class="touch-center" aria-hidden="true">盾</span>
+  </div>
+
+  <footer class="play-foot">
+    <span>方向键 / WASD · 空格暂停 · Esc 暂停</span>
+    <span>绿色心形 / 旋转护盾 / 普通矛</span>
+  </footer>
+</main>
+
+<noscript><p class="noscript">这个页面需要 JavaScript 才能运行。</p></noscript>
+<script type="module" src="/rhythm/js/game/play.js"></script>
+</body>
+</html>

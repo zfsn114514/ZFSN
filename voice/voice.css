@@ -877,3 +877,107 @@ html[data-voice-authed="1"] #app-view[hidden]{display:grid!important}
 
 
 
+
+/* ══ 2026-12-12：加入状态 / 成员菜单 / 文件聊天 / 共享卡片 ══ */
+.room{position:relative}
+.room-connect{
+  position:absolute;inset:0;z-index:40;display:grid;place-items:center;
+  padding:24px;background:rgba(5,5,9,.72);backdrop-filter:blur(10px);
+}
+.room-connect[hidden]{display:none}
+.rc-card{
+  width:min(380px,100%);padding:28px 24px;border:1px solid var(--line2);border-radius:18px;
+  background:linear-gradient(160deg,rgba(24,24,34,.96),rgba(10,10,16,.98));
+  box-shadow:0 24px 80px rgba(0,0,0,.5),0 0 0 1px rgba(255,45,74,.08) inset;
+  text-align:center;
+}
+.rc-card strong{display:block;margin:14px 0 6px;font-size:17px;letter-spacing:.03em}
+.rc-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.7;word-break:break-word}
+.rc-spinner{
+  display:inline-block;width:42px;height:42px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.12);border-top-color:var(--red);
+  border-right-color:rgba(255,45,74,.55);animation:rc-spin .8s linear infinite;
+}
+.rc-spinner[hidden]{display:none}
+@keyframes rc-spin{to{transform:rotate(360deg)}}
+.room-connect.error .rc-card{border-color:rgba(255,45,74,.5);box-shadow:0 24px 80px rgba(0,0,0,.5),0 0 32px rgba(255,45,74,.12)}
+.room-connect.error .rc-card strong{color:var(--red-soft)}
+.rc-actions{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.rc-actions[hidden]{display:none}
+.rc-actions .btn-primary,.rc-actions .btn-ghost{width:auto;min-width:112px}
+
+#room-quality{transition:color .2s}
+#room-quality.quality-connecting{color:#e8c46a}
+#room-quality.quality-good{color:#66e08a}
+#room-quality.quality-fair{color:#e8c46a}
+#room-quality.quality-poor{color:#ff8a5c}
+#room-quality.quality-bad{color:var(--red-soft)}
+#room-quality.quality-idle{color:var(--muted)}
+
+.member-card.shared{
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.07))!important;
+  border-color:rgba(255,255,255,.26)!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 10px 30px rgba(0,0,0,.22);
+}
+.watch-screen{
+  margin-left:auto;flex:none;padding:7px 11px;border:1px solid rgba(255,255,255,.28);
+  border-radius:9px;background:rgba(10,10,16,.55);color:var(--text);font-size:12px;
+  transition:background .18s,border-color .18s,transform .18s var(--ease);
+}
+.watch-screen:hover{background:var(--red);border-color:var(--red);transform:translateY(-1px)}
+.watch-self{flex:none;margin-left:auto;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:2px 7px}
+
+.member-more{
+  margin-left:auto;flex:none;width:26px;height:26px;border:0;border-radius:7px;
+  background:transparent;color:var(--muted);font-size:18px;line-height:1;
+  opacity:0;transition:opacity .16s,background .16s,color .16s;
+}
+.ch-members li:hover .member-more,.ch-members li:focus-within .member-more,
+.member-list li:hover .member-more,.member-list li:focus-within .member-more{opacity:1}
+.member-more:hover,.member-more:focus-visible{background:rgba(255,255,255,.1);color:var(--text)}
+.ch-members li{display:flex;align-items:center;gap:6px;min-width:0}
+.ch-member-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member-list li{position:relative}
+.member-self-tag{flex:none;margin-left:auto;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+
+.chat-compose{display:flex;align-items:center;gap:8px}
+.chat-compose .btn-primary{width:auto;min-width:62px;padding:8px 14px}
+.chat-attach{
+  display:inline-grid;place-items:center;width:32px;height:32px;flex:none;
+  border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);
+  transition:color .18s,border-color .18s,background .18s;
+}
+.chat-attach:hover{color:var(--text);border-color:var(--line2);background:var(--surface3)}
+.chat-attach:disabled{opacity:.45;cursor:wait}
+.chat-attach svg{width:16px;height:16px}
+
+.chat-image{
+  display:block;margin-top:7px;max-width:min(320px,100%);border-radius:10px;overflow:hidden;
+  border:1px solid var(--line);background:rgba(0,0,0,.18);
+}
+.chat-image img{display:block;width:100%;height:auto;max-height:280px;object-fit:contain}
+.chat-file-meta{display:block;margin-top:4px;color:var(--dim);font-size:11px}
+.chat-file{
+  display:flex;align-items:center;gap:9px;margin-top:7px;padding:9px 11px;
+  border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.035);
+  color:var(--text);text-decoration:none;max-width:min(340px,100%);
+}
+.chat-file:hover{border-color:var(--red);background:rgba(255,45,74,.07)}
+.chat-file-icon{
+  display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;
+  background:rgba(255,45,74,.12);color:var(--red-soft);font-size:16px;
+}
+.chat-file-text{min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.chat-file-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.chat-file-text small{color:var(--dim);font-size:10.5px}
+.dlg-member .member-admin{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.dlg-member .dlg-actions{gap:10px}
+.btn-ghost.danger{color:var(--red-soft);border-color:rgba(255,45,74,.35)}
+.btn-ghost.danger:hover{background:rgba(255,45,74,.12)}
+
+@media (max-width:760px){
+  .room-connect{padding:14px}
+  .rc-card{padding:22px 16px}
+  .watch-screen{padding:6px 9px;font-size:11px}
+  .member-more{opacity:1}
+}

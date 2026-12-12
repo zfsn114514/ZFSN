@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { RhythmEngine } from "../rhythm/js/core/engine.js";
+import { assertPlayable } from "../rhythm/js/core/engine.js";
+
+function chartWithSpears(spears, { duration = 6 } = {}) {
+  return assertPlayable({
+    schema: "zfsn.rhythm.chart",
+    version: 1,
+    meta: {
+      id: "replay-test",
+      title: "回放测试",
+      artist: "test",
+      bpm: 120,
+      offset: 0,
+      duration,
+      difficulty: 1,
+      audio: { kind: "synth", id: "replay-test" }
+    },
+    stage: { width: 960, height: 600, background: "#07070b" },
+    components: [
+      { id: "frame", type: "frame", x: 160, y: 100, w: 640, h: 400, color: "#ffffff", lineWidth: 3 },
+      { id: "soul", type: "soul", x: 480, y: 300, color: "#5cff8a", hp: 60, maxHp: 60, hitRadius: 17 },
+      ...spears
+    ],
+    events: [],
+    settings: {
+      shield: { radius: 58, widthDeg: 90, transition: .01 },
+      invincible: 1
+    }
+  });
+}
+
+const spear = (id, from, start = 0) => ({
+  id,
+  type: "spear",
+  kind: "normal",
+  start,
+  from,
+  speed: 400,
+  length: 30,
+  damage: 5,
+  blockable: true,
+  color: "#ffffff",
+  aim: "soul"
+});
+
+test("护盾能格挡来向，背向会扣血，无敌帧不会重复扣血", () => {
+  const chart = chartWithSpears([
+    spear("top", { x: 480, y: 100 }, .5),
+    spear("left", { x: 280, y: 300 }, 1.5),
+    spear("right", { x: 680, y: 300 }, 1.7)
+  ], { duration: 3 });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "up" });
+  e.advanceTo(2.7);
+  // 第一根来自上方，被上盾格挡；第二根来自左侧，命中；第三根在无敌时间，不再扣血。
+  assert.equal(e.stats.blocks, 1);
+  assert.equal(e.stats.hits, 1);
+  assert.equal(e.soul.hp, 55);
+  assert.equal(e.stats.maxCombo, 1);
+  assert.ok(e.events.some((x) => x.type === "block"));
+  assert.ok(e.events.some((x) => x.type === "hit"));
+});
+
+test("方向切换后能格挡另一侧", () => {
+  const chart = chartWithSpears([
+    spear("left", { x: 280, y: 300 }, .5)
+  ], { duration: 2 });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "left" });
+  e.advanceTo(1.5);
+  assert.equal(e.stats.blocks, 1);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.soul.hp, 60);
+});
+
+test("HP 归零会失败并产生 F 评级", () => {
+  const many = [];
+  for (let i = 0; i < 13; i++) {
+    many.push(spear(`s${i}`, { x: 480, y: 100 }, i * 1.2));
+  }
+  const chart = chartWithSpears(many, { duration: 16 });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "down" });
+  e.advanceTo(16.5);
+  assert.equal(e.status, "failed");
+  assert.equal(e.soul.hp, 0);
+  assert.equal(e.result.rating, "F");
+});
+
+test("时间轴结束且存活时结算为 S（零受击）", () => {
+  const chart = chartWithSpears([
+    spear("top", { x: 480, y: 100 }, .2)
+  ], { duration: 1.2 });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "up" });
+  e.advanceTo(1.4);
+  assert.equal(e.status, "cleared");
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.result.rating, "S");
+});
+

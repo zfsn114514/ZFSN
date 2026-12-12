@@ -4,6 +4,15 @@
 .gallery-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 .gallery-folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+/* 混合层级：文件夹和照片共用同一张网格，顺序完全由后台 ord 决定 */
+.gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.gallery-breadcrumb{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-height:30px;margin:0 0 16px}
+.gallery-crumb{padding:4px 7px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;transition:color .16s,background .16s}
+.gallery-crumb:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.gallery-crumb.current{color:var(--text);cursor:default}
+.gallery-crumb-sep{color:var(--line2);font-size:11px}
+.gallery-up{margin-left:auto;padding:5px 9px;border:1px dashed var(--line2);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.gallery-up:hover,.gallery-up.drop-on{border-color:var(--red);color:var(--text);background:rgba(255,45,74,.08)}
 .gallery-folder{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--surface);cursor:pointer;transition:.18s}
 .gallery-folder:hover{border-color:var(--line2);transform:translateY(-2px)}
 .gallery-folder-cover{position:relative;aspect-ratio:4/3;background:linear-gradient(100deg,#0b0b12 30%,#15151f 50%,#0b0b12 70%);background-size:200% 100%;overflow:hidden}
@@ -34,6 +43,7 @@
    而 JS 又往里面塞了「返回按钮 + 内层网格」两个子元素，
    于是外层把它们排成两列 —— 返回按钮竖直飘在左列中间，照片挤成一条。 */
 .gallery-photos{display:block}
+.gallery-photos[hidden]{display:none}
 .gallery-photo-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .gallery-back{
   display:inline-flex;align-items:center;gap:6px;
@@ -50,6 +60,30 @@
 .gallery-private-check{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
 .gallery-admin-list{display:grid;gap:10px;margin-top:14px}
 .gallery-admin-item{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+/* 混合管理条目：左侧拖拽手柄 + 缩略图 + 信息 + 操作 */
+.gallery-admin-entry{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .16s,background .16s,transform .16s,opacity .16s}
+.gallery-admin-entry:hover{border-color:var(--line2);background:var(--surface2)}
+.gallery-admin-entry.dragging{opacity:.2;transform:scale(.985)}
+.gallery-admin-entry.drop-into{border-color:var(--red);background:rgba(255,45,74,.08)}
+.gallery-admin-thumb{width:52px;height:52px;flex:0 0 52px;border-radius:9px;overflow:hidden;background:#08080d}
+.gallery-admin-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.gallery-admin-thumb .gallery-admin-nocover{width:100%;height:100%;border:0;border-radius:0}
+.gallery-drag-handle{width:24px;height:42px;flex:0 0 24px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:15px;line-height:1;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none}
+.gallery-drag-handle:hover{color:var(--text);border-color:var(--line);background:rgba(255,255,255,.05)}
+.gallery-drag-handle:active{cursor:grabbing}
+body.gallery-dragging,body.gallery-dragging *{cursor:grabbing!important;user-select:none!important}
+.gallery-admin-hint{margin:8px 0 2px;color:var(--muted);font-size:11px;line-height:1.6}
+.gallery-admin-drop-into{position:absolute;left:34%;right:8px;top:22%;bottom:22%;display:grid;place-items:center;border:1px dashed var(--red);border-radius:8px;background:rgba(255,45,74,.1);color:var(--text);font-size:11px;opacity:0;pointer-events:none;transition:opacity .12s}
+#gf-list.is-dragging .gallery-admin-drop-into{opacity:.4;pointer-events:auto}
+#gf-list.is-dragging .gallery-admin-drop-into.on{opacity:1;background:rgba(255,45,74,.2)}
+.gallery-admin-placeholder{display:grid;place-items:center;min-height:54px;border:1px dashed var(--red);border-radius:12px;background:rgba(255,45,74,.07);color:var(--muted);font-size:11px;letter-spacing:.04em}
+/* 删除文件夹：明确二选一，不用 window.confirm 的两段式猜测 */
+.gallery-confirm-mask{position:fixed;inset:0;z-index:260;display:grid;place-items:center;padding:22px;background:rgba(3,3,7,.78);backdrop-filter:blur(6px)}
+.gallery-confirm{width:min(440px,100%);padding:24px;border:1px solid var(--line2);border-radius:16px;background:linear-gradient(160deg,#11111a,#09090f);box-shadow:0 30px 90px rgba(0,0,0,.8)}
+.gallery-confirm h3{margin:0 0 8px;font-size:17px}
+.gallery-confirm p{margin:0 0 18px;color:var(--muted);font-size:12px;line-height:1.7}
+.gallery-confirm-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.gallery-confirm-actions .btn{white-space:nowrap}
 .gallery-admin-item img{width:52px;height:52px;border-radius:9px;object-fit:cover;background:#08080d}
 .gallery-admin-item-body{min-width:0;flex:1}
 .gallery-admin-item-body b{display:block;font-size:13px}
@@ -153,8 +187,12 @@
 
 @media(max-width:760px){
   .gallery-folder-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
   .gallery-photo-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
   .gallery-admin-row input[type=text],.gallery-admin-row select{min-width:120px}
+  .gallery-admin-entry{flex-wrap:wrap}
+  .gallery-admin-entry .gallery-admin-actions{width:100%;justify-content:flex-end}
+  .gallery-admin-drop-into{left:30%;right:6px}
 }
 
 /* ══ 照片显示尺寸切换（小 / 中 / 大）══

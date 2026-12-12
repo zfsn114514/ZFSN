@@ -29,13 +29,18 @@ function rowToCategory(r) {
 function rowToFolder(r, counts) {
   const c = counts && counts.get(r.id);
   return {
+    kind: "folder",
     id: r.id,
     name: r.name || "",
     descr: r.descr || "",
     categoryId: r.category_id || "",
+    parentId: r.parent_id || "",
     private: Number(r.private) ? 1 : 0,
+    /* effectivePrivate 由调用方按祖先链计算；后台需要区分「自己私密」和「继承私密」。 */
+    effectivePrivate: c && c.effectivePrivate != null ? (c.effectivePrivate ? 1 : 0) : (Number(r.private) ? 1 : 0),
     cover: r.cover || (c && c.cover) || "",
     photos: c ? Number(c.photos) || 0 : 0,
+    children: c ? Number(c.children) || 0 : 0,
     order: Number(r.ord) || 0,
     ts: Number(r.ts),
     time: r.time || ""
@@ -44,8 +49,10 @@ function rowToFolder(r, counts) {
 
 function rowToPhoto(r) {
   return {
+    kind: "photo",
     id: r.id,
-    folderId: r.folder_id,
+    folderId: r.folder_id || "",
+    parentId: r.folder_id || "",
     categoryId: r.category_id || "",
     title: r.title || "",
     url: "/" + String(r.path || "").replace(/^\/+/, ""),
@@ -61,6 +68,366 @@ function rowToPhoto(r) {
     ts: Number(r.ts),
     time: r.time || ""
   };
+}
+
+/* 文件夹最多 8 层（根层级算第 1 层）。
+   理由：面包屑和后台拖拽都还能在一屏内看清；再深递归校验、移动子树和
+   D1 查询的复杂度都会明显上升。需求允许「合理上限」，这里统一在服务端卡死。 */
+const MAX_FOLDER_DEPTH = 8;
+
+function normalizeParentId(v) {
+  const s = String(v == null ? "" : v).trim();
+  return /^[A-Za-z0-9]{8,32}$/.test(s) ? s : "";
+}
+
+function folderMap(rows) {
+  const map = new Map();
+  (rows || []).forEach(function (r) { map.set(r.id, r); });
+  return map;
+}
+
+async function allFolders(env) {
+  const rs = await env.DB.prepare("SELECT * FROM gallery_folders ORDER BY ord ASC, ts ASC").all();
+  return rs.results || [];
+}
+
+/** 自身或任意祖先 private=1 即视为私密；遇到坏数据循环时按私密处理，绝不泄露。 */
+function effectivePrivate(folder, map) {
+  let cur = folder;
+  let guard = 0;
+  while (cur) {
+    if (Number(cur.private)) return true;
+    if (!cur.parent_id) return false;
+    cur = map.get(cur.parent_id);
+    if (++guard > MAX_FOLDER_DEPTH + 2) return true;
+  }
+  return false;
+}
+
+function folderDepth(folder, map) {
+  let depth = 0;
+  let cur = folder;
+  let guard = 0;
+  while (cur && cur.parent_id) {
+    cur = map.get(cur.parent_id);
+    depth++;
+    if (++guard > MAX_FOLDER_DEPTH + 2) return MAX_FOLDER_DEPTH + 1;
+  }
+  return depth;
+}
+
+function subtreeHeight(folderId, map) {
+  const children = new Map();
+  const seen = new Set();
+  map.forEach(function (f) {
+    const p = f.parent_id || "";
+    if (!children.has(p)) children.set(p, []);
+    children.get(p).push(f);
+  });
+  function walk(id, depth) {
+    if (seen.has(id)) return depth;
+    seen.add(id);
+    const kids = children.get(id) || [];
+    let max = depth;
+    kids.forEach(function (k) { max = Math.max(max, walk(k.id, depth + 1)); });
+    return max;
+  }
+  return walk(folderId, 0);
+}
+
+function isDescendantOf(targetId, ancestorId, map) {
+  let cur = map.get(targetId);
+  let guard = 0;
+  while (cur) {
+    if (cur.id === ancestorId) return true;
+    if (!cur.parent_id) return false;
+    cur = map.get(cur.parent_id);
+    if (++guard > MAX_FOLDER_DEPTH + 2) return true;
+  }
+  return false;
+}
+
+async function nextOrd(env, parentId) {
+  const a = await env.DB.prepare("SELECT MAX(ord) AS m FROM gallery_folders WHERE parent_id = ?")
+    .bind(parentId || "").first();
+  const b = await env.DB.prepare("SELECT MAX(ord) AS m FROM gallery_photos WHERE folder_id = ?")
+    .bind(parentId || "").first();
+  return Math.max(Number(a && a.m) || 0, Number(b && b.m) || 0) + 1;
+}
+
+function breadcrumbFor(folder, map) {
+  const out = [{ id: "", name: "相册" }];
+  if (!folder) return out;
+  const trail = [];
+  let cur = folder;
+  let guard = 0;
+  while (cur && guard++ < MAX_FOLDER_DEPTH + 3) {
+    trail.unshift({ id: cur.id, name: cur.name || "" });
+    cur = cur.parent_id ? map.get(cur.parent_id) : null;
+  }
+  return out.concat(trail);
+}
+
+function folderCounts(env, rows) {
+  /* 一次 GROUP BY 取直接照片数和封面，避免逐文件夹 N+1。 */
+  return env.DB.prepare(
+    "SELECT folder_id, COUNT(*) AS c, MIN(path) AS cover FROM gallery_photos GROUP BY folder_id"
+  ).all().then(function (rs) {
+    const counts = new Map();
+    (rows || []).forEach(function (r) {
+      counts.set(r.id, { photos: 0, children: 0, cover: "" });
+    });
+    (rs.results || []).forEach(function (r) {
+      const c = counts.get(r.folder_id);
+      if (!c) return;
+      c.photos = Number(r.c) || 0;
+      c.cover = r.cover || "";
+    });
+    (rows || []).forEach(function (r) {
+      const c = counts.get(r.parent_id || "");
+      if (c) c.children = (c.children || 0) + 1;
+    });
+    return counts;
+  });
+}
+
+async function buildBrowseLevel(env, parentId, categoryId, hidePrivate) {
+  const rows = await allFolders(env);
+  const map = folderMap(rows);
+  const parent = parentId ? map.get(parentId) : null;
+  if (parentId && !parent) return { status: 404, message: "文件夹不存在" };
+
+  const counts = await folderCounts(env, rows);
+  const photoRs = await env.DB.prepare(
+    "SELECT * FROM gallery_photos WHERE folder_id = ? ORDER BY ord ASC, ts DESC"
+  ).bind(parentId || "").all();
+
+  const folders = rows
+    .filter(function (r) { return (r.parent_id || "") === (parentId || ""); })
+    .filter(function (r) { return !hidePrivate || !effectivePrivate(r, map); })
+    .filter(function (r) { return !categoryId || (r.category_id || "") === categoryId; })
+    .map(function (r) {
+      const c = Object.assign({}, counts.get(r.id) || {});
+      c.effectivePrivate = effectivePrivate(r, map);
+      /* 私密子文件夹未解锁时连“有几个子文件夹”也不暴露。 */
+      c.children = rows.filter(function (child) {
+        return (child.parent_id || "") === r.id && (!hidePrivate || !effectivePrivate(child, map));
+      }).length;
+      return rowToFolder(r, new Map([[r.id, c]]));
+    });
+  const photos = (photoRs.results || [])
+    .filter(function (r) { return !categoryId || (r.category_id || "") === categoryId; })
+    .map(rowToPhoto);
+
+  /* 同一层级里文件夹与照片共用 ord，并允许 ord 相等时按时间/id 稳定排序。 */
+  const items = folders.concat(photos).sort(function (a, b) {
+    if (a.order !== b.order) return a.order - b.order;
+    if (a.ts !== b.ts) return a.ts - b.ts;
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  return {
+    parent: parent
+      ? { id: parent.id, name: parent.name || "", parentId: parent.parent_id || "", private: Number(parent.private) ? 1 : 0 }
+      : { id: "", name: "相册", parentId: "", private: 0, root: true },
+    breadcrumb: breadcrumbFor(parent, map),
+    items: items,
+    folders: folders,
+    photos: photos,
+    /* 只提示当前层级是否藏着私密子相册，避免在无关层级弹“私密相册”卡片。 */
+    hasPrivate: rows.some(function (r) {
+      return (r.parent_id || "") === (parentId || "") && effectivePrivate(r, map);
+    })
+  };
+}
+
+async function publicBrowse(env, request, parentId, categoryId, canSeePrivate) {
+  const unlocked = await canSeePrivate(env, request);
+  const rows = await allFolders(env);
+  const map = folderMap(rows);
+  if (parentId) {
+    const parent = map.get(parentId);
+    if (!parent) return { status: 404, message: "文件夹不存在" };
+    if (effectivePrivate(parent, map) && !unlocked) return { status: 404, message: "文件夹不存在" };
+  }
+  const data = await buildBrowseLevel(env, parentId, categoryId, !unlocked);
+  if (data.status) return data;
+  data.unlocked = unlocked;
+  return data;
+}
+
+async function moveEntry(env, kind, id, parentId) {
+  const rows = await allFolders(env);
+  const map = folderMap(rows);
+  const target = parentId ? map.get(parentId) : null;
+  if (parentId && !target) return { status: 400, message: "目标文件夹不存在" };
+
+  if (kind === "folder") {
+    const folder = map.get(id);
+    if (!folder) return { status: 404, message: "文件夹不存在" };
+    if (parentId === folder.id) return { status: 400, message: "不能把文件夹移动到它自己里面" };
+    if (parentId && isDescendantOf(parentId, folder.id, map)) {
+      return { status: 400, message: "不能把文件夹移动到它的子文件夹里" };
+    }
+    const targetDepth = target ? folderDepth(target, map) : 0;
+    const movedLevel = target ? targetDepth + 2 : 1;
+    if (movedLevel + subtreeHeight(folder.id, map) > MAX_FOLDER_DEPTH) {
+      return { status: 400, message: "文件夹层级超过 " + MAX_FOLDER_DEPTH + " 层上限" };
+    }
+    const ord = await nextOrd(env, parentId);
+    await env.DB.prepare("UPDATE gallery_folders SET parent_id = ?, ord = ? WHERE id = ?")
+      .bind(parentId, ord, folder.id).run();
+    return { ok: true, kind: "folder", id: folder.id, parentId: parentId, order: ord };
+  }
+
+  if (kind === "photo") {
+    const photo = await getPhoto(env, id);
+    if (!photo) return { status: 404, message: "照片不存在" };
+    const ord = await nextOrd(env, parentId);
+    await env.DB.prepare("UPDATE gallery_photos SET folder_id = ?, ord = ? WHERE id = ?")
+      .bind(parentId, ord, photo.id).run();
+    return { ok: true, kind: "photo", id: photo.id, parentId: parentId, order: ord };
+  }
+
+  return { status: 400, message: "未知条目类型" };
+}
+
+async function reorderParent(env, parentId, items) {
+  const rows = await allFolders(env);
+  const map = folderMap(rows);
+  if (parentId && !map.get(parentId)) return { status: 400, message: "目标文件夹不存在" };
+
+  const currentFolders = rows.filter(function (r) { return (r.parent_id || "") === (parentId || ""); });
+  const currentPhotos = ((await env.DB.prepare("SELECT id FROM gallery_photos WHERE folder_id = ?").bind(parentId || "").all()).results || []);
+  const expected = new Set();
+  currentFolders.forEach(function (r) { expected.add("folder:" + r.id); });
+  currentPhotos.forEach(function (r) { expected.add("photo:" + r.id); });
+
+  const seen = new Set();
+  const list = Array.isArray(items) ? items : [];
+  for (const item of list) {
+    const kind = item && item.kind;
+    const id = item && item.id;
+    const key = kind + ":" + id;
+    if (!expected.has(key) || seen.has(key)) {
+      return { status: 409, message: "列表已变化，请刷新后重试" };
+    }
+    seen.add(key);
+  }
+  if (seen.size !== expected.size) return { status: 409, message: "排序列表必须包含当前层级的全部条目" };
+
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (item.kind === "folder") {
+      await env.DB.prepare("UPDATE gallery_folders SET ord = ? WHERE id = ?").bind(i, item.id).run();
+    } else {
+      await env.DB.prepare("UPDATE gallery_photos SET ord = ? WHERE id = ?").bind(i, item.id).run();
+    }
+  }
+  return { ok: true, parentId: parentId, count: list.length };
+}
+
+async function deleteFolderTree(env, folder, mode) {
+  const rows = await allFolders(env);
+  const map = folderMap(rows);
+  const targetParentId = folder.parent_id || "";
+
+  if (mode === "move") {
+    const childFolders = rows.filter(function (r) { return (r.parent_id || "") === folder.id; });
+    const childPhotos = ((await env.DB.prepare("SELECT * FROM gallery_photos WHERE folder_id = ?").bind(folder.id).all()).results || []);
+    const ordered = childFolders.map(function (f) {
+      return { kind: "folder", id: f.id, order: Number(f.ord) || 0, ts: Number(f.ts) || 0 };
+    }).concat(childPhotos.map(function (p) {
+      return { kind: "photo", id: p.id, order: Number(p.ord) || 0, ts: Number(p.ts) || 0 };
+    })).sort(function (a, b) { return (a.order - b.order) || (a.ts - b.ts); });
+
+    let ord = await nextOrd(env, targetParentId);
+    for (const item of ordered) {
+      if (item.kind === "folder") {
+        await env.DB.prepare("UPDATE gallery_folders SET parent_id = ?, ord = ? WHERE id = ?")
+          .bind(targetParentId, ord++, item.id).run();
+      } else {
+        await env.DB.prepare("UPDATE gallery_photos SET folder_id = ?, ord = ? WHERE id = ?")
+          .bind(targetParentId, ord++, item.id).run();
+      }
+    }
+    await env.DB.prepare("DELETE FROM gallery_folders WHERE id = ?").bind(folder.id).run();
+    return { ok: true, mode: "move", movedFolders: childFolders.length, movedPhotos: childPhotos.length };
+  }
+
+  /* cascade：收集整棵子树，连同照片、点赞和媒体一起清掉。 */
+  const ids = [];
+  const queue = [folder.id];
+  while (queue.length) {
+    const id = queue.shift();
+    ids.push(id);
+    rows.forEach(function (r) { if ((r.parent_id || "") === id) queue.push(r.id); });
+  }
+  const allPhotos = ((await env.DB.prepare("SELECT * FROM gallery_photos").all()).results || []);
+  const photos = allPhotos.filter(function (p) { return ids.includes(p.folder_id || ""); });
+
+  for (let i = 0; i < photos.length; i += 400) {
+    const chunk = photos.slice(i, i + 400);
+    const marks = chunk.map(function () { return "?"; }).join(",");
+    await env.DB.prepare("DELETE FROM gallery_likes WHERE photo_id IN (" + marks + ")")
+      .bind(...chunk.map(function (p) { return p.id; })).run();
+    await env.DB.prepare("DELETE FROM gallery_photos WHERE id IN (" + marks + ")")
+      .bind(...chunk.map(function (p) { return p.id; })).run();
+  }
+  for (const id of ids) {
+    await env.DB.prepare("DELETE FROM gallery_folders WHERE id = ?").bind(id).run();
+  }
+  await M.deleteMedia(env, photos.flatMap(function (p) { return [p.path, p.thumb].filter(Boolean); }));
+
+  return {
+    ok: true,
+    mode: "cascade",
+    deletedFolders: ids.length,
+    deletedPhotos: photos.length
+  };
+}
+
+async function uploadGalleryPhotos(request, env, tz, folderId) {
+  let parentId = normalizeParentId(folderId || "");
+  if (folderId && !parentId) return L.fail("目标文件夹不存在", 400);
+  if (parentId && !(await getFolder(env, parentId))) return L.fail("目标文件夹不存在", 404);
+
+  let form;
+  try { form = await request.formData(); } catch (_) { return L.fail("上传数据格式错误", 400); }
+  if (!parentId) {
+    /* 新入口允许把 folderId 放在表单里；空字符串表示相册根层级。 */
+    const formFolder = form.get("folderId");
+    if (formFolder) {
+      if (!normalizeParentId(formFolder)) return L.fail("目标文件夹不存在", 400);
+      parentId = normalizeParentId(formFolder);
+      if (!(await getFolder(env, parentId))) return L.fail("目标文件夹不存在", 404);
+    }
+  }
+
+  const files = [];
+  for (const pair of form.entries()) {
+    const v = pair[1];
+    if (v && typeof v === "object" && typeof v.arrayBuffer === "function") files.push(v);
+  }
+  if (!files.length) return L.fail("没有收到图片");
+  const totalBytes = files.reduce(function (sum, f) { return sum + (Number(f.size) || 0); }, 0);
+  if (totalBytes > MAX_UPLOAD_BYTES) {
+    return L.fail("单次上传总大小超过 " + Math.round(MAX_UPLOAD_BYTES / 1024 / 1024) + "MB，请分批上传");
+  }
+
+  const category = await getCategory(form.get("categoryId") || "");
+  const title = L.clean(form.get("title") || "", 120);
+  const saved = [];
+  const skipped = [];
+  for (const file of files) {
+    try {
+      saved.push(await saveGalleryImage(env, tz, file, parentId || "", category ? category.id : "", title));
+    } catch (e) {
+      skipped.push((file.name || "未命名") + "（" + ((e && e.message) || "上传失败") + "）");
+    }
+  }
+  if (!saved.length) return L.fail("全部图片都不符合要求" + (skipped.length ? "：" + skipped.join("；") : ""));
+  return L.ok({ photos: saved, skipped, folderId: parentId || "" });
 }
 
 async function requireAdmin(env, request) {
@@ -83,9 +450,12 @@ async function getPhoto(env, id) {
 }
 
 async function folderAccessible(env, request, folderId, canSeePrivate) {
+  if (!folderId) return true; /* 根层级没有私密标记 */
   const folder = await getFolder(env, folderId);
   if (!folder) return false;
-  if (!Number(folder.private)) return true;
+  const rows = await allFolders(env);
+  const map = folderMap(rows);
+  if (!effectivePrivate(folder, map)) return true;
   return await canSeePrivate(env, request);
 }
 
@@ -93,6 +463,24 @@ async function photoAccessible(env, request, photoId, canSeePrivate) {
   const photo = await getPhoto(env, photoId);
   if (!photo) return false;
   return await folderAccessible(env, request, photo.folder_id, canSeePrivate);
+}
+
+/* 与语音模块保持同一套 CSRF 语义：无 Origin 的 curl/同源表单放行；
+   同主域的 apex / www 互换放行；其它站点拒绝。 */
+const SITE_APEX = "zfsnnb.dpdns.org";
+function sameSiteHost(hostname) {
+  return hostname === SITE_APEX || hostname === "www." + SITE_APEX;
+}
+function originOK(request) {
+  const o = request.headers.get("origin");
+  if (!o) return true;
+  try {
+    const a = new URL(o);
+    const b = new URL(request.url);
+    if (a.host === b.host) return true;
+    return a.protocol === b.protocol &&
+      sameSiteHost(a.hostname) && sameSiteHost(b.hostname);
+  } catch (_) { return false; }
 }
 
 function sniffImageDimensions(u8) {
@@ -145,18 +533,19 @@ async function saveGalleryImage(env, tz, file, folderId, categoryId, title) {
   const ts = L.now();
   const category = await getCategory(env, categoryId);
   const finalCategoryId = category ? category.id : "";
+  const ord = await nextOrd(env, folderId || "");
 
   await env.DB.prepare(
     "INSERT INTO gallery_photos " +
     "(id, folder_id, category_id, title, path, thumb, mime, size, width, height, compressed, origin_name, ord, ts, time) " +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(
-    id, folderId, finalCategoryId, L.clean(title, 120), rel, "",
+    id, folderId || "", finalCategoryId, L.clean(title, 120), rel, "",
     M.mimeOf(name), compressed.buf.length, compressed.width, compressed.height,
-    compressed.compressed ? 1 : 0, label, 0, ts, L.stamp(ts, tz)
+    compressed.compressed ? 1 : 0, label, ord, ts, L.stamp(ts, tz)
   ).run();
 
-  const folder = await getFolder(env, folderId);
+  const folder = folderId ? await getFolder(env, folderId) : null;
   if (folder && !folder.cover) {
     await env.DB.prepare("UPDATE gallery_folders SET cover = ? WHERE id = ?").bind(rel, folderId).run();
   }
@@ -180,21 +569,35 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     return L.ok({ categories: (rs.results || []).map(rowToCategory) });
   }
 
+  /* ── 公开读：混合层级（文件夹 + 照片并列，按 ord 排序）── */
+  if (p === "/api/gallery/browse" && method === "GET") {
+    const rawParent = url.searchParams.get("parent") || "";
+    const parentId = normalizeParentId(rawParent);
+    if (rawParent && !parentId) return L.fail("文件夹不存在", 404);
+    const categoryId = String(url.searchParams.get("category") || "");
+    const data = await publicBrowse(env, request, parentId, categoryId, canSeePrivate);
+    if (data.status) return L.fail(data.message || "文件夹不存在", data.status);
+    return L.ok(data);
+  }
+
   /* ── 公开读：文件夹列表；私密文件夹未解锁时只返回隐藏占位 ── */
   if (p === "/api/gallery/folders" && method === "GET") {
     const unlocked = await canSeePrivate(env, request);
-    const where = unlocked ? "" : "WHERE private = 0";
-    const rs = await env.DB.prepare(
-      "SELECT f.*, (SELECT COUNT(*) FROM gallery_photos ph WHERE ph.folder_id = f.id) AS c, " +
-      "(SELECT MIN(ph.path) FROM gallery_photos ph WHERE ph.folder_id = f.id) AS cover " +
-      "FROM gallery_folders f " + where + " ORDER BY f.ord ASC, f.ts DESC"
-    ).all();
-    const rows = rs.results || [];
-    const counts = new Map(rows.map((r) => [r.id, { photos: Number(r.c) || 0, cover: r.cover || "" }]));
-    const folders = rows.map((r) => rowToFolder(r, counts));
-
-    const privateRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM gallery_folders WHERE private = 1").first();
-    return L.ok({ folders, hasPrivate: !!(privateRow && Number(privateRow.c) > 0), unlocked });
+    const rows = await allFolders(env);
+    const map = folderMap(rows);
+    const counts = await folderCounts(env, rows);
+    const folders = rows
+      .filter(function (r) { return unlocked || !effectivePrivate(r, map); })
+      .map(function (r) {
+        const c = Object.assign({}, counts.get(r.id) || { photos: 0, children: 0, cover: "" });
+        c.effectivePrivate = effectivePrivate(r, map);
+        c.children = rows.filter(function (child) {
+          return (child.parent_id || "") === r.id && (unlocked || !effectivePrivate(child, map));
+        }).length;
+        return rowToFolder(r, new Map([[r.id, c]]));
+      });
+    const hasPrivate = rows.some(function (r) { return Number(r.private); });
+    return L.ok({ folders, hasPrivate, unlocked });
   }
 
   /* ── 公开读：某文件夹照片 ── */
@@ -212,6 +615,18 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     const photo = await getPhoto(env, m[1]);
     if (!photo || !(await folderAccessible(env, request, photo.folder_id, canSeePrivate))) return L.fail("照片不存在", 404);
     return L.ok({ photo: rowToPhoto(photo) });
+  }
+
+  /* ── 管理员：混合层级读取（包含私密条目）── */
+  if (p === "/api/admin/gallery/browse" && method === "GET") {
+    if (!(await requireAdmin(env, request))) return L.fail("未登录或会话已过期", 401);
+    const rawParent = url.searchParams.get("parent") || "";
+    const parentId = normalizeParentId(rawParent);
+    if (rawParent && !parentId) return L.fail("文件夹不存在", 404);
+    const data = await buildBrowseLevel(env, parentId, "", false);
+    if (data.status) return L.fail(data.message || "文件夹不存在", data.status);
+    data.unlocked = true;
+    return L.ok(data);
   }
 
   /* ── 公开写：照片点赞（同 IP 再点一次即取消）──
@@ -242,6 +657,7 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
 
   /* 以下均为管理员写操作。 */
   if (!["GET", "HEAD"].includes(method)) {
+    if (!originOK(request)) return L.fail("请求来源不合法（跨站请求已被拒绝）", 403);
     if (!(await requireAdmin(env, request))) return L.fail("未登录或会话已过期", 401);
   }
 
@@ -285,9 +701,22 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     try { body = await L.readJSON(request, 8000); } catch (_) { return L.fail("请求体格式错误", 400); }
     const name = normalizeName(body && body.name);
     if (!name) return L.fail("请填写文件夹名称");
-    // 同名相册只允许存在一个：前端「上传时自动建默认相册」一旦并发/先于列表返回就会重复建，
-    // 这里命中同名直接复用，不再插新行。
-    const same = await env.DB.prepare("SELECT id FROM gallery_folders WHERE name = ? ORDER BY ts ASC LIMIT 1").bind(name).first();
+
+    const rawParent = body && body.parentId != null ? body.parentId : "";
+    const parentId = normalizeParentId(rawParent);
+    if (rawParent && !parentId) return L.fail("上级文件夹不存在", 400);
+    const rows = await allFolders(env);
+    const map = folderMap(rows);
+    const parent = parentId ? map.get(parentId) : null;
+    if (parentId && !parent) return L.fail("上级文件夹不存在", 404);
+    if (parent && folderDepth(parent, map) + 2 > MAX_FOLDER_DEPTH) {
+      return L.fail("文件夹层级超过 " + MAX_FOLDER_DEPTH + " 层上限");
+    }
+
+    // 同名只在同一父级下唯一：不同文件夹里可以有同名子相册。
+    const same = await env.DB.prepare(
+      "SELECT id FROM gallery_folders WHERE name = ? AND parent_id = ? ORDER BY ts ASC LIMIT 1"
+    ).bind(name, parentId).first();
     if (same && same.id) {
       return L.ok({ folder: rowToFolder(await getFolder(env, same.id), new Map()), existed: true });
     }
@@ -295,10 +724,12 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     const id = L.randomHex(8);
     const ts = L.now();
     const isPrivate = (body && (body.private === true || body.private === 1 || body.private === "1")) ? 1 : 0;
+    const order = body && body.order !== undefined ? Number(body.order) || 0 : await nextOrd(env, parentId);
     await env.DB.prepare(
-      "INSERT INTO gallery_folders (id, name, descr, category_id, private, cover, ord, ts, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    ).bind(id, name, normalizeDescription(body && body.descr), category ? category.id : "", isPrivate,
-      L.clean(body && body.cover, 800), Number(body && body.order) || 0, ts, L.stamp(ts, tz)).run();
+      "INSERT INTO gallery_folders (id, name, descr, category_id, parent_id, private, cover, ord, ts, time) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, name, normalizeDescription(body && body.descr), category ? category.id : "", parentId, isPrivate,
+      L.clean(body && body.cover, 800), order, ts, L.stamp(ts, tz)).run();
     return L.ok({ folder: rowToFolder(await getFolder(env, id), new Map()) });
   }
 
@@ -307,61 +738,87 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     const folder = await getFolder(env, m[1]);
     if (!folder) return L.fail("文件夹不存在", 404);
     if (method === "DELETE") {
-      const photos = (await env.DB.prepare("SELECT path, thumb FROM gallery_photos WHERE folder_id = ?").bind(folder.id).all()).results || [];
-      await env.DB.prepare("DELETE FROM gallery_photos WHERE folder_id = ?").bind(folder.id).run();
-      await env.DB.prepare("DELETE FROM gallery_folders WHERE id = ?").bind(folder.id).run();
-      await M.deleteMedia(env, photos.flatMap((ph) => [ph.path, ph.thumb].filter(Boolean)));
-      return L.ok({ id: folder.id });
+      const mode = url.searchParams.get("mode") === "move" ? "move" : "cascade";
+      const result = await deleteFolderTree(env, folder, mode);
+      return L.ok(Object.assign({ id: folder.id }, result));
     }
     let body;
     try { body = await L.readJSON(request, 8000); } catch (_) { return L.fail("请求体格式错误", 400); }
-    const name = normalizeName(body && body.name, folder.name);
+
+    let targetParentId = folder.parent_id || "";
+    if (body && body.parentId !== undefined) {
+      const rawParent = body.parentId;
+      targetParentId = normalizeParentId(rawParent);
+      if (rawParent && !targetParentId) return L.fail("上级文件夹不存在", 400);
+    }
+
+    // 先校验名称冲突和目标合法性，再执行移动，避免“移动成功但改名失败”的半完成状态。
+    let fresh = await getFolder(env, folder.id);
+    const name = normalizeName((body && body.name) || fresh.name);
     if (!name) return L.fail("请填写文件夹名称");
-    // 改名也不能撞成两个同名相册
-    const clash = await env.DB.prepare("SELECT id FROM gallery_folders WHERE name = ? AND id <> ? LIMIT 1").bind(name, folder.id).first();
-    if (clash && clash.id) return L.fail("已有同名相册，换个名字吧", 409);
-    const category = await getCategory(env, body && body.categoryId);
+    const clash = await env.DB.prepare(
+      "SELECT id FROM gallery_folders WHERE name = ? AND parent_id = ? AND id <> ? LIMIT 1"
+    ).bind(name, targetParentId, folder.id).first();
+    if (clash && clash.id) return L.fail("同一层级已有同名相册，换个名字吧", 409);
+
+    if (targetParentId !== (folder.parent_id || "")) {
+      const moved = await moveEntry(env, "folder", folder.id, targetParentId);
+      if (moved.status) return L.fail(moved.message, moved.status);
+      fresh = await getFolder(env, folder.id);
+    }
+
+    const category = body && body.categoryId !== undefined ? await getCategory(env, body.categoryId) : null;
+    const categoryId = body && body.categoryId !== undefined ? (category ? category.id : "") : (fresh.category_id || "");
+    const descr = body && body.descr !== undefined ? normalizeDescription(body.descr) : (fresh.descr || "");
     const isPrivate = body && body.private !== undefined
       ? ((body.private === true || body.private === 1 || body.private === "1") ? 1 : 0)
-      : Number(folder.private) ? 1 : 0;
+      : Number(fresh.private) ? 1 : 0;
+    const order = body && body.order !== undefined ? Number(body.order) || 0 : Number(fresh.ord) || 0;
+    const cover = body && body.cover !== undefined ? L.clean(body.cover, 800) : (fresh.cover || "");
     await env.DB.prepare(
-      "UPDATE gallery_folders SET name = ?, descr = ?, category_id = ?, private = ?, cover = ?, ord = ? WHERE id = ?"
-    ).bind(name, normalizeDescription(body && body.descr), category ? category.id : "", isPrivate,
-      L.clean(body && body.cover, 800) || folder.cover || "", Number(body && body.order) || 0, folder.id).run();
+      "UPDATE gallery_folders SET name = ?, descr = ?, category_id = ?, parent_id = ?, private = ?, cover = ?, ord = ? WHERE id = ?"
+    ).bind(name, descr, categoryId, targetParentId, isPrivate,
+      cover, order, folder.id).run();
     return L.ok({ folder: rowToFolder(await getFolder(env, folder.id), new Map()) });
   }
 
-  /* ── 管理员：上传照片 ── */
+  /* ── 管理员：统一移动 / 拖拽排序 ── */
+  if (p === "/api/admin/gallery/move" && method === "POST") {
+    let body;
+    try { body = await L.readJSON(request, 8000); } catch (_) { return L.fail("请求体格式错误", 400); }
+    const kind = body && body.kind;
+    const id = body && body.id;
+    const rawParent = body && body.parentId != null ? body.parentId : "";
+    const parentId = normalizeParentId(rawParent);
+    if (rawParent && !parentId) return L.fail("目标文件夹不存在", 400);
+    if (!/^[A-Za-z0-9]{8,32}$/.test(String(id || ""))) return L.fail("条目不存在", 400);
+    const moved = await moveEntry(env, kind, id, parentId);
+    if (moved.status) return L.fail(moved.message, moved.status);
+    return L.ok(moved);
+  }
+
+  if (p === "/api/admin/gallery/reorder" && method === "POST") {
+    let body;
+    try { body = await L.readJSON(request, 20000); } catch (_) { return L.fail("请求体格式错误", 400); }
+    const rawParent = body && body.parentId != null ? body.parentId : "";
+    const parentId = normalizeParentId(rawParent);
+    if (rawParent && !parentId) return L.fail("目标文件夹不存在", 400);
+    const result = await reorderParent(env, parentId, body && body.items);
+    if (result.status) return L.fail(result.message, result.status);
+    return L.ok(result);
+  }
+
+  /* ── 管理员：上传照片（根层级或任意文件夹，folderId 可省略）── */
+  if (p === "/api/admin/gallery/photos" && method === "POST") {
+    return await uploadGalleryPhotos(request, env, tz, "");
+  }
+
+  /* 旧入口保留兼容：必须指定文件夹。 */
   m = /^\/api\/admin\/gallery\/folders\/([A-Za-z0-9]{8,32})\/photos$/.exec(p);
   if (m && method === "POST") {
     const folder = await getFolder(env, m[1]);
     if (!folder) return L.fail("文件夹不存在", 404);
-    let form;
-    try { form = await request.formData(); } catch (_) { return L.fail("上传数据格式错误", 400); }
-    const files = [];
-    for (const pair of form.entries()) {
-      const v = pair[1];
-      if (v && typeof v === "object" && typeof v.arrayBuffer === "function") files.push(v);
-    }
-    if (!files.length) return L.fail("没有收到图片");
-    const totalBytes = files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
-    if (totalBytes > MAX_UPLOAD_BYTES) {
-      return L.fail("单次上传总大小超过 " + Math.round(MAX_UPLOAD_BYTES / 1024 / 1024) + "MB，请分批上传");
-    }
-
-    const category = await getCategory(form.get("categoryId") || "");
-    const title = L.clean(form.get("title") || "", 120);
-    const saved = [];
-    const skipped = [];
-    for (const file of files) {
-      try {
-        saved.push(await saveGalleryImage(env, tz, file, folder.id, category ? category.id : "", title));
-      } catch (e) {
-        skipped.push((file.name || "未命名") + "（" + ((e && e.message) || "上传失败") + "）");
-      }
-    }
-    if (!saved.length) return L.fail("全部图片都不符合要求" + (skipped.length ? "：" + skipped.join("；") : ""));
-    return L.ok({ photos: saved, skipped });
+    return await uploadGalleryPhotos(request, env, tz, folder.id);
   }
 
   /* ── 管理员：照片更新 / 删除 / 移动 ── */
@@ -371,18 +828,30 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     if (!photo) return L.fail("照片不存在", 404);
     if (method === "DELETE") {
       await env.DB.prepare("DELETE FROM gallery_photos WHERE id = ?").bind(photo.id).run();
+      await env.DB.prepare("DELETE FROM gallery_likes WHERE photo_id = ?").bind(photo.id).run();
       await M.deleteMedia(env, [photo.path, photo.thumb].filter(Boolean));
       return L.ok({ id: photo.id });
     }
     let body;
     try { body = await L.readJSON(request, 8000); } catch (_) { return L.fail("请求体格式错误", 400); }
-    const folder = body && body.folderId ? await getFolder(env, body.folderId) : await getFolder(env, photo.folder_id);
-    if (!folder) return L.fail("目标文件夹不存在", 400);
-    const category = await getCategory(env, body && body.categoryId);
+    let targetFolderId = photo.folder_id || "";
+    if (body && body.folderId !== undefined) {
+      const rawFolder = body.folderId;
+      targetFolderId = normalizeParentId(rawFolder);
+      if (rawFolder && !targetFolderId) return L.fail("目标文件夹不存在", 400);
+      if (targetFolderId !== (photo.folder_id || "")) {
+        const moved = await moveEntry(env, "photo", photo.id, targetFolderId);
+        if (moved.status) return L.fail(moved.message, moved.status);
+      }
+    }
+    const fresh = await getPhoto(env, photo.id);
+    const title = body && body.title !== undefined ? L.clean(body.title, 120) : (fresh.title || "");
+    const category = body && body.categoryId !== undefined ? await getCategory(env, body.categoryId) : null;
+    const categoryId = body && body.categoryId !== undefined ? (category ? category.id : "") : (fresh.category_id || "");
+    const order = body && body.order !== undefined ? Number(body.order) || 0 : Number(fresh.ord) || 0;
     await env.DB.prepare(
       "UPDATE gallery_photos SET folder_id = ?, category_id = ?, title = ?, ord = ? WHERE id = ?"
-    ).bind(folder.id, category ? category.id : "", L.clean(body && body.title, 120),
-      Number(body && body.order) || 0, photo.id).run();
+    ).bind(targetFolderId, categoryId, title, order, photo.id).run();
     return L.ok({ photo: rowToPhoto(await getPhoto(env, photo.id)) });
   }
 

@@ -1,0 +1,245 @@
+/* Canvas 渲染器：游戏和以后的编辑器预览共用同一套画法。 */
+
+import { clamp, lerp } from "./keyframes.js";
+
+const HEART = [
+  "01100000110",
+  "11110001111",
+  "11111111111",
+  "11111111111",
+  "01111111110",
+  "00111111100",
+  "00011111000",
+  "00001110000",
+  "00000100000"
+];
+
+function drawPixelHeart(ctx, cx, cy, color, scale = 3, alpha = 1) {
+  const w = HEART[0].length * scale;
+  const h = HEART.length * scale;
+  const x0 = Math.round(cx - w / 2);
+  const y0 = Math.round(cy - h / 2);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  for (let y = 0; y < HEART.length; y++) {
+    for (let x = 0; x < HEART[y].length; x++) {
+      if (HEART[y][x] === "1") ctx.fillRect(x0 + x * scale, y0 + y * scale, scale, scale);
+    }
+  }
+  // 左上角一块高光，仍然是像素块，不引入图片。
+  ctx.fillStyle = "rgba(255,255,255,.55)";
+  ctx.fillRect(x0 + 3 * scale, y0 + 2 * scale, scale, scale);
+  ctx.restore();
+}
+
+export class Renderer {
+  constructor(canvas, stage) {
+    this.canvas = canvas;
+    this.stage = stage;
+    this.ctx = canvas.getContext("2d");
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = dpr;
+    this.canvas.width = Math.round(this.stage.width * dpr);
+    this.canvas.height = Math.round(this.stage.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  drawBackground() {
+    const ctx = this.ctx;
+    const { width, height, background } = this.stage;
+    ctx.fillStyle = background || "#07070b";
+    ctx.fillRect(0, 0, width, height);
+
+    // 很淡的像素网格，给黑色画面一点空间感。
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,.028)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= width; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x + .5, 0);
+      ctx.lineTo(x + .5, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= height; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + .5);
+      ctx.lineTo(width, y + .5);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const g = ctx.createRadialGradient(width / 2, height / 2, 80, width / 2, height / 2, width * .66);
+    g.addColorStop(0, "rgba(20,40,38,.15)");
+    g.addColorStop(.65, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  drawFrame(engine) {
+    const ctx = this.ctx;
+    const f = engine.frame;
+    const a = engine.alpha;
+    const x = lerp(f.px, f.x, a);
+    const y = lerp(f.py, f.y, a);
+    const w = lerp(f.pw, f.w, a);
+    const h = lerp(f.ph, f.h, a);
+
+    ctx.fillStyle = "rgba(2,2,6,.82)";
+    ctx.fillRect(x, y, w, h);
+
+    ctx.strokeStyle = "rgba(255,255,255,.12)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+
+    ctx.strokeStyle = f.color;
+    ctx.lineWidth = f.lineWidth;
+    ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+
+    // 四个角的短刻度，增强“战斗框”而不是普通矩形的感觉。
+    const tick = Math.min(22, w * .06);
+    ctx.strokeStyle = "rgba(255,255,255,.55)";
+    ctx.lineWidth = 2;
+    const corners = [
+      [x, y, 1, 1], [x + w, y, -1, 1],
+      [x, y + h, 1, -1], [x + w, y + h, -1, -1]
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * tick, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * tick);
+      ctx.stroke();
+    }
+  }
+
+  drawShield(engine, cx, cy) {
+    const ctx = this.ctx;
+    const half = engine.shield.width / 2;
+    const angle = engine.shield.angle;
+    const radius = engine.shield.radius;
+
+    ctx.save();
+    ctx.lineCap = "butt";
+    ctx.shadowColor = "rgba(110,255,235,.8)";
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = "rgba(140,255,235,.22)";
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, angle - half, angle + half);
+    ctx.stroke();
+
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = "rgba(215,255,250,.9)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, angle - half, angle + half);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(90,220,205,.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 5, angle - half, angle + half);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 5, angle - half, angle + half);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawSpear(s) {
+    const ctx = this.ctx;
+    const tailX = s.x - Math.cos(s.angle) * s.length;
+    const tailY = s.y - Math.sin(s.angle) * s.length;
+    const nx = -Math.sin(s.angle);
+    const ny = Math.cos(s.angle);
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(0,0,0,.7)";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(s.x, s.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(s.x - Math.cos(s.angle) * 9, s.y - Math.sin(s.angle) * 9);
+    ctx.stroke();
+
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(
+      s.x - Math.cos(s.angle) * 15 + nx * 7,
+      s.y - Math.sin(s.angle) * 15 + ny * 7
+    );
+    ctx.lineTo(
+      s.x - Math.cos(s.angle) * 15 - nx * 7,
+      s.y - Math.sin(s.angle) * 15 - ny * 7
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    // 尾端一小段亮色，方便看清矛的朝向。
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.fillRect(tailX - 1, tailY - 1, 3, 3);
+    ctx.restore();
+  }
+
+  drawParticles(engine) {
+    const ctx = this.ctx;
+    for (const p of engine.particles) {
+      const alpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.ceil(p.size), Math.ceil(p.size));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  draw(engine) {
+    const ctx = this.ctx;
+    this.drawBackground();
+    this.drawFrame(engine);
+
+    const s = engine.soul;
+    const a = engine.alpha;
+    const sx = lerp(s.px, s.x, a);
+    const sy = lerp(s.py, s.y, a);
+
+    // 护盾以插值后的心为中心，避免心在移动时盾慢一帧。
+    this.drawShield(engine, sx, sy);
+
+    const blinking = engine.invincibleTimer > 0 && Math.floor(engine.time * 18) % 2 === 0;
+    ctx.save();
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = 18;
+    drawPixelHeart(ctx, sx, sy, s.color, 3, blinking ? .26 : 1);
+    ctx.restore();
+
+    for (const spear of engine.spears) {
+      this.drawSpear({
+        ...spear,
+        x: lerp(spear.px, spear.x, a),
+        y: lerp(spear.py, spear.y, a)
+      });
+    }
+
+    this.drawParticles(engine);
+
+    if (engine.hitFlash > 0) {
+      ctx.fillStyle = `rgba(255,40,70,${engine.hitFlash * .18})`;
+      ctx.fillRect(0, 0, this.stage.width, this.stage.height);
+    }
+  }
+}

@@ -660,6 +660,40 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .toast.ok{border-color:rgba(63,214,63,.35)}
 .toast.bad{border-color:rgba(255,45,74,.4)}
 
+/* ── 后台视频转码 HUD ── */
+.transcode-hud{
+  position:fixed;right:22px;bottom:22px;z-index:210;width:min(310px,calc(100vw - 44px));
+  padding:14px 16px;border-radius:13px;border:1px solid rgba(255,45,74,.28);
+  background:linear-gradient(150deg,rgba(24,17,26,.98),rgba(10,9,14,.98));
+  box-shadow:0 22px 60px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.02) inset;
+  color:var(--text);font-size:11.5px;letter-spacing:.04em;
+  opacity:0;transform:translateY(12px);pointer-events:none;
+  transition:opacity .3s,transform .3s var(--ease);
+}
+.transcode-hud.on{opacity:1;transform:translateY(0)}
+.transcode-hud .th-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.transcode-hud .th-head b{font-size:11.5px;font-weight:600;color:#ffd9df;letter-spacing:.08em}
+.transcode-hud .th-pct{font-variant-numeric:tabular-nums;color:var(--red-soft);font-weight:600}
+.transcode-hud .th-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.transcode-hud .th-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#ff2d4a,#ff8a9c);transition:width .2s linear}
+.transcode-hud .th-note{margin-top:9px;color:var(--dim);font-size:10px;line-height:1.55}
+.transcode-hud .th-note.ok{color:var(--green)}
+.transcode-hud .th-note.bad{color:var(--red-soft)}
+.v-transcode-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.v-quality{
+  width:auto;min-width:132px;flex:0 0 auto;
+  appearance:none;border:1px solid var(--line2);border-radius:8px;background:rgba(0,0,0,.3);
+  color:var(--silver);font:inherit;font-size:11px;padding:6px 24px 6px 9px;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 12px) 12px,calc(100% - 8px) 12px;background-size:4px 4px;background-repeat:no-repeat;
+}
+.v-quality:focus{outline:none;border-color:rgba(255,45,74,.5)}
+.v-transcode-tip{font-size:10px;color:var(--dim);letter-spacing:.04em}
+@media(max-width:560px){
+  .transcode-hud{right:12px;bottom:12px}
+  .v-transcode-tools{gap:6px}
+}
+
 /* ── 页面内确认框 ── */
 .cfm{
   position:fixed;inset:0;z-index:300;display:none;
@@ -930,7 +964,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
                 <rect x="2" y="5" width="14" height="14" rx="2"/><path d="M22 8l-6 4 6 4V8z"/>
               </svg>
               <div class="dt">点击选择视频，或把视频拖到这里</div>
-              <div class="ds">MP4 / WebM / MOV / MKV · 最大 100MB · 一次一个</div>
+              <div class="ds">MP4 / WebM / MOV / MKV · 最大 50MB · 一次一个</div>
             </div>
             <div class="drop-prev hide" id="v-drop-prev">
               <video id="v-prev" controls preload="metadata" playsinline></video>
@@ -938,6 +972,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
                 <div class="pv-path" id="v-prev-path"></div>
                 <div class="pv-act">
                   <button type="button" class="btn sm" id="v-repick">换一个</button>
+                  <button type="button" class="btn sm" id="v-transcode-btn" hidden>转码压缩</button>
                   <button type="button" class="btn sm" id="v-cover-btn" hidden>用首帧做封面</button>
                   <button type="button" class="btn danger sm" id="v-clear">移除</button>
                 </div>
@@ -945,7 +980,16 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             </div>
             <div class="drop-bar" id="v-drop-bar"><span id="v-drop-bar-in"></span></div>
           </div>
-          <div class="hint" id="v-hint">视频通过当前后端保存，支持拖动进度条；上传成功后请发布作品。</div>
+          <div class="v-transcode-tools">
+            <select class="v-quality" id="v-quality" aria-label="转码压缩清晰度">
+              <option value="720" selected>720p · 更小更快</option>
+              <option value="1080">1080p · 更清晰</option>
+            </select>
+            <button type="button" class="btn ghost sm" id="v-transcode-pick">选择视频并转码上传</button>
+            <span class="v-transcode-tip">先在本机压缩再上传，不占上行带宽；大视频建议用这个入口</span>
+          </div>
+          <input type="file" id="v-transcode-file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,video/ogg" hidden>
+          <div class="hint" id="v-hint">普通上传上限 50MB；更大的视频请用「选择视频并转码上传」，压缩后再传。</div>
         </div>
 
         <div class="fld">
@@ -1451,6 +1495,11 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="transcode-hud" id="transcode-hud" role="status" aria-live="polite">
+  <div class="th-head"><b id="th-title">视频转码压缩</b><span class="th-pct" id="th-pct">0%</span></div>
+  <div class="th-bar"><i id="th-fill"></i></div>
+  <div class="th-note" id="th-note">首次使用需加载约 24MB 转码引擎</div>
+</div>
 
 <script>
 (function(){
@@ -2400,6 +2449,8 @@ function renderVideo(){
     cvBtn.hidden = !(VIDEOP && !IMGS.length);
     if (!cvBtn.dataset.busy) cvBtn.textContent = VIDEO_COVER ? "重新生成封面" : "用首帧做封面";
   }
+  var tBtn = $("#v-transcode-btn");
+  if (tBtn) tBtn.hidden = !VIDEOP;
 }
 
 /* ══ 用视频画面当封面 ══
@@ -2693,6 +2744,268 @@ function renderFiles(){
   });
 })();
 
+/* ══ 浏览器内视频转码（ffmpeg.wasm 单线程） ══
+ * 为什么放在浏览器里：
+ *   Cloudflare Worker 的 CPU/内存不适合跑 ffmpeg，家里后端也不稳定；
+ *   后台管理页本身就在电脑上，用 ffmpeg.wasm 本地压缩后再上传，
+ *   既省上行带宽，也不用给服务器装转码服务。
+ *
+ * 用的是 @ffmpeg/core-st 单线程核心，不依赖 SharedArrayBuffer，
+ * 所以线上不需要给 /admin 加 COOP/COEP 响应头。
+ */
+var TRANSCODE = { ff: null, loading: null, busy: false };
+var FF_BASE = location.origin + "/admin/ffmpeg/";
+var PENDING_MEDIA_DELETE = [];
+
+function queueMediaCleanup(path){
+  if (path && PENDING_MEDIA_DELETE.indexOf(path) < 0) PENDING_MEDIA_DELETE.push(path);
+}
+
+function thud(title, pct, note, kind){
+  var box = $("#transcode-hud");
+  if (!box) return;
+  box.classList.add("on");
+  $("#th-title").textContent = title || "视频转码压缩";
+  $("#th-pct").textContent = Math.max(0, Math.min(100, Math.round(pct || 0))) + "%";
+  $("#th-fill").style.width = Math.max(0, Math.min(100, pct || 0)) + "%";
+  var n = $("#th-note");
+  n.textContent = note || "";
+  n.className = "th-note" + (kind ? " " + kind : "");
+}
+
+function thudDone(note, kind){
+  thud($("#th-title") ? $("#th-title").textContent : "视频转码压缩", 100, note, kind);
+  setTimeout(function(){
+    if (!TRANSCODE.busy){
+      var box = $("#transcode-hud");
+      if (box) box.classList.remove("on");
+    }
+  }, kind === "bad" ? 8000 : 7000);
+}
+
+function transcodeQuality(){
+  var s = $("#v-quality");
+  return s && s.value === "1080" ? "1080" : "720";
+}
+
+function ensureFFmpeg(){
+  if (TRANSCODE.ff && TRANSCODE.ff.isLoaded()) return Promise.resolve(TRANSCODE.ff);
+  if (TRANSCODE.loading) return TRANSCODE.loading;
+  TRANSCODE.loading = new Promise(function(resolve, reject){
+    function boot(){
+      try {
+        var FF = window.FFmpeg;
+        if (!FF || !FF.createFFmpeg) throw new Error("转码引擎脚本没有正确加载");
+        var ff = FF.createFFmpeg({
+          log: false,
+          // v0.11 默认 mainName 是 proxy_main，会报 unknown function，必须显式指定。
+          mainName: "main",
+          corePath: FF_BASE + "ffmpeg-core.js"
+        });
+        ff.load().then(function(){
+          TRANSCODE.ff = ff;
+          resolve(ff);
+        }).catch(reject);
+      } catch (e) {
+        reject(e);
+      }
+    }
+    if (window.FFmpeg && window.FFmpeg.createFFmpeg) return boot();
+    var s = document.createElement("script");
+    s.src = FF_BASE + "ffmpeg.min.js";
+    s.onload = boot;
+    s.onerror = function(){ reject(new Error("转码引擎加载失败，请检查网络后重试")); };
+    document.head.appendChild(s);
+  }).catch(function(e){
+    TRANSCODE.loading = null;
+    throw e;
+  });
+  return TRANSCODE.loading;
+}
+
+function readVideoSource(src){
+  if (src instanceof Blob){
+    return src.arrayBuffer().then(function(buf){ return new Uint8Array(buf); });
+  }
+  return window.FFmpeg.fetchFile(src);
+}
+
+/**
+ * 把一个视频（File 或绝对 URL）压成 H.264 MP4。
+ * 返回 Promise<File>，不负责上传。
+ */
+function transcodeVideo(src, quality){
+  quality = quality === "1080" ? "1080" : "720";
+  var box = quality === "1080" ? "scale=1080:1920" : "scale=720:1280";
+  var crf = quality === "1080" ? "27" : "29";
+  var maxrate = quality === "1080" ? "3000k" : "1400k";
+  var bufsize = quality === "1080" ? "6000k" : "2800k";
+  var level = quality === "1080" ? "4.1" : "4.0";
+  var vf = box + ":force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1";
+
+  thud("加载转码引擎", 0, "首次使用需要下载约 24MB 单线程核心，之后浏览器会缓存", "ok");
+  return ensureFFmpeg().then(function(ff){
+    thud("读取原视频", 0, "正在把视频读入内存，大文件可能需要十几秒");
+    return readVideoSource(src).then(function(data){
+      var inName = "in-" + Date.now() + ".mp4";
+      var outName = "out-" + Date.now() + ".mp4";
+      var lastPct = 0;
+      ff.FS("writeFile", inName, data);
+      data = null;
+      ff.setProgress(function(p){
+        var r = Number(p && p.ratio);
+        if (!isFinite(r)) return;
+        var pct = Math.max(0, Math.min(99.5, r * 100));
+        if (pct > lastPct + 0.4){
+          lastPct = pct;
+          thud("正在转码 " + quality + "p", pct, "浏览器本地压缩，关闭页面前请等待完成");
+        }
+      });
+      var args = [
+        "-i", inName,
+        "-map", "0:v:0", "-map", "0:a:0?",
+        "-vf", vf,
+        "-c:v", "libx264",
+        "-preset", "ultrafast",
+        "-crf", crf,
+        "-maxrate", maxrate,
+        "-bufsize", bufsize,
+        "-pix_fmt", "yuv420p",
+        "-profile:v", "high",
+        "-level", level,
+        "-c:a", "aac",
+        "-b:a", "96k",
+        "-movflags", "+faststart",
+        "-map_metadata", "-1",
+        outName
+      ];
+      function cleanup(){
+        ff.setProgress(function(){});
+        try { ff.FS("unlink", inName); } catch (e) {}
+        try { ff.FS("unlink", outName); } catch (e) {}
+      }
+      thud("正在转码 " + quality + "p", 0.5, "浏览器本地压缩，关闭页面前请等待完成");
+      return ff.run.apply(ff, args).then(function(){
+        var out = ff.FS("readFile", outName);
+        var blob = new Blob([out], { type: "video/mp4" });
+        cleanup();
+        thud("正在上传压缩视频", 100, "已压缩到 " + fmtSize(blob.size) + "，马上上传");
+        return new File([blob], "video-" + quality + "p-" + Date.now() + ".mp4", { type: "video/mp4" });
+      }, function(err){
+        cleanup();
+        throw new Error("转码失败：" + (err && err.message ? err.message : String(err || "未知错误")));
+      });
+    });
+  });
+}
+
+function cleanupMediaQuiet(path){
+  if (!path) return;
+  api("/api/admin/media/delete", {
+    method: "POST",
+    body: JSON.stringify({ path: path })
+  }).catch(function(){ /* 旧文件清理失败不影响主流程 */ });
+}
+
+/** 视频上传成功后的统一处理（普通上传、转码上传共用） */
+function applyVideoUpload(d){
+  if (!d || !d.files || !d.files.length) return;
+  VIDEOP = d.files[0].path;
+  renderVideo();
+  toast("视频已上传 · " + fmtSize(d.files[0].size), "ok");
+  if (!IMGS.length) autoVideoCover(VIDEOP);
+}
+
+function runTranscode(src, quality, after){
+  if (TRANSCODE.busy){
+    toast("已有转码任务在进行，请等它完成", "bad");
+    return Promise.resolve(null);
+  }
+  TRANSCODE.busy = true;
+  return transcodeVideo(src, quality)
+    .then(function(file){
+      return after(file);
+    })
+    .then(function(v){
+      TRANSCODE.busy = false;
+      return v;
+    }, function(e){
+      TRANSCODE.busy = false;
+      thudDone(e.message || String(e), "bad");
+      toast(e.message || "转码失败", "bad");
+      throw e;
+    });
+}
+
+function transcodeNewFile(f){
+  if (!f) return;
+  if (!/^video\//.test(f.type || "") && !/\.(mp4|webm|mov|mkv|ogg)$/i.test(f.name || "")){
+    return toast("请选择视频文件", "bad");
+  }
+  if (f.size > 120 * 1024 * 1024){
+    return toast("原视频太大了（浏览器转码上限 120MB）", "bad");
+  }
+  var q = transcodeQuality();
+  var old = VIDEOP;
+  runTranscode(f, q, function(outFile){
+    return uploadFiles("video", [outFile], {
+      drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in"
+    }).then(function(d){
+      applyVideoUpload(d);
+      if (!editingId && old) cleanupMediaQuiet(old);
+      else if (old) queueMediaCleanup(old);
+      thudDone("压缩并上传完成 · " + fmtSize(outFile.size), "ok");
+      return d;
+    });
+  }).catch(function(){});
+}
+
+function transcodeFormVideo(){
+  if (!VIDEOP) return;
+  var old = VIDEOP;
+  var q = transcodeQuality();
+  runTranscode(mUrl(old), q, function(outFile){
+    return uploadFiles("video", [outFile], {
+      drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in"
+    }).then(function(d){
+      applyVideoUpload(d);
+      // 正在编辑已发布作品时，旧视频还被数据库引用，必须等用户保存后再删；
+      // 新建作品里旧视频只是暂存，可以直接清掉。
+      if (!editingId) cleanupMediaQuiet(old);
+      else if (old) queueMediaCleanup(old);
+      thudDone("压缩完成 · " + fmtSize(outFile.size) + (editingId ? "，记得点「保存修改」" : ""), "ok");
+      return d;
+    });
+  }).catch(function(){});
+}
+
+function transcodeExistingWork(it, btn){
+  if (!it || !it.video) return;
+  if (TRANSCODE.busy) return toast("已有转码任务在进行，请等它完成", "bad");
+  var q = transcodeQuality();
+  var oldLabel = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "转码中…"; }
+  runTranscode(mUrl(it.video), q, function(outFile){
+    return uploadFiles("video", [outFile], {}).then(function(d){
+      var newPath = d.files[0].path;
+      return api("/api/works/" + it.id, {
+        method: "PUT",
+        body: JSON.stringify({ video: newPath })
+      }).then(function(){
+        cleanupMediaQuiet(it.video);
+        it.video = newPath;
+        thudDone("已替换为压缩视频 · " + fmtSize(outFile.size), "ok");
+        toast("作品视频已压缩并替换", "ok");
+        loadWorks();
+        loadStats().catch(function(){});
+        return newPath;
+      });
+    });
+  }).catch(function(){
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel || "转码压缩"; }
+  });
+}
+
 /* ══ 视频区交互 ══ */
 (function initVideo(){
   var drop = $("#v-drop"), input = $("#v-file");
@@ -2700,15 +3013,27 @@ function renderFiles(){
 
   /** 视频上传成功后的统一处理（点选 / 拖拽两条路径共用）*/
   function onVideoUploaded(d){
-    if (!d || !d.files || !d.files.length) return;
-    VIDEOP = d.files[0].path;
-    renderVideo();
-    toast("视频已上传 · " + fmtSize(d.files[0].size), "ok");
-    // 一张图都没传时，自动从视频抓一帧当封面
-    if (!IMGS.length) autoVideoCover(VIDEOP);
+    applyVideoUpload(d);
+  }
+
+  // 新入口：先在本机压缩，再上传。普通点选/拖拽仍然保持原来的直传行为。
+  var tPick = $("#v-transcode-pick"), tFile = $("#v-transcode-file");
+  if (tPick && tFile){
+    tPick.addEventListener("click", function(e){
+      e.stopPropagation();
+      if (TRANSCODE.busy) return toast("已有转码任务在进行，请稍等", "bad");
+      tFile.value = "";
+      tFile.click();
+    });
+    tFile.addEventListener("change", function(){
+      var f = tFile.files && tFile.files[0];
+      tFile.value = "";
+      if (f) transcodeNewFile(f);
+    });
   }
 
   drop.addEventListener("click", function(e){
+    if (e.target.closest("#v-transcode-btn")){ e.stopPropagation(); transcodeFormVideo(); return; }
     if (e.target.closest("#v-cover-btn")){ e.stopPropagation(); makeCoverFromVideoForm(); return; }
     if (e.target.closest("#v-repick")){ e.stopPropagation(); input.value = ""; input.click(); return; }
     if (e.target.closest("#v-clear")){
@@ -2729,7 +3054,7 @@ function renderFiles(){
   input.addEventListener("change", function(){
     if (!input.files || !input.files[0]) return;
     var f = input.files[0];
-    if (f.size > 100 * 1024 * 1024) return toast("视频太大了（上限 100MB）", "bad");
+    if (f.size > 50 * 1024 * 1024) return toast("视频太大了（直传上限 50MB，请用「转码上传」）", "bad");
     uploadFiles("video", [f], { drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in" })
       .then(onVideoUploaded)
       .catch(function(e){ toast(e.message, "bad"); });
@@ -2747,7 +3072,7 @@ function renderFiles(){
     if (!fs || !fs.length) return;
     var v = Array.prototype.filter.call(fs, function(f){ return /^video\//.test(f.type || ""); })[0];
     if (!v) return toast("这里只接收视频文件", "bad");
-    if (v.size > 100 * 1024 * 1024) return toast("视频太大了（上限 100MB）", "bad");
+    if (v.size > 50 * 1024 * 1024) return toast("视频太大了（直传上限 50MB，请用「转码上传」）", "bad");
     uploadFiles("video", [v], { drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in" })
       .then(onVideoUploaded)
       .catch(function(e){ toast(e.message, "bad"); });
@@ -2835,6 +3160,7 @@ $("#w-desc").addEventListener("input", updateWorkPreview);
 
 function openWorkForm(item){
   if (studio) studio.beforeOpen();
+  PENDING_MEDIA_DELETE = [];
   editingId = item ? item.id : null;
   $("#work-form-title").textContent = item && item.id ? "编辑作品" : "添加新作品";
   $("#w-save").textContent=item && item.id ? "保存修改" : "发布作品";
@@ -2886,6 +3212,7 @@ $("#w-cancel").addEventListener("click", function(){
   if(studio) studio.saveDraft();
   $("#work-form").classList.add("hide");
   editingId = null;
+  PENDING_MEDIA_DELETE = [];
   IMGS = []; VIDEOP = ""; VIDEO_COVER = ""; FILES = [];
 });
 
@@ -2917,6 +3244,9 @@ $("#w-save").addEventListener("click", function(){
   req.then(function(){
     if(studio) studio.published(editingId);
     toast(editingId ? "作品已更新" : "作品已添加", "ok");
+    var stale = PENDING_MEDIA_DELETE.slice();
+    PENDING_MEDIA_DELETE = [];
+    stale.forEach(cleanupMediaQuiet);
     $("#work-form").classList.add("hide");
     editingId = null;
     loadWorks();
@@ -2969,6 +3299,7 @@ function loadWorks(){
               (w.link ? '<span class="tag">含链接</span>' : '<span class="tag">无链接</span>') +
               '<span class="act">' +
                 (noCover ? '<button class="btn sm" data-mkcover="' + w.id + '">生成封面</button>' : "") +
+                (w.video ? '<button class="btn sm" data-transcode="' + w.id + '">转码压缩</button>' : "") +
                 '<button class="btn sm" data-edit="' + w.id + '">编辑</button>' +
                 '<button class="btn danger sm" data-wdel="' + w.id + '">删除</button>' +
               "</span>" +
@@ -2988,6 +3319,12 @@ function loadWorks(){
     box.querySelectorAll("button[data-mkcover]").forEach(function(b){
       b.addEventListener("click", function(){
         makeCoverFromList(b.getAttribute("data-mkcover"), b);
+      });
+    });
+    box.querySelectorAll("button[data-transcode]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var it = WORKS.find(function(x){ return x.id === b.getAttribute("data-transcode"); });
+        if (it) transcodeExistingWork(it, b);
       });
     });
     box.querySelectorAll("button[data-wdel]").forEach(function(b){

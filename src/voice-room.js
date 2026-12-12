@@ -154,8 +154,26 @@ export class VoiceRoomDO {
         return;
       }
       case "chat": {
-        const text = typeof msg.text === "string" ? msg.text.trim() : "";
-        if (!text || text.length > 500) { this.send(ws, { t: "error", text: "消息需为 1~500 个字符" }); return; }
+        const rawText = typeof msg.text === "string" ? msg.text.trim() : "";
+        let file = null;
+        if (msg.file && typeof msg.file === "object") {
+          // 文件元数据只信服务端上传接口的 id；URL 永远由 id 拼出来，
+          // 不接受客户端塞进来的任意地址（防止聊天里出现 javascript: 或外链）。
+          const fid = String(msg.file.id || "");
+          const fname = String(msg.file.name || "").replace(/[\r\n"<>]/g, "").slice(0, 120);
+          const ftype = String(msg.file.type || "").slice(0, 80);
+          const fsize = Number(msg.file.size) || 0;
+          if (!/^[a-f0-9]{16,64}$/i.test(fid) || !fname || fsize < 1 || fsize > 8 * 1024 * 1024) {
+            this.send(ws, { t: "error", text: "附件信息不合法" });
+            return;
+          }
+          file = { id: fid, name: fname, size: fsize, type: ftype,
+            url: "/api/voice/files/" + fid };
+        }
+        if ((!rawText && !file) || rawText.length > 500) {
+          this.send(ws, { t: "error", text: "消息需为 1~500 个字符，或附带一个附件" });
+          return;
+        }
         const now = Date.now();
         const recent = (me.chatSentAt || []).filter(function (at) { return now - at < 3000; });
         if (recent.length >= 5) { this.send(ws, { t: "error", text: "发送太快，请稍后再试" }); return; }
@@ -163,7 +181,8 @@ export class VoiceRoomDO {
         me.chatSentAt = recent;
         ws.serializeAttachment(me);
         const message = { t: "chat", id: C.randomHexString(12), memberId: me.id,
-          name: me.name, color: me.color, avatarUrl: me.avatarUrl || null, text: text, ts: now };
+          name: me.name, color: me.color, avatarUrl: me.avatarUrl || null, text: rawText,
+          file: file, ts: now };
         this.chatMessages.push(message);
         if (this.chatMessages.length > 100) this.chatMessages.shift();
         this.broadcast(message);

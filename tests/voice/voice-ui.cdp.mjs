@@ -444,11 +444,12 @@ try {
     assert.ok(r["zfv-user-list"].length > 3, "用户面板为空：" + r["zfv-user-list"]);
   });
 
-  await step("停止观看时仍保留共享面板与重新观看按钮", async function () {
+  await step("共享画面改为独立窗口观看，成员卡片保留观看入口", async function () {
     const appJs = fs.readFileSync(path.join(ROOT, "voice/voice.js"), "utf8");
-    assert.match(appJs, /var showScreen = !!sharer;/);
-    assert.match(appJs, /video\.style\.opacity = \(hasStream && state\.watching\) \? "1" : "0"/);
-    assert.match(appJs, /\$\("#btn-stop-watch"\)\.textContent = state\.watching \? "不观看" : "重新观看"/);
+    assert.match(appJs, /var shared = !!m\.sharing;/);
+    assert.match(appJs, /class="watch-screen"/);
+    assert.match(appJs, /openScreenWindow\(/);
+    assert.match(appJs, /setViewerScreenQuality/);
   });
 
   await step("面板内含音质 / 屏幕共享上限 / 私有频道开关控件", async function () {

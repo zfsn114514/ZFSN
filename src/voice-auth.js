@@ -48,6 +48,81 @@ async function readBody(request) {
   catch (_) { return null; }
 }
 
+/* ── 语音聊天附件 ─────────────────────────────────────────────
+   默认落在本 Worker 已有的 MEDIA KV（和作品媒体同一套分片存储）：
+   不额外要求本机常开 HTTP 服务，部署完就能用。若配置了
+   VOICE_FILE_BASE / VOICE_FILE_SECRET，则字节转发到本机
+   tools/voice-files/server.mjs，由 Cloudflare Tunnel 的
+   /voice-files/* ingress 暴露；Worker 仍然负责登录态、频道可见性、
+   大小、MIME 与文件魔数校验。两种模式下载都经过 Worker 会话校验，
+   频道之间按 channelId 隔离。 */
+const CHAT_FILE_MAX = 8 * 1024 * 1024;
+const CHAT_FILE_TYPES = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+  "application/pdf": "pdf", "text/plain": "txt", "application/zip": "zip",
+  "application/msword": "doc", "application/vnd.ms-excel": "xls",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "audio/mpeg": "mp3", "video/mp4": "mp4"
+};
+
+function magicOK(type, b) {
+  if (!b || !b.length) return false;
+  const at = function (arr, i) { return b[i] === arr[i]; };
+  if (type === "image/jpeg") return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (type === "image/png") return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  if (type === "image/gif") return b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46;
+  if (type === "image/webp") return b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+    b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+  if (type === "application/pdf") return at([0x25, 0x50, 0x44, 0x46], 0);
+  if (["application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation"].indexOf(type) >= 0) {
+    return b[0] === 0x50 && b[1] === 0x4b;
+  }
+  if (["application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint"].indexOf(type) >= 0) {
+    return b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0;
+  }
+  if (type === "audio/mpeg") return (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+  if (type === "video/mp4") return b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+  if (type === "text/plain") return true;
+  return false;
+}
+
+async function canUseChannelFile(env, channelId, user) {
+  if (!/^[a-z0-9_-]{6,64}$/i.test(channelId || "")) return false;
+  let row = null;
+  try {
+    row = await env.DB.prepare(
+      "SELECT visibility, owner_id, allowed_users, join_scope, join_roles FROM channels WHERE id = ?"
+    ).bind(channelId).first();
+  } catch (_) { return false; }
+  if (!row) return false;
+  if (row.visibility === "private") {
+    if (!user) return false;
+    if (user.role === "admin" || row.owner_id === user.id) { /* 放行 */ }
+    else {
+      let allowed = [];
+      try { allowed = JSON.parse(row.allowed_users || "[]"); } catch (_) {}
+      if (!Array.isArray(allowed) || allowed.indexOf(user.id) < 0) return false;
+    }
+  }
+  if (row.join_scope === "roles") {
+    let roles = [];
+    try { roles = JSON.parse(row.join_roles || "[]"); } catch (_) {}
+    if (!Array.isArray(roles) || roles.indexOf(user.role) < 0) return false;
+  }
+  return true;
+}
+
+function contentDisposition(name, inline) {
+  const safe = String(name || "file").replace(/[\r\n"\\]/g, "_").slice(0, 120);
+  return (inline ? "inline" : "attachment") + "; filename=\"" + safe.replace(/[^\x20-\x7e]/g, "_") +
+    "\"; filename*=UTF-8''" + encodeURIComponent(safe);
+}
+
 export async function audit(env, ctx, request, actor, action, target, detail) {
   const job = (async function () {
     try {
@@ -646,6 +721,102 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     }
     await audit(env, ctx, request, u ? u.username : "", "logout", u ? u.id : "", {});
     return ok({}, 200, C.clearSessionCookies(request));
+  }
+
+  /* ── 聊天附件：上传 / 下载 ─────────────────────────────────── */
+  if (p === "/api/voice/files" && m === "POST") {
+    if (!originOK(request)) return err("请求来源不合法（跨站请求已被拒绝）", 403);
+    const user = await currentUser(env, request);
+    if (!user) return err("请先登录 ZF语音", 401);
+    // 先看 Content-Length，避免把几十 MB 的请求整体读进内存后才拒绝。
+    const declared = Number(request.headers.get("content-length") || 0);
+    if (declared > CHAT_FILE_MAX + 64 * 1024) return err("单个文件不能超过 8 MB", 413);
+    let form = null;
+    try { form = await request.formData(); } catch (_) { return err("上传内容不是有效的表单", 400); }
+    const channelId = String(form.get("channelId") || "");
+    if (!(await canUseChannelFile(env, channelId, user))) return err("没有该频道的访问权限", 403);
+    const file = form.get("file");
+    if (!file || typeof file.arrayBuffer !== "function") return err("没有选择文件", 400);
+    const size = Number(file.size) || 0;
+    if (!size || size > CHAT_FILE_MAX) return err("单个文件不能超过 8 MB", 413);
+    let type = String(file.type || "").toLowerCase();
+    if (!CHAT_FILE_TYPES[type]) {
+      // 有些系统给 .md / .log 的 type 是空；按扩展名兜底到 text/plain
+      const ext = String(file.name || "").split(".").pop().toLowerCase();
+      if (["txt", "md", "log", "json", "csv"].indexOf(ext) >= 0) type = "text/plain";
+      else return err("不支持的文件类型，仅支持图片、PDF、文本、Office、ZIP、MP3、MP4", 415);
+    }
+    let bytes;
+    try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (_) { return err("读取上传文件失败", 400); }
+    if (!magicOK(type, bytes)) return err("文件内容与扩展名不匹配，已拒绝", 415);
+    const id = L.randomHex(16);
+    const key = "voice/chat/files/" + id;
+    const name = (String(file.name || "").replace(/[\r\n"<>]/g, "").slice(0, 120) ||
+      ("file." + CHAT_FILE_TYPES[type]));
+    const localBase = env.VOICE_FILE_BASE ? String(env.VOICE_FILE_BASE).replace(/\/+$/, "") : "";
+    try {
+      if (localBase) {
+        // 可选：本机文件服务通过 Cloudflare Tunnel 的 /voice-files/* 路径暴露。
+        // Worker 只做鉴权、类型/魔数校验和转发，字节落在本机磁盘。
+        const up = await fetch(localBase + "/upload", {
+          method: "POST",
+          headers: {
+            "content-type": "application/octet-stream",
+            "x-voice-secret": env.VOICE_FILE_SECRET || "",
+            "x-voice-id": id,
+            "x-voice-name": encodeURIComponent(name),
+            "x-voice-type": type
+          },
+          body: bytes
+        });
+        if (!up.ok) throw new Error("本机文件服务返回 " + up.status);
+      } else {
+        await M.putObject(env, key, bytes, type);
+      }
+      await env.MEDIA.put("voice/chat/meta/" + id, JSON.stringify({
+        id, channelId, key, name, size, type, uploadedBy: user.id, ts: Date.now(),
+        storage: localBase ? "local" : "kv"
+      }));
+    } catch (e) {
+      console.error("[voice] 聊天附件写入失败: %s", e && e.message);
+      return err("附件保存失败，请稍后重试", 500);
+    }
+    return ok({ file: { id, name, size, type, url: "/api/voice/files/" + id } }, 201);
+  }
+
+  const mChatFile = /^\/api\/voice\/files\/([a-f0-9]{16,64})$/i.exec(p);
+  if (mChatFile && m === "GET") {
+    const user = await currentUser(env, request);
+    if (!user) return err("请先登录 ZF语音", 401);
+    let meta = null;
+    try { meta = await env.MEDIA.get("voice/chat/meta/" + mChatFile[1], "json"); } catch (_) {}
+    if (!meta || !meta.channelId) return err("附件不存在或已过期", 404);
+    if (!(await canUseChannelFile(env, meta.channelId, user))) return err("没有该频道的访问权限", 403);
+    const baseHeaders = {
+      "content-disposition": contentDisposition(meta.name, String(meta.type || "").indexOf("image/") === 0),
+      "cache-control": "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+      "cross-origin-resource-policy": "same-origin"
+    };
+    if (meta.storage === "local" && env.VOICE_FILE_BASE) {
+      const base = String(env.VOICE_FILE_BASE).replace(/\/+$/, "");
+      const up = await fetch(base + "/file/" + mChatFile[1], {
+        headers: {
+          "x-voice-secret": env.VOICE_FILE_SECRET || "",
+          "range": request.headers.get("range") || ""
+        }
+      });
+      if (!up.ok) return err("本机文件服务暂时不可用", 502);
+      const headers = new Headers(up.headers);
+      Object.keys(baseHeaders).forEach(function (k) { headers.set(k, baseHeaders[k]); });
+      headers.set("content-type", meta.type || "application/octet-stream");
+      return new Response(up.body, { status: up.status, headers: headers });
+    }
+    const res = await M.serveObject(request, env, meta.key || ("voice/chat/files/" + mChatFile[1]));
+    if (!res) return err("附件不存在或已过期", 404);
+    const headers = new Headers(res.headers);
+    Object.keys(baseHeaders).forEach(function (k) { headers.set(k, baseHeaders[k]); });
+    return new Response(res.body, { status: res.status, headers: headers });
   }
 
   /* ══ 以下全部是管理接口 ═════════════════════════════════════ */

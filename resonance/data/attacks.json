@@ -1,0 +1,111 @@
+{
+  "_comment": "攻击 = 一次「发射事件」的配方。at 是相对本阶段开头的秒数；repeat 决定它重复几次、每隔多久。所有具体弹幕长相由 template 引用 templates.json。",
+
+  "a_burst_intro": {
+    "name": "初响",
+    "at": 2.0,
+    "template": "t_noise",
+    "repeat": { "interval": 0.85, "count": 14 },
+    "spawn": { "from": "boss" },
+    "params": { "count": 5, "spread": 44, "angle": 90, "speed": 112, "speedVar": 14 }
+  },
+
+  "a_sine_curtain": {
+    "name": "波纹帘",
+    "at": 9.0,
+    "template": "t_sine",
+    "repeat": { "interval": 0.42, "count": 22 },
+    "spawn": { "from": "edge", "edge": "top", "jitter": 180 },
+    "params": { "count": 3, "spread": 26, "angle": 90, "speed": 92 }
+  },
+
+  "a_static_pool": {
+    "name": "静默池",
+    "at": 16.0,
+    "template": "t_static_field",
+    "repeat": { "interval": 1.5, "count": 5 },
+    "spawn": { "from": "edge", "edge": "top", "jitter": 200 },
+    "params": { "count": 1, "angle": 90, "speed": 46, "life": 9 }
+  },
+
+  "a_pulse_grid": {
+    "name": "脉冲栅格",
+    "at": 1.6,
+    "template": "t_pulse_field",
+    "repeat": { "interval": 1.25, "count": 16 },
+    "spawn": { "from": "edge", "edge": "top", "jitter": 220 },
+    "params": { "count": 4, "spread": 26, "angle": 90, "speed": 74, "life": 8 }
+  },
+
+  "a_oneway_wall": {
+    "name": "单向推进",
+    "at": 7.5,
+    "template": "t_oneway",
+    "repeat": { "interval": 2.2, "count": 7 },
+    "spawn": { "from": "edge", "edge": "left", "jitter": 240 },
+    "params": { "count": 9, "spread": 240, "angle": 0, "speed": 86, "life": 10 }
+  },
+
+  "a_shard_accel": {
+    "name": "碎片加速",
+    "at": 13.5,
+    "template": "t_shard",
+    "repeat": { "interval": 0.55, "count": 20 },
+    "spawn": { "from": "boss" },
+    "params": { "count": 2, "spread": 34, "angle": 90, "speed": 58, "speedVar": 18 }
+  },
+
+  "a_pulse_grid_b": {
+    "name": "交错栅格",
+    "at": 24.0,
+    "template": "t_pulse_field",
+    "repeat": { "interval": 1.1, "count": 5 },
+    "spawn": { "from": "edge", "edge": "bottom", "jitter": 220 },
+    "params": { "count": 5, "spread": 30, "angle": 270, "speed": 80, "life": 7 }
+  },
+
+  "a_orbit_cage": {
+    "name": "环绕结",
+    "at": 1.2,
+    "template": "t_orbit",
+    "repeat": { "interval": 0.9, "count": 11 },
+    "spawn": { "from": "center" },
+    "params": { "count": 1, "angle": 0, "speed": 26, "life": 7 }
+  },
+
+  "a_homing_swarm": {
+    "name": "追尾群",
+    "at": 6.5,
+    "template": "t_eye",
+    "repeat": { "interval": 1.6, "count": 8 },
+    "spawn": { "from": "boss" },
+    "params": { "count": 2, "spread": 70, "angle": 90, "speed": 96, "speedVar": 10 }
+  },
+
+  "a_final_wall": {
+    "name": "封口",
+    "at": 12.0,
+    "template": "t_oneway",
+    "repeat": { "interval": 1.9, "count": 9 },
+    "spawn": { "from": "edge", "edge": "right", "jitter": 260 },
+    "params": { "count": 11, "spread": 300, "angle": 180, "speed": 92, "life": 10 }
+  },
+
+  "a_static_storm": {
+    "name": "静默风暴",
+    "at": 20.0,
+    "template": "t_static_field",
+    "repeat": { "interval": 1.1, "count": 7 },
+    "spawn": { "from": "edge", "edge": "top", "jitter": 240 },
+    "params": { "count": 2, "spread": 40, "angle": 90, "speed": 52, "life": 9 }
+  },
+
+  "a_last_burst": {
+    "name": "终端爆发",
+    "at": 27.0,
+    "template": "t_noise",
+    "repeat": { "interval": 0.16, "count": 34 },
+    "spawn": { "from": "boss" },
+    "params": { "count": 6, "spread": 360, "angle": 0, "speed": 120, "speedVar": 26, "life": 5 }
+  }
+}

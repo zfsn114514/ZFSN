@@ -555,6 +555,12 @@ async function tunnelSetup() {
       "tunnel: " + uuid + "\n" +
       "credentials-file: " + creds.replace(/\\/g, "/") + "\n" +
       "ingress:\n" +
+      /* 聊天附件落在本机时走 8791；这条 path 规则排在 LiveKit 根 hostname 前，
+         不会影响 /rtc 信令与 WebSocket。本机附件服务没启动时只有
+         /voice-files/* 返回 502，语音本身不受影响。 */
+      "  - hostname: " + host + "\n" +
+      "    path: /voice-files/*\n" +
+      "    service: http://127.0.0.1:" + (process.env.VOICE_FILE_PORT || 8791) + "\n" +
       "  - hostname: " + host + "\n" +
       "    service: http://127.0.0.1:" + PORT + "\n" +
       "  - service: http_status:404\n";
