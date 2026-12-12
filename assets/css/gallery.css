@@ -229,7 +229,7 @@ body.gallery-dragging,body.gallery-dragging *{cursor:grabbing!important;user-sel
 body.glb-open{overflow:hidden}
 .glb-mask{
   position:fixed;inset:0;z-index:200;
-  display:grid;grid-template-rows:1fr auto;
+  display:grid;grid-template-rows:1fr;
   background:rgba(3,3,6,.94);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   animation:glbFade .16s ease-out;
@@ -267,18 +267,25 @@ body.glb-open{overflow:hidden}
   pointer-events:none;
 }
 .glb-bar{
-  display:flex;align-items:center;gap:14px;
-  padding:13px 18px;
-  border-top:1px solid rgba(255,255,255,.08);
-  background:rgba(8,8,13,.9);
+  position:absolute;left:0;right:0;bottom:0;z-index:2;
+  display:flex;align-items:center;justify-content:flex-end;gap:14px;
+  padding:16px 18px calc(16px + env(safe-area-inset-bottom));
+  background:none;border:0;
+  pointer-events:none;
 }
-.glb-info{min-width:0;flex:1}
+.glb-info{display:none}
 .glb-name{
   display:block;font-size:13px;font-weight:600;color:#f2f2f7;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .glb-size{display:block;margin-top:3px;font-size:11px;color:#8b8b9a;letter-spacing:.03em}
-.glb-acts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.glb-acts{
+  display:flex;align-items:center;gap:8px;flex:0 0 auto;
+  padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:15px;
+  background:rgba(8,8,13,.42);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  pointer-events:auto;
+}
 .glb-ico{
   width:38px;height:38px;display:grid;place-items:center;
   border:1px solid rgba(255,255,255,.14);border-radius:11px;
@@ -304,11 +311,8 @@ body.glb-open{overflow:hidden}
 
 @media(max-width:760px){
   .glb-stage{padding:10px}
-  .glb-bar{padding:11px 12px;gap:10px;flex-wrap:wrap}
-  .glb-info{flex:1 1 100%;order:-1}
-  .glb-name{font-size:12.5px}
-  .glb-size{font-size:10.5px}
-  .glb-acts{width:100%;justify-content:flex-end;gap:7px}
+  .glb-bar{padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
+  .glb-acts{width:auto;justify-content:flex-end;gap:7px}
   .glb-ico{width:36px;height:36px}
   .glb-like{height:36px;padding:0 12px}
   .glb-arrow{width:36px;height:52px;font-size:20px}
