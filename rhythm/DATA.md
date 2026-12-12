@@ -1,6 +1,6 @@
 # 节拍护盾 · 谱面格式 DATA.md
 
-当前版本：`zfsn.rhythm.chart` v1（P1：心形、护盾、普通矛、HP、选曲、结算）。
+当前版本：`zfsn.rhythm.chart` v1（P1 已完成；P2 加入黄色反转矛）。
 
 ## 1. 基本约定
 
@@ -100,7 +100,7 @@
 
 战斗框。P1 读取 `x/y/w/h/color/lineWidth`；可选 `keyframes`。
 
-### spear（普通矛）
+### spear（普通矛 / 黄色反转矛）
 
 ```json
 {
@@ -120,17 +120,23 @@
 
 | 字段 | 说明 |
 | --- | --- |
-| `kind` | `normal`（P1 已实现）/ `reversal`（黄矛，P2 预留） |
+| `kind` | `normal` 普通矛 / `reversal` 黄色反转矛（P2 已实现） |
 | `start` | 出现时间，0~duration |
 | `from` | 出现坐标，可略微超出舞台 |
-| `speed` | 像素/秒，10~4000 |
+| `speed` | 像素/秒，10~4000；黄矛转完后也用这个速度冲锋 |
 | `length` | 绘制和判定的矛长，4~400 |
 | `damage` | 命中扣血，0~99 |
 | `blockable` | 是否能被盾牌格挡 |
 | `aim` | `"soul"` 自动朝心，或一个弧度值 |
-| `color` | `#RRGGBB` |
+| `color` | `#RRGGBB`；黄矛缺省为 `#ffd447` |
+| `triggerDistance` | 仅 `reversal`：距离心多近时停下，20~600，默认 150 |
+| `pause` | 仅 `reversal`：停顿时长，0~3 秒，默认 0.45 |
+| `turnDuration` | 仅 `reversal`：绕心旋转 180° 的时长，0.1~3 秒，默认 0.55 |
+| `turnDirection` | 仅 `reversal`：`1` 顺时针 / `-1` 逆时针，默认 `1` |
 
-**判定**：矛头第一次进入 `shield.radius` 时，用“心 → 矛头”的来向与护盾中心角比较；差值在 `widthDeg/2 + 6.3°` 内则格挡。未格挡的矛继续飞到 `soul.hitRadius` 内才扣血。
+**黄色反转矛行为**：出现后先沿普通矛的路线飞向心；当矛头与心的距离小于等于 `triggerDistance` 时停住，等待 `pause` 秒；随后以心为圆心、以 `triggerDistance` 为半径，旋转 180° 到心的对侧；旋转结束后只冲锋一次。旋转期间不判定格挡，冲锋阶段才检查护盾来向。`turnDirection` 只决定它绕哪一侧转，不改变最终来向。
+
+**判定**：矛头第一次进入 `shield.radius` 时，用“心 → 矛头”的来向与护盾中心角比较；差值在 `widthDeg/2 + 6.3°` 内则格挡。未格挡的矛继续飞到 `soul.hitRadius` 内才扣血。普通矛和黄矛的冲锋阶段使用同一套判定。
 
 **格挡等级**：成功格挡后，用 `|差值| / (widthDeg / 2)` 给出 `PERFECT`（≤0.22）、`GREAT`（≤0.55）、`GOOD`（≤0.90）、`BAD`（≤1.20）。等级影响基础分（150/120/95/60）、火花数量、扩散环、浮动文字颜色和格挡音高；连击加成固定为 `当前连击 × 5`。等级不需要写进谱面，由引擎按盾弧宽度和来向实时计算。
 
@@ -191,17 +197,93 @@
 }
 ```
 
-## 5. 校验与测试
+## 5. 黄色反转矛完整示例
+
+下面这份谱面只有 2 根矛：一根普通矛让玩家找方向，一根黄矛从上方绕到下方再冲锋。可以直接保存为 `rhythm/charts/reversal-example.json`。
+
+```json
+{
+  "schema": "zfsn.rhythm.chart",
+  "version": 1,
+  "meta": {
+    "id": "reversal-example",
+    "title": "黄矛示例",
+    "artist": "ZFSN Synth Lab",
+    "bpm": 120,
+    "offset": 0,
+    "duration": 6,
+    "difficulty": 2,
+    "description": "一根普通矛，一根会绕到对侧的黄矛。",
+    "previewStart": 0,
+    "audio": { "kind": "synth", "id": "reversal-example", "license": "原创合成曲" }
+  },
+  "stage": { "width": 960, "height": 600, "background": "#07070b" },
+  "components": [
+    {
+      "id": "battle-frame",
+      "type": "frame",
+      "x": 160, "y": 100, "w": 640, "h": 400,
+      "color": "#f5f5f5", "lineWidth": 3
+    },
+    {
+      "id": "soul",
+      "type": "soul",
+      "x": 480, "y": 300,
+      "color": "#5cff8a",
+      "hp": 60, "maxHp": 60, "hitRadius": 17
+    },
+    {
+      "id": "normal-01",
+      "type": "spear",
+      "kind": "normal",
+      "start": 1.2,
+      "from": { "x": 480, "y": 40 },
+      "speed": 360,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-01",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 2.2,
+      "from": { "x": 480, "y": 80 },
+      "speed": 360,
+      "length": 40,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.45,
+      "turnDuration": 0.55,
+      "turnDirection": 1
+    }
+  ],
+  "events": [],
+  "settings": {
+    "shield": { "radius": 58, "widthDeg": 90, "transition": 0.09 },
+    "invincible": 1
+  }
+}
+```
+
+实际可玩的四根黄矛版本见 `rhythm/charts/reversal-demo.json`，已登记在 `charts/index.json`。
+
+## 6. 校验与测试
 
 ```powershell
 node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs
 ```
 
-校验器会返回 `{ ok, errors, warnings }`，错误路径精确到 `components[3].keyframes[2].t`。游戏入口额外调用 `assertPlayable()`：P1 会明确拒绝 `reversal`、全局事件和矛关键帧，避免“谱面能载入但行为不对”。
+校验器会返回 `{ ok, errors, warnings }`，错误路径精确到 `components[3].keyframes[2].t`。游戏入口额外调用 `assertPlayable()`：当前引擎已接受 `normal` 和 `reversal` 矛；全局事件、矛关键帧仍会被明确拒绝，避免“谱面能载入但行为不对”。
 
-## 6. 当前边界
+## 7. 当前边界
 
-- P1 只实现 `normal` 矛；黄矛 `reversal` 的字段已保留，但引擎会拒绝播放。
-- `events` 已保留结构，但 P1 不会执行全局事件（震动、闪白、文字等）。
+- P2 已实现 `normal` 和 `reversal` 矛；黄矛的触发距离、停顿、旋转时长和旋转方向都可配置。
+- `events` 已保留结构，但当前引擎不会执行全局事件（震动、闪白、文字等）。
 - 音频目前是原创合成曲；以后接入用户上传音乐时，`audio.kind` 改成 `url`，并把文件通过管理员接口上传到 KV，不能在 JSON 里塞 data URL。
-- 普通矛是直线瞄准心；关键帧控制矛运动留给编辑器批次。
+- 普通矛和黄矛目前都是程序化直线/绕心运动；关键帧控制矛运动留给编辑器批次。

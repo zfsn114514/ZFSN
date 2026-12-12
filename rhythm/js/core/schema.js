@@ -101,6 +101,14 @@ function checkSpear(errors, c, path, stage, duration) {
     checkNumber(errors, c.from.x, `${path}.from.x`, -400, stage.width + 400);
     checkNumber(errors, c.from.y, `${path}.from.y`, -400, stage.height + 400);
   }
+  if (c.kind === "reversal") {
+    checkNumber(errors, c.triggerDistance ?? 150, `${path}.triggerDistance`, 20, 600);
+    checkNumber(errors, c.pause ?? .45, `${path}.pause`, 0, 3);
+    checkNumber(errors, c.turnDuration ?? .55, `${path}.turnDuration`, .1, 3);
+    if (c.turnDirection !== undefined && c.turnDirection !== 1 && c.turnDirection !== -1) {
+      add(errors, `${path}.turnDirection`, "必须是 1（顺时针）或 -1（逆时针）");
+    }
+  }
   checkNumber(errors, c.speed, `${path}.speed`, 10, 4000);
   checkNumber(errors, c.length, `${path}.length`, 4, 400);
   if (c.damage !== undefined) checkNumber(errors, c.damage, `${path}.damage`, 0, 99, { integer: true });
@@ -279,11 +287,8 @@ export function validateChart(raw, options = {}) {
   }
 
   if (options.warnUnimplemented !== false && isObj(raw.meta) && Array.isArray(raw.components)) {
-    if (raw.components.some((c) => c && c.type === "spear" && c.kind === "reversal")) {
-      warnings.push({ path: "components", message: "reversal 矛已写入格式，但 P1 引擎尚未实现，游戏会拒绝播放" });
-    }
     if (Array.isArray(raw.events) && raw.events.length) {
-      warnings.push({ path: "events", message: "全局事件已写入格式，但 P1 引擎尚未实现，游戏会拒绝播放" });
+      warnings.push({ path: "events", message: "全局事件已写入格式，但当前引擎尚未实现，游戏会拒绝播放" });
     }
   }
 
@@ -317,11 +322,17 @@ export function normalizeChart(raw) {
       c.lineWidth ??= 3;
     }
     if (c.type === "spear") {
-      c.color ??= "#f5f5f5";
+      c.color ??= c.kind === "reversal" ? "#ffd447" : "#f5f5f5";
       c.damage ??= 5;
       c.blockable ??= true;
       c.length ??= 34;
       c.aim ??= "soul";
+      if (c.kind === "reversal") {
+        c.triggerDistance ??= 150;
+        c.pause ??= .45;
+        c.turnDuration ??= .55;
+        c.turnDirection ??= 1;
+      }
     }
   }
   return chart;

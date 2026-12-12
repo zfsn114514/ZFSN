@@ -2,6 +2,8 @@
 
 P1 可玩版本：选曲 → 游戏 → 结算。绿色心形、四方向护盾、普通矛、HP、无敌帧、粒子、合成音效和原创合成曲均已接通。每次格挡会按盾心对准程度给出 `PERFECT / GREAT / GOOD / BAD`，带独立颜色、火花、扩散环、浮动文字和变调音效。
 
+P2 已加入黄色反转矛：它先飞近，在 `triggerDistance` 处停住，沿半圆绕到心的对侧，再只冲锋一次。四条路线都可在谱面里配置停顿、旋转时长和旋转方向；渲染器会用黄色虚线弧提示它的回身路线。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -26,7 +28,8 @@ node tools/dev/serve.cjs 8801 D:/ZFSNwebsite
 打开：
 
 - `http://127.0.0.1:8801/rhythm/` 选曲
-- `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入示例曲
+- `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入普通矛示例曲
+- `http://127.0.0.1:8801/rhythm/play.html?chart=reversal-demo` 直接进入黄矛示例曲
 
 不要直接双击 `rhythm/index.html`：ES module 和 `fetch` 在 `file://` 下会被浏览器拦住。
 
@@ -54,6 +57,7 @@ rhythm/
   js/game/play.js            输入、音频时钟、暂停、HUD、结算
   charts/index.json          曲目索引
   charts/first-beat.json     41 根普通矛的示例谱
+  charts/reversal-demo.json  普通矛 + 4 根黄色反转矛的示例谱
   DATA.md                    谱面格式说明
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
 tests/rhythm-schema.test.mjs
@@ -78,6 +82,6 @@ npx wrangler deploy
 
 ## 下一批
 
-P2：黄色反转矛、战斗框/背景关键帧、特效、文字、合成音效库、评分校准。
+P2 剩余：全局特效、文字、贴图、合成音效库、战斗框/背景关键帧。
 P3：光束炮。
 P4：管理员谱面编辑器（舞台、波形、时间轴、关键帧、自动保存、导入导出）。

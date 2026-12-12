@@ -218,6 +218,58 @@ export class Renderer {
     }
   }
 
+  /* 黄矛的“回身轨道”：虚线画出它会扫过的半圆，转动时亮起已经走过的部分。
+     只是提示，不参与判定；判定仍由引擎在冲锋阶段完成。 */
+  drawReversalGuide(engine, s, sx, sy) {
+    if (s.kind !== "reversal" || !s.orbitRadius) return;
+    const ctx = this.ctx;
+    const dir = s.turnDirection || 1;
+    const from = s.turnFrom;
+    const to = from + dir * Math.PI;
+    const anticlockwise = dir < 0;
+
+    ctx.save();
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = "rgba(255,212,71,.22)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.arc(sx, sy, s.orbitRadius, from, to, anticlockwise);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (s.state === "turn") {
+      const t = clamp(s.timer / Math.max(.001, s.turnDuration), 0, 1);
+      ctx.strokeStyle = "rgba(255,224,120,.9)";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "rgba(255,196,50,.75)";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.orbitRadius, from, from + dir * Math.PI * t, anticlockwise);
+      ctx.stroke();
+    } else if (s.state === "pause") {
+      const pulse = .55 + Math.sin(engine.time * 18) * .2;
+      ctx.strokeStyle = `rgba(255,220,110,${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.orbitRadius, from, to, anticlockwise);
+      ctx.stroke();
+    }
+
+    // 起点和终点各放一个短刻度，方便玩家预判它会从哪一侧冲回来。
+    for (const angle of [from, to]) {
+      const x = sx + Math.cos(angle) * s.orbitRadius;
+      const y = sy + Math.sin(angle) * s.orbitRadius;
+      ctx.strokeStyle = "rgba(255,224,120,.8)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(angle) * 7, y - Math.sin(angle) * 7);
+      ctx.lineTo(x + Math.cos(angle) * 7, y + Math.sin(angle) * 7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawSpear(s) {
     const ctx = this.ctx;
     // 矛的碰撞仍然用谱面里的 length；这里只放大视觉，让箭头在战斗框里更清楚。
@@ -232,6 +284,10 @@ export class Renderer {
     const ny = Math.cos(s.angle);
 
     ctx.save();
+    if (s.kind === "reversal") {
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = s.state === "turn" ? 14 : 8;
+    }
     ctx.strokeStyle = "rgba(0,0,0,.78)";
     ctx.lineWidth = 12;
     ctx.beginPath();
@@ -285,6 +341,11 @@ export class Renderer {
     const a = engine.alpha;
     const sx = lerp(s.px, s.x, a);
     const sy = lerp(s.py, s.y, a);
+
+    // 黄矛的回身轨道画在护盾和心后面，避免遮挡关键判定区域。
+    for (const spear of engine.spears) {
+      if (spear.kind === "reversal") this.drawReversalGuide(engine, spear, sx, sy);
+    }
 
     // 护盾以插值后的心为中心，避免心在移动时盾慢一帧。
     this.drawShield(engine, sx, sy);

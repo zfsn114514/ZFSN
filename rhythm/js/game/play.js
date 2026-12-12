@@ -174,6 +174,8 @@ function handleEvents(events) {
       if (sfx) sfx.ding(e.grade);
     } else if (e.type === "hit") {
       if (sfx) sfx.hit();
+    } else if (e.type === "reversal") {
+      if (sfx) sfx.reversal(e.phase);
     } else if (e.type === "clear") {
       if (!finished) finishRun(e.result, true);
     } else if (e.type === "fail") {

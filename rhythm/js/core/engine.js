@@ -178,6 +178,7 @@ export class RhythmEngine {
       this.spears.push({
         id: def.id,
         kind: def.kind,
+        state: "approach",
         x: def.from.x,
         y: def.from.y,
         px: def.from.x,
@@ -190,6 +191,15 @@ export class RhythmEngine {
         blockable: def.blockable,
         checked: false,
         passed: false,
+        triggered: false,
+        timer: 0,
+        triggerDistance: def.triggerDistance,
+        pause: def.pause,
+        turnDuration: def.turnDuration,
+        turnDirection: def.turnDirection,
+        orbitRadius: 0,
+        orbitAngle: 0,
+        turnFrom: 0,
         distanceAtSpawn: dist
       });
     }
@@ -200,10 +210,63 @@ export class RhythmEngine {
       const s = this.spears[i];
       s.px = s.x;
       s.py = s.y;
+
+      /* 黄矛触发后先在原地停顿，再沿着以心为圆心的半圆转到对侧。
+         转动期间不参与格挡判定，转完只冲锋一次。 */
+      if (s.state === "pause") {
+        s.timer += dt;
+        if (s.timer >= s.pause) {
+          s.state = "turn";
+          s.timer = 0;
+          s.turnFrom = s.orbitAngle;
+          this.events.push({
+            type: "reversal", phase: "turn", x: s.x, y: s.y, id: s.id
+          });
+        }
+        continue;
+      }
+      if (s.state === "turn") {
+        s.timer += dt;
+        const t = clamp(s.timer / s.turnDuration, 0, 1);
+        const eased = t * t * (3 - 2 * t);
+        s.orbitAngle = normalizeAngle(s.turnFrom + s.turnDirection * Math.PI * eased);
+        s.x = this.soul.x + Math.cos(s.orbitAngle) * s.orbitRadius;
+        s.y = this.soul.y + Math.sin(s.orbitAngle) * s.orbitRadius;
+        s.angle = normalizeAngle(s.orbitAngle + Math.PI);
+        if (t >= 1) {
+          s.state = "charge";
+          s.orbitAngle = normalizeAngle(s.turnFrom + s.turnDirection * Math.PI);
+          s.x = this.soul.x + Math.cos(s.orbitAngle) * s.orbitRadius;
+          s.y = this.soul.y + Math.sin(s.orbitAngle) * s.orbitRadius;
+          s.angle = normalizeAngle(s.turnFrom);
+          this.events.push({
+            type: "reversal", phase: "charge", x: s.x, y: s.y, id: s.id
+          });
+        }
+        continue;
+      }
+
       s.x += Math.cos(s.angle) * s.speed * dt;
       s.y += Math.sin(s.angle) * s.speed * dt;
-
       const d = Math.hypot(s.x - this.soul.x, s.y - this.soul.y);
+
+      if (s.kind === "reversal" && !s.triggered && s.state === "approach" && d <= s.triggerDistance) {
+        s.triggered = true;
+        s.state = "pause";
+        s.timer = 0;
+        s.orbitRadius = clamp(s.triggerDistance, 1, 1000);
+        s.orbitAngle = Math.atan2(s.y - this.soul.y, s.x - this.soul.x);
+        s.turnFrom = s.orbitAngle;
+        s.x = this.soul.x + Math.cos(s.orbitAngle) * s.orbitRadius;
+        s.y = this.soul.y + Math.sin(s.orbitAngle) * s.orbitRadius;
+        s.px = s.x;
+        s.py = s.y;
+        s.angle = normalizeAngle(s.orbitAngle + Math.PI);
+        this.events.push({
+          type: "reversal", phase: "trigger", x: s.x, y: s.y, id: s.id
+        });
+        continue;
+      }
 
       if (!s.checked && d <= this.shield.radius) {
         s.checked = true;
@@ -420,11 +483,8 @@ export function assertPlayable(raw) {
     throw err;
   }
   for (const c of raw.components) {
-    if (c.type === "spear" && c.kind !== "normal") {
-      throw new Error(`组件 ${c.id}：P1 引擎只实现了 normal 矛，reversal 矛将在 P2 加入`);
-    }
     if (c.type === "spear" && Array.isArray(c.keyframes) && c.keyframes.length) {
-      throw new Error(`组件 ${c.id}：P1 的矛使用直线运动，关键帧运动将在编辑器批次加入`);
+      throw new Error(`组件 ${c.id}：当前矛使用程序化运动，关键帧控制将在编辑器批次加入`);
     }
   }
   if (Array.isArray(raw.events) && raw.events.length) {

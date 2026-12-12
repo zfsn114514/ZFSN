@@ -366,6 +366,21 @@ export class SynthSfx {
     this.noise(.16, .13);
   }
 
+  /* 黄矛专属提示：触发时短促上挑，转完冲锋时更低的起音 + 噪声。
+     不采样任何外部音效，全部由振荡器和噪声实时合成。 */
+  reversal(phase = "trigger") {
+    if (phase === "trigger") {
+      this.tone(660, .07, "square", .06);
+      this.tone(990, .09, "triangle", .045, .06);
+    } else if (phase === "turn") {
+      this.tone(440, .18, "sine", .04, 0, 220);
+      this.noise(.04, .02);
+    } else if (phase === "charge") {
+      this.tone(180, .22, "sawtooth", .08, 0, 300);
+      this.noise(.08, .045);
+    }
+  }
+
   ui() {
     this.tone(520, .025, "square", .05);
   }

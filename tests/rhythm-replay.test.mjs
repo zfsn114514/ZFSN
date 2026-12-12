@@ -33,7 +33,7 @@ function chartWithSpears(spears, { duration = 6 } = {}) {
   });
 }
 
-const spear = (id, from, start = 0) => ({
+const spear = (id, from, start = 0, extra = {}) => ({
   id,
   type: "spear",
   kind: "normal",
@@ -44,7 +44,48 @@ const spear = (id, from, start = 0) => ({
   damage: 5,
   blockable: true,
   color: "#ffffff",
-  aim: "soul"
+  aim: "soul",
+  ...extra
+});
+
+test("黄矛停顿后绕心旋转到对侧，再从反方向冲锋并可被格挡", () => {
+  const chart = chartWithSpears([
+    spear("reversal", { x: 480, y: 100 }, .2, {
+      kind: "reversal",
+      triggerDistance: 150,
+      pause: .2,
+      turnDuration: .3,
+      turnDirection: 1
+    })
+  ], { duration: 3 });
+  const e = new RhythmEngine(chart);
+  // 它从上方来，绕到下方后再冲向心；盾朝下才能挡住最终来向。
+  e.setInput({ dir: "down" });
+  e.advanceTo(2.6);
+  assert.equal(e.stats.blocks, 1);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.soul.hp, 60);
+  const phases = e.events.filter((x) => x.type === "reversal").map((x) => x.phase);
+  assert.deepEqual(phases, ["trigger", "turn", "charge"]);
+  assert.equal(e.stats.grades.perfect, 1);
+});
+
+test("黄矛绕到对侧后盾仍朝原来方向会受伤", () => {
+  const chart = chartWithSpears([
+    spear("reversal", { x: 480, y: 100 }, .2, {
+      kind: "reversal",
+      triggerDistance: 150,
+      pause: .2,
+      turnDuration: .3,
+      turnDirection: 1
+    })
+  ], { duration: 3 });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "up" });
+  e.advanceTo(2.6);
+  assert.equal(e.stats.blocks, 0);
+  assert.equal(e.stats.hits, 1);
+  assert.equal(e.soul.hp, 55);
 });
 
 test("格挡等级按盾弧半宽归一化，换盾宽阈值同比缩放", () => {
@@ -128,6 +169,41 @@ test("时间轴结束且存活时结算为 S（零受击）", () => {
   e.advanceTo(1.4);
   assert.equal(e.status, "cleared");
   assert.equal(e.stats.hits, 0);
+  assert.equal(e.result.rating, "S");
+});
+
+test("黄矛示例曲可由自动护盾完整通关：12 根矛全部格挡", () => {
+  const demo = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/reversal-demo.json", import.meta.url), "utf8"));
+  const chart = assertPlayable(demo);
+  const e = new RhythmEngine(chart);
+  const dirs = ["up", "right", "down", "left"];
+  let last = "up";
+  for (let i = 0; i < 120 * 18; i++) {
+    const s = e.spears
+      .filter((x) => !x.checked)
+      .sort((a, b) => Math.hypot(a.x - e.soul.x, a.y - e.soul.y) - Math.hypot(b.x - e.soul.x, b.y - e.soul.y))[0];
+    if (s) {
+      // 黄矛在停顿/旋转阶段要预判它最终冲向心的方向，而不是当前所在的半圆位置。
+      const incoming = s.kind === "reversal" && (s.state === "pause" || s.state === "turn")
+        ? s.turnFrom + s.turnDirection * Math.PI + Math.PI
+        : Math.atan2(s.y - e.soul.y, s.x - e.soul.x);
+      let best = "up";
+      let bestDiff = Infinity;
+      for (const d of dirs) {
+        const diff = Math.abs(Math.atan2(Math.sin(incoming - DIRECTION_ANGLES[d]), Math.cos(incoming - DIRECTION_ANGLES[d])));
+        if (diff < bestDiff) { bestDiff = diff; best = d; }
+      }
+      last = best;
+    }
+    e.setInput({ dir: last });
+    e.advanceTo((i + 1) / 120);
+    if (e.status !== "playing") break;
+  }
+  assert.equal(e.status, "cleared");
+  assert.equal(e.soul.hp, 60);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.stats.blocks, 12);
+  assert.equal(e.stats.grades.perfect, 12);
   assert.equal(e.result.rating, "S");
 });
 

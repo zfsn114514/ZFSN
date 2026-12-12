@@ -11,6 +11,17 @@
       "description": "四方向护盾入门谱。先听两小节前奏，再把护盾举向矛来的方向。全曲 41 根普通矛，绿色心形不移动。",
       "file": "first-beat.json",
       "previewStart": 8.2
+    },
+    {
+      "id": "reversal-demo",
+      "title": "黄色回身",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 120,
+      "difficulty": 3,
+      "duration": 16,
+      "description": "黄矛会先停住，绕到心的对侧再冲回来。听到提示音后，把盾转向它最终冲来的方向；普通矛用来找拍子。",
+      "file": "reversal-demo.json",
+      "previewStart": 3.8
     }
   ]
 }
