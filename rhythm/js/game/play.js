@@ -205,8 +205,20 @@ function loop(now) {
 
   if (!paused && !finished) {
     if (SILENT || !music) silentTime += dt;
-    const t = Math.max(0, currentChartTime());
+    // 音频缓冲可能比谱面 duration 短几毫秒；音乐结束后只依赖 music.time 会永远差最后一步，
+    // 表现为音乐停了、画面也停了，但结算页不出现。这里以“音频确实结束”为准补上最后一段。
+    const audioEnded = !SILENT && music && !music.playing &&
+      music.time >= music.duration - .01;
+    const chartTime = currentChartTime();
+    const chartDuration = Number(chart.meta.duration) || 0;
+    const remaining = Math.max(0, chartDuration - chartTime);
+    const t = audioEnded && remaining <= .5
+      ? Math.max(chartTime, chartDuration)
+      : Math.max(0, chartTime);
     engine.advanceTo(t, inputState());
+    if (audioEnded && engine.status === "playing") {
+      engine.finish(engine.soul.hp > 0);
+    }
     handleEvents(engine.drainEvents());
     if (engine.status !== "playing" && !finished) {
       finishRun(engine.result, engine.status === "cleared");
