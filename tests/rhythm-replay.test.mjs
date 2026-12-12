@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-import { RhythmEngine, DIRECTION_ANGLES } from "../rhythm/js/core/engine.js";
+import { RhythmEngine, DIRECTION_ANGLES, JUDGEMENTS, judgeBlock } from "../rhythm/js/core/engine.js";
 import { assertPlayable } from "../rhythm/js/core/engine.js";
 
 function chartWithSpears(spears, { duration = 6 } = {}) {
@@ -47,6 +47,17 @@ const spear = (id, from, start = 0) => ({
   aim: "soul"
 });
 
+test("格挡等级按盾弧半宽归一化，换盾宽阈值同比缩放", () => {
+  const deg = (n) => n * Math.PI / 180;
+  assert.equal(judgeBlock(deg(90), 0).id, "perfect");
+  assert.equal(judgeBlock(deg(90), deg(20)).id, "great");
+  assert.equal(judgeBlock(deg(90), deg(30)).id, "good");
+  assert.equal(judgeBlock(deg(90), deg(44)).id, "bad");
+  // 60° 盾的 perfect 窗更窄：9° 已经是 GREAT。
+  assert.equal(judgeBlock(deg(60), deg(9)).id, "great");
+  assert.equal(JUDGEMENTS.map((g) => g.label).join("/"), "PERFECT/GREAT/GOOD/BAD");
+});
+
 test("护盾能格挡来向，背向会扣血，无敌帧不会重复扣血", () => {
   const chart = chartWithSpears([
     spear("top", { x: 480, y: 100 }, .5),
@@ -61,8 +72,25 @@ test("护盾能格挡来向，背向会扣血，无敌帧不会重复扣血", ()
   assert.equal(e.stats.hits, 1);
   assert.equal(e.soul.hp, 55);
   assert.equal(e.stats.maxCombo, 1);
-  assert.ok(e.events.some((x) => x.type === "block"));
+  const block = e.events.find((x) => x.type === "block");
+  assert.equal(block.grade, "perfect");
+  assert.equal(e.stats.grades.perfect, 1);
   assert.ok(e.events.some((x) => x.type === "hit"));
+});
+
+test("擦着盾边挡住的矛判为 BAD，并计入对应判定统计", () => {
+  const chart = chartWithSpears([
+    spear("edge", { x: 580, y: 200 }, .2)
+  ], { duration: 2 });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "up" });
+  e.advanceTo(1.4);
+  assert.equal(e.stats.blocks, 1);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.stats.grades.bad, 1);
+  const block = e.events.find((x) => x.type === "block");
+  assert.equal(block.grade, "bad");
+  assert.equal(block.label, "BAD");
 });
 
 test("方向切换后能格挡另一侧", () => {
@@ -131,6 +159,8 @@ test("示例曲可由自动格挡完整通关，41 根矛全部正确判定", ()
   assert.equal(e.soul.hp, 60);
   assert.equal(e.stats.hits, 0);
   assert.equal(e.stats.blocks, 41);
+  assert.deepEqual(e.stats.grades, { perfect: 41, great: 0, good: 0, bad: 0 });
+  assert.equal(e.stats.score, 10455);
   assert.equal(e.result.rating, "S");
 });
 

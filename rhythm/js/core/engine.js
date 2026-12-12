@@ -16,6 +16,22 @@ export const DIRECTION_ANGLES = {
 
 const SPEAR_ANGULAR_RADIUS = 0.11; // 矛头宽度带来的额外判定宽容，约 6.3°
 
+/* 格挡判定只由“盾心与矛来向的夹角”决定，不额外引入时间窗：
+ * 贴得越正，特效和分数越高；擦着盾边挡住就是 BAD。
+ * ratio 是相对盾弧半宽的比例，所以换 60°/120° 盾时手感一致。 */
+export const JUDGEMENTS = [
+  { id: "perfect", label: "PERFECT", color: "#7dffe1", score: 150, ratio: .22, size: 30, sparks: 24 },
+  { id: "great", label: "GREAT", color: "#8fe7ff", score: 120, ratio: .55, size: 26, sparks: 18 },
+  { id: "good", label: "GOOD", color: "#ffe27a", score: 95, ratio: .9, size: 23, sparks: 14 },
+  { id: "bad", label: "BAD", color: "#ff8a6a", score: 60, ratio: 1.2, size: 20, sparks: 9 }
+];
+
+export function judgeBlock(shieldWidth, deltaAngle) {
+  const half = Math.max(0.001, shieldWidth / 2);
+  const ratio = Math.abs(deltaAngle) / half;
+  return JUDGEMENTS.find((g) => ratio <= g.ratio) || JUDGEMENTS[JUDGEMENTS.length - 1];
+}
+
 export class RhythmEngine {
   constructor(chart) {
     this.chart = chart;
@@ -25,6 +41,7 @@ export class RhythmEngine {
     this.input = { dir: "up", free: false, pointerAngle: null, turn: 0 };
     this.particles = [];
     this.spears = [];
+    this.judges = [];
     this.spawned = new Set();
     this.events = [];
 
@@ -74,13 +91,14 @@ export class RhythmEngine {
     this.invincibleDuration = chart.settings.invincible;
     this.invincibleTimer = 0;
     this.hitFlash = 0;
-
+    this.blockPulse = 0;
     this.stats = {
       blocks: 0,
       hits: 0,
       combo: 0,
       maxCombo: 0,
-      score: 0
+      score: 0,
+      grades: { perfect: 0, great: 0, good: 0, bad: 0 }
     };
     this.result = null;
     this.applyAnimations(0, true);
@@ -210,20 +228,41 @@ export class RhythmEngine {
   }
 
   blockSpear(s, incoming) {
+    const grade = judgeBlock(this.shield.width, angleDiff(incoming, this.shield.angle));
+    const x = this.soul.x + Math.cos(incoming) * this.shield.radius;
+    const y = this.soul.y + Math.sin(incoming) * this.shield.radius;
+
     this.stats.blocks++;
     this.stats.combo++;
     this.stats.maxCombo = Math.max(this.stats.maxCombo, this.stats.combo);
-    this.stats.score += 100 + this.stats.combo * 5;
-    this.spawnSparks(
-      this.soul.x + Math.cos(incoming) * this.shield.radius,
-      this.soul.y + Math.sin(incoming) * this.shield.radius,
-      "#c9ffff", 12
-    );
+    this.stats.grades[grade.id]++;
+    const gained = grade.score + this.stats.combo * 5;
+    this.stats.score += gained;
+    this.blockPulse = 1;
+
+    this.spawnSparks(x, y, grade.color, grade.sparks);
+    this.judges.push({
+      label: grade.label,
+      id: grade.id,
+      color: grade.color,
+      size: grade.size,
+      score: gained,
+      x,
+      y,
+      age: 0,
+      life: .86
+    });
+    if (this.judges.length > 8) this.judges.splice(0, this.judges.length - 8);
+
     this.events.push({
       type: "block",
-      x: this.soul.x + Math.cos(incoming) * this.shield.radius,
-      y: this.soul.y + Math.sin(incoming) * this.shield.radius,
-      combo: this.stats.combo
+      grade: grade.id,
+      label: grade.label,
+      color: grade.color,
+      x,
+      y,
+      combo: this.stats.combo,
+      score: gained
     });
   }
 
@@ -274,6 +313,15 @@ export class RhythmEngine {
     }
   }
 
+  updateJudges(dt) {
+    for (let i = this.judges.length - 1; i >= 0; i--) {
+      const j = this.judges[i];
+      j.age += dt;
+      if (j.age >= j.life) this.judges.splice(i, 1);
+    }
+    if (this.blockPulse > 0) this.blockPulse = Math.max(0, this.blockPulse - dt * 6.5);
+  }
+
   updateTimers(dt) {
     if (this.invincibleTimer > 0) this.invincibleTimer = Math.max(0, this.invincibleTimer - dt);
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
@@ -287,6 +335,7 @@ export class RhythmEngine {
     this.spawnDue();
     this.updateSpears(dt);
     this.updateParticles(dt);
+    this.updateJudges(dt);
     this.updateTimers(dt);
     if (this.status === "playing" && this.time >= this.chart.meta.duration) this.finish(true);
   }
@@ -324,6 +373,7 @@ export class RhythmEngine {
       hits: this.stats.hits,
       maxCombo: this.stats.maxCombo,
       score: this.stats.score,
+      grades: { ...this.stats.grades },
       hp: this.soul.hp,
       maxHp: this.soul.maxHp,
       duration: this.chart.meta.duration
@@ -348,6 +398,7 @@ export class RhythmEngine {
       combo: this.stats.combo,
       maxCombo: this.stats.maxCombo,
       score: this.stats.score,
+      grades: { ...this.stats.grades },
       time: Math.min(this.time, this.chart.meta.duration),
       duration: this.chart.meta.duration,
       status: this.status,

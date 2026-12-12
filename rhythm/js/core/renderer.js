@@ -151,7 +151,69 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 5, angle - half, angle + half);
     ctx.stroke();
+
+    // 格挡瞬间给盾弧一次短促的白热脉冲；PERFECT 更亮。
+    if (engine.blockPulse > 0) {
+      ctx.globalAlpha = clamp(engine.blockPulse, 0, 1);
+      ctx.shadowColor = "rgba(210,255,250,.95)";
+      ctx.shadowBlur = 24;
+      ctx.strokeStyle = "#f2fffd";
+      ctx.lineWidth = 2 + engine.blockPulse * 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, angle - half, angle + half);
+      ctx.stroke();
+    }
     ctx.restore();
+  }
+
+  drawJudgements(engine) {
+    const ctx = this.ctx;
+    for (const j of engine.judges) {
+      const progress = clamp(j.age / j.life, 0, 1);
+      const fade = progress < .62 ? 1 : 1 - (progress - .62) / .38;
+      const pop = progress < .16 ? 1.28 - (progress / .16) * .28 : 1;
+      const rise = 34 + 48 * (1 - (1 - progress) * (1 - progress));
+      const alpha = Math.max(0, fade);
+      const x = j.x;
+      const y = j.y - rise;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // 命中点的扩散环：像素风的粗圆弧 + 内环，和护盾的弧线呼应。
+      const ring = 8 + 34 * progress;
+      ctx.strokeStyle = j.color;
+      ctx.lineWidth = Math.max(1, 3 - progress * 2);
+      ctx.globalAlpha = alpha * (1 - progress) * .75;
+      ctx.beginPath();
+      ctx.arc(j.x, j.y, ring, 0, Math.PI * 2);
+      ctx.stroke();
+      if (j.id === "perfect") {
+        ctx.beginPath();
+        ctx.arc(j.x, j.y, ring * .62, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.scale(pop, pop);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `${j.size}px MCBitmap, monospace`;
+      ctx.fillStyle = "rgba(0,0,0,.82)";
+      ctx.fillText(j.label, 2, 2);
+      if (j.id === "perfect") {
+        ctx.shadowColor = j.color;
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = j.color;
+      ctx.fillText(j.label, 0, 0);
+      ctx.shadowBlur = 0;
+      ctx.font = "12px MCBitmap, monospace";
+      ctx.fillStyle = "rgba(255,255,255,.78)";
+      ctx.fillText(`+${j.score}`, 0, j.size * .82);
+      ctx.restore();
+    }
   }
 
   drawSpear(s) {
@@ -236,6 +298,7 @@ export class Renderer {
     }
 
     this.drawParticles(engine);
+    this.drawJudgements(engine);
 
     if (engine.hitFlash > 0) {
       ctx.fillStyle = `rgba(255,40,70,${engine.hitFlash * .18})`;

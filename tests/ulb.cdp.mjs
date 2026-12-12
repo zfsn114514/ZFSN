@@ -90,13 +90,22 @@ await send("Runtime.enable");
 await send("Log.enable");
 await send("Page.enable");
 
-await sleep(1200);
+await sleep(800);
+// 线上首屏可能更慢，等到标题界面真正就绪
+for (let i = 0; i < 60; i++) {
+  if (await evalJs("window.__ulb && window.__ulb.state === 'title'")) break;
+  await sleep(250);
+}
 const ready = await evalJs("!!(window.__ulb && window.__ulb.state === 'title')");
 console.log("title ready:", ready);
 console.log("shot:", await shot("ulb-01-title"));
 
 await evalJs("document.getElementById('btnStart').click()");
-await sleep(1500);
+for (let i = 0; i < 40; i++) {
+  if (await evalJs("!!(window.__ulb && window.__ulb.battle)")) break;
+  await sleep(150);
+}
+await sleep(900);
 console.log("state:", await evalJs("window.__ulb.state"));
 console.log("phase:", await evalJs("window.__ulb.battle?.runner.phase"));
 console.log("shot:", await shot("ulb-02-dialogue"));

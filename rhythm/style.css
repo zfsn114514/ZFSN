@@ -183,12 +183,12 @@ a{color:inherit}
 }
 .game-hint.hidden{opacity:0}
 .overlay{
-  position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;
+  position:absolute;inset:0;z-index:4;display:flex;align-items:flex-start;justify-content:center;
   padding:18px;background:rgba(2,2,5,.78);backdrop-filter:blur(2px);overflow:auto;
 }
 .overlay-card{
   width:min(660px,100%);border:2px solid var(--line);background:rgba(8,8,13,.96);
-  box-shadow:7px 7px 0 #000;padding:clamp(18px,3.4vw,34px);
+  box-shadow:7px 7px 0 #000;padding:clamp(18px,3.4vw,34px);margin:auto;
 }
 .overlay-card h1,.overlay-card h2{margin:0 0 10px;font-weight:400;font-size:clamp(24px,3.8vw,42px);line-height:1.05;text-shadow:3px 3px 0 #000}
 .overlay-card p{margin:0 0 12px;color:#c4c9ce}
@@ -204,14 +204,16 @@ a{color:inherit}
 .setting-check{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11px}
 .setting-check input{accent-color:#d9fff7}
 .result-card{text-align:center}
+.result-card .overlay-actions{justify-content:center}
 .result-rating{
-  margin:2px auto 8px;color:var(--green);font-size:clamp(76px,15vw,148px);line-height:.9;
+  margin:2px auto 8px;color:var(--green);font-size:clamp(56px,10vw,132px);line-height:.9;
   text-shadow:5px 5px 0 #000,0 0 34px rgba(92,255,138,.3);
 }
 .result-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px 0 0;text-align:left}
 .result-grid > div{border-top:1px solid rgba(255,255,255,.16);padding-top:8px}
 .result-grid span{display:block;color:var(--dim);font-size:10px}
 .result-grid strong{display:block;font-weight:400;font-size:17px;margin-top:4px}
+.result-judges{margin:12px 0 0;color:var(--dim);font-size:10px;letter-spacing:.08em;line-height:1.7}
 .error-text{white-space:pre-wrap;color:#ffc4cb!important;font-size:12px}
 .play-foot{margin-top:auto;padding-top:12px}
 
@@ -238,6 +240,9 @@ a{color:inherit}
   .play-hud{gap:8px;font-size:10px}
   .hp-track{width:62px}
   .stage-frame{width:min(100%,calc((100dvh - 330px) * 1.6));min-height:260px}
+  /* 手机舞台只有约 240px 高，结算/暂停卡片放不进舞台，改用全屏遮罩。 */
+  .stage-frame .overlay{position:fixed;inset:0;z-index:30;padding:14px}
+  .stage-frame .overlay-card{max-height:calc(100dvh - 28px);overflow:auto;margin:auto}
 }
 @media (max-width:900px){
   .select-layout{grid-template-columns:1fr}

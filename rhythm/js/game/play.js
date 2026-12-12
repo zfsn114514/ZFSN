@@ -35,6 +35,7 @@ const els = {
   resultHits: $("result-hits"),
   resultCombo: $("result-combo"),
   resultScore: $("result-score"),
+  resultJudges: $("result-judges"),
   retry: $("retry-btn"),
   errorOverlay: $("error-overlay"),
   errorText: $("error-text"),
@@ -170,7 +171,7 @@ function currentChartTime() {
 function handleEvents(events) {
   for (const e of events) {
     if (e.type === "block") {
-      if (sfx) sfx.ding();
+      if (sfx) sfx.ding(e.grade);
     } else if (e.type === "hit") {
       if (sfx) sfx.hit();
     } else if (e.type === "clear") {
@@ -321,6 +322,11 @@ function finishRun(result, cleared) {
   els.resultHits.textContent = String(result?.hits ?? engine.stats.hits);
   els.resultCombo.textContent = String(result?.maxCombo ?? engine.stats.maxCombo);
   els.resultScore.textContent = String(result?.score ?? engine.stats.score);
+  const grades = result?.grades || engine.stats.grades;
+  if (els.resultJudges) {
+    els.resultJudges.textContent =
+      `PERFECT ${grades.perfect} · GREAT ${grades.great} · GOOD ${grades.good} · BAD ${grades.bad}`;
+  }
   els.resultOverlay.hidden = false;
 
   if (cleared) {

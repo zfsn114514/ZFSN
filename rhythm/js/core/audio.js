@@ -340,10 +340,25 @@ export class SynthSfx {
     src.start(this.ctx.currentTime + delay);
   }
 
-  ding() {
-    this.tone(1046, .075, "triangle", .16);
-    this.tone(1568, .12, "sine", .1, .035);
-    this.tone(2093, .1, "sine", .05, .07);
+  ding(grade = "good") {
+    /* 格挡音随判定变调：PERFECT 是更亮的三连音，BAD 更低更闷。
+       仍然是 WebAudio 实时合成，不加载任何音效文件。 */
+    if (grade === "perfect") {
+      this.tone(1318, .07, "triangle", .14);
+      this.tone(1976, .11, "sine", .09, .03);
+      this.tone(2637, .09, "sine", .045, .065);
+      this.noise(.045, .028);
+    } else if (grade === "great") {
+      this.tone(1175, .075, "triangle", .14);
+      this.tone(1760, .1, "sine", .085, .035);
+    } else if (grade === "bad") {
+      this.tone(784, .08, "triangle", .11);
+      this.tone(1046, .075, "sine", .06, .04);
+    } else {
+      this.tone(1046, .075, "triangle", .16);
+      this.tone(1568, .12, "sine", .1, .035);
+      this.tone(2093, .1, "sine", .05, .07);
+    }
   }
 
   hit() {
