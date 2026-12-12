@@ -1,0 +1,6100 @@
+{
+  "schema": "zfsn.rhythm.chart",
+  "version": 1,
+  "meta": {
+    "id": "battle-true-hero",
+    "title": "Battle Against a True Hero",
+    "artist": "Toby Fox / UNDERTALE OST",
+    "bpm": 150.0,
+    "offset": 0,
+    "duration": 154.5,
+    "difficulty": 10,
+    "description": "Lv.10 真英雄之战。150 BPM 高速四向读谱，350+ 次攻击、8 根黄矛和 8 门龙骨炮；前 96 秒是 4/4，之后进入 6/8 的安静段落再爆发。",
+    "previewStart": 36.0,
+    "audio": {
+      "kind": "url",
+      "src": "/rhythm/audio/battle-against-a-true-hero.mp3",
+      "license": "用户提供；版权归 Toby Fox / UNDERTALE，仅用于个人站点非商业展示"
+    }
+  },
+  "stage": {
+    "width": 960,
+    "height": 600,
+    "background": "#050509",
+    "backgroundGradient": {
+      "from": "#050509",
+      "to": "#26060b",
+      "angle": 90
+    }
+  },
+  "components": [
+    {
+      "id": "battle-frame",
+      "type": "frame",
+      "x": 160,
+      "y": 100,
+      "w": 640,
+      "h": 400,
+      "color": "#f5f5f5",
+      "lineWidth": 3
+    },
+    {
+      "id": "soul",
+      "type": "soul",
+      "x": 480,
+      "y": 300,
+      "color": "#5cff8a",
+      "hp": 80,
+      "maxHp": 80,
+      "hitRadius": 17
+    },
+    {
+      "id": "title-card",
+      "type": "text",
+      "text": "BATTLE AGAINST\nA TRUE HERO",
+      "x": 480,
+      "y": 180,
+      "size": 25,
+      "color": "#ff6b7a",
+      "align": "center",
+      "font": "mc",
+      "start": 0.35,
+      "end": 4.4,
+      "opacity": 0.92,
+      "typewriter": {
+        "enabled": true,
+        "charsPerSecond": 17,
+        "punctuationPause": 0.1,
+        "sound": false
+      }
+    },
+    {
+      "id": "break-text",
+      "type": "text",
+      "text": "真正的英雄\n不会后退",
+      "x": 480,
+      "y": 165,
+      "size": 27,
+      "color": "#ffd447",
+      "align": "center",
+      "font": "mc",
+      "start": 96.4,
+      "end": 101.0,
+      "opacity": 0.9,
+      "typewriter": {
+        "enabled": true,
+        "charsPerSecond": 10,
+        "punctuationPause": 0.15,
+        "sound": false
+      }
+    },
+    {
+      "id": "final-text",
+      "type": "text",
+      "text": "DETERMINATION",
+      "x": 480,
+      "y": 150,
+      "size": 26,
+      "color": "#f5f5f5",
+      "align": "center",
+      "font": "mc",
+      "start": 152.2,
+      "end": 154.45,
+      "opacity": 0.85,
+      "typewriter": {
+        "enabled": true,
+        "charsPerSecond": 20,
+        "punctuationPause": 0.1,
+        "sound": false
+      }
+    },
+    {
+      "id": "spear-001",
+      "type": "spear",
+      "kind": "normal",
+      "start": 1.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-002",
+      "type": "spear",
+      "kind": "normal",
+      "start": 1.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-003",
+      "type": "spear",
+      "kind": "normal",
+      "start": 2.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-004",
+      "type": "spear",
+      "kind": "normal",
+      "start": 3.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-005",
+      "type": "spear",
+      "kind": "normal",
+      "start": 5.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-006",
+      "type": "spear",
+      "kind": "normal",
+      "start": 7.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-007",
+      "type": "spear",
+      "kind": "normal",
+      "start": 8.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-008",
+      "type": "spear",
+      "kind": "normal",
+      "start": 8.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-009",
+      "type": "spear",
+      "kind": "normal",
+      "start": 10.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-010",
+      "type": "spear",
+      "kind": "normal",
+      "start": 13.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-011",
+      "type": "spear",
+      "kind": "normal",
+      "start": 15.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-012",
+      "type": "spear",
+      "kind": "normal",
+      "start": 16.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-013",
+      "type": "spear",
+      "kind": "normal",
+      "start": 16.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-014",
+      "type": "spear",
+      "kind": "normal",
+      "start": 17.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-015",
+      "type": "spear",
+      "kind": "normal",
+      "start": 18.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-016",
+      "type": "spear",
+      "kind": "normal",
+      "start": 18.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-017",
+      "type": "spear",
+      "kind": "normal",
+      "start": 18.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-018",
+      "type": "spear",
+      "kind": "normal",
+      "start": 19.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-019",
+      "type": "spear",
+      "kind": "normal",
+      "start": 19.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-020",
+      "type": "spear",
+      "kind": "normal",
+      "start": 20.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-021",
+      "type": "spear",
+      "kind": "normal",
+      "start": 21.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-022",
+      "type": "spear",
+      "kind": "normal",
+      "start": 21.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-023",
+      "type": "spear",
+      "kind": "normal",
+      "start": 21.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-024",
+      "type": "spear",
+      "kind": "normal",
+      "start": 22.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-025",
+      "type": "spear",
+      "kind": "normal",
+      "start": 23.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-026",
+      "type": "spear",
+      "kind": "normal",
+      "start": 23.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-027",
+      "type": "spear",
+      "kind": "normal",
+      "start": 23.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-028",
+      "type": "spear",
+      "kind": "normal",
+      "start": 24.949,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-029",
+      "type": "spear",
+      "kind": "normal",
+      "start": 25.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-030",
+      "type": "spear",
+      "kind": "normal",
+      "start": 26.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-031",
+      "type": "spear",
+      "kind": "normal",
+      "start": 26.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-032",
+      "type": "spear",
+      "kind": "normal",
+      "start": 26.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-033",
+      "type": "spear",
+      "kind": "normal",
+      "start": 28.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-034",
+      "type": "spear",
+      "kind": "normal",
+      "start": 29.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-035",
+      "type": "spear",
+      "kind": "normal",
+      "start": 29.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-036",
+      "type": "spear",
+      "kind": "normal",
+      "start": 30.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-037",
+      "type": "spear",
+      "kind": "normal",
+      "start": 30.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-038",
+      "type": "spear",
+      "kind": "normal",
+      "start": 31.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-039",
+      "type": "spear",
+      "kind": "normal",
+      "start": 31.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-040",
+      "type": "spear",
+      "kind": "normal",
+      "start": 32.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-041",
+      "type": "spear",
+      "kind": "normal",
+      "start": 33.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-042",
+      "type": "spear",
+      "kind": "normal",
+      "start": 33.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-043",
+      "type": "spear",
+      "kind": "normal",
+      "start": 33.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-044",
+      "type": "spear",
+      "kind": "normal",
+      "start": 33.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-045",
+      "type": "spear",
+      "kind": "normal",
+      "start": 34.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-046",
+      "type": "spear",
+      "kind": "normal",
+      "start": 35.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-047",
+      "type": "spear",
+      "kind": "normal",
+      "start": 36.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-048",
+      "type": "spear",
+      "kind": "normal",
+      "start": 36.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-049",
+      "type": "spear",
+      "kind": "normal",
+      "start": 36.578,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-050",
+      "type": "spear",
+      "kind": "normal",
+      "start": 36.978,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-051",
+      "type": "spear",
+      "kind": "normal",
+      "start": 37.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-052",
+      "type": "spear",
+      "kind": "normal",
+      "start": 38.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-053",
+      "type": "spear",
+      "kind": "normal",
+      "start": 38.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-054",
+      "type": "spear",
+      "kind": "normal",
+      "start": 39.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-055",
+      "type": "spear",
+      "kind": "normal",
+      "start": 39.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-056",
+      "type": "spear",
+      "kind": "normal",
+      "start": 39.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-057",
+      "type": "spear",
+      "kind": "normal",
+      "start": 40.178,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-58",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 40.379,
+      "from": {
+        "x": 480.0,
+        "y": 574.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-059",
+      "type": "spear",
+      "kind": "normal",
+      "start": 41.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-060",
+      "type": "spear",
+      "kind": "normal",
+      "start": 41.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-061",
+      "type": "spear",
+      "kind": "normal",
+      "start": 41.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-062",
+      "type": "spear",
+      "kind": "normal",
+      "start": 42.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-063",
+      "type": "spear",
+      "kind": "normal",
+      "start": 42.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-064",
+      "type": "spear",
+      "kind": "normal",
+      "start": 42.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-065",
+      "type": "spear",
+      "kind": "normal",
+      "start": 42.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-066",
+      "type": "spear",
+      "kind": "normal",
+      "start": 43.378,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-067",
+      "type": "spear",
+      "kind": "normal",
+      "start": 44.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-068",
+      "type": "spear",
+      "kind": "normal",
+      "start": 44.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-069",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-070",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-071",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-072",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.978,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-073",
+      "type": "spear",
+      "kind": "normal",
+      "start": 46.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-074",
+      "type": "spear",
+      "kind": "normal",
+      "start": 47.349,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-075",
+      "type": "spear",
+      "kind": "normal",
+      "start": 47.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-076",
+      "type": "spear",
+      "kind": "normal",
+      "start": 47.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-077",
+      "type": "spear",
+      "kind": "normal",
+      "start": 48.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-078",
+      "type": "spear",
+      "kind": "normal",
+      "start": 48.949,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-079",
+      "type": "spear",
+      "kind": "normal",
+      "start": 49.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-080",
+      "type": "spear",
+      "kind": "normal",
+      "start": 49.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-081",
+      "type": "spear",
+      "kind": "normal",
+      "start": 49.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-082",
+      "type": "spear",
+      "kind": "normal",
+      "start": 49.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-083",
+      "type": "spear",
+      "kind": "normal",
+      "start": 50.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-084",
+      "type": "spear",
+      "kind": "normal",
+      "start": 50.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-085",
+      "type": "spear",
+      "kind": "normal",
+      "start": 52.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-086",
+      "type": "spear",
+      "kind": "normal",
+      "start": 52.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-087",
+      "type": "spear",
+      "kind": "normal",
+      "start": 52.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-88",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 53.179,
+      "from": {
+        "x": 480.0,
+        "y": 574.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-089",
+      "type": "spear",
+      "kind": "normal",
+      "start": 53.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-090",
+      "type": "spear",
+      "kind": "normal",
+      "start": 53.978,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-091",
+      "type": "spear",
+      "kind": "normal",
+      "start": 54.578,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-092",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-093",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.549,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-094",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-095",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-096",
+      "type": "spear",
+      "kind": "normal",
+      "start": 56.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-097",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-098",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-099",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.549,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-100",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-101",
+      "type": "spear",
+      "kind": "normal",
+      "start": 58.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-102",
+      "type": "spear",
+      "kind": "normal",
+      "start": 58.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-103",
+      "type": "spear",
+      "kind": "normal",
+      "start": 59.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-104",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-105",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-106",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-107",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-108",
+      "type": "spear",
+      "kind": "normal",
+      "start": 61.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-109",
+      "type": "spear",
+      "kind": "normal",
+      "start": 61.949,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-110",
+      "type": "spear",
+      "kind": "normal",
+      "start": 61.978,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-111",
+      "type": "spear",
+      "kind": "normal",
+      "start": 62.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-112",
+      "type": "spear",
+      "kind": "normal",
+      "start": 62.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-113",
+      "type": "spear",
+      "kind": "normal",
+      "start": 63.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-114",
+      "type": "spear",
+      "kind": "normal",
+      "start": 63.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-115",
+      "type": "spear",
+      "kind": "normal",
+      "start": 64.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-116",
+      "type": "spear",
+      "kind": "normal",
+      "start": 64.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-117",
+      "type": "spear",
+      "kind": "normal",
+      "start": 65.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-118",
+      "type": "spear",
+      "kind": "normal",
+      "start": 65.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-119",
+      "type": "spear",
+      "kind": "normal",
+      "start": 65.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-120",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 65.979,
+      "from": {
+        "x": 480.0,
+        "y": 574.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-121",
+      "type": "spear",
+      "kind": "normal",
+      "start": 66.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-122",
+      "type": "spear",
+      "kind": "normal",
+      "start": 66.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-123",
+      "type": "spear",
+      "kind": "normal",
+      "start": 66.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-124",
+      "type": "spear",
+      "kind": "normal",
+      "start": 67.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-125",
+      "type": "spear",
+      "kind": "normal",
+      "start": 68.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-126",
+      "type": "spear",
+      "kind": "normal",
+      "start": 68.378,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-127",
+      "type": "spear",
+      "kind": "normal",
+      "start": 68.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-128",
+      "type": "spear",
+      "kind": "normal",
+      "start": 68.978,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-129",
+      "type": "spear",
+      "kind": "normal",
+      "start": 69.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-130",
+      "type": "spear",
+      "kind": "normal",
+      "start": 69.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-131",
+      "type": "spear",
+      "kind": "normal",
+      "start": 69.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-132",
+      "type": "spear",
+      "kind": "normal",
+      "start": 70.349,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-133",
+      "type": "spear",
+      "kind": "normal",
+      "start": 70.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-134",
+      "type": "spear",
+      "kind": "normal",
+      "start": 71.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-135",
+      "type": "spear",
+      "kind": "normal",
+      "start": 71.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-136",
+      "type": "spear",
+      "kind": "normal",
+      "start": 71.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-137",
+      "type": "spear",
+      "kind": "normal",
+      "start": 71.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-138",
+      "type": "spear",
+      "kind": "normal",
+      "start": 72.349,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-139",
+      "type": "spear",
+      "kind": "normal",
+      "start": 72.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-140",
+      "type": "spear",
+      "kind": "normal",
+      "start": 73.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-141",
+      "type": "spear",
+      "kind": "normal",
+      "start": 73.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-142",
+      "type": "spear",
+      "kind": "normal",
+      "start": 73.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-143",
+      "type": "spear",
+      "kind": "normal",
+      "start": 73.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-144",
+      "type": "spear",
+      "kind": "normal",
+      "start": 74.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-145",
+      "type": "spear",
+      "kind": "normal",
+      "start": 74.578,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-146",
+      "type": "spear",
+      "kind": "normal",
+      "start": 74.949,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-147",
+      "type": "spear",
+      "kind": "normal",
+      "start": 74.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-148",
+      "type": "spear",
+      "kind": "normal",
+      "start": 76.349,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-149",
+      "type": "spear",
+      "kind": "normal",
+      "start": 76.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-150",
+      "type": "spear",
+      "kind": "normal",
+      "start": 76.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-151",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-152",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-153",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-154",
+      "type": "spear",
+      "kind": "normal",
+      "start": 78.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-155",
+      "type": "spear",
+      "kind": "normal",
+      "start": 78.578,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-156",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 78.779,
+      "from": {
+        "x": 480.0,
+        "y": 574.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-157",
+      "type": "spear",
+      "kind": "normal",
+      "start": 79.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-158",
+      "type": "spear",
+      "kind": "normal",
+      "start": 79.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-159",
+      "type": "spear",
+      "kind": "normal",
+      "start": 79.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-160",
+      "type": "spear",
+      "kind": "normal",
+      "start": 80.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-161",
+      "type": "spear",
+      "kind": "normal",
+      "start": 80.949,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-162",
+      "type": "spear",
+      "kind": "normal",
+      "start": 80.978,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-163",
+      "type": "spear",
+      "kind": "normal",
+      "start": 81.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-164",
+      "type": "spear",
+      "kind": "normal",
+      "start": 81.378,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-165",
+      "type": "spear",
+      "kind": "normal",
+      "start": 81.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-166",
+      "type": "spear",
+      "kind": "normal",
+      "start": 82.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-167",
+      "type": "spear",
+      "kind": "normal",
+      "start": 82.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-168",
+      "type": "spear",
+      "kind": "normal",
+      "start": 82.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-169",
+      "type": "spear",
+      "kind": "normal",
+      "start": 83.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-170",
+      "type": "spear",
+      "kind": "normal",
+      "start": 83.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-171",
+      "type": "spear",
+      "kind": "normal",
+      "start": 83.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-172",
+      "type": "spear",
+      "kind": "normal",
+      "start": 84.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-173",
+      "type": "spear",
+      "kind": "normal",
+      "start": 84.549,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-174",
+      "type": "spear",
+      "kind": "normal",
+      "start": 84.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-175",
+      "type": "spear",
+      "kind": "normal",
+      "start": 85.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-176",
+      "type": "spear",
+      "kind": "normal",
+      "start": 85.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-177",
+      "type": "spear",
+      "kind": "normal",
+      "start": 85.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-178",
+      "type": "spear",
+      "kind": "normal",
+      "start": 86.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-179",
+      "type": "spear",
+      "kind": "normal",
+      "start": 86.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-180",
+      "type": "spear",
+      "kind": "normal",
+      "start": 86.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-181",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-182",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-183",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-184",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-185",
+      "type": "spear",
+      "kind": "normal",
+      "start": 88.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-186",
+      "type": "spear",
+      "kind": "normal",
+      "start": 88.949,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-187",
+      "type": "spear",
+      "kind": "normal",
+      "start": 89.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-188",
+      "type": "spear",
+      "kind": "normal",
+      "start": 89.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-189",
+      "type": "spear",
+      "kind": "normal",
+      "start": 89.949,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-190",
+      "type": "spear",
+      "kind": "normal",
+      "start": 90.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-191",
+      "type": "spear",
+      "kind": "normal",
+      "start": 90.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-192",
+      "type": "spear",
+      "kind": "normal",
+      "start": 90.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-193",
+      "type": "spear",
+      "kind": "normal",
+      "start": 90.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-194",
+      "type": "spear",
+      "kind": "normal",
+      "start": 91.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-195",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 91.399,
+      "from": {
+        "x": 26.0,
+        "y": 300.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": 1
+    },
+    {
+      "id": "spear-196",
+      "type": "spear",
+      "kind": "normal",
+      "start": 92.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-197",
+      "type": "spear",
+      "kind": "normal",
+      "start": 92.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-198",
+      "type": "spear",
+      "kind": "normal",
+      "start": 92.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-199",
+      "type": "spear",
+      "kind": "normal",
+      "start": 92.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-200",
+      "type": "spear",
+      "kind": "normal",
+      "start": 93.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-201",
+      "type": "spear",
+      "kind": "normal",
+      "start": 93.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-202",
+      "type": "spear",
+      "kind": "normal",
+      "start": 94.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-203",
+      "type": "spear",
+      "kind": "normal",
+      "start": 94.178,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-204",
+      "type": "spear",
+      "kind": "normal",
+      "start": 94.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-205",
+      "type": "spear",
+      "kind": "normal",
+      "start": 95.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-206",
+      "type": "spear",
+      "kind": "normal",
+      "start": 95.349,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-207",
+      "type": "spear",
+      "kind": "normal",
+      "start": 95.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-208",
+      "type": "spear",
+      "kind": "normal",
+      "start": 96.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-209",
+      "type": "spear",
+      "kind": "normal",
+      "start": 96.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-210",
+      "type": "spear",
+      "kind": "normal",
+      "start": 97.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-211",
+      "type": "spear",
+      "kind": "normal",
+      "start": 98.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-212",
+      "type": "spear",
+      "kind": "normal",
+      "start": 100.378,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-213",
+      "type": "spear",
+      "kind": "normal",
+      "start": 101.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-214",
+      "type": "spear",
+      "kind": "normal",
+      "start": 102.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-215",
+      "type": "spear",
+      "kind": "normal",
+      "start": 103.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-216",
+      "type": "spear",
+      "kind": "normal",
+      "start": 103.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-217",
+      "type": "spear",
+      "kind": "normal",
+      "start": 104.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-218",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 105.199,
+      "from": {
+        "x": 26.0,
+        "y": 300.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-219",
+      "type": "spear",
+      "kind": "normal",
+      "start": 106.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-220",
+      "type": "spear",
+      "kind": "normal",
+      "start": 107.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-221",
+      "type": "spear",
+      "kind": "normal",
+      "start": 108.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-222",
+      "type": "spear",
+      "kind": "normal",
+      "start": 108.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-223",
+      "type": "spear",
+      "kind": "normal",
+      "start": 110.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-224",
+      "type": "spear",
+      "kind": "normal",
+      "start": 110.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-225",
+      "type": "spear",
+      "kind": "normal",
+      "start": 111.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-226",
+      "type": "spear",
+      "kind": "normal",
+      "start": 112.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-227",
+      "type": "spear",
+      "kind": "normal",
+      "start": 112.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-228",
+      "type": "spear",
+      "kind": "normal",
+      "start": 112.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-229",
+      "type": "spear",
+      "kind": "normal",
+      "start": 112.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-230",
+      "type": "spear",
+      "kind": "normal",
+      "start": 113.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-231",
+      "type": "spear",
+      "kind": "normal",
+      "start": 113.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-232",
+      "type": "spear",
+      "kind": "normal",
+      "start": 113.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-233",
+      "type": "spear",
+      "kind": "normal",
+      "start": 113.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-234",
+      "type": "spear",
+      "kind": "normal",
+      "start": 114.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-235",
+      "type": "spear",
+      "kind": "normal",
+      "start": 114.949,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-236",
+      "type": "spear",
+      "kind": "normal",
+      "start": 115.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-237",
+      "type": "spear",
+      "kind": "normal",
+      "start": 115.178,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-238",
+      "type": "spear",
+      "kind": "normal",
+      "start": 115.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-239",
+      "type": "spear",
+      "kind": "normal",
+      "start": 115.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-240",
+      "type": "spear",
+      "kind": "normal",
+      "start": 116.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-241",
+      "type": "spear",
+      "kind": "normal",
+      "start": 116.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-242",
+      "type": "spear",
+      "kind": "normal",
+      "start": 116.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-243",
+      "type": "spear",
+      "kind": "normal",
+      "start": 116.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-244",
+      "type": "spear",
+      "kind": "normal",
+      "start": 118.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-245",
+      "type": "spear",
+      "kind": "normal",
+      "start": 118.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-246",
+      "type": "spear",
+      "kind": "normal",
+      "start": 119.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-247",
+      "type": "spear",
+      "kind": "normal",
+      "start": 119.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-248",
+      "type": "spear",
+      "kind": "normal",
+      "start": 119.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-249",
+      "type": "spear",
+      "kind": "normal",
+      "start": 119.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-250",
+      "type": "spear",
+      "kind": "normal",
+      "start": 119.978,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-251",
+      "type": "spear",
+      "kind": "normal",
+      "start": 120.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-252",
+      "type": "spear",
+      "kind": "normal",
+      "start": 120.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-253",
+      "type": "spear",
+      "kind": "normal",
+      "start": 121.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-254",
+      "type": "spear",
+      "kind": "normal",
+      "start": 121.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-255",
+      "type": "spear",
+      "kind": "normal",
+      "start": 121.578,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-256",
+      "type": "spear",
+      "kind": "normal",
+      "start": 121.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-257",
+      "type": "spear",
+      "kind": "normal",
+      "start": 122.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-258",
+      "type": "spear",
+      "kind": "normal",
+      "start": 122.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-259",
+      "type": "spear",
+      "kind": "normal",
+      "start": 123.349,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-260",
+      "type": "spear",
+      "kind": "normal",
+      "start": 123.549,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-261",
+      "type": "spear",
+      "kind": "normal",
+      "start": 123.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-262",
+      "type": "spear",
+      "kind": "normal",
+      "start": 124.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-263",
+      "type": "spear",
+      "kind": "normal",
+      "start": 124.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-264",
+      "type": "spear",
+      "kind": "normal",
+      "start": 124.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-265",
+      "type": "spear",
+      "kind": "normal",
+      "start": 124.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-266",
+      "type": "spear",
+      "kind": "normal",
+      "start": 125.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-267",
+      "type": "spear",
+      "kind": "normal",
+      "start": 125.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-268",
+      "type": "spear",
+      "kind": "normal",
+      "start": 125.978,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-269",
+      "type": "spear",
+      "kind": "normal",
+      "start": 126.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-270",
+      "type": "spear",
+      "kind": "normal",
+      "start": 126.378,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-271",
+      "type": "spear",
+      "kind": "normal",
+      "start": 126.749,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-272",
+      "type": "spear",
+      "kind": "normal",
+      "start": 127.349,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-273",
+      "type": "spear",
+      "kind": "normal",
+      "start": 127.378,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-274",
+      "type": "spear",
+      "kind": "normal",
+      "start": 127.949,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-275",
+      "type": "spear",
+      "kind": "normal",
+      "start": 127.978,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-276",
+      "type": "spear",
+      "kind": "normal",
+      "start": 128.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-277",
+      "type": "spear",
+      "kind": "normal",
+      "start": 129.149,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-278",
+      "type": "spear",
+      "kind": "normal",
+      "start": 129.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-279",
+      "type": "spear",
+      "kind": "normal",
+      "start": 129.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-280",
+      "type": "spear",
+      "kind": "normal",
+      "start": 129.749,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-281",
+      "type": "spear",
+      "kind": "normal",
+      "start": 129.778,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-282",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 129.799,
+      "from": {
+        "x": 26.0,
+        "y": 300.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-283",
+      "type": "spear",
+      "kind": "normal",
+      "start": 130.949,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-284",
+      "type": "spear",
+      "kind": "normal",
+      "start": 131.178,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-285",
+      "type": "spear",
+      "kind": "normal",
+      "start": 131.549,
+      "from": {
+        "x": 498.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-286",
+      "type": "spear",
+      "kind": "normal",
+      "start": 132.149,
+      "from": {
+        "x": 462.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-287",
+      "type": "spear",
+      "kind": "normal",
+      "start": 132.178,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-288",
+      "type": "spear",
+      "kind": "normal",
+      "start": 132.378,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-289",
+      "type": "spear",
+      "kind": "normal",
+      "start": 132.578,
+      "from": {
+        "x": 26.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-290",
+      "type": "spear",
+      "kind": "normal",
+      "start": 132.778,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-291",
+      "type": "spear",
+      "kind": "normal",
+      "start": 134.549,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-292",
+      "type": "spear",
+      "kind": "normal",
+      "start": 134.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-293",
+      "type": "spear",
+      "kind": "normal",
+      "start": 135.178,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-294",
+      "type": "spear",
+      "kind": "normal",
+      "start": 135.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-295",
+      "type": "spear",
+      "kind": "normal",
+      "start": 135.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-296",
+      "type": "spear",
+      "kind": "normal",
+      "start": 135.949,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-297",
+      "type": "spear",
+      "kind": "normal",
+      "start": 136.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-298",
+      "type": "spear",
+      "kind": "normal",
+      "start": 136.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-299",
+      "type": "spear",
+      "kind": "normal",
+      "start": 136.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-300",
+      "type": "spear",
+      "kind": "normal",
+      "start": 137.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-301",
+      "type": "spear",
+      "kind": "normal",
+      "start": 137.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-302",
+      "type": "spear",
+      "kind": "normal",
+      "start": 137.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-303",
+      "type": "spear",
+      "kind": "normal",
+      "start": 138.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-304",
+      "type": "spear",
+      "kind": "normal",
+      "start": 138.578,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-305",
+      "type": "spear",
+      "kind": "normal",
+      "start": 138.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-306",
+      "type": "spear",
+      "kind": "normal",
+      "start": 139.178,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-307",
+      "type": "spear",
+      "kind": "normal",
+      "start": 139.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-308",
+      "type": "spear",
+      "kind": "normal",
+      "start": 140.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-309",
+      "type": "spear",
+      "kind": "normal",
+      "start": 140.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-310",
+      "type": "spear",
+      "kind": "normal",
+      "start": 140.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-311",
+      "type": "spear",
+      "kind": "normal",
+      "start": 140.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-312",
+      "type": "spear",
+      "kind": "normal",
+      "start": 140.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-313",
+      "type": "spear",
+      "kind": "normal",
+      "start": 140.978,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-314",
+      "type": "spear",
+      "kind": "normal",
+      "start": 141.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-315",
+      "type": "spear",
+      "kind": "normal",
+      "start": 142.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-316",
+      "type": "spear",
+      "kind": "normal",
+      "start": 142.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-317",
+      "type": "spear",
+      "kind": "normal",
+      "start": 142.549,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "reversal-318",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 142.599,
+      "from": {
+        "x": 934.0,
+        "y": 300.0
+      },
+      "speed": 1000.0,
+      "length": 42,
+      "damage": 5,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 165.0,
+      "pause": 0.24,
+      "turnDuration": 0.32,
+      "turnDirection": -1
+    },
+    {
+      "id": "spear-319",
+      "type": "spear",
+      "kind": "normal",
+      "start": 143.378,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-320",
+      "type": "spear",
+      "kind": "normal",
+      "start": 143.578,
+      "from": {
+        "x": 934.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-321",
+      "type": "spear",
+      "kind": "normal",
+      "start": 143.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-322",
+      "type": "spear",
+      "kind": "normal",
+      "start": 144.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-323",
+      "type": "spear",
+      "kind": "normal",
+      "start": 144.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-324",
+      "type": "spear",
+      "kind": "normal",
+      "start": 144.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-325",
+      "type": "spear",
+      "kind": "normal",
+      "start": 145.178,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-326",
+      "type": "spear",
+      "kind": "normal",
+      "start": 145.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-327",
+      "type": "spear",
+      "kind": "normal",
+      "start": 145.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-328",
+      "type": "spear",
+      "kind": "normal",
+      "start": 145.949,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-329",
+      "type": "spear",
+      "kind": "normal",
+      "start": 146.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-330",
+      "type": "spear",
+      "kind": "normal",
+      "start": 146.778,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-331",
+      "type": "spear",
+      "kind": "normal",
+      "start": 147.149,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-332",
+      "type": "spear",
+      "kind": "normal",
+      "start": 148.349,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-333",
+      "type": "spear",
+      "kind": "normal",
+      "start": 148.549,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-334",
+      "type": "spear",
+      "kind": "normal",
+      "start": 148.749,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-335",
+      "type": "spear",
+      "kind": "normal",
+      "start": 148.949,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-336",
+      "type": "spear",
+      "kind": "normal",
+      "start": 148.978,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-337",
+      "type": "spear",
+      "kind": "normal",
+      "start": 149.778,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-338",
+      "type": "spear",
+      "kind": "normal",
+      "start": 150.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-339",
+      "type": "spear",
+      "kind": "normal",
+      "start": 150.178,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-340",
+      "type": "spear",
+      "kind": "normal",
+      "start": 150.549,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-341",
+      "type": "spear",
+      "kind": "normal",
+      "start": 151.349,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-342",
+      "type": "spear",
+      "kind": "normal",
+      "start": 151.378,
+      "from": {
+        "x": 26.0,
+        "y": 282.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-343",
+      "type": "spear",
+      "kind": "normal",
+      "start": 151.578,
+      "from": {
+        "x": 934.0,
+        "y": 318.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-344",
+      "type": "spear",
+      "kind": "normal",
+      "start": 152.149,
+      "from": {
+        "x": 462.0,
+        "y": 574.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "spear-345",
+      "type": "spear",
+      "kind": "normal",
+      "start": 153.749,
+      "from": {
+        "x": 498.0,
+        "y": 26.0
+      },
+      "speed": 1050.0,
+      "length": 38,
+      "damage": 4,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-01",
+      "type": "beam",
+      "x": 90.0,
+      "y": 300.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 10.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-02",
+      "type": "beam",
+      "x": 870.0,
+      "y": 300.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 26.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-03",
+      "type": "beam",
+      "x": 480.0,
+      "y": 58.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 50.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-04",
+      "type": "beam",
+      "x": 480.0,
+      "y": 542.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 74.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-05",
+      "type": "beam",
+      "x": 90.0,
+      "y": 300.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 98.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-06",
+      "type": "beam",
+      "x": 870.0,
+      "y": 300.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 116.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-07",
+      "type": "beam",
+      "x": 480.0,
+      "y": 58.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 132.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "cannon-08",
+      "type": "beam",
+      "x": 480.0,
+      "y": 542.0,
+      "rotation": 0,
+      "scale": 1.08,
+      "start": 146.91,
+      "enterDuration": 0.25,
+      "warningDuration": 0.35,
+      "chargeDuration": 0.45,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 1100,
+      "color": "#ff5f6d",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    }
+  ],
+  "events": [
+    {
+      "t": 0.15,
+      "type": "flash",
+      "duration": 0.24,
+      "alpha": 0.28,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 0.9,
+      "type": "shake",
+      "duration": 0.28,
+      "intensity": 3
+    },
+    {
+      "t": 12.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 12.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 12.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 16.0,
+      "type": "flash",
+      "duration": 0.25,
+      "alpha": 0.22,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 16.0,
+      "type": "particles",
+      "x": 480,
+      "y": 300,
+      "count": 28,
+      "color": "#ff6b7a"
+    },
+    {
+      "t": 28.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 28.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 28.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 36.0,
+      "type": "shake",
+      "duration": 0.32,
+      "intensity": 5
+    },
+    {
+      "t": 36.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.18,
+      "color": "#f5f5f5"
+    },
+    {
+      "t": 52.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 52.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 52.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 68.0,
+      "type": "hue",
+      "duration": 0.42,
+      "degrees": 35
+    },
+    {
+      "t": 68.0,
+      "type": "particles",
+      "x": 480,
+      "y": 300,
+      "count": 36,
+      "color": "#ffd447"
+    },
+    {
+      "t": 76.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 76.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 76.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 96.0,
+      "type": "background",
+      "gradient": {
+        "from": "#050509",
+        "to": "#16050a",
+        "angle": 90
+      }
+    },
+    {
+      "t": 96.0,
+      "type": "flash",
+      "duration": 0.4,
+      "alpha": 0.3,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 100.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 100.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 100.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 112.0,
+      "type": "shake",
+      "duration": 0.3,
+      "intensity": 4
+    },
+    {
+      "t": 116.0,
+      "type": "background",
+      "gradient": {
+        "from": "#080307",
+        "to": "#3a0710",
+        "angle": 90
+      }
+    },
+    {
+      "t": 116.0,
+      "type": "flash",
+      "duration": 0.32,
+      "alpha": 0.32,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 116.0,
+      "type": "particles",
+      "x": 480,
+      "y": 300,
+      "count": 44,
+      "color": "#ff6b7a"
+    },
+    {
+      "t": 118.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 118.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 118.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 134.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 134.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 134.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 136.0,
+      "type": "hue",
+      "duration": 0.5,
+      "degrees": -45
+    },
+    {
+      "t": 148.0,
+      "type": "shake",
+      "duration": 0.22,
+      "intensity": 6
+    },
+    {
+      "t": 148.0,
+      "type": "flash",
+      "duration": 0.2,
+      "alpha": 0.16,
+      "color": "#ff5f6d"
+    },
+    {
+      "t": 148.0,
+      "type": "sound",
+      "sfx": "beam",
+      "volume": 0.7
+    },
+    {
+      "t": 152.0,
+      "type": "flash",
+      "duration": 0.5,
+      "alpha": 0.42,
+      "color": "#ffffff"
+    }
+  ],
+  "settings": {
+    "shield": {
+      "radius": 58,
+      "widthDeg": 90,
+      "transition": 0.09
+    },
+    "invincible": 0.8
+  }
+}

@@ -2,6 +2,17 @@
   "version": 1,
   "charts": [
     {
+      "id": "battle-true-hero",
+      "title": "Battle Against a True Hero",
+      "artist": "Toby Fox / UNDERTALE OST",
+      "bpm": 150,
+      "difficulty": 10,
+      "duration": 154.5,
+      "description": "Lv.10 真英雄之战。150 BPM 高速四向读谱，350+ 次攻击、8 根黄矛和 8 门龙骨炮；前 96 秒是 4/4，之后进入 6/8 的安静段落再爆发。",
+      "file": "battle-true-hero.json",
+      "previewStart": 36
+    },
+    {
       "id": "first-beat",
       "title": "白框里的第一拍",
       "artist": "ZFSN Synth Lab",

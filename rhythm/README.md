@@ -36,6 +36,7 @@ node tools/dev/serve.cjs 8801 D:/ZFSNwebsite
 打开：
 
 - `http://127.0.0.1:8801/rhythm/` 选曲
+- `http://127.0.0.1:8801/rhythm/play.html?chart=battle-true-hero` 直接进入 Lv.10 曲目（需要 `rhythm/audio/battle-against-a-true-hero.mp3`）
 - `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入普通矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=reversal-demo` 直接进入黄矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=beam-demo` 直接进入龙骨炮示例曲
@@ -83,9 +84,11 @@ rhythm/
   js/editor/store.js         撤销重做、IndexedDB 自动保存、下载 JSON
   js/editor/waveform.js      解码音频、波形、BPM 网格、音频时钟
   charts/index.json          曲目索引
+  charts/battle-true-hero.json  Lv.10 高难度曲（353 次攻击 / 8 黄矛 / 8 光束）
   charts/first-beat.json     41 根普通矛的示例谱
   charts/reversal-demo.json  普通矛 + 4 根黄色反转矛的示例谱
   charts/beam-demo.json      三座龙骨炮 + 文字 + 全局事件的示例谱
+  audio/battle-against-a-true-hero.mp3  用户提供的曲目音频
   DATA.md                    谱面格式说明和三个完整示例
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
 tests/rhythm-schema.test.mjs
@@ -97,6 +100,8 @@ tests/rhythm-editor-store.test.mjs
 ## 音频和版权
 
 示例曲 `first-beat` 不使用任何外部音乐/音效文件。它由 `audio.js` 中的振荡器逐样本合成为 `AudioBuffer`，鼓点、铺底、琶音都是代码生成的原创芯片曲。心形、护盾、矛、战斗框全部由 Canvas 绘制。
+
+`battle-true-hero` 使用用户提供的《Battle Against a True Hero》MP3，版权归 Toby Fox / UNDERTALE；当前仅用于个人站点非商业展示。若站点转为商业用途或公开分发，请替换为有明确授权的音频。
 
 `MCBitmap` 只通过 CSS `@font-face` 引用站点现有文件，不复制进 `rhythm/`。如果要把“完全无现有游戏字体”作为硬性要求，请在 P2 前替换成明确开放授权的像素字体。
 

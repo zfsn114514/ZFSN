@@ -364,3 +364,51 @@ test("示例曲可由自动格挡完整通关，41 根矛全部正确判定", ()
   assert.equal(e.result.rating, "S");
 });
 
+test("高难度曲目 Battle Against a True Hero 的全谱可由自动护盾通关", () => {
+  const demo = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/battle-true-hero.json", import.meta.url), "utf8"));
+  const chart = assertPlayable(demo);
+  const e = new RhythmEngine(chart);
+  const dirs = ["up", "right", "down", "left"];
+  const dirIndex = (angle) => ((Math.round(angle / (Math.PI / 2)) + 1) % 4 + 4) % 4;
+  const soul = chart.components.find((c) => c.type === "soul");
+  const shieldRadius = chart.settings.shield.radius;
+  const attacks = [];
+
+  for (const c of chart.components) {
+    if (c.type === "spear") {
+      const dist = Math.hypot(soul.x - c.from.x, soul.y - c.from.y);
+      const hit = c.kind === "reversal"
+        ? c.start + (dist - c.triggerDistance) / c.speed + c.pause + c.turnDuration + (c.triggerDistance - shieldRadius) / c.speed
+        : c.start + (dist - shieldRadius) / c.speed;
+      const incoming = Math.atan2(c.from.y - soul.y, c.from.x - soul.x);
+      attacks.push({
+        hit,
+        dir: dirIndex(c.kind === "reversal" ? incoming + Math.PI : incoming)
+      });
+    } else if (c.type === "beam") {
+      attacks.push({
+        hit: c.start + c.enterDuration + c.warningDuration + c.chargeDuration + 0.04,
+        dir: dirIndex(Math.atan2(c.y - soul.y, c.x - soul.x))
+      });
+    }
+  }
+  attacks.sort((a, b) => a.hit - b.hit);
+
+  for (const attack of attacks) {
+    e.advanceTo(Math.max(0, attack.hit - .14));
+    e.setInput({ dir: dirs[attack.dir] });
+    e.advanceTo(attack.hit + .025);
+    if (e.status !== "playing") break;
+  }
+  e.advanceTo(chart.meta.duration + .1);
+
+  assert.equal(e.status, "cleared");
+  assert.equal(e.soul.hp, 80);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.stats.blocks, 353);
+  assert.equal(e.stats.beamBlocks, 8);
+  assert.equal(e.stats.beamHits, 0);
+  assert.deepEqual(e.stats.grades, { perfect: 345, great: 0, good: 0, bad: 0 });
+  assert.equal(e.result.rating, "S");
+});
+

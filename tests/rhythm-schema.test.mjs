@@ -150,6 +150,20 @@ test("光束示例曲已登记并可以被引擎接受", () => {
   assert.ok(index.charts.some((c) => c.id === "beam-demo"));
 });
 
+test("高难度曲目 Battle Against a True Hero 已登记并通过校验", () => {
+  const chart = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/battle-true-hero.json", import.meta.url), "utf8"));
+  const v = validateChart(chart);
+  assert.equal(v.ok, true, JSON.stringify(v.errors));
+  const playable = assertPlayable(chart);
+  assert.equal(playable.meta.id, "battle-true-hero");
+  assert.equal(playable.meta.difficulty, 10);
+  assert.ok(playable.components.filter((c) => c.type === "spear").length >= 300);
+  assert.equal(playable.components.filter((c) => c.type === "beam").length, 8);
+  assert.equal(playable.components.filter((c) => c.kind === "reversal").length, 8);
+  const index = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/index.json", import.meta.url), "utf8"));
+  assert.ok(index.charts.some((c) => c.id === "battle-true-hero"));
+});
+
 test("HP 大于上限会被拒绝", () => {
   const chart = clone(demo);
   const soul = chart.components.find((c) => c.type === "soul");
