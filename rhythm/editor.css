@@ -97,9 +97,11 @@
 #wave{display:block;height:140px;cursor:ew-resize}
 .wave-playhead{position:absolute;top:0;bottom:0;width:1px;background:var(--green);box-shadow:0 0 7px rgba(92,255,138,.8);pointer-events:none;z-index:3}
 .wave-playhead::before{content:"";position:absolute;top:0;left:-3px;border-top:5px solid var(--green);border-left:3px solid transparent;border-right:3px solid transparent}
-.editor-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:30;border:1px solid rgba(255,255,255,.65);background:#07070b;color:var(--ink);padding:9px 14px;font-size:11px;box-shadow:4px 4px 0 #000;max-width:min(560px,90vw);line-height:1.5}
+.editor-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:30;border:1px solid rgba(255,255,255,.65);background:#07070b;color:var(--ink);padding:9px 14px;font-size:11px;box-shadow:4px 4px 0 #000;max-width:min(560px,90vw);line-height:1.5;display:flex;align-items:center;gap:10px}
 .editor-toast.error{border-color:var(--red);color:#ffbdc4}
 .editor-toast.ok{border-color:var(--green);color:#caffda}
+.editor-toast .toast-action{border:1px solid currentColor;background:transparent;color:inherit;font:10px var(--font);padding:3px 7px;cursor:pointer;white-space:nowrap}
+.editor-toast .toast-action:hover{background:rgba(92,255,138,.12)}
 
 
 .transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid rgba(255,255,255,.18);background:rgba(7,7,11,.9);padding:7px 9px;box-shadow:var(--shadow)}

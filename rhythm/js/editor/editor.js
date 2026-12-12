@@ -141,7 +141,7 @@ function newChart() {
   });
 }
 
-function toast(message, kind = "") {
+function toast(message, kind = "", action = null) {
   let el = document.querySelector(".editor-toast");
   if (!el) {
     el = document.createElement("div");
@@ -150,8 +150,16 @@ function toast(message, kind = "") {
   }
   el.textContent = message;
   el.className = `editor-toast ${kind}`.trim();
+  if (action?.label && typeof action.onClick === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-action";
+    btn.textContent = action.label;
+    btn.addEventListener("click", () => { action.onClick(); el.remove(); });
+    el.appendChild(btn);
+  }
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => el.remove(), 3600);
+  state.toastTimer = setTimeout(() => el.remove(), action ? 7000 : 3600);
 }
 
 function setStatus(text) {
@@ -252,7 +260,10 @@ function markChanged({ history = true, before = null, rebuild = true, full = tru
   state.previewDirty = true;
   scheduleSave();
   if (rebuild) ensurePreview(currentTime(), true);
-  if (full) renderInspector();
+  if (full) {
+    renderInspector();
+    renderTimelineLabels();
+  }
   drawWaveformView();
   drawTimeline();
   updateMetaHeader();
@@ -435,6 +446,8 @@ function select(kind, value, { additive = false } = {}) {
     state.selectedKeyframe = null;
   }
   renderInspector();
+  renderTimelineLabels();
+  scrollSelectedTimelineIntoView();
   drawStageOverlay();
   drawTimeline();
   const kindLabel = $("inspector-kind");
@@ -1062,6 +1075,16 @@ function renderTimelineLabels() {
   }
 }
 
+function scrollSelectedTimelineIntoView() {
+  const active = els.timelineLabels.querySelector(".tl-label.active");
+  const body = els.timelineLabels.parentElement;
+  if (!active || !body) return;
+  const a = active.getBoundingClientRect();
+  const b = body.getBoundingClientRect();
+  if (a.top < b.top) body.scrollTop -= b.top - a.top;
+  else if (a.bottom > b.bottom) body.scrollTop += a.bottom - b.bottom;
+}
+
 function timelineMetrics() {
   return { width: waveWidth(), height: timelineHeight() };
 }
@@ -1399,7 +1422,6 @@ function renderMultiInspector(comps) {
   del.addEventListener("click", () => {
     const removable = comps.filter((c) => c.type !== "soul" && c.type !== "frame");
     if (!removable.length) { toast("灵魂和线框不能删除。", "error"); return; }
-    if (!confirm(`删除 ${removable.map((c) => c.id).join("、")}？`)) return;
     apply(() => {
       const ids = new Set(removable.map((c) => c.id));
       state.chart.components = state.chart.components.filter((c) => !ids.has(c.id));
@@ -1407,6 +1429,8 @@ function renderMultiInspector(comps) {
       state.selection = null;
       state.selectedKeyframe = null;
     });
+    toast(`已删除 ${removable.length} 个组件；Ctrl+Z 可撤销。`, "ok", { label: "撤销", onClick: undo });
+    setStatus(`已删除 ${removable.length} 个组件`);
   });
   row.appendChild(del);
   els.inspector.appendChild(row);
@@ -1653,13 +1677,14 @@ function renderComponentInspector(comp) {
   del.type = "button";
   del.addEventListener("click", () => {
     if (comp.type === "soul") { toast("灵魂是必需组件，不能删除。", "error"); return; }
-    if (!confirm(`删除 ${comp.id}？`)) return;
     apply(() => {
       state.chart.components = state.chart.components.filter((c) => c !== comp);
       state.selection = null;
       state.multi = [];
       state.selectedKeyframe = null;
     });
+    toast(`已删除 ${comp.id}；Ctrl+Z 可撤销。`, "ok", { label: "撤销", onClick: undo });
+    setStatus(`已删除 ${comp.id}`);
   });
   els.inspector.appendChild(del);
 }
@@ -1766,6 +1791,8 @@ function renderEventInspector(event) {
       state.selection = null;
       state.multi = [];
     });
+    toast("事件已删除；Ctrl+Z 可撤销。", "ok", { label: "撤销", onClick: undo });
+    setStatus("事件已删除");
   });
   els.inspector.appendChild(del);
 }
@@ -1978,7 +2005,6 @@ function deleteSelected() {
   if (multi.length > 1) {
     const removable = multi.filter((c) => c.type !== "soul" && c.type !== "frame");
     if (!removable.length) { toast("灵魂和线框不能删除。", "error"); return; }
-    if (!confirm(`删除 ${removable.map((c) => c.id).join("、")}？`)) return;
     apply(() => {
       const ids = new Set(removable.map((c) => c.id));
       state.chart.components = state.chart.components.filter((c) => !ids.has(c.id));
@@ -1986,10 +2012,14 @@ function deleteSelected() {
       state.selection = null;
       state.selectedKeyframe = null;
     });
+    toast(`已删除 ${removable.length} 个组件；Ctrl+Z 可撤销。`, "ok", { label: "撤销", onClick: undo });
+    setStatus(`已删除 ${removable.length} 个组件`);
     return;
   }
   if (state.selection?.type === "event") {
     apply(() => { state.chart.events.splice(state.selection.index, 1); state.selection = null; state.multi = []; });
+    toast("事件已删除；Ctrl+Z 可撤销。", "ok", { label: "撤销", onClick: undo });
+    setStatus("事件已删除");
     return;
   }
   const comp = getSelectedComponent();
@@ -2004,13 +2034,14 @@ function deleteSelected() {
     return;
   }
   if (comp.type === "soul") { toast("灵魂是必需组件，不能删除。", "error"); return; }
-  if (!confirm(`删除 ${comp.id}？`)) return;
   apply(() => {
     state.chart.components = state.chart.components.filter((c) => c !== comp);
     state.selection = null;
     state.multi = [];
     state.selectedKeyframe = null;
   });
+  toast(`已删除 ${comp.id}；Ctrl+Z 可撤销。`, "ok", { label: "撤销", onClick: undo });
+  setStatus(`已删除 ${comp.id}`);
 }
 
 function exportChart() {
