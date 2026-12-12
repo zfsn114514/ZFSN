@@ -193,7 +193,7 @@ html[data-block-theme=on] .name.mc-logo-on::before{
   position:absolute;right:-118px;top:-18px;z-index:2;
   font-family:var(--mc-font);font-size:13px;line-height:1.2;letter-spacing:.02em;
   color:#ffe14d;white-space:nowrap;
-  text-shadow:2px 2px 0 #3a2a00, -1px -1px 0 #3a2a00;
+  text-shadow:2px 2px 0 #3a2a00, -1px -1px 0 #3a2a00, 1px -1px 0 #3a2a00, -1px 1px 0 #3a2a00, 0 0 4px rgba(0,0,0,.45);
   transform:rotate(-9deg);
   animation:mc-splash 1.6s ease-in-out infinite alternate;
 }
