@@ -1134,3 +1134,15 @@ html[data-theme=eldenring] #page-home .avatar-stage{box-shadow:0 0 0 1px rgba(21
 @media(max-width:980px){
   .flip-hint{margin-top:46px;font-size:0}
 }
+
+/* v2：翻转提示绝对居中于角饰框下方 */
+.profile-visual{position:relative}
+.flip-hint{
+  position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);
+  width:max-content;max-width:92%;margin:0;text-align:center;font-size:0;
+}
+.flip-hint::after{display:block;font-size:9.5px;letter-spacing:.3em;color:#d3b884;text-shadow:0 1px 14px rgba(0,0,0,.9)}
+@media(max-width:980px){
+  .flip-hint{bottom:-28px;margin:0}
+  .flip-hint::after{font-size:8.5px;letter-spacing:.22em}
+}

@@ -27,7 +27,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#07070b">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写；appearance.js 据此按需加载对应哈希 CSS。 -->
-<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.87019f6f.css","eldenring.css":"eldenring.cced7268.css"}'>
+<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.f06f88e3.css","eldenring.css":"eldenring.f49fec7c.css"}'>
 
 <!-- ══ Cloudflare Web Analytics ═══════════════════════════════════════
      启用方式二选一：
@@ -129,6 +129,7 @@
 <script defer src="assets/js/block/theme.js?v=20261213e"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
 <link rel="stylesheet" href="assets/css/gallery.css?v=20261213b">
+<style>.dd-only{display:none!important}</style>
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -152,6 +153,12 @@
 <div class="topbar">
   <div class="mark" data-go="home"><span class="dot"></span><span>ZFSN</span><span class="mark-label">PERSONAL TERMINAL</span></div>
   <div class="terminal-tag" aria-hidden="true">创作 / 游戏 / 记录</div>
+  <div class="dd-top-actions dd-only">
+    <a href="#works" data-go="works">创作</a>
+    <a href="#apps" data-go="apps">游戏</a>
+    <a href="#bili" data-go="bili">记录</a>
+    <a class="dd-top-avatar" href="#page-home" data-go="home" aria-label="回到首页"><img src="assets/avatar.jpg" alt="" width="32" height="32"></a>
+  </div>
 </div>
 <!-- ── 导航 ──────────────────────────────────────────────────────
      ⚠ 刻意与 .topbar **平级**，不放在它里面。
@@ -162,6 +169,7 @@
      但这里仍保持平级：顶栏将来若再加 filter/transform，平级就是零成本保险。
      桌面端靠 CSS 让 .nav 自己 fixed 到右上角。 -->
 <nav class="nav">
+    <div class="dd-nav-head dd-only" aria-hidden="true"><span>ZFSN // DEEP DIVE PROTOCOL</span><i></i></div>
     <!-- 图标只在移动端底部导航栏显示（桌面端由 CSS 隐藏），
          所以用 aria-hidden 让读屏器跳过，避免重复朗读 -->
     <button data-go="home" class="active"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>首页</span></button>
@@ -179,7 +187,7 @@
 <section class="page active" id="page-home">
   <div class="hero">
     <div class="profile-header">
-      <div class="profile-eyebrow"><span>01 / IDENTITY</span> 个人终端</div>
+      <div class="profile-eyebrow"><span>01 / IDENTITY</span> 个人档案</div>
       <div class="profile-visual">
     <div class="avatar-stage reveal d1" id="stage">
       <div class="rings"><div class="ring"></div><div class="ring r2"></div></div>
@@ -198,6 +206,11 @@
       </div>
 
     <h1 class="name reveal d2"><span class="name-text">ZFSN</span><img hidden class="deepdive-logo" src="assets/branding/zfsn-deepdive.svg?v=2" alt="ZFSN" width="700" height="220"><img hidden class="nightcity-logo" src="assets/branding/zfsn-nightcity.svg" alt="ZFSN" width="700" height="220"><img hidden class="eldenring-logo" src="assets/branding/zfsn-eldenring.svg?v=3" alt="ZFSN" width="700" height="176"></h1>
+    <div class="dd-identity-copy dd-only">
+      <div class="dd-identity-sub">个人档案 <span>/ PERSONAL ARCHIVE</span></div>
+      <div class="dd-protocol">THE LANDS BETWEEN <b>//</b> DEEP DIVE PROTOCOL</div>
+      <p class="dd-quote">The more we know, the more we feel our ignorance,<br>the more we feel how much remains.</p>
+    </div>
     <div class="game-menu-edition" aria-hidden="true"><span>PERSONAL ARCHIVE</span><strong>个人档案</strong></div>
 
     <p class="tagline reveal d3"><span id="typed"></span><span class="caret"></span></p>
@@ -286,6 +299,23 @@
       </a>
     </div>
 
+    <div class="dd-radar dd-only" aria-hidden="true">
+      <div class="dd-radar-ring r1"></div>
+      <div class="dd-radar-ring r2"></div>
+      <div class="dd-radar-ring r3"></div>
+      <div class="dd-radar-ring r4"></div>
+      <div class="dd-radar-ticks"></div>
+      <div class="dd-radar-sweep"></div>
+      <div class="dd-radar-cross"></div>
+      <span class="dd-radar-center"></span>
+      <span class="dd-depth depth-a">3580M</span>
+      <span class="dd-depth depth-b">3800M<small>(CURRENT)</small></span>
+      <span class="dd-depth depth-c">4000M</span>
+      <div class="dd-radar-wave"></div>
+      <span class="dd-ping p1"></span>
+      <span class="dd-ping p2"></span>
+    </div>
+
     <div class="home-stats reveal d5" id="home-stats">
       <a class="hs-card" data-go="bili" href="#bili">
         <div class="hs-ic bili">
@@ -358,7 +388,7 @@
         </span>
         <span class="vault-txt">
           <b id="vault-label">私密作品</b>
-          <i id="vault-tip">需要 4 位 PIN 才能查看</i>
+          <i id="vault-tip">需要 PIN 才能查看</i>
         </span>
         <span class="vault-go" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
@@ -896,7 +926,7 @@
   <script defer src="assets/vendor/marked-17.0.1.js"></script>
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
-  <script defer src="assets/js/app.38166844.js"></script>
+  <script defer src="assets/js/app.e1b7e48f.js"></script>
   <script defer src="assets/js/gallery.js?v=20261213b"></script>
   <script defer src="assets/js/visitor-theme.8361565e.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
@@ -917,7 +947,7 @@
   <!-- ══ 私密作品 PIN 键盘 ══════════════════════════════════════
        布局说明：1-9 排成 3×3，第 4 行是「空 / 0 / 退格」——
        也就是说 0 正好在中间那一列的下面，和手机拨号盘的习惯一致。
-       输满 4 位自动提交，不需要再点确认键。
+       输满当前设置的 PIN 位数自动提交，不需要再点确认键。
        这里的按钮全部由 app.js 渲染事件，DOM 保持静态便于排查。 -->
   <div class="pinmodal" id="pinmodal" hidden>
     <div class="pinmask" id="pin-mask"></div>
@@ -934,9 +964,9 @@
           </svg>
         </span>
         <h3 id="pin-title">私密作品</h3>
-        <p id="pin-hint">输入 4 位 PIN 进入</p>
+        <p id="pin-hint">输入 PIN 进入</p>
       </div>
-      <div class="pindots" id="pin-dots" aria-live="polite" aria-label="已输入 0 位，共 4 位">
+      <div class="pindots" id="pin-dots" aria-live="polite" aria-label="已输入 0 位">
         <i></i><i></i><i></i><i></i>
       </div>
       <div class="pinkeypad" id="pinkeypad">
