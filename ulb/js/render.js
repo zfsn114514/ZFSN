@@ -74,11 +74,8 @@ export class Renderer {
    */
   drawSans(t, mood = "idle", feetY = SANS.feet) {
     const { ctx, img } = this;
-    let bob = 0;
-    if (mood === "idle") bob = Math.sin(t * 2.2) * 1.2;
-    else if (mood === "talk") bob = Math.sin(t * 14) * 1.6;
-    else if (mood === "attack") bob = Math.sin(t * 40) * 0.6;
-    const feet = feetY + bob;
+    // 原版 Sans 站着不动（只有换表情帧），所以不要任何上下浮动
+    const feet = Math.round(feetY);
     const cx = SANS.cx;
 
     // 表情：受击 → 死眼；出招 → 右眼燃蓝；平时 → 正常脸，每 4.2s 眨 0.12s
@@ -92,52 +89,46 @@ export class Renderer {
     ctx.drawImage(body, Math.round(cx - SANS.w / 2), Math.round(feet + SANS.h * -1), SANS.w, SANS.h);
   }
 
-  /** 骨头：原版那种两头带骨节、中间细杆的骨形，不是一根白柱子 */
+  /** 骨头：直接用原版 10×20 骨片（两头骨节、中段细）拉伸成骨形，厚墙则并排多根骨头 */
   _bone(b) {
     const { ctx } = this;
     const color = b.color === "blue" ? "#00a2ff" : b.color === "orange" ? "#ff8c00" : "#ffffff";
     const img = (this.boneImg && this.boneImg[b.color || "white"]) || (this.boneImg && this.boneImg.white);
+    const x = Math.round(b.x);
+    const y = Math.round(b.y);
+    const w = Math.round(b.w);
+    const h = Math.round(b.h);
     if (!img) {
       ctx.fillStyle = color;
-      ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
+      ctx.fillRect(x, y, w, h);
       return;
     }
-    // 小骨件 10×20：0..5 行是骨节，6..13 行是细杆，14..19 行是另一头骨节
-    const KNOB = 6;
-    const SHAFT = 6;
-    const vertical = b.h >= b.w;
-    const thin = Math.min(b.w, b.h) <= 14;
-    ctx.fillStyle = color;
-    if (thin) {
-      // 细骨：一根完整的骨头
+    const vertical = h >= w;
+    const thick = vertical ? w : h; // 判定框的厚度（横骨看高度）
+    // 骨片的天然宽度是 10，判定只有 6 的话按 10 画（两边各出头 2px），否则骨节被压没了就成柱子
+    const band = Math.max(thick, 10);
+    const bandOff = (band - thick) / 2;
+    // 一根骨片：竖骨正向绘制，横骨旋转 90°（骨节朝向两端，不是一根平头柱子）
+    const one = (bx, by, bw, bh) => {
+      if (bw <= 0 || bh <= 0) return;
       if (vertical) {
-        const cx = Math.round(b.x + b.w / 2);
-        ctx.drawImage(img, 0, 0, 10, KNOB, cx - 5, Math.round(b.y), 10, KNOB);
-        ctx.drawImage(img, 0, 20 - KNOB, 10, KNOB, cx - 5, Math.round(b.y + b.h - KNOB), 10, KNOB);
-        ctx.fillRect(cx - SHAFT / 2, Math.round(b.y) + KNOB - 2, SHAFT, Math.max(0, Math.round(b.h) - KNOB * 2 + 4));
+        ctx.drawImage(img, bx, by, bw, bh);
       } else {
-        const cy = Math.round(b.y + b.h / 2);
-        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x), cy - 5, 6, 10);
-        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x + b.w - 6), cy - 5, 6, 10);
-        ctx.fillRect(Math.round(b.x) + 4, cy - SHAFT / 2, Math.max(0, Math.round(b.w) - 8), SHAFT);
+        ctx.save();
+        ctx.translate(bx + bw / 2, by + bh / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(img, -bh / 2, -bw / 2, bh, bw);
+        ctx.restore();
       }
-      return;
-    }
-    // 厚骨墙：整体是实心的（判定也是实心），只在两端贴上骨节，别画成一排有缝的柱子
-    ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
-    const span = vertical ? b.w : b.h;
-    const n = Math.max(1, Math.round(span / 10));
-    const step = span / n;
+    };
+    // 骨墙：按 10px 一节并排多根骨头紧贴（判定是实心的，画面不留能钻的缝），轮廓是成一排的骨头
+    const n = Math.max(1, Math.round(band / 10));
+    const stepAll = band / n;
     for (let i = 0; i < n; i++) {
-      if (vertical) {
-        const cx = Math.round(b.x + step * (i + 0.5));
-        ctx.drawImage(img, 0, 0, 10, KNOB, cx - 5, Math.round(b.y), 10, KNOB);
-        ctx.drawImage(img, 0, 20 - KNOB, 10, KNOB, cx - 5, Math.round(b.y + b.h - KNOB), 10, KNOB);
-      } else {
-        const cy = Math.round(b.y + step * (i + 0.5));
-        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x), cy - 5, 6, 10);
-        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x + b.w - 6), cy - 5, 6, 10);
-      }
+      const off = stepAll * i;
+      const size = stepAll;
+      if (vertical) one(x - bandOff + off, y, size, h);
+      else one(x, y - bandOff + off, w, size);
     }
   }
 
