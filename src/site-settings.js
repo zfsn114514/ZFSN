@@ -14,7 +14,25 @@ export const nodeDefaults = [
 export const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', 'gold', 'violet'];
 export const nodeMax = 12;
 
+/* 主题清单：与 assets/js/appearance.js 的 themes 数组、admin 的单选顺序保持一致。 */
+export const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy'];
+
+/* 每个主题一套独立背景：
+ *   color   自定义底色（空 = 用该主题自带底色）
+ *   image   背景图（空 = 用站点通用背景图）
+ *   video   动态背景视频/GIF（空 = 用站点通用动态背景）
+ *   opacity / blur   动态背景的不透明度和模糊
+ *   scrim   背景图上的压暗遮罩强度（0-100，越高字越清楚、图越暗）
+ *   scope   home = 只有首页铺动态背景；all = 全站
+ * 每项留空都回落到「站点通用」的那套设置，所以老配置行为完全不变。 */
+export function themeBackgroundDefaults() {
+  const out = {};
+  for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, scope: 'home' };
+  return out;
+}
+
 export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
+  themeBackgrounds: themeBackgroundDefaults(),
   // 首页动态背景：视频 / GIF 铺满首屏，透明度与模糊可调；只在首页生效（见 appearance.js）
   backgroundVideo: '', videoOpacity: 45, videoBlur: 0,
   // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
@@ -40,8 +58,13 @@ function cleanNode(raw, strict, bad) {
   return { icon, title, sub, href, target: raw.target === '_blank' ? '_blank' : '_self',
     tone: nodeTones.includes(raw.tone) ? raw.tone : 'accent', play: raw.play === true };
 }
+/* 站点资源地址的放行规则：站内 assets/、上传后的 media/（含 /api/media/）、或 https 外链。
+ * 主题背景（图 / 视频）与通用背景共用同一套规则，避免出现能写 javascript: 的口子。 */
+const assetUrlRe = /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/;
+const videoExtRe = /\.(?:mp4|webm|ogv|m4v|gif)(?:[?#].*)?$/i;
+
 export function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })) };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })), themeBackgrounds: themeBackgroundDefaults() };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -78,6 +101,40 @@ export function normalizeSite(value = {}, strict = false) {
     if(value[key]===undefined)continue;
     if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
     else if(strict)bad();
+  }
+  /* 按主题背景：只认 themeIds 里的键，未知键直接忽略（不报错，方便回滚旧配置）。
+   * 每个字段都按「越界即 invalid」处理，strict 时整份设置拒收。 */
+  if (value.themeBackgrounds !== undefined) {
+    const raw = value.themeBackgrounds;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { if (strict) bad(); }
+    else for (const theme of themeIds) {
+      const entry = raw[theme];
+      if (entry === undefined) continue;
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { if (strict) bad(); continue; }
+      const dst = result.themeBackgrounds[theme];
+      if (entry.color !== undefined) {
+        if (typeof entry.color === 'string' && (!entry.color || /^#[0-9a-f]{6}$/i.test(entry.color))) dst.color = entry.color.trim().toLowerCase();
+        else if (strict) bad();
+      }
+      for (const key of ['image', 'video']) {
+        if (entry[key] === undefined) continue;
+        if (typeof entry[key] !== 'string') { if (strict) bad(); continue; }
+        const url = entry[key].trim();
+        const ok = !url || (url.length <= 800 && assetUrlRe.test(url) && !url.includes('..') &&
+          (key === 'image' || videoExtRe.test(url)));
+        if (ok) dst[key] = url;
+        else if (strict) bad();
+      }
+      for (const [key, min, max] of [['opacity', 0, 100], ['blur', 0, 24], ['scrim', 0, 100]]) {
+        if (entry[key] === undefined) continue;
+        if (Number.isInteger(entry[key]) && entry[key] >= min && entry[key] <= max) dst[key] = entry[key];
+        else if (strict) bad();
+      }
+      if (entry.scope !== undefined) {
+        if (entry.scope === 'all' || entry.scope === 'home') dst.scope = entry.scope;
+        else if (strict) bad();
+      }
+    }
   }
   if(value.siteAvatar !== undefined) {
     if(typeof value.siteAvatar !== 'string'){if(strict)bad();return result;}
@@ -142,7 +199,22 @@ export function normalizeSite(value = {}, strict = false) {
     if(!Array.isArray(value.nodes) || value.nodes.length > nodeMax){if(strict)bad();}
     else {
       const list = [];
-      for(const raw of value.nodes) { const item = cleanNode(raw, strict, bad); if(item && item.icon !== 'typing' && !/^\/?typing(?:\/|$)/i.test(item.href)) list.push(item); }
+      for(const raw of value.nodes) {
+        const item = cleanNode(raw, strict, bad);
+        if(!item) continue;
+        if(item.icon === 'typing' || /^\/?typing(?:\/|$)/i.test(item.href)) {
+          if(!list.some(n => n.icon === 'rhythm')) {
+            const rhythm = nodeDefaults.find(n => n.icon === 'rhythm');
+            if(rhythm) list.push({ ...rhythm });
+          }
+          continue;
+        }
+        list.push(item);
+      }
+      for(const d of nodeDefaults) {
+        if(list.length >= 8) break;
+        if(!list.some(n => n.href === d.href || n.icon === d.icon)) list.push({ ...d });
+      }
       if(list.length) result.nodes = list;
       else if(strict) bad();
     }

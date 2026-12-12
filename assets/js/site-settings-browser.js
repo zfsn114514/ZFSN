@@ -15,7 +15,18 @@ const nodeDefaults = [
 const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', 'gold', 'violet'];
 const nodeMax = 12;
 
+/* 主题清单：与 assets/js/appearance.js 的 themes、admin 的单选顺序保持一致。 */
+const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy'];
+function themeBackgroundDefaults() {
+  const out = {};
+  for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, scope: 'home' };
+  return out;
+}
+const assetUrlRe = /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/;
+const videoExtRe = /\.(?:mp4|webm|ogv|m4v|gif)(?:[?#].*)?$/i;
+
 const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
+  themeBackgrounds: themeBackgroundDefaults(),
   // 首页动态背景：视频 / GIF 铺满首屏，透明度与模糊可调；只在首页生效（见 appearance.js）
   backgroundVideo: '', videoOpacity: 45, videoBlur: 0,
   // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
@@ -41,7 +52,7 @@ function cleanNode(raw, strict, bad) {
 }
 
 function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })) };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })), themeBackgrounds: themeBackgroundDefaults() };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -78,6 +89,38 @@ function normalizeSite(value = {}, strict = false) {
     if(value[key]===undefined)continue;
     if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
     else if(strict)bad();
+  }
+  if (value.themeBackgrounds !== undefined) {
+    const raw = value.themeBackgrounds;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { if (strict) bad(); }
+    else for (const theme of themeIds) {
+      const entry = raw[theme];
+      if (entry === undefined) continue;
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { if (strict) bad(); continue; }
+      const dst = result.themeBackgrounds[theme];
+      if (entry.color !== undefined) {
+        if (typeof entry.color === 'string' && (!entry.color || /^#[0-9a-f]{6}$/i.test(entry.color))) dst.color = entry.color.trim().toLowerCase();
+        else if (strict) bad();
+      }
+      for (const key of ['image', 'video']) {
+        if (entry[key] === undefined) continue;
+        if (typeof entry[key] !== 'string') { if (strict) bad(); continue; }
+        const url = entry[key].trim();
+        const ok = !url || (url.length <= 800 && assetUrlRe.test(url) && !url.includes('..') &&
+          (key === 'image' || videoExtRe.test(url)));
+        if (ok) dst[key] = url;
+        else if (strict) bad();
+      }
+      for (const [key, min, max] of [['opacity', 0, 100], ['blur', 0, 24], ['scrim', 0, 100]]) {
+        if (entry[key] === undefined) continue;
+        if (Number.isInteger(entry[key]) && entry[key] >= min && entry[key] <= max) dst[key] = entry[key];
+        else if (strict) bad();
+      }
+      if (entry.scope !== undefined) {
+        if (entry.scope === 'all' || entry.scope === 'home') dst.scope = entry.scope;
+        else if (strict) bad();
+      }
+    }
   }
   if(value.siteAvatar !== undefined) {
     if(typeof value.siteAvatar !== 'string'){if(strict)bad();return result;}
@@ -142,7 +185,22 @@ function normalizeSite(value = {}, strict = false) {
     if(!Array.isArray(value.nodes) || value.nodes.length > nodeMax){if(strict)bad();}
     else {
       const list = [];
-      for(const raw of value.nodes) { const item = cleanNode(raw, strict, bad); if(item && item.icon !== 'typing' && !/^\/?typing(?:\/|$)/i.test(item.href)) list.push(item); }
+      for(const raw of value.nodes) {
+        const item = cleanNode(raw, strict, bad);
+        if(!item) continue;
+        if(item.icon === 'typing' || /^\/?typing(?:\/|$)/i.test(item.href)) {
+          if(!list.some(n => n.icon === 'rhythm')) {
+            const rhythm = nodeDefaults.find(n => n.icon === 'rhythm');
+            if(rhythm) list.push({ ...rhythm });
+          }
+          continue;
+        }
+        list.push(item);
+      }
+      for(const d of nodeDefaults) {
+        if(list.length >= 8) break;
+        if(!list.some(n => n.href === d.href || n.icon === d.icon)) list.push({ ...d });
+      }
       if(list.length) result.nodes = list;
       else if(strict) bad();
     }
@@ -150,5 +208,5 @@ function normalizeSite(value = {}, strict = false) {
   return result;
 }
 
-window.ZFSNSiteSettings={normalizeSite,siteDefaults,typingBackgrounds,nodeDefaults,nodeTones,nodeMax};
+window.ZFSNSiteSettings={normalizeSite,siteDefaults,typingBackgrounds,nodeDefaults,nodeTones,nodeMax,themeIds,themeBackgroundDefaults};
 })();
