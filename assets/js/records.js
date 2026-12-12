@@ -1,7 +1,7 @@
 /* 战绩榜：分页、筛选和渲染都在浏览器端做，服务端只返回最多 50 条。 */
 (function () {
   'use strict';
-  var state = { game: 'typing', period: 'all', mode: '', difficulty: '', records: [], matches: [] };
+  var state = { game: 'minesweeper', period: 'all', mode: '', difficulty: '', records: [], matches: [] };
   var MODE_LABEL = {
     pinyin: '中文单词', 'zh-words': '中文单词', 'zh-sentence': '中文单句',
     words: '英文单词', 'en-words': '英文单词', sentence: '英文单句', 'en-sentence': '英文单句'
@@ -62,24 +62,22 @@
     var box = $('rc-filter');
     if (!box) return;
     box.replaceChildren();
-    var items = state.game === 'typing'
-      ? [{ v: '', t: '全部模式' }, { v: 'pinyin', t: '中文单词' }, { v: 'zh-sentence', t: '中文单句' }, { v: 'words', t: '英文单词' }, { v: 'sentence', t: '英文单句' }]
-      : [{ v: '', t: '全部难度' }, { v: 'beginner', t: '初级' }, { v: 'intermediate', t: '中级' }, { v: 'expert', t: '高级' }, { v: 'custom', t: '自定义' }];
+    var items = [{ v: '', t: '全部难度' }, { v: 'beginner', t: '初级' }, { v: 'intermediate', t: '中级' }, { v: 'expert', t: '高级' }, { v: 'custom', t: '自定义' }];
     items.forEach(function (it) {
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = it.t;
       b.dataset.value = it.v;
-      b.setAttribute('aria-pressed', String((state.game === 'typing' ? state.mode : state.difficulty) === it.v));
+      b.setAttribute('aria-pressed', String(state.difficulty === it.v));
       b.addEventListener('click', function () {
-        if (state.game === 'typing') state.mode = it.v; else state.difficulty = it.v;
+        state.difficulty = it.v;
         buildFilters();
         load();
       });
       box.appendChild(b);
     });
     var note = $('rc-board-note');
-    if (note) note.textContent = state.game === 'typing' ? '按 CPM 排序' : '按通关用时排序';
+    if (note) note.textContent = '按通关用时排序';
   }
 
   function renderBoard() {
@@ -93,7 +91,7 @@
     if (!state.records.length) {
       var empty = document.createElement('div');
       empty.className = 'rc-empty';
-      empty.textContent = state.game === 'typing' ? '还没有公开打字成绩。完成一局并勾选「保存到公开榜」试试。' : '还没有公开扫雷成绩。完成一局并勾选「保存到公开榜」试试。';
+      empty.textContent = '还没有公开扫雷成绩。完成一局并勾选「保存到公开榜」试试。';
       table.appendChild(empty);
       return;
     }
@@ -139,8 +137,7 @@
     var q = new URLSearchParams();
     q.set('game', state.game);
     q.set('period', state.period);
-    if (state.game === 'typing' && state.mode) q.set('mode', state.mode);
-    if (state.game === 'minesweeper' && state.difficulty) q.set('difficulty', state.difficulty);
+    if (state.difficulty) q.set('difficulty', state.difficulty);
     var mq = new URLSearchParams();
     mq.set('game', state.game);
     mq.set('limit', '12');
@@ -171,7 +168,7 @@
 
   function boot() {
     var qg = new URLSearchParams(location.search).get('game');
-    if (qg === 'typing' || qg === 'minesweeper') state.game = qg;
+    if (qg === 'minesweeper') state.game = qg;
     renderTabs();
     buildFilters();
     fetchJSON('/api/games/session').then(function (r) {

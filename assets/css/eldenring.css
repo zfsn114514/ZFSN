@@ -750,8 +750,7 @@ html[data-motion=off] .gskeleton,html[data-motion=off] .skeleton{animation:none!
    ════════════════════════════════════════════════════════════════════════ */
 
 /* ── 背景：黄金树原画 + 雾 ─────────────────────────────────────────── */
-html[data-theme=eldenring] body::before,
-html[data-theme=eldenring][data-custom-background=on] body::before{
+html[data-theme=eldenring] body::before{
   background-image:
     radial-gradient(1180px 760px at 50% -16%,rgba(240,204,130,.13),transparent 68%),
     linear-gradient(180deg,rgba(7,6,4,.66),rgba(6,5,3,.26) 24%,rgba(5,4,3,.5) 62%,rgba(3,2,1,.92) 100%),
@@ -761,6 +760,16 @@ html[data-theme=eldenring][data-custom-background=on] body::before{
   background-size:auto,auto,auto,cover;
   background-repeat:no-repeat;
   opacity:1;
+}
+/* 后台自定义背景：换成站长上传的图，遮罩强度走 --site-bg-scrim-*。
+   以前这里写死了 elden-bg-reference.jpg，导致「按主题背景」在黄金律法下完全失效。 */
+html[data-theme=eldenring][data-custom-background=on] body::before{
+  background-image:
+    radial-gradient(1180px 760px at 50% -16%,rgba(240,204,130,.13),transparent 68%),
+    linear-gradient(180deg,rgba(0,0,0,var(--site-bg-scrim-strong,.78)),rgba(0,0,0,var(--site-bg-scrim-soft,.35))),
+    var(--site-background-image);
+  background-position:50% 0,0 0,50% 0%;
+  background-size:auto,auto,cover;
 }
 /* 底部雾气：一张很淡的暖灰渐变，压住页脚，画面更接近原画的景深 */
 html[data-theme=eldenring] .vignette{

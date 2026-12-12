@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>战绩榜 · ZFSN GAME ARENA</title>
-<meta name="description" content="ZFSN 打字练习与扫雷的公开战绩、CPM 排名和最近 PK 对局。">
+<meta name="description" content="ZFSN 扫雷的公开战绩、通关用时排名和最近对局。">
 <meta name="theme-color" content="#07070b">
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/css/records.css">
@@ -13,7 +13,7 @@
 <div class="rc-bg" aria-hidden="true"><i></i><i></i><span></span></div>
 <main class="rc-shell">
   <header class="rc-bar">
-    <a class="rc-back" href="/typing/">← 打字练习</a>
+    <a class="rc-back" href="/">← 返回首页</a>
     <div class="rc-brand"><strong>GAME ARENA</strong><span>战绩榜</span></div>
     <a class="rc-back" href="https://games.zfsnnb.dpdns.org/">游戏中心</a>
   </header>
@@ -22,7 +22,7 @@
     <div>
       <p class="rc-kicker">ZFSN PUBLIC RECORDS</p>
       <h1>把每一局，<em>打成记录。</em></h1>
-      <p class="rc-sub">打字 PK 按 CPM 排名；扫雷按通关用时与进度判定。公开榜仅对已登录 ZF 语音的玩家开放。</p>
+      <p class="rc-sub">扫雷按通关用时与进度判定。公开榜仅对已登录 ZF 语音的玩家开放。</p>
     </div>
     <div class="rc-user" id="rc-user" hidden>
       <span class="rc-avatar" id="rc-avatar">Z</span>
@@ -41,8 +41,7 @@
 
   <section class="rc-content" id="rc-content" hidden>
     <div class="rc-tabs" role="tablist" aria-label="游戏">
-      <button type="button" class="rc-tab" data-game="typing" aria-selected="true">打字练习</button>
-      <button type="button" class="rc-tab" data-game="minesweeper" aria-selected="false">扫雷</button>
+      <button type="button" class="rc-tab" data-game="minesweeper" aria-selected="true">扫雷</button>
       <div class="rc-period">
         <button type="button" data-period="all" aria-pressed="true">总榜</button>
         <button type="button" data-period="week" aria-pressed="false">本周</button>
@@ -53,11 +52,11 @@
 
     <div class="rc-grid">
       <section class="rc-board">
-        <div class="rc-section-head"><h2>最高记录</h2><span id="rc-board-note">按 CPM 排序</span></div>
+        <div class="rc-section-head"><h2>最高记录</h2><span id="rc-board-note">按通关用时排序</span></div>
         <div class="rc-table" id="rc-table"></div>
       </section>
       <section class="rc-matches">
-        <div class="rc-section-head"><h2>最近对战</h2><span>PK 结算</span></div>
+        <div class="rc-section-head"><h2>最近通关</h2><span>扫雷结算</span></div>
         <div class="rc-match-list" id="rc-matches"></div>
       </section>
     </div>

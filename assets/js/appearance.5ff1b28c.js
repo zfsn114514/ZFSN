@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var isPreview = new URLSearchParams(location.search).get('appearance-preview') === '1';
-  var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft'];
+  var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft','galaxy'];
 
   // 主题包：classic 由 app.css 兜底，无需额外加载；其余各对应一份独立 CSS。
   // blockcraft（方块世界）拆成令牌 + 组件两份，按顺序并行加载。
@@ -17,7 +17,8 @@
     nightcity: 'assets/css/nightcity.css',
     deepdive: 'assets/css/deepdive.css',
     eldenring: 'assets/css/eldenring.css',
-    blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css']
+    blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css'],
+    galaxy: 'assets/css/galaxy.css'
   };
 
   var hashPattern = /^(.*\/)([^/]+)\.([0-9a-f]{8})\.([^.]+)$/;
@@ -49,6 +50,7 @@
   }
 
   function themeDefaults(theme) {
+    if (theme === 'galaxy') return { theme: theme, accent: '#8b7cff', background: '#05060f', motion: true };
     if (theme === 'blockcraft') return { theme: theme, accent: '#5fa93a', background: '#121216', motion: true };
     if (theme === 'eldenring') return { theme: theme, accent: '#d8b46a', background: '#0a0805', motion: true };
     if (theme === 'deepdive') return { theme: theme, accent: '#ff6a63', background: '#100b10', motion: true };
@@ -134,7 +136,39 @@
    * 透明度/模糊用 CSS 变量下发，改数值不需要重建元素。
    * 节能：标签页隐藏或系统开启「减少动态效果」时暂停。 */
   var bgVideo = null, bgVideoSrc = '', bgVideoKind = '';
+  var bgImage = null, bgImageSrc = '';
   var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  /* ═══ 背景图层（按主题 / 通用背景图）═════════════════════════════════
+   * 以前背景图挂在 body::before 上，但各主题的 body::before 各自带格子、
+   * 星云、城市图等装饰；一旦主题规则和站点规则打架，图上就"什么都看不到"。
+   * 现在改成独立的 .site-bg-image 固定层，和动态背景一样由 JS 管理，
+   * 主题 CSS 再怎么写都遮不住它，也省得每个主题各写一套覆盖规则。 */
+  function removeBgImage(){
+    if (bgImage && bgImage.parentNode) bgImage.parentNode.removeChild(bgImage);
+    bgImage = null; bgImageSrc = '';
+  }
+  function applyBackgroundImage(src, scrim){
+    var root = document.documentElement;
+    var url = String(src || '').trim();
+    if (!url) { removeBgImage(); root.dataset.customBackground = 'off'; return; }
+    root.dataset.customBackground = 'on';
+    root.style.setProperty('--site-bg-scrim-strong', (Math.max(0, Math.min(100, scrim)) / 100).toFixed(2));
+    root.style.setProperty('--site-bg-scrim-soft', (Math.max(0, Math.min(100, scrim)) * 0.45 / 100).toFixed(2));
+    if (!bgImage) {
+      bgImage = document.createElement('div');
+      bgImage.className = 'site-bg-image';
+      bgImage.setAttribute('aria-hidden', 'true');
+      var scrimEl = document.createElement('span');
+      scrimEl.className = 'site-bg-image-scrim';
+      bgImage.appendChild(scrimEl);
+      document.body.insertBefore(bgImage, document.body.firstChild);
+    }
+    if (bgImageSrc !== url) {
+      bgImageSrc = url;
+      bgImage.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+    }
+  }
 
   function removeBgVideo(){
     if (bgVideo && bgVideo.parentNode) bgVideo.parentNode.removeChild(bgVideo);
@@ -149,10 +183,11 @@
     else { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
   }
   function applyBackgroundVideo(raw, settings){
+    var scope = (settings && settings.scope) || 'home';
     var isHome = document.body && document.body.dataset.page === 'home';
     var src = String(raw || '').trim();
     var root = document.documentElement;
-    if (!isHome || !src) {
+    if ((scope === 'home' && !isHome) || !src) {
       removeBgVideo();
       root.dataset.customVideo = 'off';
       return;
@@ -207,6 +242,10 @@
 
   function applyBody(settings) {
     var root = document.documentElement;
+    /* 按主题背景：每套主题可以有自己的底色 / 背景图 / 动态背景。
+     * 任一项留空就回落到「站点通用」的那份设置，所以老配置行为不变。 */
+    var perTheme = (settings.themeBackgrounds && settings.themeBackgrounds[settings.theme]) || {};
+    var accentColor = perTheme.color || settings.background;
     var avatarImgs = document.querySelectorAll('.avatar-stage .face.front img');
     avatarImgs.forEach(function(img){
       var src = String(settings.siteAvatar || '').trim();
@@ -219,27 +258,34 @@
     });
     root.dataset.theme = settings.theme;
     root.dataset.motion = settings.motion ? 'on' : 'off';
-    root.style.setProperty('--bg', settings.background);
+    root.style.setProperty('--bg', accentColor);
     root.style.setProperty('--c1', settings.accent);
     root.style.setProperty('--signal', settings.accent);
     if (settings.theme === 'classic') root.style.setProperty('--red', settings.accent);
     else root.style.removeProperty('--red');
     root.style.setProperty('--site-logo-size', settings.logoSize + 'px');
     root.style.setProperty('--site-avatar-size', settings.avatarSize + 'px');
-    var backgroundImage = settings.backgroundImage;
+    var backgroundImage = perTheme.image || settings.backgroundImage;
     if (/^\/?(?:api\/)?media\//.test(backgroundImage) && window.ZFSN) backgroundImage = (window.ZFSN.getBase() || '') + '/' + backgroundImage.replace(/^\/+/, '');
+    /* 兼容老主题里对 --site-background-image 的引用，但真正的图层由 JS 管理 */
     root.style.setProperty('--site-background-image', backgroundImage ? 'url("' + backgroundImage + '")' : 'none');
+    var scrim = typeof perTheme.scrim === 'number' ? perTheme.scrim : 78;
+    applyBackgroundImage(backgroundImage, scrim);
     var siteAvatar = settings.siteAvatar;
     if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (window.ZFSN.getBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
     root.dataset.siteAvatar = siteAvatar ? 'on' : 'off';
-    root.dataset.customBackground = settings.backgroundImage ? 'on' : 'off';
-    var backgroundVideo = String(settings.backgroundVideo || '').trim();
+    var perVideo = String(perTheme.video || '').trim();
+    var backgroundVideo = perVideo || String(settings.backgroundVideo || '').trim();
     if (/^\/?(?:api\/)?media\//.test(backgroundVideo) && window.ZFSN) backgroundVideo = (window.ZFSN.getBase() || '') + '/' + backgroundVideo.replace(/^\/+/, '');
-    applyBackgroundVideo(backgroundVideo, settings);
+    applyBackgroundVideo(backgroundVideo, {
+      videoOpacity: perVideo ? perTheme.opacity : settings.videoOpacity,
+      videoBlur: perVideo ? perTheme.blur : settings.videoBlur,
+      scope: perVideo ? perTheme.scope : 'home'
+    });
     root.dataset.danmaku = settings.danmaku ? 'on' : 'off';
     // PWA：手机状态栏/标题栏颜色跟随主题底色
     var themeColorMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeColorMeta) themeColorMeta.setAttribute('content', settings.background);
+    if (themeColorMeta) themeColorMeta.setAttribute('content', accentColor);
     document.querySelectorAll('.nav button[data-go] > span, .game-main-menu a[data-go] > span').forEach(function(label){
       var key = label.parentElement.dataset.go;
       if (settings.menu && settings.menu[key]) label.textContent = settings.menu[key];
@@ -271,6 +317,7 @@
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
       a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
       a.backgroundVideo === b.backgroundVideo && a.videoOpacity === b.videoOpacity && a.videoBlur === b.videoBlur &&
+      JSON.stringify(a.themeBackgrounds) === JSON.stringify(b.themeBackgrounds) &&
       JSON.stringify(a.typing) === JSON.stringify(b.typing) &&
       JSON.stringify(a.nodes) === JSON.stringify(b.nodes) &&
       JSON.stringify(a.menu) === JSON.stringify(b.menu);

@@ -1,0 +1,260 @@
+/* ═══════════════════════════════════════════════════════════════════
+   银河 / GALAXY —— 星空银河底 + 冷紫信号 + 玻璃卡片
+   ───────────────────────────────────────────────────────────────────
+   作用域全部收在 html[data-theme=galaxy] 下，classic 与其余主题不受影响。
+   背景图是站点内置资源（assets/img/galaxy-bg.webp），不依赖后台「背景图片」
+   设置；如果站长自己上传了背景，自定义背景仍会盖在它上面（见文件末尾）。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 色板 ───────────────────────────────────────────────────────────
+   --red / --red-soft 在这个主题里代表「信号色」，统一改成冷紫：
+   导航下划线、焦点环、打字光标、头像环、卡片 hover 光都跟着变，
+   不需要逐个控件重写。 */
+html[data-theme=galaxy]{
+  --bg:#05060f;
+  --bg2:#0a0c1a;
+  --surface:rgba(255,255,255,.04);
+  --surface2:rgba(255,255,255,.075);
+  --line:rgba(158,172,255,.13);
+  --line2:rgba(178,192,255,.24);
+  --text:#e9edff;
+  --muted:#8b93b5;
+  --red:#8b7cff;
+  --red-soft:#b3a4ff;
+  --silver:#cfd6ef;
+  --gx:#8b7cff;
+  --gx2:#4fd1c5;
+}
+
+/* ── 背景：星空图 + 顶部冷光 + 底部压暗 ─────────────────────────── */
+html[data-theme=galaxy] body{background:#05060f}
+html[data-theme=galaxy] body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%,rgba(96,80,200,.14),transparent 60%),
+    radial-gradient(ellipse 70% 55% at 88% 92%,rgba(60,120,190,.09),transparent 72%),
+    linear-gradient(180deg,rgba(5,6,15,.04) 0%,rgba(5,6,15,.26) 56%,rgba(5,6,15,.6) 100%),
+    url("../../assets/img/galaxy-bg.webp") center/cover no-repeat;
+}
+/* 粒子网络留在星空上是"噪点"，压到很淡只当微动 */
+html[data-theme=galaxy] canvas#bg{opacity:.24}
+html[data-theme=galaxy] .glow{
+  background:radial-gradient(circle,rgba(124,108,245,.16),rgba(79,209,197,.05) 42%,transparent 70%);
+}
+html[data-theme=galaxy] .vignette{
+  background:radial-gradient(ellipse at 50% 38%,transparent 40%,rgba(2,3,10,.46) 100%);
+}
+
+/* 首页：内容比一屏高，必须顶对齐，否则头像会被顶栏切掉 */
+html[data-theme=galaxy] #page-home.active{
+  align-items:flex-start;padding-top:92px;padding-bottom:58px;
+}
+html[data-theme=galaxy] .hero{max-width:980px}
+
+/* ── 顶栏与导航 ─────────────────────────────────────────────────── */
+html[data-theme=galaxy] .topbar{color:#9aa2c4}
+html[data-theme=galaxy] .topbar.scrolled{
+  background:rgba(6,8,18,.9);
+  border-bottom-color:rgba(158,172,255,.14);
+  box-shadow:0 14px 40px -18px rgba(0,0,0,.85);
+}
+html[data-theme=galaxy] .topbar .mark{color:#e6eaff;letter-spacing:.24em}
+html[data-theme=galaxy] .topbar .mark .dot{box-shadow:0 0 14px rgba(139,124,255,.85)}
+html[data-theme=galaxy] .terminal-tag,
+html[data-theme=galaxy] .mark-label{color:#6f779b}
+html[data-theme=galaxy] .nav button{color:#9aa2c4;letter-spacing:.12em}
+html[data-theme=galaxy] .nav button:hover{color:#eef1ff}
+html[data-theme=galaxy] .nav button.active{
+  color:#fff;background:transparent;border-color:transparent;
+}
+@media(min-width:821px){
+  html[data-theme=galaxy] .nav button.active::after{
+    width:18px;height:2px;background:linear-gradient(90deg,#4fd1c5,#8b7cff);
+    box-shadow:0 0 12px rgba(139,124,255,.8);
+  }
+}
+
+/* ── 头像：双环 + 冷光 ──────────────────────────────────────────── */
+html[data-theme=galaxy] .avatar-stage{
+  width:176px;height:176px;margin-bottom:30px;
+}
+html[data-theme=galaxy] .profile-eyebrow{color:#8b93b5;letter-spacing:.2em}
+html[data-theme=galaxy] .profile-eyebrow span{color:#b3a4ff}
+html[data-theme=galaxy] .avatar-stage::before{
+  content:"";position:absolute;inset:-13px;border-radius:50%;pointer-events:none;
+  border:1px solid rgba(196,206,255,.44);
+  box-shadow:
+    0 0 0 6px rgba(139,124,255,.05),
+    0 0 44px rgba(124,108,245,.44),
+    0 0 96px rgba(79,209,197,.12);
+}
+html[data-theme=galaxy] .rings::after{
+  content:"";position:absolute;inset:-5px;border-radius:50%;pointer-events:none;
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 0 22px rgba(139,124,255,.18);
+}
+html[data-theme=galaxy] .avatar-stage::after{
+  content:"";position:absolute;inset:-25px;border-radius:50%;pointer-events:none;
+  border:1px dashed rgba(178,192,255,.2);
+}
+html[data-theme=galaxy] .face.front img{
+  border:1px solid rgba(200,210,255,.38);
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.06),
+    0 26px 70px rgba(0,0,0,.8),
+    0 0 58px rgba(124,108,245,.34);
+}
+html[data-theme=galaxy] .face.back{
+  background:linear-gradient(150deg,#120f2a,#0b0e1d 55%,#05060f);
+  border:1px solid rgba(158,172,255,.3);
+  box-shadow:0 26px 70px rgba(0,0,0,.8),inset 0 0 56px rgba(124,108,245,.22);
+}
+html[data-theme=galaxy] .face.back .big{
+  color:#c9beff;text-shadow:0 0 26px rgba(139,124,255,.7);
+}
+html[data-theme=galaxy] .face.back .ln{
+  background:linear-gradient(90deg,transparent,#8b7cff,transparent);
+}
+html[data-theme=galaxy] .ring{
+  background:conic-gradient(from 0deg,transparent 0deg,#5b8def 58deg,#4fd1c5 96deg,transparent 168deg,transparent 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));
+  animation-duration:6.5s;
+  filter:drop-shadow(0 0 6px rgba(124,108,245,.55));
+}
+html[data-theme=galaxy] .ring.r2{
+  background:conic-gradient(from 180deg,transparent 0deg,#8b7cff 70deg,transparent 150deg,transparent 360deg);
+  opacity:.5;animation-duration:12s;
+}
+html[data-theme=galaxy] .flip-hint{color:#5f688c}
+
+/* ── 名字与标语 ─────────────────────────────────────────────────── */
+html[data-theme=galaxy] .name{
+  background:linear-gradient(180deg,#ffffff 0%,#eef2ff 34%,#b6c0e2 70%,#828cb4 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  letter-spacing:.05em;font-weight:900;
+  filter:drop-shadow(0 12px 44px rgba(90,100,180,.4));
+}
+html[data-theme=galaxy] .name::after{
+  background:linear-gradient(180deg,#fff,#8b7cff);
+}
+html[data-theme=galaxy] .tagline{color:#9aa2c4;letter-spacing:.06em}
+
+/* ── 卡片：玻璃舱 ───────────────────────────────────────────────── */
+/* 首页作品入口排成 3 列等宽网格，卡片内图标收进独立方形托盘 */
+html[data-theme=galaxy] #page-home .links{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;width:100%;max-width:980px;margin:38px auto 0;
+}
+html[data-theme=galaxy] #page-home .links .card{min-width:0;padding:18px 20px;gap:15px}
+html[data-theme=galaxy] #page-home .links .card svg{
+  width:20px;height:20px;flex:0 0 20px;padding:11px;box-sizing:content-box;
+  background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.03));
+  border:1px solid rgba(178,192,255,.16);
+  border-radius:12px;
+  color:#e6ebff;
+}
+html[data-theme=galaxy] .card{
+  background:linear-gradient(160deg,rgba(28,33,58,.66),rgba(12,15,30,.62));
+  border:1px solid rgba(158,172,255,.16);
+  border-radius:16px;
+  box-shadow:
+    0 12px 32px rgba(2,4,14,.45),
+    inset 0 1px 0 rgba(255,255,255,.06);
+}
+html[data-theme=galaxy] .card:hover{
+  border-color:rgba(178,192,255,.42);
+  box-shadow:
+    0 20px 48px rgba(2,4,14,.62),
+    0 0 32px rgba(124,108,245,.24),
+    inset 0 1px 0 rgba(255,255,255,.09);
+}
+html[data-theme=galaxy] .card svg{color:#dfe6ff}
+html[data-theme=galaxy] .card .t{color:#eef1ff}
+html[data-theme=galaxy] .card .s{color:#7f88ab;font-size:10.5px;letter-spacing:.11em}
+html[data-theme=galaxy] .card .arrow{color:#7f88ab}
+html[data-theme=galaxy] .card:hover .arrow{color:#eef1ff}
+html[data-theme=galaxy] .portal-label{color:#7f88ab}
+html[data-theme=galaxy] .portal-label .portal-count{color:#5f688c}
+html[data-theme=galaxy] .portal-label .portal-more{color:#9aa2c4}
+
+/* ── 数据概览卡（B站 / Steam / Xbox） ───────────────────────────── */
+html[data-theme=galaxy] .home-stats{max-width:980px;margin-top:18px}
+html[data-theme=galaxy] .hs-card{
+  background:linear-gradient(160deg,rgba(26,31,54,.6),rgba(12,15,30,.58));
+  border:1px solid rgba(158,172,255,.15);
+  border-radius:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+html[data-theme=galaxy] .hs-card:hover{
+  border-color:rgba(178,192,255,.4);
+  background:linear-gradient(160deg,rgba(32,38,64,.72),rgba(14,17,34,.7));
+}
+html[data-theme=galaxy] .hs-ic{border:1px solid rgba(255,255,255,.1);border-radius:12px}
+html[data-theme=galaxy] .hs-v{color:#eef1ff;font-weight:700}
+
+/* ── 主按钮 ─────────────────────────────────────────────────────── */
+html[data-theme=galaxy] .terminal-primary{
+  background:linear-gradient(120deg,rgba(79,209,197,.16),rgba(139,124,255,.22));
+  border-color:rgba(158,172,255,.38);
+  color:#eef1ff;
+  box-shadow:0 10px 28px rgba(60,50,140,.28);
+}
+html[data-theme=galaxy] .terminal-primary:hover{
+  border-color:rgba(190,200,255,.6);
+  box-shadow:0 14px 34px rgba(60,50,140,.4),0 0 26px rgba(124,108,245,.25);
+}
+html[data-theme=galaxy] .terminal-secondary{
+  border-color:rgba(158,172,255,.22);color:#c3cae6;
+}
+
+/* ── 页脚与切页动画 ─────────────────────────────────────────────── */
+html[data-theme=galaxy] .foot,
+html[data-theme=galaxy] .site-foot{color:#6f779b}
+html[data-theme=galaxy] #wipe{
+  background:linear-gradient(120deg,#05060f 0%,#0d1030 45%,#05060f 100%);
+}
+html[data-theme=galaxy] #wipe .sweep{
+  background:linear-gradient(90deg,transparent,#8b7cff,transparent);
+  box-shadow:0 0 30px 6px rgba(124,108,245,.45);
+}
+
+/* ── 站长自定义背景优先 ───────────────────────────────────────────
+   appearance.js 会把 backgroundImage 写成 --site-background-image；
+   一旦设置过，星空图退场，避免两张背景叠在一起。 */
+html[data-theme=galaxy][data-custom-background=on] body::before{
+  background:
+    linear-gradient(180deg,rgba(0,0,0,var(--site-bg-scrim-strong,.78)),rgba(0,0,0,var(--site-bg-scrim-soft,.35))),
+    var(--site-background-image) center/cover no-repeat;
+}
+
+/* ── 移动端 ─────────────────────────────────────────────────────── */
+@media(max-width:820px){
+  html[data-theme=galaxy] .nav{
+    background:rgba(8,10,22,.94);
+    border-top:1px solid rgba(158,172,255,.16);
+    box-shadow:0 -12px 34px -16px rgba(0,0,0,.95);
+  }
+  html[data-theme=galaxy] .nav button{color:#8f98ba}
+  html[data-theme=galaxy] .nav button.active{color:#fff}
+  html[data-theme=galaxy] .avatar-stage{width:150px;height:150px}
+  html[data-theme=galaxy] .avatar-stage::after{inset:-18px}
+  html[data-theme=galaxy] #page-home .links{grid-template-columns:1fr;max-width:560px;gap:12px}
+  html[data-theme=galaxy] #page-home .links .card{padding:15px 17px}
+  html[data-theme=galaxy] .card{background:linear-gradient(160deg,rgba(26,31,54,.8),rgba(12,15,30,.76))}
+  /* 竖屏只露出背景中间那条最暗的带子，把星云挪进视野 */
+  html[data-theme=galaxy] body::before{background-position:32% center}
+  html[data-theme=galaxy] #page-home.active{padding-top:104px}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-theme=galaxy] .ring{animation:none}
+}
+
+/* ── 头像背后的紫雾 ─────────────────────────────────────────────── */
+html[data-theme=galaxy] .hero{position:relative;isolation:isolate}
+html[data-theme=galaxy] .hero::before{
+  content:"";position:absolute;left:50%;top:-40px;z-index:-1;
+  width:min(860px,96vw);height:640px;transform:translateX(-50%);
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% 32%,rgba(122,102,244,.2),rgba(68,92,180,.07) 46%,transparent 72%);
+}

@@ -406,11 +406,11 @@ html[data-motion=off] .vignette::after{animation:none}
 html[data-theme=deepdive][data-custom-background=on] body::before{
   background-image:
     radial-gradient(120% 80% at 50% -10%,rgba(57,230,200,.10),transparent 60%),
-    linear-gradient(180deg,rgba(3,7,11,.995),rgba(2,5,9,.998)),
+    linear-gradient(180deg,rgba(0,0,0,var(--site-bg-scrim-strong,.78)),rgba(0,0,0,var(--site-bg-scrim-soft,.35))),
     var(--site-background-image);
   background-size:auto,auto,cover;
   background-position:center,center,center;
-  opacity:1;filter:saturate(.28);
+  opacity:1;filter:saturate(.9);
 }
 /* 首页 logo 给右上头像让位 */
 html[data-theme=deepdive] .hero .deepdive-logo{max-width:min(440px,calc(100% - 140px))}
@@ -749,6 +749,7 @@ html[data-theme=deepdive] .dd-radar{
   display:block!important;grid-column:2;grid-row:1/span 2;
   position:relative;justify-self:center;align-self:start;
   width:min(100%,520px);aspect-ratio:1;margin:1px 0 0;pointer-events:none;
+  transform:translateY(28px);
 }
 html[data-theme=deepdive] .dd-radar-ring{
   position:absolute;border-radius:50%;

@@ -47,6 +47,7 @@ import common  # noqa: E402
 #   拆出去是为了让 HTML 变小 —— 它每次都要协商缓存（max-age=0），
 #   而 CSS 加了内容哈希后可以 immutable 长缓存，改文案/作品时不用重下样式。
 ASSETS = [
+    "assets/css/galaxy.css",
     "minecraft/game.js", "minecraft/style.css",
     "assets/js/guest-media.js", "assets/css/guest-media.css",
     "assets/js/app.js", "assets/js/danmaku.js", "assets/js/appearance.js",
@@ -57,12 +58,10 @@ ASSETS = [
     "assets/css/site-experience.css",
     "assets/css/guestbook-themes.css", "assets/css/visitor-theme.css",
     "assets/css/work-editor.css", "assets/css/appearance-admin.css", "assets/css/admin-studio.css",
-    # 打字练习场（独立页面 /typing/）
-    "assets/js/typing.js", "assets/css/typing.css",
 ]
 
 # 会被回写的 HTML
-HTML_FILES = ["index.html", "admin/index.html", "minecraft/index.html", "typing/index.html"]
+HTML_FILES = ["index.html", "admin/index.html", "minecraft/index.html"]
 
 HASH_LEN = 8
 
@@ -145,7 +144,8 @@ def main():
 
     # ── 回写主题包哈希清单（appearance.js 按需加载时拼哈希 URL） ──
     theme_rels = ("assets/css/cyberpunk.css", "assets/css/nightcity.css",
-                   "assets/css/deepdive.css", "assets/css/eldenring.css")
+                   "assets/css/deepdive.css", "assets/css/eldenring.css",
+                   "assets/css/galaxy.css")
     theme_assets = {
         os.path.basename(rel): os.path.basename(newrel)
         for rel, newrel, _h in plan if rel in theme_rels
@@ -155,14 +155,16 @@ def main():
     # appearance.js 解析不到哈希清单，主题包就只能走未哈希路径。
     theme_meta = "<meta name=\"theme-assets\" content='" + \
         json.dumps(theme_assets, separators=(",", ":")) + "'>"
-    for html in ("index.html", "typing/index.html"):
+    for html in ("index.html",):
         hp = os.path.join(root, html)
         if not os.path.exists(hp):
             continue
         with open(hp, "r", encoding="utf-8") as f:
             t = f.read()
-        t2 = re.sub(r'<meta name="theme-assets" content=[\'"][^\'"]*[\'"]>',
-                    theme_meta.replace("\\", "\\\\"), t)
+        # 属性值整体匹配：JSON 里本身就带双引号，不能把双引号排除在字符类外，
+        # 否则正则在第一个 " 处就断掉，meta 永远改不动。
+        t2 = re.sub(r'<meta name="theme-assets" content=(\'[^\']*\'|"[^"]*")>',
+                    lambda _m: theme_meta, t)
         if t2 != t:
             stale_html.append(html)
             if not args.dry_run and not args.check:

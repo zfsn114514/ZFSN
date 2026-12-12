@@ -1033,7 +1033,8 @@ export async function handleAPI(request, env, ctx, url) {
   if (p === "/api/admin/appearance" && method === "POST") {
     if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("未登录或会话已过期", 401);
     let settings;
-    try { settings = validateAppearance(await L.readJSON(request, 4096)); }
+    /* 上限 32KB：按主题背景给七套主题各存图/视频地址，4096 已经不够用。 */
+    try { settings = validateAppearance(await L.readJSON(request, 32768)); }
     catch (error) { return L.fail(error.tooBig ? "外观设置内容过大" : "外观设置格式错误，请检查主题、颜色和站点选项", error.tooBig ? 413 : 400); }
     const updated = L.stamp(L.now(), tz);
     await env.DB.prepare("INSERT INTO config (k, v) VALUES ('appearance', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
