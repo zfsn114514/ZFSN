@@ -41,7 +41,7 @@ export class Engine {
     this._lastDash = false;
     this._shotSoundAt = 0;
 
-    this.bossPos = { x: this.arena.x + this.arena.w / 2, y: this.arena.y - 46 };
+    this.bossPos = { x: this.arena.x + this.arena.w / 2, y: this.arena.y - 42 };
 
     this.player.reset(this.arena.x + this.arena.w / 2, this.arena.y + this.arena.h * 0.72);
     this.hud.mount(bundle.boss);
@@ -249,7 +249,7 @@ export class Engine {
     this.bundle = bundle;
     this.arena = bundle.boss.arena;
     this.bullets.arena = this.arena;
-    this.bossPos = { x: this.arena.x + this.arena.w / 2, y: this.arena.y - 46 };
+    this.bossPos = { x: this.arena.x + this.arena.w / 2, y: this.arena.y - 42 };
     this.runner = new PhaseRunner(bundle.boss, bundle.attacks, bundle.templates);
     this.runner.pi = pi;
     this.runner.t = t;
