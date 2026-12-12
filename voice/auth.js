@@ -16,7 +16,8 @@
   var state = {
     config: {
       registrationOpen: true, inviteRequired: true, captchaEnabled: true, guestLoginOpen: true,
-      captchaMode: "image", turnstileSiteKey: "", captchaLength: 5
+      captchaMode: "image", turnstileSiteKey: "", captchaLength: 5,
+      social: { google: false, microsoft: false, steam: false }
     },
     user: null,
     captchaId: { login: "", register: "" },
@@ -104,6 +105,12 @@
   /* ── 界面提示 ─────────────────────────────────────────────── */
   function showError(msg) {
     var el = $("#auth-error");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.hidden = !msg;
+  }
+  function showNote(msg) {
+    var el = $("#auth-note");
     if (!el) return;
     el.textContent = msg || "";
     el.hidden = !msg;
@@ -311,6 +318,22 @@
   }
 
   /* ── 当前登录态 ───────────────────────────────────────────── */
+  /* 第三方登录回跳后的提示：oauth=link 表示需要先绑定已有账号，
+     oauth_error 是服务端校验失败/平台取消后的中文原因。 */
+  function handleOAuthQuery() {
+    var qs = new URLSearchParams(location.search);
+    var link = qs.get("oauth");
+    var err = qs.get("oauth_error");
+    if (!link && !err) return;
+    if (link === "link") {
+      var provider = qs.get("provider") || "第三方";
+      var label = provider === "google" ? "Google" : provider === "microsoft" ? "Microsoft" : provider === "steam" ? "Steam" : "第三方";
+      showNote("这个 " + label + " 账号还没有绑定 ZF 语音。请用已有账号密码登录完成绑定；没有账号请点「注册」用邀请码创建。");
+    }
+    if (err) showError(String(err));
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
+  }
+
   async function bootstrap() {
     // /config 与 /me 互不依赖，并行发出比串行少一整次往返；
     // 已登录时连验证码都不申请，打开页面只花 2 个请求而不是 5 个。
@@ -325,7 +348,8 @@
         guestLoginOpen: cfg.guestLoginOpen !== false,
         captchaMode: cfg.captchaMode === "turnstile" ? "turnstile" : "image",
         turnstileSiteKey: cfg.turnstileSiteKey || "",
-        captchaLength: cfg.captchaLength || 5
+        captchaLength: cfg.captchaLength || 5,
+        social: cfg.social || { google: false, microsoft: false, steam: false }
       };
     }
     var me = await meP;
@@ -343,6 +367,7 @@
         await setupTurnstileFallback();
         await refreshCaptcha("login");
       }
+      handleOAuthQuery();
     }
     return user;
   }
@@ -378,6 +403,23 @@
     // 游客登录入口：后台一键开关
     var gbtn = $("#btn-guest");
     if (gbtn) gbtn.hidden = state.config.guestLoginOpen === false;
+
+    // 第三方登录：只显示真正配置好的平台；Steam 默认可用。
+    var social = state.config.social || {};
+    var providers = ["google", "microsoft", "steam"];
+    var anySocial = providers.some(function (p) { return !!social[p]; });
+    var socialBox = $("#auth-social");
+    var orBox = $("#auth-or");
+    if (socialBox) socialBox.hidden = !anySocial;
+    if (orBox) orBox.hidden = !anySocial;
+    $$(".social-btn").forEach(function (btn) {
+      btn.hidden = !social[btn.getAttribute("data-provider")];
+    });
+    var inviteLabel = $(".auth-social-invite-label");
+    var inviteInput = $("#social-invite");
+    var showInvite = state.config.registrationOpen && state.config.inviteRequired !== false;
+    if (inviteLabel) inviteLabel.hidden = !showInvite;
+    if (inviteInput) inviteInput.hidden = !showInvite;
   }
 
   /* ── Tab / 表单 ───────────────────────────────────────────── */
@@ -428,6 +470,19 @@
   function bindForms() {
     $$(".auth-tabs [data-tab]").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
+    });
+
+    // 第三方登录：把当前邀请码一并带到 start，cb 会用 state 绑定它。
+    $$(".social-btn").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var provider = a.getAttribute("data-provider");
+        var inviteEl = $("#social-invite");
+        var invite = inviteEl && !inviteEl.hidden ? inviteEl.value.trim() : "";
+        var url = "/api/voice/social/" + encodeURIComponent(provider) + "/start";
+        if (invite) url += "?invite=" + encodeURIComponent(invite);
+        location.href = url;
+      });
     });
 
     ["#captcha-login", "#captcha-register"].forEach(function (sel) {

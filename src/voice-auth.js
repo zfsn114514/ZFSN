@@ -15,6 +15,11 @@
 import * as L from "./lib.js";
 import * as M from "./media.js";
 import * as C from "./voice-core.js";
+import {
+  SocialError, socialProviderFlags, startSocialLogin, finishSocialLogin,
+  clearStateCookie, issuePending, takePending, clearPendingCookie,
+  findIdentity, linkIdentity
+} from "./voice-social.js";
 
 const SETTINGS_KEY = "voice:settings";
 const PREFIX = "/api/voice/";
@@ -194,6 +199,98 @@ async function issueSession(env, request, user, remember) {
     session: { remember: kind === "remember", expiresAt: exp, renewed: false }
   };
 }
+
+/* ── 第三方登录：重定向 / 建号 / 绑定 ───────────────────────── */
+
+function redirectWithCookies(location, cookies) {
+  const res = new Response(null, { status: 302, headers: { location: location } });
+  (cookies || []).forEach(function (c) { if (c) res.headers.append("Set-Cookie", c); });
+  return res;
+}
+
+function socialLabel(provider) {
+  return provider === "google" ? "Google" : provider === "microsoft" ? "Microsoft" : "Steam";
+}
+
+/** 首次社交登录且带有效邀请码时创建 voice_user；密码写随机值，账号不能走密码登录。 */
+async function createSocialUser(env, settings, identity, invite, request, ctx) {
+  if (!settings.registrationOpen) throw new SocialError("当前未开放注册，请联系管理员", 403);
+  let inv = { ok: true, id: null };
+  if (settings.inviteRequired !== false) {
+    if (!invite) throw new SocialError("首次使用社交登录需要填写邀请码", 403);
+    inv = await consumeInvite(env, invite);
+    if (!inv.ok) throw new SocialError(inv.error, 403);
+  }
+
+  const prefix = identity.provider === "google" ? "g_" : identity.provider === "microsoft" ? "ms_" : "st_";
+  const label = socialLabel(identity.provider);
+  const vd = C.validateDisplayName(identity.displayName);
+  const displayName = vd.ok ? vd.value : (label + "用户");
+  const rec = await C.hashPasswordRecord(L.randomHex(24));
+  const emailBase = String(identity.email || "").split("@")[0]
+    .toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 10);
+  let id = "", username = "", created = false;
+  for (let i = 0; i < 6 && !created; i++) {
+    username = prefix + (emailBase || L.randomHex(4)) + L.randomHex(2);
+    id = L.randomHex(16);
+    try {
+      await env.DB.prepare(
+        "INSERT INTO voice_users " +
+        "(id, username, display_name, avatar_ref, avatar_color, password_rec, role, status, created_at, last_login_at) " +
+        "VALUES (?,?,?,NULL,?,?,?,?,?,?)"
+      ).bind(id, username, displayName, C.avatarColorFor(id), JSON.stringify(rec),
+        "user", "active", Date.now(), Date.now()).run();
+      created = true;
+    } catch (e) {
+      if (i === 5) {
+        await refundInvite(env, inv.id);
+        console.error("[voice] 社交登录建号失败: %s", e && e.message);
+        throw new SocialError("创建 ZF 语音账号失败，请稍后再试", 500);
+      }
+    }
+  }
+
+  try {
+    const linked = await linkIdentity(env, id, identity);
+    if (!linked.ok) throw new Error("第三方身份已被其他账号占用");
+    if (inv.id) {
+      await env.DB.prepare(
+        "INSERT INTO invite_code_uses (id, code_id, user_id, used_at) VALUES (?,?,?,?)"
+      ).bind(L.randomHex(12), inv.id, id, Date.now()).run();
+    }
+  } catch (e) {
+    await refundInvite(env, inv.id);
+    try {
+      await env.DB.prepare(
+        "DELETE FROM voice_identities WHERE provider = ? AND subject = ? AND user_id = ?"
+      ).bind(identity.provider, identity.subject, id).run();
+    } catch (_) {}
+    try { await env.DB.prepare("DELETE FROM voice_users WHERE id = ?").bind(id).run(); } catch (_) {}
+    if (e instanceof SocialError) throw e;
+    throw new SocialError("绑定第三方账号失败，请稍后再试", 500);
+  }
+
+  const user = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(id).first();
+  await audit(env, ctx, request, username, "register.social", id, { provider: identity.provider });
+  return user;
+}
+
+/** 密码登录 / 注册成功后，如果浏览器里有 OAuth pending 票据，就把第三方身份绑到当前账号。 */
+async function linkPendingOnAuth(env, ctx, request, userId) {
+  const pending = await takePending(env, request).catch(function () { return null; });
+  if (!pending) return [];
+  try {
+    const linked = await linkIdentity(env, userId, pending.identity);
+    if (linked.ok) {
+      await audit(env, ctx, request, "", "oauth.link", userId,
+        { provider: pending.identity.provider });
+    }
+  } catch (e) {
+    console.warn("[voice] OAuth 绑定失败: %s", e && e.message);
+  }
+  return [clearPendingCookie(request)];
+}
+
 
 /**
  * 会话滑动续期：只在 /me 与 /bootstrap 这两个「打开页面必调」的入口用，
@@ -436,8 +533,69 @@ export async function handleVoiceAPI(request, env, ctx, url) {
       captchaMode: captchaEnabled && settings.captchaMode === "turnstile" ? "turnstile" : "image",
       turnstileSiteKey: captchaEnabled && settings.captchaMode === "turnstile"
         ? (env.VOICE_TURNSTILE_SITE_KEY || env.TURNSTILE_SITE_KEY || "") : "",
-      captchaLength: 5
+      captchaLength: 5,
+      social: socialProviderFlags(env)
     });
+  }
+
+  /* ── 公开：第三方登录（Google / Microsoft / Steam）──────────
+     start 负责跳转平台；callback 回到 Worker 后校验 state，按「已有绑定」、
+     「带邀请码建号」或「pending 回登录页绑定已有账号」三条路径处理。 */
+  const socialRoute = /^\/api\/voice\/social\/(google|microsoft|steam)\/(start|callback)$/.exec(p);
+  if (socialRoute && m === "GET") {
+    const provider = socialRoute[1];
+    const action = socialRoute[2];
+    if (action === "start") {
+      if (!(await guard(env, ["voice:social:start:" + ip], 30, 60 * 1000))) {
+        return err("登录请求过于频繁，请稍后再试", 429);
+      }
+      try {
+        const out = await startSocialLogin(env, request, provider, url.searchParams.get("invite") || "");
+        const res = new Response(null, { status: 302, headers: { location: out.url } });
+        res.headers.append("Set-Cookie", out.cookie);
+        return res;
+      } catch (e) {
+        const msg = e instanceof SocialError ? e.message : (e && e.message) || "第三方登录暂时不可用";
+        return err(msg, e instanceof SocialError ? e.status : 500);
+      }
+    }
+
+    try {
+      const out = await finishSocialLogin(env, request, provider, url);
+      let user = await findIdentity(env, out.identity);
+      const cookies = [out.stateCookie];
+      if (!user) {
+        // 没有绑定、也没带邀请码：先回登录页。用户用已有账号密码登录/注册后，
+        // linkPendingOnAuth() 会把这次第三方身份绑到该账号。
+        if (settings.inviteRequired !== false && !out.invite) {
+          if (!settings.registrationOpen) throw new SocialError("当前未开放注册，请联系管理员", 403);
+          const pending = await issuePending(env, request, out.identity, out.invite);
+          return redirectWithCookies(
+            "/voice/login?oauth=link&provider=" + encodeURIComponent(provider),
+            cookies.concat(pending.cookie)
+          );
+        }
+        user = await createSocialUser(env, settings, out.identity, out.invite, request, ctx);
+      }
+      if (!user || user.status !== "active") {
+        throw new SocialError(user && user.status === "banned" ? "该账号已被封禁" : "该账号已被禁用，请联系管理员", 403);
+      }
+      await env.DB.prepare("UPDATE voice_users SET last_login_at = ? WHERE id = ?")
+        .bind(Date.now(), user.id).run();
+      await env.DB.prepare(
+        "UPDATE voice_identities SET last_login_at = ? WHERE provider = ? AND subject = ?"
+      ).bind(Date.now(), out.identity.provider, out.identity.subject).run();
+      const sess = await issueSession(env, request, user, true);
+      await audit(env, ctx, request, user.username, "login.social", user.id,
+        { provider: out.identity.provider });
+      return redirectWithCookies("/voice/", cookies.concat(sess.cookies));
+    } catch (e) {
+      const msg = e instanceof SocialError ? e.message : (e && e.message) || "第三方登录失败";
+      return redirectWithCookies(
+        "/voice/login?oauth_error=" + encodeURIComponent(String(msg).slice(0, 180)),
+        [clearStateCookie(request)]
+      );
+    }
   }
 
   /* ── 公开：生成验证码图片 ─────────────────────────────────── */
@@ -607,10 +765,11 @@ export async function handleVoiceAPI(request, env, ctx, url) {
 
     const user = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(id).first();
     const sess = await issueSession(env, request, user, body.remember);
+    const pendingCookies = await linkPendingOnAuth(env, ctx, request, id);
     await audit(env, ctx, request, vu.value, "register", id,
       { inviteCodeId: inv.id, captchaMode: settings.captchaMode });
     await audit(env, ctx, request, vu.value, "login", id, { reason: "register" });
-    return ok({ user: C.publicUser(user), session: sess.session }, 201, sess.cookies);
+    return ok({ user: C.publicUser(user), session: sess.session }, 201, sess.cookies.concat(pendingCookies));
   }
 
   /* ── 公开：登录 ───────────────────────────────────────────── */
@@ -655,9 +814,10 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     await env.DB.prepare("UPDATE voice_users SET last_login_at = ? WHERE id = ?")
       .bind(Date.now(), row.id).run();
     const sess = await issueSession(env, request, row, body.remember);
+    const pendingCookies = await linkPendingOnAuth(env, ctx, request, row.id);
     await audit(env, ctx, request, uname, "login", row.id,
       { remember: sess.session.remember ? "30d" : "session" });
-    return ok({ user: C.publicUser(row), session: sess.session }, 200, sess.cookies);
+    return ok({ user: C.publicUser(row), session: sess.session }, 200, sess.cookies.concat(pendingCookies));
   }
 
   /* ── 公开：游客登录（免注册，自动分配昵称）──────────────────
