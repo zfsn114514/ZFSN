@@ -48,6 +48,8 @@ try { presets = JSON.parse(localStorage.getItem(PRESET_KEY) || "{}") || {}; } ca
 const state = {
   chart: null,
   selection: null, // {type:'component', id} | {type:'event', index}
+  multi: [], // 多选组件 id；selection 指向其中最后一个
+  guides: [], // 拖动吸附辅助线
   selectedKeyframe: null,
   history: new History(),
   renderer: null,
@@ -163,6 +165,41 @@ function signature() {
 function getSelectedComponent() {
   if (!state.selection || state.selection.type !== "component") return null;
   return state.chart.components.find((c) => c.id === state.selection.id) || null;
+}
+
+function getMultiComponents() {
+  if (!state.multi.length) {
+    const one = getSelectedComponent();
+    return one ? [one] : [];
+  }
+  const byId = new Map(state.chart.components.map((c) => [c.id, c]));
+  return state.multi.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function isMultiSelection() {
+  return getMultiComponents().length > 1;
+}
+
+function syncSelectionBadge() {
+  const comps = getMultiComponents();
+  const comp = comps[comps.length - 1] || null;
+  const ev = getSelectedEvent();
+  const kindLabel = $("inspector-kind");
+  const sel = $("stage-selection");
+  if (kindLabel) kindLabel.textContent = comp ? (comps.length > 1 ? `多选 ×${comps.length}` : comp.type) : (ev ? "event" : "未选择");
+  if (sel) sel.textContent = comp ? (comps.length > 1 ? `已选 ${comps.length} 个组件` : `${comp.type} · ${comp.id}`) : (ev ? `事件 · ${ev.type}` : "未选择组件");
+}
+
+function moveLayer(comp, delta) {
+  const list = state.chart.components;
+  const from = list.indexOf(comp);
+  const to = clamp(from + delta, 0, list.length - 1);
+  if (from < 0 || to === from) return;
+  apply(() => {
+    list.splice(from, 1);
+    list.splice(to, 0, comp);
+  });
+  setStatus(`${comp.id} 已${delta > 0 ? "上移" : "下移"}一层`);
 }
 
 function getSelectedEvent() {
@@ -291,19 +328,31 @@ function ensurePreview(t, force = false) {
 function drawStageOverlay() {
   if (!state.renderer) return;
   const ctx = state.renderer.ctx;
-  const comp = getSelectedComponent();
+  const comps = getMultiComponents();
   ctx.save();
   ctx.setTransform(state.renderer.dpr, 0, 0, state.renderer.dpr, 0, 0);
-  if (comp) {
-    let b = componentBounds(comp, currentTime());
-    ctx.strokeStyle = "#5cff8a";
+  for (const comp of comps) {
+    const b = componentBounds(comp, currentTime());
+    ctx.strokeStyle = comps.length > 1 ? "#ffd34d" : "#5cff8a";
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
     ctx.setLineDash([]);
-    ctx.fillStyle = "#5cff8a";
+    ctx.fillStyle = comps.length > 1 ? "#ffd34d" : "#5cff8a";
     ctx.font = "9px monospace";
     ctx.fillText(comp.id, b.x - 4, Math.max(10, b.y - 8));
+  }
+  if (state.guides.length) {
+    ctx.strokeStyle = "rgba(92,255,138,.85)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    for (const g of state.guides) {
+      ctx.beginPath();
+      if (g.axis === "x") { ctx.moveTo(g.value, 0); ctx.lineTo(g.value, state.renderer.stage.height); }
+      else { ctx.moveTo(0, g.value); ctx.lineTo(state.renderer.stage.width, g.value); }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
   }
   ctx.restore();
 }
@@ -359,14 +408,29 @@ function hitStage(x, y, t) {
   return hits[0]?.c || null;
 }
 
-function select(kind, value) {
+function select(kind, value, { additive = false } = {}) {
   if (kind === "component") {
-    state.selection = { type: "component", id: value.id };
+    if (additive) {
+      const id = value.id;
+      const at = state.multi.indexOf(id);
+      if (at >= 0) state.multi.splice(at, 1);
+      else state.multi.push(id);
+      if (!state.multi.length) {
+        state.selection = null;
+      } else {
+        state.selection = { type: "component", id: state.multi[state.multi.length - 1] };
+      }
+    } else {
+      state.multi = [value.id];
+      state.selection = { type: "component", id: value.id };
+    }
     state.selectedKeyframe = null;
   } else if (kind === "event") {
+    state.multi = [];
     state.selection = { type: "event", index: value };
     state.selectedKeyframe = null;
   } else {
+    state.multi = [];
     state.selection = null;
     state.selectedKeyframe = null;
   }
@@ -375,10 +439,11 @@ function select(kind, value) {
   drawTimeline();
   const kindLabel = $("inspector-kind");
   const sel = $("stage-selection");
-  const comp = getSelectedComponent();
+  const comps = getMultiComponents();
+  const comp = comps[comps.length - 1] || null;
   const ev = getSelectedEvent();
-  if (kindLabel) kindLabel.textContent = comp ? comp.type : (ev ? "event" : "未选择");
-  if (sel) sel.textContent = comp ? `${comp.type} · ${comp.id}` : (ev ? `事件 · ${ev.type}` : "未选择组件");
+  if (kindLabel) kindLabel.textContent = comp ? (comps.length > 1 ? `多选 ×${comps.length}` : comp.type) : (ev ? "event" : "未选择");
+  if (sel) sel.textContent = comp ? (comps.length > 1 ? `已选 ${comps.length} 个组件` : `${comp.type} · ${comp.id}`) : (ev ? `事件 · ${ev.type}` : "未选择组件");
 }
 
 /* ---------- library ---------- */
@@ -420,6 +485,7 @@ function addComponent(type, at = null) {
   applyPreset(comp);
   apply(() => {
     state.chart.components.push(comp);
+    state.multi = [comp.id];
     state.selection = { type: "component", id: comp.id };
   });
   setStatus(`已添加 ${comp.id}`);
@@ -439,6 +505,7 @@ function addEvent(type) {
   apply(() => {
     state.chart.events.push(event);
     state.chart.events.sort((a, b) => a.t - b.t);
+    state.multi = [];
     state.selection = { type: "event", index: state.chart.events.indexOf(event) };
   });
 }
@@ -465,6 +532,7 @@ function quickAddSpear(t, kind = "normal") {
   applyPreset(comp);
   apply(() => {
     state.chart.components.push(comp);
+    state.multi = [comp.id];
     state.selection = { type: "component", id: comp.id };
     state.selectedKeyframe = null;
   });
@@ -480,14 +548,114 @@ function stageCoords(e) {
   return { x: (e.clientX - rect.left) / rect.width * s.w, y: (e.clientY - rect.top) / rect.height * s.h };
 }
 
+function snapMove(comp, dx, dy) {
+  const t = currentTime();
+  const b = componentBounds(comp, t);
+  const stage = stagePoint();
+  const moving = new Set(getMultiComponents().map((c) => c.id));
+  const xs = [
+    { value: 0, label: "左边缘" }, { value: stage.w / 2, label: "水平中心" }, { value: stage.w, label: "右边缘" }
+  ];
+  const ys = [
+    { value: 0, label: "上边缘" }, { value: stage.h / 2, label: "垂直中心" }, { value: stage.h, label: "下边缘" }
+  ];
+  for (const other of state.chart.components) {
+    if (moving.has(other.id) || other.id === comp.id) continue;
+    const ob = componentBounds(other, t);
+    xs.push({ value: ob.x, label: other.id }, { value: ob.x + ob.w / 2, label: other.id }, { value: ob.x + ob.w, label: other.id });
+    ys.push({ value: ob.y, label: other.id }, { value: ob.y + ob.h / 2, label: other.id }, { value: ob.y + ob.h, label: other.id });
+  }
+  const threshold = 7;
+  let bestX = null, bestY = null;
+  for (const edge of [b.x, b.x + b.w / 2, b.x + b.w]) {
+    for (const target of xs) {
+      const diff = target.value - (edge + dx);
+      if (Math.abs(diff) <= threshold && (!bestX || Math.abs(diff) < Math.abs(bestX.diff))) bestX = { diff, value: target.value };
+    }
+  }
+  for (const edge of [b.y, b.y + b.h / 2, b.y + b.h]) {
+    for (const target of ys) {
+      const diff = target.value - (edge + dy);
+      if (Math.abs(diff) <= threshold && (!bestY || Math.abs(diff) < Math.abs(bestY.diff))) bestY = { diff, value: target.value };
+    }
+  }
+  return {
+    dx: dx + (bestX?.diff || 0),
+    dy: dy + (bestY?.diff || 0),
+    guides: [...(bestX ? [{ axis: "x", value: bestX.value }] : []), ...(bestY ? [{ axis: "y", value: bestY.value }] : [])]
+  };
+}
+
+function moveComponentBy(comp, dx, dy, t, dragging) {
+  if (comp.type === "spear") {
+    comp.from = comp.from || { x: 0, y: 0 };
+    comp.from.x += dx;
+    comp.from.y += dy;
+    return null;
+  }
+  if (!["text", "beam", "soul", "frame", "image"].includes(comp.type)) return null;
+  if (comp.keyframes?.length) {
+    const kf = dragging.keyframe || makeKeyframeAt(comp, t);
+    dragging.keyframe = kf;
+    kf.x = (Number(kf.x) || 0) + dx;
+    kf.y = (Number(kf.y) || 0) + dy;
+    return kf;
+  }
+  comp.x = (Number(comp.x) || 0) + dx;
+  comp.y = (Number(comp.y) || 0) + dy;
+  return null;
+}
+
+function clampGroupDelta(items, dx, dy) {
+  const stage = stagePoint();
+  const t = currentTime();
+  let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+  for (const { comp } of items) {
+    if (comp.type === "spear") {
+      const x = comp.from?.x ?? 0, y = comp.from?.y ?? 0;
+      minDx = Math.max(minDx, 20 - x);
+      maxDx = Math.min(maxDx, stage.w - 20 - x);
+      minDy = Math.max(minDy, 20 - y);
+      maxDy = Math.min(maxDy, stage.h - 20 - y);
+      continue;
+    }
+    const b = componentBounds(comp, t);
+    minDx = Math.max(minDx, -b.x);
+    maxDx = Math.min(maxDx, stage.w - b.x - b.w);
+    minDy = Math.max(minDy, -b.y);
+    maxDy = Math.min(maxDy, stage.h - b.y - b.h);
+  }
+  if (minDx > maxDx) dx = 0; else dx = clamp(dx, minDx, maxDx);
+  if (minDy > maxDy) dy = 0; else dy = clamp(dy, minDy, maxDy);
+  return { dx, dy };
+}
+
 els.stage.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   const p = stageCoords(e);
   const t = currentTime();
   const comp = hitStage(p.x, p.y, t);
-  if (!comp) { select(null); return; }
-  select("component", comp);
-  state.draggingStage = { comp, start: p, origin: JSON.stringify(state.chart), keyframe: null, t: Number(currentTime().toFixed(3)) };
+  if (!comp) { if (!(e.shiftKey || e.ctrlKey || e.metaKey)) select(null); return; }
+  const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+  if (additive) {
+    select("component", comp, { additive: true });
+    return;
+  }
+  const selected = getMultiComponents();
+  if (!(selected.length > 1 && selected.includes(comp))) {
+    select("component", comp);
+  } else {
+    state.selection = { type: "component", id: comp.id };
+    const sel = $("stage-selection");
+    if (sel) sel.textContent = `已选 ${selected.length} 个组件`;
+    renderInspector();
+    drawStageOverlay();
+    drawTimeline();
+  }
+  const items = getMultiComponents().map((c) => ({ comp: c, keyframe: null }));
+  if (!items.length) return;
+  state.guides = [];
+  state.draggingStage = { items, primary: comp, start: p, origin: JSON.stringify(state.chart), t: Number(currentTime().toFixed(3)) };
   state.dragBefore = JSON.stringify(state.chart);
   els.stage.setPointerCapture?.(e.pointerId);
 });
@@ -495,25 +663,21 @@ els.stage.addEventListener("pointerdown", (e) => {
 els.stage.addEventListener("pointermove", (e) => {
   if (!state.draggingStage) return;
   const p = stageCoords(e);
-  const { comp, start } = state.draggingStage;
-  const dx = p.x - start.x, dy = p.y - start.y;
+  const { primary, items, start } = state.draggingStage;
+  let dx = p.x - start.x, dy = p.y - start.y;
   if (Math.abs(dx) < .5 && Math.abs(dy) < .5) return;
+  const snapped = snapMove(primary, dx, dy);
+  dx = snapped.dx; dy = snapped.dy;
+  state.guides = snapped.guides;
+  const limited = clampGroupDelta(items, dx, dy);
+  if (limited.dx !== dx || limited.dy !== dy) state.guides = [];
+  dx = limited.dx; dy = limited.dy;
   apply(() => {
-    if (comp.type === "spear") {
-      comp.from.x += dx; comp.from.y += dy;
-    } else if (comp.type === "text" || comp.type === "beam" || comp.type === "soul" || comp.type === "frame" || comp.type === "image") {
-      if (comp.keyframes?.length) {
-        if (!state.draggingStage.keyframe) {
-          state.draggingStage.keyframe = makeKeyframeAt(comp, state.draggingStage.t);
-          state.selectedKeyframe = state.draggingStage.keyframe;
-        }
-        state.draggingStage.keyframe.x = (Number(state.draggingStage.keyframe.x) || 0) + dx;
-        state.draggingStage.keyframe.y = (Number(state.draggingStage.keyframe.y) || 0) + dy;
-      } else {
-        comp.x += dx; comp.y += dy;
-      }
+    for (const item of items) {
+      const kf = moveComponentBy(item.comp, dx, dy, state.draggingStage.t, item);
+      if (kf && item.comp === primary) state.selectedKeyframe = kf;
     }
-    state.draggingStage.start = p;
+    state.draggingStage.start = { x: start.x + dx, y: start.y + dy };
   }, { history: false, full: false });
 });
 
@@ -521,14 +685,16 @@ els.stage.addEventListener("pointerup", () => {
   if (!state.draggingStage) return;
   const before = state.draggingStage.origin;
   state.draggingStage = null;
+  state.guides = [];
   if (before !== JSON.stringify(state.chart)) {
     state.history.push(before);
     scheduleSave();
   }
   renderInspector();
+  drawStageOverlay();
 });
 
-els.stage.addEventListener("pointercancel", () => { state.draggingStage = null; });
+els.stage.addEventListener("pointercancel", () => { state.draggingStage = null; state.guides = []; drawStageOverlay(); });
 
 for (const item of document.querySelectorAll("[data-add],[data-event]")) {
   const type = item.dataset.add || `fx:${item.dataset.event}`;
@@ -1067,6 +1233,7 @@ els.timeline.addEventListener("pointermove", (e) => {
     apply(() => {
       d.ev.t = Number(t.toFixed(3));
       state.chart.events.sort((a, b) => a.t - b.t);
+      state.multi = [];
       state.selection = { type: "event", index: state.chart.events.indexOf(d.ev) };
     }, { history: false, full: false });
   }
@@ -1157,17 +1324,92 @@ function section(parent, title) {
   return h;
 }
 
+function easePreview(ease) {
+  const wrap = el("div", "ease-preview");
+  const cv = document.createElement("canvas");
+  cv.width = 440;
+  cv.height = 120;
+  cv.style.width = "100%";
+  cv.style.height = "60px";
+  const ctx = cv.getContext("2d");
+  const w = cv.width, h = cv.height, pad = 12;
+  ctx.fillStyle = "#07070c";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(92,255,138,.22)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const x = pad + (w - pad * 2) * i / 4;
+    const y = pad + (h - pad * 2) * i / 4;
+    ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, h - pad); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+  }
+  const f = (t) => {
+    if (ease === "easeIn") return t * t;
+    if (ease === "easeOut") return 1 - (1 - t) * (1 - t);
+    if (ease === "step") return t < 1 ? 0 : 1;
+    return t;
+  };
+  ctx.strokeStyle = "#5cff8a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80;
+    const x = pad + (w - pad * 2) * t;
+    const y = h - pad - (h - pad * 2) * f(t);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(244,244,244,.55)";
+  ctx.font = "16px monospace";
+  ctx.fillText("0", pad, h - 2);
+  ctx.fillText("1", w - pad - 8, h - 2);
+  wrap.appendChild(cv);
+  return wrap;
+}
+
 function renderInspector() {
   if (!els.inspector) return;
+  syncSelectionBadge();
   els.inspector.innerHTML = "";
+  const comps = getMultiComponents();
+  if (comps.length > 1) return renderMultiInspector(comps);
   const comp = getSelectedComponent();
   const event = getSelectedEvent();
   if (!comp && !event) {
-    els.inspector.appendChild(el("div", "hint", "在舞台或时间轴里选择一个组件。左键拖动舞台上的组件可以改位置；拖左侧组件库到舞台可以新增。"));
+    els.inspector.appendChild(el("div", "hint", "在舞台或时间轴里选择一个组件。左键拖动舞台上的组件可以改位置；拖左侧组件库到舞台可以新增。按住 Shift / Ctrl 点击可多选。"));
     return;
   }
   if (event) return renderEventInspector(event);
   if (comp) return renderComponentInspector(comp);
+}
+
+function renderMultiInspector(comps) {
+  els.inspector.appendChild(el("div", "inspector-title", `多选 · ${comps.length} 个组件`));
+  els.inspector.appendChild(el("div", "hint", "按住 Shift / Ctrl 点击增删选择；拖动任意一个选中组件会整组移动。多选状态下不显示单个组件参数。"));
+  const list = el("div", "kf-list");
+  for (const c of comps) list.appendChild(el("button", "kf-chip", c.id));
+  els.inspector.appendChild(list);
+  const row = el("div", "kf-bar");
+  const clear = el("button", "mini-btn", "取消多选");
+  clear.type = "button";
+  clear.addEventListener("click", () => select("component", comps[comps.length - 1]));
+  row.appendChild(clear);
+  const del = el("button", "mini-btn danger", `删除可删的 ${comps.filter((c) => c.type !== "soul" && c.type !== "frame").length} 个`);
+  del.type = "button";
+  del.addEventListener("click", () => {
+    const removable = comps.filter((c) => c.type !== "soul" && c.type !== "frame");
+    if (!removable.length) { toast("灵魂和线框不能删除。", "error"); return; }
+    if (!confirm(`删除 ${removable.map((c) => c.id).join("、")}？`)) return;
+    apply(() => {
+      const ids = new Set(removable.map((c) => c.id));
+      state.chart.components = state.chart.components.filter((c) => !ids.has(c.id));
+      state.multi = [];
+      state.selection = null;
+      state.selectedKeyframe = null;
+    });
+  });
+  row.appendChild(del);
+  els.inspector.appendChild(row);
 }
 
 function renderComponentInspector(comp) {
@@ -1183,6 +1425,17 @@ function renderComponentInspector(comp) {
   idRow.appendChild(el("span", "", "ID / 类型"));
   idRow.appendChild(el("code", "", comp.id));
   els.inspector.appendChild(idRow);
+
+  const layerRow = el("div", "kf-bar");
+  const up = el("button", "mini-btn", "上移一层");
+  up.type = "button";
+  up.addEventListener("click", () => moveLayer(comp, 1));
+  const down = el("button", "mini-btn", "下移一层");
+  down.type = "button";
+  down.addEventListener("click", () => moveLayer(comp, -1));
+  layerRow.append(up, down);
+  els.inspector.appendChild(layerRow);
+  els.inspector.appendChild(el("div", "hint", "图层顺序影响同类组件的绘制先后；线框、贴图、文字等大类的固定层级不变。"));
 
   if ((comp.type === "soul" || comp.type === "frame" || comp.type === "text" || comp.type === "beam" || comp.type === "image") && !hasKeys) {
     section(els.inspector, "位置");
@@ -1360,6 +1613,7 @@ function renderComponentInspector(comp) {
         field(els.inspector, "颜色", k.color ?? "#f4f4f4", (v) => apply(() => { k.color = v; }), "color");
       }
       field(els.inspector, "缓动", k.ease ?? "linear", (v) => apply(() => { k.ease = v; }), "select", { options: [["linear", "线性"], ["easeIn", "先慢后快"], ["easeOut", "先快后慢"], ["step", "阶跃"]] });
+      els.inspector.appendChild(easePreview(k.ease ?? "linear"));
       const del = el("button", "mini-btn danger", "删除这个关键帧");
       del.type = "button";
       del.addEventListener("click", () => apply(() => {
@@ -1403,6 +1657,7 @@ function renderComponentInspector(comp) {
     apply(() => {
       state.chart.components = state.chart.components.filter((c) => c !== comp);
       state.selection = null;
+      state.multi = [];
       state.selectedKeyframe = null;
     });
   });
@@ -1437,6 +1692,7 @@ function addKeyframe(comp) {
   apply(() => {
     const t = Number(currentTime().toFixed(3));
     const k = makeKeyframeAt(comp, t);
+    state.multi = [comp.id];
     state.selection = { type: "component", id: comp.id };
     state.selectedKeyframe = k;
   });
@@ -1445,7 +1701,7 @@ function addKeyframe(comp) {
 
 function renderEventInspector(event) {
   els.inspector.appendChild(el("div", "inspector-title", `事件 · ${event.type}`));
-  field(els.inspector, "时间", event.t, (v) => apply(() => { event.t = clamp(v, 0, Number(state.chart.meta.duration) || 16); state.chart.events.sort((a, b) => a.t - b.t); state.selection = { type: "event", index: state.chart.events.indexOf(event) }; }));
+  field(els.inspector, "时间", event.t, (v) => apply(() => { event.t = clamp(v, 0, Number(state.chart.meta.duration) || 16); state.chart.events.sort((a, b) => a.t - b.t); state.multi = []; state.selection = { type: "event", index: state.chart.events.indexOf(event) }; }));
   field(els.inspector, "类型", event.type, (v) => apply(() => {
     event.type = v;
     if (v === "background") { event.color = event.color || "#07070b"; }
@@ -1508,6 +1764,7 @@ function renderEventInspector(event) {
     apply(() => {
       state.chart.events.splice(state.selection.index, 1);
       state.selection = null;
+      state.multi = [];
     });
   });
   els.inspector.appendChild(del);
@@ -1640,6 +1897,16 @@ function bindActions() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copyComponent(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteComponent(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveAutosave(state.chart).then(() => setStatus("已手动保存草稿")).catch((err) => toast("保存失败：" + err.message, "error")); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      state.multi = state.chart.components.map((c) => c.id);
+      state.selection = state.multi.length ? { type: "component", id: state.multi[state.multi.length - 1] } : null;
+      state.selectedKeyframe = null;
+      renderInspector();
+      drawStageOverlay();
+      drawTimeline();
+    }
+    if (e.key === "Escape") { select(null); }
     if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
     if (e.code === "Space") { e.preventDefault(); togglePlay(); }
     if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-1); }
@@ -1652,6 +1919,7 @@ function undo() {
   if (prev == null) { toast("没有可撤销的操作。"); return; }
   state.chart = prev;
   state.selection = null;
+  state.multi = [];
   state.selectedKeyframe = null;
   state.transport = null;
   state.transportSignature = "";
@@ -1666,6 +1934,7 @@ function redo() {
   if (next == null) { toast("没有可重做的操作。"); return; }
   state.chart = next;
   state.selection = null;
+  state.multi = [];
   state.selectedKeyframe = null;
   state.transport = null;
   state.transportSignature = "";
@@ -1699,13 +1968,28 @@ function pasteComponent() {
   if (Array.isArray(copy.keyframes)) copy.keyframes = copy.keyframes.map((k) => ({ ...k }));
   apply(() => {
     state.chart.components.push(copy);
+    state.multi = [copy.id];
     state.selection = { type: "component", id: copy.id };
   });
 }
 
 function deleteSelected() {
+  const multi = getMultiComponents();
+  if (multi.length > 1) {
+    const removable = multi.filter((c) => c.type !== "soul" && c.type !== "frame");
+    if (!removable.length) { toast("灵魂和线框不能删除。", "error"); return; }
+    if (!confirm(`删除 ${removable.map((c) => c.id).join("、")}？`)) return;
+    apply(() => {
+      const ids = new Set(removable.map((c) => c.id));
+      state.chart.components = state.chart.components.filter((c) => !ids.has(c.id));
+      state.multi = [];
+      state.selection = null;
+      state.selectedKeyframe = null;
+    });
+    return;
+  }
   if (state.selection?.type === "event") {
-    apply(() => { state.chart.events.splice(state.selection.index, 1); state.selection = null; });
+    apply(() => { state.chart.events.splice(state.selection.index, 1); state.selection = null; state.multi = []; });
     return;
   }
   const comp = getSelectedComponent();
@@ -1724,6 +2008,7 @@ function deleteSelected() {
   apply(() => {
     state.chart.components = state.chart.components.filter((c) => c !== comp);
     state.selection = null;
+    state.multi = [];
     state.selectedKeyframe = null;
   });
 }
@@ -1748,6 +2033,7 @@ function adoptChart(data, label = "云端谱面") {
   if (errors.length) throw new Error(errors.slice(0, 5).join("\n"));
   state.chart = normalizeChart(data);
   state.selection = null;
+  state.multi = [];
   state.selectedKeyframe = null;
   state.history = new History();
   state.history.push(JSON.stringify(state.chart));
@@ -1827,6 +2113,7 @@ function importChart(file) {
       }
       state.chart = normalizeChart(data);
       state.selection = null;
+      state.multi = [];
       state.selectedKeyframe = null;
       state.history = new History();
       state.history.push(JSON.stringify(state.chart));
@@ -1863,6 +2150,7 @@ function newDraft() {
   if (!confirm("新建空白谱面？当前未导出的内容会被自动保存覆盖。")) return;
   state.chart = newChart();
   state.selection = null;
+  state.multi = [];
   state.selectedKeyframe = null;
   state.history = new History();
   state.history.push(JSON.stringify(state.chart));
