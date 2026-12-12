@@ -370,6 +370,11 @@ function captchaSecret(env) {
   return env.VOICE_CAPTCHA_SECRET || "zf-voice-captcha-v1";
 }
 
+/** 管理后台复用同一套图片验证码（答案只存哈希，一次性消费）。 */
+export async function verifyCaptchaChallenge(env, id, answer) {
+  return await consumeCaptcha(env, id, answer, captchaSecret(env));
+}
+
 /* ── 头像 ────────────────────────────────────────────────────── */
 
 /** 前端已用 canvas 裁成正方形并压到 256px；服务端仍独立校验魔数与大小。 */

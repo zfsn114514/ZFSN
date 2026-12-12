@@ -46,6 +46,10 @@
     "games:d1:local": "wrangler d1 execute zfsn-db --local --file=./schema/0010_games.sql",
     "games:test": "node --no-warnings tests/games.test.mjs",
     "minesweeper:test": "node --no-warnings tests/minesweeper.cdp.mjs",
+    "admin:d1": "wrangler d1 execute zfsn-db --remote --file=./schema/0011_admin_auth.sql",
+    "admin:d1:local": "wrangler d1 execute zfsn-db --local --file=./schema/0011_admin_auth.sql",
+    "admin:test": "node --no-warnings tests/admin-auth.test.mjs",
+    "admin:ui:test": "node --no-warnings tests/admin-login.cdp.mjs",
     "ai:test:all": "npm run ai:test && npm run ai:test:openai && npm run ai:test:settings && npm run gallery:test && node --no-warnings tests/voice/voice-ai-assertion.test.mjs",
 
     "kv:create": "wrangler kv namespace create zfsn-media",

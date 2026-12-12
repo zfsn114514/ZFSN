@@ -74,6 +74,19 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 }
 .lfield .eye:hover{color:var(--text);background:rgba(255,255,255,.06)}
 .lfield .eye svg{width:17px;height:17px}
+.lfield.lcaptcha input{padding-right:112px;letter-spacing:.18em}
+.captcha-refresh{
+  position:absolute;right:5px;top:50%;transform:translateY(-50%);
+  width:102px;height:36px;padding:0;border:1px solid var(--line);border-radius:9px;
+  background:#f2f2f5;cursor:pointer;overflow:hidden;
+  display:grid;place-items:center;
+}
+.captcha-refresh:hover{border-color:rgba(255,45,74,.55)}
+.captcha-refresh img{display:block;width:92px;height:36px;object-fit:cover}
+.captcha-refresh.loading{opacity:.55;pointer-events:none}
+.lcheck{display:flex;align-items:center;gap:18px;margin:-4px 0 14px;font-size:12px;color:var(--muted);letter-spacing:.04em}
+.lcheck label{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+.lcheck input{width:14px;height:14px;accent-color:var(--red);cursor:pointer}
 .lcard .err{font-size:12px;color:var(--red-soft);min-height:18px;margin-bottom:8px;letter-spacing:.02em}
 .lbtn{
   width:100%;padding:14px;border-radius:12px;border:0;cursor:pointer;
@@ -798,11 +811,22 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
     </div>
+    <div class="lfield lcaptcha">
+      <input id="captcha" type="text" placeholder="请输入验证码" autocomplete="off" inputmode="numeric" maxlength="8" spellcheck="false">
+      <button class="captcha-refresh" id="captcha-refresh" type="button" aria-label="刷新验证码" title="点击刷新">
+        <img id="captcha-img" alt="验证码" width="92" height="36">
+      </button>
+    </div>
+    <div class="lcheck">
+      <label><input id="remember" type="checkbox"> 记住登录</label>
+      <label><input id="auto-login" type="checkbox"> 自动登录</label>
+    </div>
     <div class="err" id="lerr"></div>
     <button class="lbtn" id="lbtn">登 录</button>
 
     <div class="lfoot">
       仅限站长本人访问 · 登录状态保持 12 小时<br>
+      勾选「记住登录」可用 30 天内自动登录；不会保存明文密码<br>
       <code id="apihint"></code>
       <div id="local-online-warning" hidden style="color:#ff9bad">本地页面连接线上接口时，作品和外观设置的修改会直接影响线上网站。</div>
     </div>
@@ -1627,6 +1651,9 @@ detectAPI().then(function(base){
 });
 
 var TOKEN_KEY = "zfsn_admin_token";
+var ADMIN_USER_KEY = "zfsn_admin_user";
+var ADMIN_REMEMBER_KEY = "zfsn_admin_remember";
+var ADMIN_AUTO_KEY = "zfsn_admin_auto";
 
 function api(path, opts){
   opts = opts || {};
@@ -1715,6 +1742,31 @@ function grad(i){
 /* ══════ 登录 ══════ */
 
 var usernameInput = $("#username"), pwdInput = $("#pwd"), lerr = $("#lerr"), lbtn = $("#lbtn");
+var captchaInput = $("#captcha"), captchaImg = $("#captcha-img"), captchaRefresh = $("#captcha-refresh");
+var rememberInput = $("#remember"), autoInput = $("#auto-login");
+var captchaId = "";
+
+function loadCaptcha(){
+  captchaRefresh.classList.add("loading");
+  api("/api/voice/captcha").then(function(d){
+    captchaId = d.captchaId || "";
+    captchaImg.src = d.image || "";
+    captchaInput.value = "";
+  }).catch(function(){
+    captchaId = "";
+    captchaImg.removeAttribute("src");
+  }).then(function(){
+    captchaRefresh.classList.remove("loading");
+  });
+}
+
+captchaRefresh.addEventListener("click", loadCaptcha);
+autoInput.addEventListener("change", function(){
+  if (autoInput.checked) rememberInput.checked = true;
+});
+rememberInput.addEventListener("change", function(){
+  if (!rememberInput.checked) autoInput.checked = false;
+});
 
 $("#eye").addEventListener("click", function(){
   var on = pwdInput.type === "password";
@@ -1726,19 +1778,39 @@ function doLogin(){
   if (lbtn.disabled) return;
   var username = usernameInput.value;
   var p = pwdInput.value;
+  var code = captchaInput.value.trim();
   if (!username){ lerr.textContent = "请输入用户名"; usernameInput.focus(); return; }
   if (!p){ lerr.textContent = "请输入密码"; pwdInput.focus(); return; }
+  if (!code){ lerr.textContent = "请输入验证码"; captchaInput.focus(); return; }
   lbtn.disabled = true;
   lbtn.textContent = "验证中…";
   lerr.textContent = "";
-  api("/api/admin/login", { method: "POST", body: JSON.stringify({ username: username, password: p }) })
+  api("/api/admin/login", {
+    method: "POST",
+    body: JSON.stringify({
+      username: username, password: p,
+      captchaId: captchaId, captcha: code,
+      remember: rememberInput.checked,
+      autoLogin: autoInput.checked
+    })
+  })
     .then(function(d){
       localStorage.setItem(TOKEN_KEY, d.token);
+      if (rememberInput.checked || autoInput.checked){
+        localStorage.setItem(ADMIN_USER_KEY, username);
+        localStorage.setItem(ADMIN_REMEMBER_KEY, "1");
+        localStorage.setItem(ADMIN_AUTO_KEY, autoInput.checked ? "1" : "0");
+      } else {
+        localStorage.removeItem(ADMIN_USER_KEY);
+        localStorage.removeItem(ADMIN_REMEMBER_KEY);
+        localStorage.removeItem(ADMIN_AUTO_KEY);
+      }
       enterApp();
     })
     .catch(function(e){
       lerr.textContent = e.message || "登录失败";
       pwdInput.select();
+      loadCaptcha();
     })
     .then(function(){
       lbtn.disabled = false;
@@ -1749,36 +1821,72 @@ function doLogin(){
 lbtn.addEventListener("click", doLogin);
 usernameInput.addEventListener("keydown", function(e){ if (e.key === "Enter") doLogin(); });
 pwdInput.addEventListener("keydown", function(e){ if (e.key === "Enter") doLogin(); });
+captchaInput.addEventListener("keydown", function(e){ if (e.key === "Enter") doLogin(); });
 
 function enterApp(){
   $("#login").classList.add("hide");
   $("#app").classList.add("on");
   pwdInput.value = "";
+  captchaInput.value = "";
   refreshAll();
 }
 
-function backToLogin(){
+function backToLogin(clearRemember){
   localStorage.removeItem(TOKEN_KEY);
+  if (clearRemember !== false){
+    localStorage.removeItem(ADMIN_USER_KEY);
+    localStorage.removeItem(ADMIN_REMEMBER_KEY);
+    localStorage.removeItem(ADMIN_AUTO_KEY);
+    rememberInput.checked = false;
+    autoInput.checked = false;
+  }
   $("#app").classList.remove("on");
   $("#login").classList.remove("hide");
+  loadCaptcha();
   setTimeout(function(){ pwdInput.focus(); }, 200);
 }
 
 $("#logout").addEventListener("click", function(){
-  api("/api/admin/logout", { method: "POST" }).catch(function(){}).then(backToLogin);
+  api("/api/admin/logout", { method: "POST" }).catch(function(){}).then(function(){ backToLogin(); });
 });
 
 $("#gotosite").addEventListener("click", function(){
   window.open(API_BASE ? (API_BASE + "/") : "/", "_blank");
 });
 
-/* 启动时校验已有会话 */
+/* 启动时校验已有会话 / 尝试自动登录 */
 (function boot(){
+  var savedUser = localStorage.getItem(ADMIN_USER_KEY);
+  if (savedUser) usernameInput.value = savedUser;
+  if (localStorage.getItem(ADMIN_REMEMBER_KEY) === "1") rememberInput.checked = true;
+  if (localStorage.getItem(ADMIN_AUTO_KEY) === "1") {
+    autoInput.checked = true;
+    rememberInput.checked = true;
+  }
+  loadCaptcha();
+
   var t = localStorage.getItem(TOKEN_KEY);
-  if (!t) return;
-  api("/api/admin/check").then(function(d){
-    if (d.valid) enterApp();
-  }).catch(function(){ /* 静默，留在登录页 */ });
+  if (t) {
+    api("/api/admin/check").then(function(d){
+      if (d.valid) enterApp();
+    }).catch(function(){ /* 静默，留在登录页 */ });
+    return;
+  }
+  if (!autoInput.checked) return;
+  api("/api/admin/remember", { method: "POST", credentials: "include" })
+    .then(function(d){
+      localStorage.setItem(TOKEN_KEY, d.token);
+      if (d.username) {
+        usernameInput.value = d.username;
+        localStorage.setItem(ADMIN_USER_KEY, d.username);
+      }
+      enterApp();
+    })
+    .catch(function(){
+      localStorage.removeItem(ADMIN_AUTO_KEY);
+      autoInput.checked = false;
+      lerr.textContent = "自动登录已失效，请重新登录";
+    });
 })();
 
 /* ══════ 标签切换 ══════ */

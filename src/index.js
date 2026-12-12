@@ -8,13 +8,17 @@
    ══════════════════════════════════════════════════════════════ */
 
 import * as L from "./lib.js";
+import {
+  issueRemember, consumeRemember, revokeRemember, revokeAllRemember,
+  rememberCookie, clearRememberCookie
+} from "./admin-auth.js";
 import * as M from "./media.js";
 import { appearanceDefaults, validateAppearance } from "./appearance.js";
 // AI 后端配置（管理员选 LLM / VLM，本地网关按桥接密钥读取）。
 import { handleAISettings, readAISettings, handleAISiteAction } from "./ai-settings.js";
 // ZF语音（阶段 2 起）。独立模块、独立路由前缀，未命中时返回 null，
 // 不影响 handleAPI 的任何既有分支。
-import { handleVoiceAPI, currentUser } from "./voice-auth.js";
+import { handleVoiceAPI, currentUser, verifyCaptchaChallenge } from "./voice-auth.js";
 import { handleVoiceRealtime } from "./voice-realtime.js";
 import { verifyRoomTicket, publicUser } from "./voice-core.js";
 import { handleGalleryAPI, photoAccessible } from "./gallery.js";
@@ -1664,6 +1668,11 @@ export async function handleAPI(request, env, ctx, url) {
     let body;
     try { body = await L.readJSON(request); } catch (_) { return L.fail("请求体格式错误"); }
 
+    // 与 ZF 语音共用图片验证码：一次性、答案只存哈希。
+    const human = await verifyCaptchaChallenge(env, body && body.captchaId, body && body.captcha)
+      .catch(function () { return { ok: false, error: "验证码校验失败，请刷新后重试" }; });
+    if (!human.ok) return L.fail(human.error || "人机验证未通过", 400);
+
     // 防暴力破解：同 IP 5 分钟内失败 5 次就锁住
     if (!(await L.rateAllow(env, "login:" + ip, 5, 5 * 60 * 1000))) {
       return L.fail("尝试次数过多，请稍后再试", 429);
@@ -1692,7 +1701,42 @@ export async function handleAPI(request, env, ctx, url) {
     // 登录成功：把这几次失败计数清掉，免得正常登录后立刻被锁
     await env.DB.prepare("DELETE FROM rate WHERE k = ?").bind("login:" + ip).run();
     const t = await L.issueToken(env, ip, ua, tz);
-    return L.ok({ token: t.token, expiresIn: t.expiresIn });
+
+    // 「记住登录 / 自动登录」只保存 30 天随机令牌，不保存密码。
+    const wantRemember = !!(body.remember || body.autoLogin);
+    let remembered = null;
+    if (wantRemember) {
+      remembered = await issueRemember(env, request, "ZFSN", ua).catch(function () { return null; });
+    }
+    const res = L.ok({
+      token: t.token,
+      expiresIn: t.expiresIn,
+      remembered: !!remembered,
+      rememberExpiresIn: remembered ? remembered.ttl : 0
+    });
+    res.headers.append("Set-Cookie", remembered
+      ? rememberCookie(request, remembered.token, remembered.ttl)
+      : clearRememberCookie(request));
+    return res;
+  }
+
+  if (p === "/api/admin/remember" && method === "POST") {
+    const remembered = await consumeRemember(env, request, ua).catch(function () { return null; });
+    if (!remembered) {
+      const res = L.fail("已记住的登录已过期，请重新登录", 401);
+      res.headers.append("Set-Cookie", clearRememberCookie(request));
+      return res;
+    }
+    const t = await L.issueToken(env, ip, ua, tz);
+    const res = L.ok({
+      token: t.token,
+      expiresIn: t.expiresIn,
+      remembered: true,
+      username: remembered.username,
+      rememberExpiresIn: remembered.ttl
+    });
+    res.headers.append("Set-Cookie", rememberCookie(request, remembered.token, remembered.ttl));
+    return res;
   }
 
   if (p === "/api/admin/check" && method === "GET") {
@@ -1702,7 +1746,10 @@ export async function handleAPI(request, env, ctx, url) {
 
   if (p === "/api/admin/logout" && method === "POST") {
     await L.revokeToken(env, L.adminTokenOf(request));
-    return L.ok();
+    await revokeRemember(env, request);
+    const res = L.ok();
+    res.headers.append("Set-Cookie", clearRememberCookie(request));
+    return res;
   }
 
   if (p === "/api/admin/password" && method === "POST") {
@@ -1725,9 +1772,12 @@ export async function handleAPI(request, env, ctx, url) {
 
     const next = await L.hashPassword(newPwd, null, ITER);
     await L.setPasswordRecord(env, next);
-    // 改密后强制所有设备重新登录
+    // 改密后强制所有设备重新登录：短期会话 + 30 天记住登录全部作废。
     await L.revokeAllTokens(env);
-    return L.ok({ message: "密码已修改，请重新登录" });
+    await revokeAllRemember(env);
+    const res = L.ok({ message: "密码已修改，请重新登录" });
+    res.headers.append("Set-Cookie", clearRememberCookie(request));
+    return res;
   }
 
   if (p === "/api/admin/stats" && method === "GET") {
