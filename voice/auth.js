@@ -17,7 +17,7 @@
     config: {
       registrationOpen: true, inviteRequired: true, captchaEnabled: true, guestLoginOpen: true,
       captchaMode: "image", turnstileSiteKey: "", captchaLength: 5,
-      social: { google: false, microsoft: false, steam: false }
+      social: { google: false, steam: false }
     },
     user: null,
     captchaId: { login: "", register: "" },
@@ -327,7 +327,7 @@
     if (!link && !err) return;
     if (link === "link") {
       var provider = qs.get("provider") || "第三方";
-      var label = provider === "google" ? "Google" : provider === "microsoft" ? "Microsoft" : provider === "steam" ? "Steam" : "第三方";
+      var label = provider === "google" ? "Google" : provider === "steam" ? "Steam" : "第三方";
       showNote("这个 " + label + " 账号还没有绑定 ZF 语音。请用已有账号密码登录完成绑定；没有账号请点「注册」用邀请码创建。");
     }
     if (err) showError(String(err));
@@ -349,7 +349,7 @@
         captchaMode: cfg.captchaMode === "turnstile" ? "turnstile" : "image",
         turnstileSiteKey: cfg.turnstileSiteKey || "",
         captchaLength: cfg.captchaLength || 5,
-        social: cfg.social || { google: false, microsoft: false, steam: false }
+        social: cfg.social || { google: false, steam: false }
       };
     }
     var me = await meP;
@@ -406,7 +406,7 @@
 
     // 第三方登录：只显示真正配置好的平台；Steam 默认可用。
     var social = state.config.social || {};
-    var providers = ["google", "microsoft", "steam"];
+    var providers = ["google", "steam"];
     var anySocial = providers.some(function (p) { return !!social[p]; });
     var socialBox = $("#auth-social");
     var orBox = $("#auth-or");

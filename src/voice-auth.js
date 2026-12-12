@@ -209,7 +209,7 @@ function redirectWithCookies(location, cookies) {
 }
 
 function socialLabel(provider) {
-  return provider === "google" ? "Google" : provider === "microsoft" ? "Microsoft" : "Steam";
+  return provider === "google" ? "Google" : "Steam";
 }
 
 /** 首次社交登录且带有效邀请码时创建 voice_user；密码写随机值，账号不能走密码登录。 */
@@ -222,7 +222,7 @@ async function createSocialUser(env, settings, identity, invite, request, ctx) {
     if (!inv.ok) throw new SocialError(inv.error, 403);
   }
 
-  const prefix = identity.provider === "google" ? "g_" : identity.provider === "microsoft" ? "ms_" : "st_";
+  const prefix = identity.provider === "google" ? "g_" : "st_";
   const label = socialLabel(identity.provider);
   const vd = C.validateDisplayName(identity.displayName);
   const displayName = vd.ok ? vd.value : (label + "用户");
@@ -538,10 +538,10 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     });
   }
 
-  /* ── 公开：第三方登录（Google / Microsoft / Steam）──────────
+  /* ── 公开：第三方登录（Google / Steam）──────────────────────
      start 负责跳转平台；callback 回到 Worker 后校验 state，按「已有绑定」、
      「带邀请码建号」或「pending 回登录页绑定已有账号」三条路径处理。 */
-  const socialRoute = /^\/api\/voice\/social\/(google|microsoft|steam)\/(start|callback)$/.exec(p);
+  const socialRoute = /^\/api\/voice\/social\/(google|steam)\/(start|callback)$/.exec(p);
   if (socialRoute && m === "GET") {
     const provider = socialRoute[1];
     const action = socialRoute[2];

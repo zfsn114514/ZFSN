@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════
- *  ZF语音 —— 第三方登录（Google / Microsoft / Steam）集成测试
+ *  ZF语音 —— 第三方登录（Google / Steam）集成测试
  *
  *  用真实 SQLite + D1 适配器跑 schema 0001 / 0003 / 0012；
  *  OAuth 平台的网络响应用最小 fetch stub 模拟，不访问外网。
@@ -50,9 +50,6 @@ const env = {
   VOICE_CAPTCHA_SECRET: "test-secret",
   VOICE_GOOGLE_CLIENT_ID: "google-client",
   VOICE_GOOGLE_CLIENT_SECRET: "google-secret",
-  VOICE_MICROSOFT_CLIENT_ID: "ms-client",
-  VOICE_MICROSOFT_CLIENT_SECRET: "ms-secret",
-  VOICE_MICROSOFT_TENANT: "common",
   VOICE_STEAM_LOGIN: "1"
 };
 const CTX = {};
@@ -131,14 +128,6 @@ globalThis.fetch = async function (url) {
       sub: googleSubject, email: "alice@example.com", email_verified: true, name: "Alice"
     }), { status: 200 });
   }
-  if (u.includes("login.microsoftonline.com") && u.endsWith("/token")) {
-    return new Response(JSON.stringify({ access_token: "ms-at", token_type: "Bearer" }), { status: 200 });
-  }
-  if (u.includes("graph.microsoft.com/v1.0/me")) {
-    return new Response(JSON.stringify({
-      id: "ms-123", displayName: "Bob", mail: "bob@example.com", userPrincipalName: "bob@example.com"
-    }), { status: 200 });
-  }
   if (u.includes("steamcommunity.com/openid/login")) {
     return new Response("is_valid:true\nns:http://specs.openid.net/auth/2.0\n", { status: 200 });
   }
@@ -149,7 +138,6 @@ await test("config 只暴露已配置的平台，Steam 默认/显式启用", asy
   const res = await call("GET", "/api/voice/config");
   const d = await res.json();
   assert.equal(d.social.google, true);
-  assert.equal(d.social.microsoft, true);
   assert.equal(d.social.steam, true);
 });
 
@@ -208,31 +196,6 @@ await test("无邀请码时进入 pending；用已有账号密码登录后自动
   assert.equal(linked.user_id, uid);
   assert.ok(cookieValue(login, "zf_voice_oauth_pending").indexOf("Max-Age=0") >= 0 ||
     setCookies(login).some((c) => c.includes("zf_voice_oauth_pending=;") && c.includes("Max-Age=0")));
-});
-
-await test("Microsoft start 使用 OIDC + User.Read scope", async function () {
-  const res = await call("GET", "/api/voice/social/microsoft/start");
-  const loc = new URL(res.headers.get("location"));
-  assert.match(loc.host, /login\.microsoftonline\.com/);
-  assert.match(loc.searchParams.get("scope"), /User\.Read/);
-  assert.equal(loc.searchParams.get("client_id"), "ms-client");
-});
-
-await test("Microsoft callback + 邀请码：建号并绑定", async function () {
-  const inv = await makeInvite();
-  const start = await call("GET", "/api/voice/social/microsoft/start?invite=" + encodeURIComponent(inv.code));
-  const state = new URL(start.headers.get("location")).searchParams.get("state");
-  const sc = cookieValue(start, "zf_voice_oauth_state");
-  const res = await call("GET",
-    "/api/voice/social/microsoft/callback?state=" + encodeURIComponent(state) + "&code=ms-code",
-    undefined, { cookie: "zf_voice_oauth_state=" + sc });
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.get("location"), "/voice/");
-  const linked = db.prepare("SELECT * FROM voice_identities WHERE provider='microsoft' AND subject='ms-123'").get();
-  assert.ok(linked && linked.user_id);
-  const user = db.prepare("SELECT * FROM voice_users WHERE id = ?").get(linked.user_id);
-  assert.equal(user.display_name, "Bob");
-  assert.match(user.username, /^ms_/);
 });
 
 await test("Steam start / callback：OpenID 校验成功并进入 pending", async function () {

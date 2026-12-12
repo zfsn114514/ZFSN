@@ -1,6 +1,6 @@
 # ZF 语音第三方登录配置
 
-已接入 **Google / Microsoft / Steam**，登录入口在 `/voice/login`。第三方账号只用于 ZF 语音普通用户，不影响 `/admin/` 管理员登录。
+已接入 **Google / Steam**，登录入口在 `/voice/login`。第三方账号只用于 ZF 语音普通用户，不影响 `/admin/` 管理员登录。
 
 ## 1. 回调地址
 
@@ -9,7 +9,6 @@
 | 平台 | 回调地址 |
 | --- | --- |
 | Google | `https://www.zfsnnb.dpdns.org/api/voice/social/google/callback` |
-| Microsoft | `https://www.zfsnnb.dpdns.org/api/voice/social/microsoft/callback` |
 | Steam | `https://www.zfsnnb.dpdns.org/api/voice/social/steam/callback` |
 
 如果主站使用 apex 域名，就把 `www.` 换成实际访问域名；Cloudflare Worker 会按请求域名生成回调地址。
@@ -23,13 +22,6 @@
 - `VOICE_GOOGLE_CLIENT_SECRET`：Client Secret（建议用 Secret）
 
 Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application。授权重定向 URI 填上表地址。
-
-### Microsoft
-- `VOICE_MICROSOFT_CLIENT_ID`：Entra ID 应用 Client ID
-- `VOICE_MICROSOFT_CLIENT_SECRET`：Client Secret（建议用 Secret）
-- `VOICE_MICROSOFT_TENANT`：可选，默认 `common`；只允许单租户时填租户 ID
-
-Microsoft Entra 应用需要 Web 平台重定向 URI，并授予 `openid`、`profile`、`email`、`User.Read` 权限。
 
 ### Steam
 Steam OpenID 不需要 Client ID / Secret，默认开启。要关闭可设置：
@@ -61,4 +53,4 @@ npm run voice:social:d1:local
 npm run voice:social:test
 ```
 
-测试用真实 SQLite 执行迁移，并 stub 平台网络响应，覆盖：Google 建号、邀请码消耗、pending 绑定、Microsoft 授权地址、Steam OpenID 校验、state 不匹配拒绝。
+测试用真实 SQLite 执行迁移，并 stub 平台网络响应，覆盖：Google 建号、邀请码消耗、pending 绑定、Steam OpenID 校验、state 不匹配拒绝。

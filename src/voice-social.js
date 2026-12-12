@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════
- *  ZF语音 —— 第三方账号登录（Google / Microsoft / Steam）
+ *  ZF语音 —— 第三方账号登录（Google / Steam）
  *
  *  只负责 OAuth / OpenID 的协议细节与一次性 state / pending 票据；
  *  用户创建、会话签发仍留在 voice-auth.js，复用现有邀请码、Cookie、
@@ -8,7 +8,7 @@
  *    · 没带邀请码 → 写入 pending Cookie，回到登录页用已有账号密码登录，
  *      登录成功后把第三方身份绑定到该账号（不会覆盖已有绑定）。
  *
- *  Google / Microsoft 使用 OIDC 授权码 + PKCE；Steam 使用 OpenID 2.0
+ *  Google 使用 OIDC 授权码 + PKCE；Steam 使用 OpenID 2.0
  *  check_authentication，不依赖 Steam Web API Key（昵称只是可选的展示信息）。
  * ══════════════════════════════════════════════════════════════ */
 
@@ -22,7 +22,6 @@ const PENDING_TTL = 10 * 60 * 1000;
 
 const LABELS = {
   google: "Google",
-  microsoft: "Microsoft",
   steam: "Steam"
 };
 
@@ -39,7 +38,6 @@ export class SocialError extends Error {
 export function socialProviderFlags(env) {
   return {
     google: !!(env.VOICE_GOOGLE_CLIENT_ID && env.VOICE_GOOGLE_CLIENT_SECRET),
-    microsoft: !!(env.VOICE_MICROSOFT_CLIENT_ID && env.VOICE_MICROSOFT_CLIENT_SECRET),
     // Steam OpenID 不需要应用密钥；默认开启，可用 VOICE_STEAM_LOGIN=0 关掉。
     steam: env.VOICE_STEAM_LOGIN !== "0"
   };
@@ -55,16 +53,6 @@ function providerConfig(env, provider) {
       authorize: "https://accounts.google.com/o/oauth2/v2/auth",
       token: "https://oauth2.googleapis.com/token",
       scope: "openid email profile"
-    };
-  }
-  if (provider === "microsoft") {
-    const tenant = String(env.VOICE_MICROSOFT_TENANT || "common").replace(/[^A-Za-z0-9.-]/g, "") || "common";
-    return {
-      clientId: env.VOICE_MICROSOFT_CLIENT_ID,
-      clientSecret: env.VOICE_MICROSOFT_CLIENT_SECRET,
-      authorize: "https://login.microsoftonline.com/" + tenant + "/oauth2/v2.0/authorize",
-      token: "https://login.microsoftonline.com/" + tenant + "/oauth2/v2.0/token",
-      scope: "openid profile email User.Read"
     };
   }
   return { steam: true };
@@ -212,31 +200,6 @@ async function finishGoogle(env, cfg, code, redirectUri, verifier) {
   };
 }
 
-async function finishMicrosoft(env, cfg, code, redirectUri, verifier) {
-  const token = await postForm(cfg.token, {
-    grant_type: "authorization_code",
-    code: code,
-    redirect_uri: redirectUri,
-    client_id: cfg.clientId,
-    client_secret: cfg.clientSecret,
-    code_verifier: verifier,
-    scope: cfg.scope
-  });
-  if (!token.access_token) throw new SocialError("Microsoft 没有返回访问令牌", 502);
-  const me = await getUserInfo(
-    "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
-    token.access_token
-  );
-  const subject = me.id || me.userPrincipalName;
-  if (!subject) throw new SocialError("Microsoft 没有返回账号标识", 502);
-  return {
-    provider: "microsoft",
-    subject: String(subject),
-    email: String(me.mail || me.userPrincipalName || ""),
-    displayName: safeName(me.displayName || me.mail || me.userPrincipalName, "Microsoft 用户")
-  };
-}
-
 async function finishSteam(env, url) {
   const params = url.searchParams;
   if (params.get("openid.mode") !== "id_res") throw new SocialError("Steam 登录被取消或返回不完整");
@@ -281,7 +244,7 @@ export async function startSocialLogin(env, request, provider, invite) {
   const stateInfo = await putState(env, request, provider, invite, { returnTo: redirectUri });
   let target;
 
-  if (provider === "google" || provider === "microsoft") {
+  if (provider === "google") {
     const u = new URL(cfg.authorize);
     u.searchParams.set("client_id", cfg.clientId);
     u.searchParams.set("redirect_uri", redirectUri);
@@ -290,8 +253,7 @@ export async function startSocialLogin(env, request, provider, invite) {
     u.searchParams.set("state", stateInfo.state);
     u.searchParams.set("code_challenge", await pkceChallenge(stateInfo.verifier));
     u.searchParams.set("code_challenge_method", "S256");
-    if (provider === "google") u.searchParams.set("prompt", "select_account");
-    else u.searchParams.set("response_mode", "query");
+    u.searchParams.set("prompt", "select_account");
     target = u.toString();
   } else {
     const returnTo = redirectUri + "?state=" + encodeURIComponent(stateInfo.state);
@@ -333,9 +295,7 @@ export async function finishSocialLogin(env, request, provider, url) {
   const code = url.searchParams.get("code");
   if (!code) throw new SocialError("平台没有返回授权码");
   const verifier = stateRow.verifier || "";
-  const identity = provider === "google"
-    ? await finishGoogle(env, cfg, code, redirectUri, verifier)
-    : await finishMicrosoft(env, cfg, code, redirectUri, verifier);
+  const identity = await finishGoogle(env, cfg, code, redirectUri, verifier);
   return { identity, invite: stateRow.invite || "", stateCookie: clearStateCookie(request) };
 }
 

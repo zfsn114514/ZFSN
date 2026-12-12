@@ -131,7 +131,6 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   font-size:10px;font-weight:800;color:#fff;flex:none;
 }
 .social-google{background:linear-gradient(140deg,#4285f4,#34a853)}
-.social-ms{background:linear-gradient(140deg,#00a4ef,#7fba00)}
 .social-steam{background:linear-gradient(140deg,#1b2838,#66c0f4)}
 .auth-social-invite-label{margin-top:10px!important}
 .auth-social-hint{margin:0;color:var(--dim);font-size:11px;line-height:1.55}
