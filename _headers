@@ -47,6 +47,22 @@
 /rhythm/
   Content-Type: text/html; charset=utf-8
 
+/rhythm/index.html
+  Content-Type: text/html; charset=utf-8
+
+/rhythm/play.html
+  Content-Type: text/html; charset=utf-8
+
+# 残响协议：目录入口 + 显式 index 都要 charset（/ 不等于 /index.html）
+/resonance
+  Content-Type: text/html; charset=utf-8
+
+/resonance/
+  Content-Type: text/html; charset=utf-8
+
+/resonance/index.html
+  Content-Type: text/html; charset=utf-8
+
 # ZF语音：独立页面，无扩展名路径要单独列（/ 不等于 /index.html）
 /voice
   Content-Type: text/html; charset=utf-8

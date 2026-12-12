@@ -83,6 +83,14 @@ run_worker_first = [
   "/lyric",
   "/lyric/",
   "/lyric/index.html",
+  # 节拍护盾：独立目录与游戏页，走 Worker 才能把 workers.dev 301 到规范域名。
+  "/rhythm",
+  "/rhythm/",
+  "/rhythm/index.html",
+  "/rhythm/play.html",
+  "/resonance",
+  "/resonance/",
+  "/resonance/index.html",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js

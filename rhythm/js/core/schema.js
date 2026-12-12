@@ -147,7 +147,8 @@ export function validateChart(raw, options = {}) {
       add(errors, "meta.description", "必须是字符串");
     }
     if (m.previewStart !== undefined) {
-      checkNumber(errors, m.previewStart, "meta.previewStart", 0, Math.min(m.duration, 900));
+      const previewMax = isNum(m.duration) ? Math.min(m.duration, 900) : 900;
+      checkNumber(errors, m.previewStart, "meta.previewStart", 0, previewMax);
     }
     if (!isObj(m.audio)) {
       add(errors, "meta.audio", "缺少音频引用");
@@ -178,6 +179,8 @@ export function validateChart(raw, options = {}) {
   const seenIds = new Set();
   let soulCount = 0;
   let frameCount = 0;
+  let soulDef = null;
+  let frameDef = null;
 
   if (!Array.isArray(raw.components)) {
     add(errors, "components", "必须是数组");
@@ -201,19 +204,30 @@ export function validateChart(raw, options = {}) {
 
       if (c.type === "soul") {
         soulCount++;
+        soulDef = c;
         checkNumber(errors, c.x, `${p}.x`, 0, stage.width);
         checkNumber(errors, c.y, `${p}.y`, 0, stage.height);
         checkNumber(errors, c.hp, `${p}.hp`, 1, 999, { integer: true });
         checkNumber(errors, c.maxHp, `${p}.maxHp`, 1, 999, { integer: true });
+        if (isNum(c.hp) && isNum(c.maxHp) && c.hp > c.maxHp) {
+          add(errors, `${p}.hp`, "hp 不能大于 maxHp");
+        }
         checkNumber(errors, c.hitRadius, `${p}.hitRadius`, 4, 80);
         checkColor(errors, c.color, `${p}.color`, { optional: true });
         checkKeyframes(errors, c.keyframes, `${p}.keyframes`, duration);
       } else if (c.type === "frame") {
         frameCount++;
+        frameDef = c;
         checkNumber(errors, c.x, `${p}.x`, 0, stage.width);
         checkNumber(errors, c.y, `${p}.y`, 0, stage.height);
         checkNumber(errors, c.w, `${p}.w`, 20, stage.width);
         checkNumber(errors, c.h, `${p}.h`, 20, stage.height);
+        if (isNum(c.x) && isNum(c.w) && c.x + c.w > stage.width) {
+          add(errors, `${p}.w`, "frame 超出舞台右边界");
+        }
+        if (isNum(c.y) && isNum(c.h) && c.y + c.h > stage.height) {
+          add(errors, `${p}.h`, "frame 超出舞台下边界");
+        }
         checkNumber(errors, c.lineWidth, `${p}.lineWidth`, 1, 16);
         checkColor(errors, c.color, `${p}.color`, { optional: true });
         checkKeyframes(errors, c.keyframes, `${p}.keyframes`, duration);
@@ -225,6 +239,16 @@ export function validateChart(raw, options = {}) {
 
   if (soulCount !== 1) add(errors, "components", `必须且只能有一个 soul 组件，当前 ${soulCount} 个`);
   if (frameCount > 1) add(errors, "components", `frame 组件最多一个，当前 ${frameCount} 个`);
+  if (soulDef && frameDef) {
+    if (isNum(soulDef.x) && isNum(frameDef.x) && isNum(frameDef.w) &&
+        (soulDef.x < frameDef.x || soulDef.x > frameDef.x + frameDef.w)) {
+      add(errors, "components", "soul.x 必须在 frame 内");
+    }
+    if (isNum(soulDef.y) && isNum(frameDef.y) && isNum(frameDef.h) &&
+        (soulDef.y < frameDef.y || soulDef.y > frameDef.y + frameDef.h)) {
+      add(errors, "components", "soul.y 必须在 frame 内");
+    }
+  }
 
   if (raw.events !== undefined) {
     if (!Array.isArray(raw.events)) add(errors, "events", "必须是数组");

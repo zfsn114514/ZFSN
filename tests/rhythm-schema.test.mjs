@@ -49,6 +49,24 @@ test("P1 引擎拒绝尚未实现的黄矛", () => {
   assert.throws(() => assertPlayable(chart), /reversal/);
 });
 
+test("HP 大于上限会被拒绝", () => {
+  const chart = clone(demo);
+  const soul = chart.components.find((c) => c.type === "soul");
+  soul.hp = soul.maxHp + 1;
+  const v = validateChart(chart);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.path.endsWith(".hp")));
+});
+
+test("灵魂必须位于战斗框内", () => {
+  const chart = clone(demo);
+  const soul = chart.components.find((c) => c.type === "soul");
+  soul.x = 40;
+  const v = validateChart(chart);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.message.includes("frame")));
+});
+
 test("合法示例能被 P1 引擎接受", () => {
   const chart = assertPlayable(demo);
   assert.equal(chart.meta.id, "first-beat");
