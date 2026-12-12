@@ -63,6 +63,8 @@ class Game {
     this._frames = 0;
     this._fpsTimer = 0;
     this.paused = false;
+    // 连战状态：{ order:[phaseId...], idx, carryHp }，普通单阶段模式为 null
+    this.run = null;
   }
 
   async boot() {
@@ -110,7 +112,7 @@ class Game {
       if (p.status === "soon") {
         btn.disabled = true;
       } else {
-        btn.onclick = () => this.startBattle(p.id);
+        btn.onclick = () => { this.run = null; this.startBattle(p.id); };
       }
       box.appendChild(btn);
     }
@@ -118,14 +120,15 @@ class Game {
 
   _wireUi() {
     $("btnStart").onclick = () => { this.state = "select"; showScreen("select"); };
+    $("btnRun").onclick = () => this.startRun();
     $("btnSelectBack").onclick = () => { this.state = "title"; showScreen("title"); };
     $("btnCredits").onclick = () => { this.state = "credits"; showScreen("credits"); };
     $("btnBack").onclick = () => { this.state = "title"; showScreen("title"); };
     $("btnResume").onclick = () => this.togglePause();
-    $("btnRetryP").onclick = () => this.startBattle();
-    $("btnQuit").onclick = () => { this.stopBattle(); this.state = "title"; showScreen("title"); };
-    $("btnRetry").onclick = () => this.startBattle();
-    $("btnHome").onclick = () => { this.stopBattle(); this.state = "title"; showScreen("title"); };
+    $("btnRetryP").onclick = () => { this.run = null; this.startBattle(); };
+    $("btnQuit").onclick = () => { this.run = null; this.stopBattle(); this.state = "title"; showScreen("title"); };
+    $("btnRetry").onclick = () => { this.run = null; this.startBattle(); };
+    $("btnHome").onclick = () => { this.run = null; this._runToken = (this._runToken || 0) + 1; this.stopBattle(); this.state = "title"; showScreen("title"); };
     $("btnPause").onclick = () => this.togglePause();
     $("btnMute").onclick = () => this.toggleMute();
     $("btnFull").onclick = () => {
@@ -182,6 +185,13 @@ class Game {
     document.getElementById("touch")?.classList.toggle("on", on);
   }
 
+  /** 连战：把开放的阶段按顺序连着打，血量和状态阶段之间继承 */
+  startRun() {
+    const order = this.manifest.phases.filter((p) => p.status !== "soon").map((p) => p.id);
+    this.run = { order, idx: 0, carryHp: null, startedAt: performance.now() };
+    this.startBattle(order[0]);
+  }
+
   async startBattle(phaseId) {
     const id = phaseId || this.currentPhaseId || this.manifest.phases[0].id;
     const entry = this.manifest.phases.find((p) => p.id === id);
@@ -218,6 +228,11 @@ class Game {
     };
     this.battle.box.reset();
     this.battle.player.reset(this.battle.box);
+    // 连战：进新阶段时继承上一段剩下的血（每过一段额外补 20% 上限）
+    if (this.run && this.run.carryHp != null) {
+      this.battle.player.hp = Math.min(this.battle.player.maxHp, this.run.carryHp);
+      this.run.carryHp = null;
+    }
     this.battle.runner.start();
     this.state = "battle";
     this._last = performance.now();
@@ -353,6 +368,61 @@ class Game {
     this._setTouch(false);
     this.audio.stopMusic();
     const label = this.phaseEntry?.label || "PHASE 1";
+    const hp = Math.ceil(this.battle?.player.hp ?? 0);
+    const maxHp = this.battle?.player?.maxHp ?? 92;
+    const spent = this.battle?.time || 0;
+
+    // 连战分支：过了就自动接下一段，血量带过去；倒下就整轮结束
+    if (this.run) {
+      this.run.time = (this.run.time || 0) + spent;
+      const nextId = this.run.order[this.run.idx + 1];
+      if (!win) {
+        const cleared = this.run.idx;
+        this.run = null;
+        $("resTitle").textContent = "FULL RUN OVER";
+        $("resTitle").style.color = "#ff2b2b";
+        $("resText").textContent = `倒在第 ${cleared + 1} 段（${label}）。共坚持 ${this.runTimeText()}`;
+        $("btnNext").hidden = true;
+        showScreen("result");
+        this.lastResult = { win: false, hp, time: spent, runOver: true };
+        return;
+      }
+      if (nextId) {
+        const nextEntry = this.manifest.phases.find((p) => p.id === nextId);
+        // 补给规则：过一段加 20% 上限，且至少补到 55；上限 92。别让一段打崩直接锁死后面
+        const heal = Math.round(maxHp * 0.2);
+        const floor = Math.round(maxHp * 0.6);
+        const carry = Math.min(maxHp, Math.max(hp + heal, floor));
+        const at = this.run.idx + 2;
+        this.run.carryHp = carry;
+        this.run.idx += 1;
+        $("resTitle").textContent = `${label} CLEAR`;
+        $("resTitle").style.color = "#ffe100";
+        $("resText").textContent =
+          `连战 ${at - 1}/${this.run.order.length} · 剩余体力 ${hp}，补给后 ${carry}/${maxHp} 进入 ${nextEntry?.label || nextId}`;
+        $("btnNext").hidden = true;
+        showScreen("result");
+        this.lastResult = { win: true, hp, time: spent };
+        // 给一眼喘息，然后自动接下段
+        const token = (this._runToken = (this._runToken || 0) + 1);
+        setTimeout(() => {
+          if (token !== this._runToken || !this.run || this.state !== "result") return;
+          this.startBattle(nextId);
+        }, 1700);
+        return;
+      }
+      // 全部通关
+      const total = this.run.time;
+      this.run = null;
+      $("resTitle").textContent = "FULL RUN CLEAR";
+      $("resTitle").style.color = "#ffe100";
+      $("resText").textContent = `四段全部清完，总战斗时间 ${total.toFixed(1)} 秒，剩余体力 ${hp}/${maxHp}。`;
+      $("btnNext").hidden = true;
+      showScreen("result");
+      this.lastResult = { win: true, hp, time: spent, runClear: true, runTime: total };
+      return;
+    }
+
     $("resTitle").textContent = win ? `${label} CLEAR` : "GAME OVER";
     $("resTitle").style.color = win ? "#ffe100" : "#ff2b2b";
     $("resText").textContent = win
@@ -368,7 +438,12 @@ class Game {
       nextBtn.onclick = next ? () => this.startBattle(next.id) : null;
     }
     showScreen("result");
-    this.lastResult = { win, hp: Math.ceil(this.battle?.player.hp ?? 0), time: this.battle?.time };
+    this.lastResult = { win, hp, time: spent };
+  }
+
+  runTimeText() {
+    const t = (this.run?.time || 0) + (this.battle?.time || 0);
+    return `${t.toFixed(1)} 秒`;
   }
 
   draw() {
@@ -424,6 +499,7 @@ class Game {
     this.hud.drawButtons(r.ctx);
     this.hud.drawStatus(r.ctx, b.player);
     this.hud.drawWaveLabel(r.ctx, b.runner.waveName, b.runner.phase === "wave" ? b.runner.waveTime : 9, 40);
+    if (this.run) this.hud.drawRunTag(r.ctx, `FULL RUN ${this.run.idx + 1}/${this.run.order.length} · ${this.phaseEntry?.label || ""}`);
 
     if (this.debug) this.drawDebug(b);
   }

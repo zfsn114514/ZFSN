@@ -102,4 +102,15 @@ export class Hud {
     const a = t < 0.25 ? t / 0.25 : t > 1.2 ? (1.6 - t) / 0.4 : 1;
     this.drawCenterText(ctx, name, y, 20, Math.max(0, a) * 0.85, "#cfcfcf");
   }
+
+  /** 连战进度角标：左上角小字，常规单阶段模式不画 */
+  drawRunTag(ctx, text) {
+    ctx.save();
+    ctx.font = "13px 'Courier New', monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "rgba(255,225,0,.72)";
+    ctx.fillText(text, 18, 16);
+    ctx.restore();
+  }
 }

@@ -72,6 +72,7 @@ canvas{
   font-size:.72em;color:var(--red);opacity:0;transition:opacity .12s;
 }
 .menu button:not(:disabled):hover::before,.menu button:not(:disabled):focus-visible::before{opacity:1}
+#btnRun{color:var(--yellow);border:1px solid #2e2e2e}
 .badge{
   font-size:clamp(10px,1.5vmin,12px);letter-spacing:.22em;color:#6a6a6a;
   border:1px solid #2a2a2a;padding:.5em 1em;text-transform:uppercase;
@@ -175,7 +176,10 @@ kbd{
   <div class="screen" id="scSelect">
     <h1 style="font-size:clamp(16px,3.4vmin,30px)">- SELECT THE PHASE -</h1>
     <div class="phaselist" id="phaseList"></div>
-    <div class="menu"><button id="btnSelectBack" type="button">BACK</button></div>
+    <div class="menu">
+      <button id="btnRun" type="button">FULL RUN · 连续四阶段</button>
+      <button id="btnSelectBack" type="button">BACK</button>
+    </div>
   </div>
 
   <div class="screen" id="scCredits">

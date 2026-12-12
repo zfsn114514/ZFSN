@@ -201,6 +201,28 @@ console.log("p3 wave:", await evalJs("window.__ulb.battle.runner.waveName"), "bu
 if (!(p3bullets > 0)) errors.push("Phase 3 没有生成弹幕");
 console.log("shot:", await shot("ulb-10-phase3"));
 
+// 连战模式：START -> FULL RUN，过关后自动接下一段并继承血量
+await evalJs("document.getElementById('btnHome')?.click()");
+await waitFor("window.__ulb.state === 'title'");
+await evalJs("document.getElementById('btnStart').click()");
+await waitFor("window.__ulb.state === 'select'");
+console.log("shot:", await shot("ulb-11-select-run"));
+await evalJs("document.getElementById('btnRun').click()");
+await waitFor("window.__ulb.state === 'battle' && window.__ulb.currentPhaseId === 'p1'");
+console.log("run tag:", await evalJs("!!window.__ulb.run"), "order:", await evalJs("window.__ulb.run.order.join(',')"));
+await sleep(300);
+await evalJs("window.__ulb.battle.player.hp = 70");
+await evalJs("window.__ulb.skipToEnd()");
+await sleep(400);
+console.log("run result:", await evalJs("document.getElementById('resTitle').textContent"),
+  "|", await evalJs("document.getElementById('resText').textContent"));
+await sleep(2200);
+const runNext = await evalJs("window.__ulb.currentPhaseId");
+const runHp = await evalJs("window.__ulb.battle ? Math.ceil(window.__ulb.battle.player.hp) : -1");
+console.log("run auto next:", runNext, "carried hp:", runHp);
+if (runNext !== "p15") errors.push("连战没有自动进入下一段");
+if (!(runHp > 70)) errors.push("连战没有继承血量（应带补给后的血量）");
+
 // 手机横屏
 await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
 await send("Emulation.setTouchEmulationEnabled", { enabled: true });

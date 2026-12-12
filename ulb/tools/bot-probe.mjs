@@ -116,12 +116,13 @@ true;`;
 
 /** 同步跑一整段：直接以 1/60 步长推进逻辑，不依赖真实时间 */
 const SIM = `
-window.__sim = async function (phaseId) {
+window.__sim = async function (phaseId, startHp) {
   const g = window.__ulb;
   const bx = g.battle;
   if (bx) { g.stopBattle(); }
   g.state = "title";
   await g.startBattle(phaseId);
+  if (startHp) g.battle.player.hp = Math.min(g.battle.player.maxHp, startHp);
   g.paused = true;            // 关掉 rAF 的步进，由我们手动推进
   let t = 0, minHp = g.battle.player.hp, firstHit = null, maxBullets = 0;
   const trace = [];
@@ -186,6 +187,20 @@ for (const [pid, list] of Object.entries(byPhase)) {
 const only = process.argv[4];
 if (only) { for (const r of rows.filter((x) => x.phase === only)) console.log(r.phase, JSON.stringify(r.trace)); }
 
+// 连战模拟：按 FULL RUN 的继承规则（每过一段上限的 20% 补给）把四段串起来
+const order = ["p1", "p15", "p2", "p3"];
+for (let attempt = 1; attempt <= 3; attempt++) {
+  let hp = 92, cleared = 0;
+  const log = [];
+  for (const pid of order) {
+    const r = await evalJs(`window.__sim(${JSON.stringify(pid)}, ${hp})`);
+    log.push(`${pid}:${r.win ? "过" : "倒"}(${r.hp})`);
+    if (!r.win) break;
+    cleared += 1;
+    hp = Math.min(92, Math.max(r.hp + 18, 55));   // 每段至少补给到 55
+  }
+  console.log(`连战第 ${attempt} 次：${cleared}/${order.length} 段  ` + log.join(" -> "));
+}
 const dead = Object.entries(byPhase).filter(([, l]) => l.every((r) => !r.win));
 if (dead.length) {
   console.log("\n⚠ 机器人一次都没通关的阶段（可能存在必死布局，也可能只是机器人太笨）：", dead.map(([p]) => p).join(", "));
