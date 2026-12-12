@@ -10,7 +10,11 @@
       "duration": 154.5,
       "description": "Lv.10 真英雄之战。150 BPM 高速四向读谱，350+ 次攻击、8 根黄矛和 8 门龙骨炮；前 96 秒是 4/4，之后进入 6/8 的安静段落再爆发。",
       "file": "battle-true-hero.json",
-      "previewStart": 36
+      "previewStart": 36,
+      "audio": {
+        "kind": "url",
+        "src": "/rhythm/audio/battle-against-a-true-hero.mp3"
+      }
     },
     {
       "id": "first-beat",

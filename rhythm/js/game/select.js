@@ -16,6 +16,7 @@ const els = {
   preview: $("preview-btn"),
   start: $("start-btn"),
   note: $("preview-note"),
+  audioNote: $("audio-source-note"),
   scoreList: $("score-list"),
   scoreNote: $("score-note")
 };
@@ -103,6 +104,11 @@ function updateDetail() {
   els.duration.textContent = formatTime(chart.duration);
   els.best.textContent = bestOf(chart.id);
   els.desc.textContent = chart.description || "这首曲子还没有介绍。";
+  if (els.audioNote) {
+    els.audioNote.textContent = chart.audio?.kind === "url"
+      ? "上传原曲 / WebAudio"
+      : "原创合成曲 / WebAudio";
+  }
   els.start.disabled = false;
   els.preview.disabled = false;
   refreshScores(chart);

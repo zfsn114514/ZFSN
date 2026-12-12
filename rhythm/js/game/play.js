@@ -331,8 +331,10 @@ async function loadChartAudio(ctx) {
 
 async function startWithAudio() {
   els.begin.disabled = true;
-  els.begin.textContent = "合成曲目…";
-  els.startNote.textContent = "正在用 WebAudio 合成原创曲目…";
+  els.begin.textContent = chart.meta.audio?.kind === "url" ? "载入音频…" : "合成曲目…";
+  els.startNote.textContent = chart.meta.audio?.kind === "url"
+    ? "正在载入原曲音频…"
+    : "正在用 WebAudio 合成原创曲目…";
   try {
     if (!SILENT) {
       await new Promise(requestAnimationFrame);
