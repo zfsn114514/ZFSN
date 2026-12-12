@@ -807,7 +807,7 @@ export function assertPlayable(raw) {
   }
   for (const c of raw.components) {
     if (c.type === "spear" && Array.isArray(c.keyframes) && c.keyframes.length) {
-      throw new Error(`组件 ${c.id}：当前矛使用程序化运动，关键帧控制将在编辑器批次加入`);
+      throw new Error(`组件 ${c.id}：矛使用程序化弹道，不支持关键帧；请改用起点、速度和反转参数`);
     }
   }
   return normalizeChart(raw);

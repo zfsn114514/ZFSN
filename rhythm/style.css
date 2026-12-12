@@ -143,6 +143,8 @@ a{color:inherit}
 .preview-note{min-height:2.6em;color:var(--dim);font-size:11px;margin:13px 0 0}
 .detail-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.12);margin-top:18px;padding-top:10px;color:var(--dim);font-size:10px}
 .site-foot,.play-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:10px;letter-spacing:.04em;margin-top:24px}
+.foot-link{color:var(--dim);text-decoration:none;border-bottom:1px solid rgba(255,255,255,.2)}
+.foot-link:hover{color:var(--green);border-color:var(--green)}
 .noscript{position:fixed;inset:auto 16px 16px;padding:12px;border:2px solid var(--red);background:#111;z-index:20}
 
 /* ── 游戏页 ─────────────────────────────────────────────── */

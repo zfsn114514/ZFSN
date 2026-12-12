@@ -467,18 +467,35 @@
 
 实际可玩的版本见 `rhythm/charts/beam-demo.json`（三座炮、文字和暗角）。
 
-## 7. 校验与测试
+## 7. 可视化谱面编辑器
+
+打开 `/rhythm/editor.html`。编辑器与游戏共用 `RhythmEngine` 和 `Renderer`，所以舞台预览里的护盾、矛、光束和文字表现与游戏一致。
+
+- 左侧组件库：灵魂、线框、普通矛、黄色反转矛、文字、龙骨光束炮，以及七种全局事件。拖到舞台或直接点击添加。
+- 中间舞台：拖动组件改位置；选中后右侧属性面板可精确输入数值。
+- 波形：导入本地音乐后显示真实波形；有 BPM 网格、节拍吸附和缩放。导入音乐只用于本地预览；登录管理员后点“上传音频到站点”，会走现有 MEDIA KV 的 8MiB 分片接口，把音频存到 `media/rhythm/audio/`，并把返回 URL 写进 `meta.audio.src`。没有管理员令牌时导出 JSON 里的 `audio.src` 仍是 `local-audio`，游戏会用合成曲占位。
+- 快速放矛：在波形上双击节拍点生成普通矛，`Alt`/`Shift` + 双击生成黄色反转矛；生成方向会按右、上、左、下循环，之后可在属性面板改起点。
+- 时间轴：每个组件一行，菱形是关键帧；可添加、拖动、复制、删除。全局事件在单独一行。
+- 属性面板：记录位置、尺寸、旋转、缩放、透明度、颜色和缓动；矛目前由程序化弹道控制，游戏入口不接受矛关键帧，因此编辑器不会给矛加关键帧。
+- 撤销/重做、组件复制粘贴（Ctrl+C / Ctrl+V）、自动保存到 IndexedDB、导入/导出 JSON、从头预览、从当前时间预览、在游戏里试玩。
+- “保存为我的默认模板”会把当前组件的常用参数写入浏览器 localStorage；以后从组件库拖入同类组件会套用。可随时“恢复内置默认”。
+- 文字组件支持 `mc / mono / sans` 三种已注册字体。自定义字体上传尚未接入：需要先把字体文件放到站点静态目录，并在 `js/core/text.js` 的 `TEXT_FONTS` 里注册，才能被导出谱面引用。
+
+编辑器页面本身是静态文件，真正防止别人写库仍要靠管理员 API 的 `X-Admin-Token`；页面上的“管理员”横幅只是提示，不是权限边界。
+
+## 8. 校验与测试
 
 ```powershell
-node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs
+node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
 ```
 
-校验器会返回 `{ ok, errors, warnings }`，错误路径精确到 `components[3].keyframes[2].t`。游戏入口额外调用 `assertPlayable()`：当前引擎已接受 `normal / reversal / text / beam` 组件和七种全局事件；矛的关键帧运动仍留给编辑器批次，会在入口明确报错。
+校验器会返回 `{ ok, errors, warnings }`，错误路径精确到 `components[3].keyframes[2].t`。游戏入口额外调用 `assertPlayable()`：当前引擎接受 `normal / reversal / text / beam` 组件和七种全局事件；矛使用程序化弹道，不接受关键帧，入口会明确报错。
 
-## 8. 当前边界
+## 9. 当前边界
 
-- P2/P3 已实现 `normal`、`reversal`、`text`、`beam` 组件和 `shake / flash / background / zoom / hue / particles / vignette` 事件。
-- 文字支持逐字显示、标点停顿和每字合成音；游戏内按 T 跳过。
+- P1~P3 已实现 `normal`、`reversal`、`text`、`beam` 组件和 `shake / flash / background / zoom / hue / particles / vignette` 事件。
+- P4 已实现本地可视化编辑器；谱面导出是完整的 v1 JSON，但管理员上传到 KV/D1、音频上传、排行榜和服务端防刷尚未接入。
+- 文字支持逐字显示、标点停顿和每字合成音；游戏内按 T 跳过。字体目前只接受 `mc / mono / sans`。
 - 光束炮的 `x/y/rotation/scale/opacity/color` 可由关键帧控制，尺寸和五段时长目前使用组件固定参数。
 - 音频目前是原创合成曲；以后接入用户上传音乐时，`audio.kind` 改成 `url`，并把文件通过管理员接口上传到 KV，不能在 JSON 里塞 data URL。
-- 矛的关键帧运动、管理员编辑器、谱面 KV 上传和排行榜尚未完成。
+- 矛的关键帧运动留给后续版本；当前编辑器对矛只开放弹道参数。

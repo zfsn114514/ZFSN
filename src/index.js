@@ -1623,6 +1623,41 @@ export async function handleAPI(request, env, ctx, url) {
     return await doUpload(request, env, kind, form, tz);
   }
 
+  /* 管理员上传节拍护盾音频：走现有 MEDIA KV 分片，返回可直接写进谱面的 URL。
+     音频二进制不进 D1；编辑器只保存引用。 */
+  if (p === "/api/admin/rhythm/audio" && method === "POST") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    let form;
+    try {
+      form = await request.formData();
+    } catch (e) {
+      return L.fail("上传数据格式错误：" + ((e && e.message) || ""), 400);
+    }
+    const file = form.get("file");
+    if (!file || typeof file.arrayBuffer !== "function") {
+      return L.fail("缺少音频文件", 400);
+    }
+    const limit = 40 * 1024 * 1024;
+    if (Number(file.size) > limit) {
+      return L.fail("音频超过 40MB，请先压缩", 413);
+    }
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (!buf.length) return L.fail("音频为空", 400);
+    const orig = /\.(mp3|wav|ogg|m4a|flac|webm|aac)$/i.exec(String(file.name || ""));
+    const ext = M.sniffAudio(buf) || (orig ? "." + orig[1].toLowerCase() : ".mp3");
+    const key = "media/rhythm/audio/" + M.uploadName(ext, tz);
+    await M.putObject(env, key, buf, M.audioMimeOf(ext));
+    return L.ok({
+      path: key,
+      url: "/" + key,
+      size: buf.length,
+      sizeText: L.humanSize(buf.length),
+      type: M.audioMimeOf(ext)
+    });
+  }
+
   /* 管理员删除作品媒体（转码替换旧文件后清理 KV，避免 8MB 分片长期占空间） */
   if (p === "/api/admin/media/delete" && method === "POST") {
     if (!(await L.checkToken(env, L.adminTokenOf(request)))) {

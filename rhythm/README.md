@@ -6,6 +6,8 @@ P2 已加入黄色反转矛：它先飞近，在 `triggerDistance` 处停住，�
 
 P2 同时加入了文字组件（逐字显示、标点停顿、每字合成音、T 跳过）和七种全局事件（震动、闪白、背景切换、缩放、色相、粒子、暗角），事件可附带合成音效。P3 加入了原创龙骨光束炮：入场、预警线、蓄力、发射、消散五段，光束用旋转矩形与心判定，盾朝炮口可截断吸收。
 
+P4 加入了可视化谱面编辑器：组件库、同引擎舞台预览、可缩放波形、BPM 网格与节拍吸附、关键帧时间轴、撤销/重做、复制粘贴、IndexedDB 自动保存、导入导出 JSON、从头/当前时间预览和游戏内试玩。编辑器页面是 `/rhythm/editor.html`。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -33,13 +35,16 @@ node tools/dev/serve.cjs 8801 D:/ZFSNwebsite
 - `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入普通矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=reversal-demo` 直接进入黄矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=beam-demo` 直接进入龙骨炮示例曲
+- `http://127.0.0.1:8801/rhythm/editor.html` 打开谱面编辑器；加 `?demo=beam-demo` 可直接载入示例谱
+
+编辑器的自动保存只写浏览器 IndexedDB，不会写服务器。导入的本地音乐可在登录管理员后点“上传音频到站点”，通过 `/api/admin/rhythm/audio` 写入现有 MEDIA KV（8MiB 分片），导出 JSON 会自动带上在线 URL；没有上传时游戏页会用合成曲占位。
 
 不要直接双击 `rhythm/index.html`：ES module 和 `fetch` 在 `file://` 下会被浏览器拦住。
 
 ## 测试
 
 ```powershell
-node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs
+node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
 ```
 
 回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染。
@@ -50,7 +55,9 @@ node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs
 rhythm/
   index.html                 选曲页
   play.html                  游戏页
+  editor.html                管理员谱面编辑器
   style.css                  黑底白框像素风
+  editor.css                 编辑器布局与时间轴样式
   js/core/schema.js          谱面校验与默认值
   js/core/keyframes.js       关键帧/缓动（编辑器复用）
   js/core/text.js            逐字显示、字体映射（游戏与编辑器复用）
@@ -60,14 +67,19 @@ rhythm/
   js/core/audio.js           原创合成曲、MusicPlayer、合成音效
   js/game/select.js          选曲交互、试听
   js/game/play.js            输入、音频时钟、暂停、HUD、结算
+  js/editor/editor.js        编辑器主控、舞台/时间轴/属性面板
+  js/editor/store.js         撤销重做、IndexedDB 自动保存、下载 JSON
+  js/editor/waveform.js      解码音频、波形、BPM 网格、音频时钟
   charts/index.json          曲目索引
   charts/first-beat.json     41 根普通矛的示例谱
   charts/reversal-demo.json  普通矛 + 4 根黄色反转矛的示例谱
   charts/beam-demo.json      三座龙骨炮 + 文字 + 全局事件的示例谱
-  DATA.md                    谱面格式说明
+  DATA.md                    谱面格式说明和三个完整示例
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
 tests/rhythm-schema.test.mjs
 tests/rhythm-replay.test.mjs
+tests/rhythm-docs.test.mjs
+tests/rhythm-editor-store.test.mjs
 ```
 
 ## 音频和版权
@@ -78,14 +90,14 @@ tests/rhythm-replay.test.mjs
 
 ## 部署到 Cloudflare
 
-当前游戏全部是静态资源，不需要新增 D1/KV 绑定：
+当前游戏和编辑器全部是静态资源，不需要新增 D1/KV 绑定：
 
 ```powershell
 npx wrangler deploy
 ```
 
-需要在 `_headers` 里保留 `/rhythm` 和 `/rhythm/` 的 charset 规则（已加入）。如果以后加管理员编辑器、谱面保存或排行榜，再增加 `/api/rhythm/*`、D1 迁移和上传接口；音频二进制不要放 D1。
+需要在 `_headers` 里保留 `/rhythm` 和 `/rhythm/` 的 charset 规则（已加入）。如果以后加管理员上传、排行榜或云端保存，再增加 `/api/rhythm/*`、D1 迁移和上传接口；音频二进制不要放 D1。
 
 ## 下一批
 
-P4：管理员谱面编辑器（舞台、波形、时间轴、关键帧、自动保存、导入导出）、谱面/音频上传、排行榜。
+云端保存整份谱面、管理员谱面列表、排行榜与基础防刷、自定义字体上传与注册。音频上传已接入现有 MEDIA KV；编辑器页面自身是静态文件，写接口仍由 `X-Admin-Token` 保护。

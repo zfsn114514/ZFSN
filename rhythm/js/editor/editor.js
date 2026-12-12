@@ -1,0 +1,1727 @@
+import { Renderer } from "../core/renderer.js";
+import { RhythmEngine } from "../core/engine.js";
+import { normalizeChart, validateChart } from "../core/schema.js";
+import { sampleKeyframes, clamp } from "../core/keyframes.js";
+import { getSynthTrack } from "../core/audio.js";
+import { History, deepClone, loadAutosave, saveAutosave, downloadJson } from "./store.js";
+import { AudioTransport, decodeAudioFile, extractPeaks, drawWaveform, formatTime, timeFromX, snapTime } from "./waveform.js";
+
+const $ = (id) => document.getElementById(id);
+
+function chartErrors(chart) {
+  const v = validateChart(chart);
+  return v.ok ? [] : v.errors.map((e) => `${e.path}：${e.message}`);
+}
+const els = {
+  stage: $("stage"),
+  stageWrap: $("stage-wrap"),
+  library: $("library"),
+  wave: $("wave"),
+  waveScroll: $("wave-scroll"),
+  timeline: $("timeline"),
+  timelineScroll: $("timeline-scroll"),
+  timelineLabels: $("timeline-labels"),
+  inspector: $("inspector"),
+  meta: $("meta"),
+  saveState: $("save-state"),
+  status: $("editor-status"),
+  adminState: $("admin-state"),
+  adminLink: $("admin-link"),
+  duration: $("duration-readout"),
+  title: $("chart-title"),
+  bpm: $("chart-bpm"),
+  playhead: null
+};
+
+const STEP = 1 / 120;
+const PRESET_KEY = "zfsn.rhythm.editor.presets";
+const PRESET_FIELDS = {
+  soul: ["color", "hp", "maxHp", "hitRadius"],
+  frame: ["shape", "w", "h", "color", "lineWidth", "opacity"],
+  spear: ["kind", "speed", "length", "width", "color", "damage", "blockable", "aim", "triggerDistance", "pause", "turnDuration", "turnDirection"],
+  beam: ["aim", "rotation", "scale", "beamWidth", "beamLength", "color", "damage", "blockable", "enterDuration", "warningDuration", "chargeDuration", "fireDuration", "fadeDuration"],
+  text: ["size", "color", "font", "align", "opacity", "typewriter"]
+};
+let presets = {};
+try { presets = JSON.parse(localStorage.getItem(PRESET_KEY) || "{}") || {}; } catch (_) { presets = {}; }
+const state = {
+  chart: null,
+  selection: null, // {type:'component', id} | {type:'event', index}
+  selectedKeyframe: null,
+  history: new History(),
+  renderer: null,
+  preview: null,
+  previewTime: 0,
+  previewDirty: true,
+  pxPerSec: 90,
+  snap: true,
+  playing: false,
+  audioCtx: null,
+  audioBuffer: null,
+  audioFile: null,
+  audioName: "",
+  peaks: null,
+  transport: null,
+  transportSignature: "",
+  saveTimer: 0,
+  frame: 0,
+  toastTimer: 0,
+  draggingStage: null,
+  draggingKeyframe: null,
+  dragBefore: null,
+  scrollLock: false,
+  lastWaveKey: "",
+  clipboard: null,
+  quickSpearDir: 0
+};
+
+const rows = () => {
+  const list = state.chart.components.map((c) => ({ kind: "component", c }));
+  list.push({ kind: "event", c: null });
+  return list;
+};
+
+const rowHeight = 26;
+const rulerHeight = 24;
+const timelineHeight = () => Math.max(200, rows().length * rowHeight + rulerHeight);
+const timelineWidth = () => Math.max(900, Math.ceil((Number(state.chart.meta.duration) + Number(state.chart.meta.offset || 0)) * state.pxPerSec));
+const stagePoint = () => ({ w: Number(state.chart.stage.width) || 960, h: Number(state.chart.stage.height) || 600 });
+
+function uid(prefix) {
+  let n = 1;
+  const ids = new Set(state.chart.components.map((c) => c.id));
+  while (ids.has(`${prefix}-${n}`)) n++;
+  return `${prefix}-${n}`;
+}
+
+function applyPreset(comp) {
+  const saved = presets[comp.type];
+  if (!saved) return;
+  for (const key of PRESET_FIELDS[comp.type] || []) {
+    if (saved[key] !== undefined) comp[key] = deepClone(saved[key]);
+  }
+}
+
+function savePreset(comp) {
+  const out = {};
+  for (const key of PRESET_FIELDS[comp.type] || []) {
+    if (comp[key] !== undefined) out[key] = deepClone(comp[key]);
+  }
+  presets[comp.type] = out;
+  try { localStorage.setItem(PRESET_KEY, JSON.stringify(presets)); } catch (_) {}
+  toast(`已把当前${comp.type}参数保存为默认模板。`, "ok");
+}
+
+function clearPreset(comp) {
+  delete presets[comp.type];
+  try { localStorage.setItem(PRESET_KEY, JSON.stringify(presets)); } catch (_) {}
+  toast(`已恢复${comp.type}的内置默认值。`, "ok");
+}
+
+function newChart() {
+  const id = "editor-draft";
+  return normalizeChart({
+    schema: "zfsn.rhythm.chart",
+    version: 1,
+    meta: {
+      id, title: "未命名谱面", artist: "你的名字", bpm: 120, offset: 0, duration: 16,
+      difficulty: 2, description: "在编辑器里拖入组件，给它们打关键帧。", previewStart: 0,
+      audio: { kind: "synth", id, license: "原创合成曲" }
+    },
+    stage: { width: 960, height: 600, background: "#050509" },
+    components: [
+      { id: "frame-1", type: "frame", shape: "rect", x: 160, y: 100, w: 640, h: 400, color: "#f4f4f4", lineWidth: 4, opacity: 1, keyframes: [] },
+      { id: "soul-1", type: "soul", color: "#37ff76", x: 480, y: 300, hp: 60, maxHp: 60, hitRadius: 17, keyframes: [] }
+    ],
+    events: [],
+    settings: { hp: 60, maxHp: 60, damage: 5, invuln: 1, shieldRadius: 58, widthDeg: 90, transition: 0.09, hitRadius: 17 }
+  });
+}
+
+function toast(message, kind = "") {
+  let el = document.querySelector(".editor-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "editor-toast";
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.className = `editor-toast ${kind}`.trim();
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => el.remove(), 3600);
+}
+
+function setStatus(text) {
+  if (els.status) els.status.textContent = text;
+}
+
+function signature() {
+  return `${state.chart.meta.bpm}|${state.chart.meta.offset}|${state.chart.meta.duration}`;
+}
+
+function getSelectedComponent() {
+  if (!state.selection || state.selection.type !== "component") return null;
+  return state.chart.components.find((c) => c.id === state.selection.id) || null;
+}
+
+function getSelectedEvent() {
+  if (!state.selection || state.selection.type !== "event") return null;
+  return state.chart.events[state.selection.index] || null;
+}
+
+function currentTime() {
+  return state.transport ? state.transport.time : state.previewTime;
+}
+
+function setCurrentTime(t, { force = false } = {}) {
+  const duration = Number(state.chart.meta.duration) || 16;
+  const next = clamp(Number(t) || 0, 0, duration);
+  if (state.playing && state.transport) {
+    state.transport.seek(next);
+    state.previewDirty = true;
+  } else {
+    state.previewTime = next;
+    if (state.transport) state.transport.seek(next);
+  }
+  ensurePreview(next, force);
+  updateTimeUI();
+  drawWaveformView();
+  drawTimeline();
+}
+
+function updateTimeUI() {
+  const t = currentTime();
+  const duration = Number(state.chart.meta.duration) || 0;
+  if (els.duration) els.duration.textContent = `${formatTime(t)} / ${formatTime(duration)}`;
+  if ($("stage-time")) $("stage-time").textContent = formatTime(t);
+  if ($("time-total")) $("time-total").textContent = formatTime(duration);
+  if ($("time-now")) $("time-now").textContent = formatTime(t);
+  if ($("audio-name")) $("audio-name").textContent = state.chart.meta.audio?.kind === "synth" ? "内置原创合成曲" : (state.audioName || "自定义音乐");
+  const play = $("act-preview");
+  if (play) {
+    play.textContent = state.playing ? "Ⅱ" : "▶";
+    play.setAttribute("aria-label", state.playing ? "暂停" : "播放");
+  }
+  const head = document.querySelector(".wave-playhead");
+  if (head) head.style.left = `${(t + Number(state.chart.meta.offset || 0)) * state.pxPerSec}px`;
+}
+
+function markChanged({ history = true, before = null, rebuild = true, full = true } = {}) {
+  if (history) {
+    const snap = before == null ? JSON.stringify(state.chart) : before;
+    state.history.push(snap);
+  }
+  state.previewDirty = true;
+  scheduleSave();
+  if (rebuild) ensurePreview(currentTime(), true);
+  if (full) renderInspector();
+  drawWaveformView();
+  drawTimeline();
+  updateMetaHeader();
+}
+
+function apply(fn, opts = {}) {
+  const before = JSON.stringify(state.chart);
+  fn();
+  if (JSON.stringify(state.chart) === before) return false;
+  markChanged({ ...opts, before, history: opts.history !== false });
+  return true;
+}
+
+function scheduleSave() {
+  if (els.saveState) els.saveState.textContent = "未保存…";
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(async () => {
+    try {
+      await saveAutosave(state.chart);
+      if (els.saveState) els.saveState.textContent = "已自动保存";
+    } catch (err) {
+      if (els.saveState) els.saveState.textContent = "自动保存失败";
+      console.warn(err);
+    }
+  }, 550);
+}
+
+function updateMetaHeader() {
+  if (els.title) els.title.textContent = state.chart.meta.title;
+  if (els.bpm) els.bpm.textContent = `${state.chart.meta.bpm} BPM`;
+}
+
+function rebuildPreview(t = state.previewTime) {
+  try {
+    const normalized = normalizeChart(deepClone(state.chart));
+    state.preview = new RhythmEngine(normalized);
+    state.preview.advanceTo(t);
+    state.previewDirty = false;
+    if (!state.renderer || state.renderer.stage.width !== normalized.stage.width || state.renderer.stage.height !== normalized.stage.height) {
+      state.renderer = new Renderer(els.stage, normalized.stage);
+    }
+    state.renderer.draw(state.preview);
+    drawStageOverlay();
+  } catch (err) {
+    setStatus("预览校验失败：" + err.message);
+    state.preview = null;
+    if (state.renderer) {
+      const ctx = state.renderer.ctx;
+      ctx.save();
+      ctx.setTransform(state.renderer.dpr, 0, 0, state.renderer.dpr, 0, 0);
+      ctx.fillStyle = "#050509";
+      ctx.fillRect(0, 0, state.renderer.stage.width, state.renderer.stage.height);
+      ctx.fillStyle = "#ff7a85";
+      ctx.font = "13px monospace";
+      ctx.fillText("谱面暂时无法预览：" + err.message.slice(0, 65), 20, 32);
+      ctx.restore();
+    }
+  }
+}
+
+function ensurePreview(t, force = false) {
+  if (force || !state.preview || state.previewDirty || t + 1e-4 < state.preview.time) {
+    rebuildPreview(t);
+    return;
+  }
+  state.preview.advanceTo(t);
+  if (state.renderer) {
+    state.renderer.draw(state.preview);
+    drawStageOverlay();
+  }
+}
+
+function drawStageOverlay() {
+  if (!state.renderer) return;
+  const ctx = state.renderer.ctx;
+  const comp = getSelectedComponent();
+  ctx.save();
+  ctx.setTransform(state.renderer.dpr, 0, 0, state.renderer.dpr, 0, 0);
+  if (comp) {
+    let b = componentBounds(comp, currentTime());
+    ctx.strokeStyle = "#5cff8a";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#5cff8a";
+    ctx.font = "9px monospace";
+    ctx.fillText(comp.id, b.x - 4, Math.max(10, b.y - 8));
+  }
+  ctx.restore();
+}
+
+function componentBounds(comp, t) {
+  const soul = state.chart.components.find((c) => c.type === "soul") || { x: 480, y: 300 };
+  switch (comp.type) {
+    case "soul": {
+      const kf = sampleKeyframes(comp.keyframes, t, { x: comp.x, y: comp.y });
+      return { x: kf.x - 22, y: kf.y - 22, w: 44, h: 44 };
+    }
+    case "frame": {
+      const kf = sampleKeyframes(comp.keyframes, t, comp);
+      return { x: kf.x, y: kf.y, w: kf.w, h: kf.h };
+    }
+    case "text": {
+      const kf = sampleKeyframes(comp.keyframes, t, { x: comp.x, y: comp.y });
+      const len = String(comp.text || "文字").split("\n").reduce((m, s) => Math.max(m, s.length), 0);
+      return { x: kf.x, y: kf.y - Number(comp.size || 22), w: Math.max(40, len * Number(comp.size || 22) * 0.62), h: Number(comp.size || 22) * 1.4 };
+    }
+    case "spear": {
+      const len = Math.max(64, Number(comp.length || 50) * 2);
+      let fx = comp.from?.x ?? soul.x, fy = comp.from?.y ?? soul.y;
+      let dx = soul.x - fx, dy = soul.y - fy;
+      const m = Math.hypot(dx, dy) || 1;
+      dx /= m; dy /= m;
+      return { x: fx - 20, y: fy - 20, w: 40, h: 40, tip: { x: fx + dx * len, y: fy + dy * len } };
+    }
+    case "beam": {
+      const kf = sampleKeyframes(comp.keyframes, t, comp);
+      return { x: kf.x - 70, y: kf.y - 55, w: 130, h: 110 };
+    }
+    default: return { x: 0, y: 0, w: 0, h: 0 };
+  }
+}
+
+function hitStage(x, y, t) {
+  const rank = { text: 0, spear: 1, soul: 1, beam: 2, frame: 3 };
+  const hits = [];
+  for (const c of state.chart.components) {
+    const b = componentBounds(c, t);
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      hits.push({ c, rank: rank[c.type] ?? 2, area: b.w * b.h });
+    }
+  }
+  hits.sort((a, b) => a.rank - b.rank || a.area - b.area);
+  return hits[0]?.c || null;
+}
+
+function select(kind, value) {
+  if (kind === "component") {
+    state.selection = { type: "component", id: value.id };
+    state.selectedKeyframe = null;
+  } else if (kind === "event") {
+    state.selection = { type: "event", index: value };
+    state.selectedKeyframe = null;
+  } else {
+    state.selection = null;
+    state.selectedKeyframe = null;
+  }
+  renderInspector();
+  drawStageOverlay();
+  drawTimeline();
+  const kindLabel = $("inspector-kind");
+  const sel = $("stage-selection");
+  const comp = getSelectedComponent();
+  const ev = getSelectedEvent();
+  if (kindLabel) kindLabel.textContent = comp ? comp.type : (ev ? "event" : "未选择");
+  if (sel) sel.textContent = comp ? `${comp.type} · ${comp.id}` : (ev ? `事件 · ${ev.type}` : "未选择组件");
+}
+
+/* ---------- library ---------- */
+
+function addComponent(type, at = null) {
+  const t = clamp(currentTime(), 0, Number(state.chart.meta.duration) || 16);
+  const soul = state.chart.components.find((c) => c.type === "soul") || { x: 480, y: 300 };
+  if ((type === "soul" || type === "frame") && state.chart.components.some((c) => c.type === type)) {
+    toast(`谱面里已经有${type === "soul" ? "灵魂" : "线框"}了，一个谱面只能有一个。`, "error");
+    return;
+  }
+  const pt = at || { x: stagePoint().w / 2, y: stagePoint().h / 2 };
+  let comp = null;
+  switch (type) {
+    case "soul":
+      comp = { id: uid("soul"), type: "soul", color: "#37ff76", x: 480, y: 300, hp: 60, maxHp: 60, hitRadius: 17, keyframes: [] }; break;
+    case "frame":
+      comp = { id: uid("frame"), type: "frame", shape: "rect", x: 160, y: 100, w: 640, h: 400, color: "#f4f4f4", lineWidth: 4, opacity: 1, keyframes: [] }; break;
+    case "spear": {
+      const dx = pt.x - soul.x, dy = pt.y - soul.y;
+      comp = { id: uid("spear"), type: "spear", kind: "normal", from: { x: pt.x, y: pt.y }, length: 60, width: 15, speed: 430, color: "#f4f4f4", start: t, damage: 5, aim: "soul", blockable: true, keyframes: [] };
+      if (dx === 0 && dy === 0) comp.from = { x: soul.x + 260, y: soul.y };
+      break;
+    }
+    case "reversal": {
+      const dx = pt.x - soul.x, dy = pt.y - soul.y;
+      comp = { id: uid("spear"), type: "spear", kind: "reversal", from: { x: pt.x, y: pt.y }, length: 60, width: 15, speed: 430, color: "#ffd34d", start: t, damage: 5, aim: "soul", blockable: true, triggerDistance: 190, pause: .16, turnDuration: .34, turnDirection: 1, keyframes: [] };
+      if (dx === 0 && dy === 0) comp.from = { x: soul.x + 260, y: soul.y };
+      break;
+    }
+    case "beam":
+      comp = { id: uid("beam"), type: "beam", x: pt.x, y: pt.y, aim: "soul", rotation: 0, scale: 1, beamWidth: 36, beamLength: 900, color: "#dff3ff", damage: 8, blockable: true, start: t, enterDuration: .45, warningDuration: .45, chargeDuration: .65, fireDuration: .5, fadeDuration: .35, keyframes: [] }; break;
+    case "text":
+      comp = { id: uid("text"), type: "text", text: "文字", x: pt.x, y: pt.y, size: 22, color: "#f4f4f4", font: "mc", align: "center", start: t, end: Math.min(Number(state.chart.meta.duration) || 16, t + 2.6), opacity: 1, typewriter: { enabled: false, charsPerSecond: 24, punctuationPause: .18, sound: false }, keyframes: [] }; break;
+    default: return;
+  }
+  applyPreset(comp);
+  apply(() => {
+    state.chart.components.push(comp);
+    state.selection = { type: "component", id: comp.id };
+  });
+  setStatus(`已添加 ${comp.id}`);
+}
+
+function addEvent(type) {
+  const t = clamp(currentTime(), 0, Number(state.chart.meta.duration) || 16);
+  const event = { t, type };
+  if (type === "shake") { event.duration = .35; event.intensity = 8; }
+  if (type === "flash") { event.duration = .22; event.color = "#f4f4f4"; event.alpha = .35; }
+  if (type === "hue") { event.duration = .5; event.degrees = 90; }
+  if (type === "particles") { event.duration = .6; event.count = 24; event.color = "#5cff8a"; event.x = state.chart.components.find((c) => c.type === "soul")?.x || 480; event.y = state.chart.components.find((c) => c.type === "soul")?.y || 300; }
+  if (type === "vignette") { event.duration = .6; event.intensity = .5; }
+  if (type === "zoom") { event.duration = .35; event.scale = 1.04; }
+  if (type === "background") { event.color = "#07070b"; }
+  apply(() => {
+    state.chart.events.push(event);
+    state.chart.events.sort((a, b) => a.t - b.t);
+    state.selection = { type: "event", index: state.chart.events.indexOf(event) };
+  });
+}
+
+function quickAddSpear(t, kind = "normal") {
+  const soul = state.chart.components.find((c) => c.type === "soul") || { x: 480, y: 300 };
+  const dirs = [
+    { x: 260, y: 0 }, { x: 0, y: -220 },
+    { x: -260, y: 0 }, { x: 0, y: 220 }
+  ];
+  const d = dirs[state.quickSpearDir++ % dirs.length];
+  const from = {
+    x: clamp(soul.x + d.x, 20, stagePoint().w - 20),
+    y: clamp(soul.y + d.y, 20, stagePoint().h - 20)
+  };
+  const comp = {
+    id: uid("spear"), type: "spear", kind, from, length: 60, width: 15, speed: 430,
+    color: kind === "reversal" ? "#ffd34d" : "#f4f4f4",
+    start: Number(t.toFixed(3)), damage: 5, aim: "soul", blockable: true, keyframes: []
+  };
+  if (kind === "reversal") {
+    comp.triggerDistance = 190; comp.pause = .16; comp.turnDuration = .34; comp.turnDirection = 1;
+  }
+  applyPreset(comp);
+  apply(() => {
+    state.chart.components.push(comp);
+    state.selection = { type: "component", id: comp.id };
+    state.selectedKeyframe = null;
+  });
+  setCurrentTime(t);
+  toast(`已在 ${t.toFixed(2)}s 放置${kind === "reversal" ? "黄色反转矛" : "普通矛"} ${comp.id}`, "ok");
+}
+
+/* ---------- stage interactions ---------- */
+
+function stageCoords(e) {
+  const rect = els.stage.getBoundingClientRect();
+  const s = stagePoint();
+  return { x: (e.clientX - rect.left) / rect.width * s.w, y: (e.clientY - rect.top) / rect.height * s.h };
+}
+
+els.stage.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const p = stageCoords(e);
+  const t = currentTime();
+  const comp = hitStage(p.x, p.y, t);
+  if (!comp) { select(null); return; }
+  select("component", comp);
+  state.draggingStage = { comp, start: p, origin: JSON.stringify(state.chart), keyframe: null, t: Number(currentTime().toFixed(3)) };
+  state.dragBefore = JSON.stringify(state.chart);
+  els.stage.setPointerCapture?.(e.pointerId);
+});
+
+els.stage.addEventListener("pointermove", (e) => {
+  if (!state.draggingStage) return;
+  const p = stageCoords(e);
+  const { comp, start } = state.draggingStage;
+  const dx = p.x - start.x, dy = p.y - start.y;
+  if (Math.abs(dx) < .5 && Math.abs(dy) < .5) return;
+  apply(() => {
+    if (comp.type === "spear") {
+      comp.from.x += dx; comp.from.y += dy;
+    } else if (comp.type === "text" || comp.type === "beam" || comp.type === "soul" || comp.type === "frame") {
+      if (comp.keyframes?.length) {
+        if (!state.draggingStage.keyframe) {
+          state.draggingStage.keyframe = makeKeyframeAt(comp, state.draggingStage.t);
+          state.selectedKeyframe = state.draggingStage.keyframe;
+        }
+        state.draggingStage.keyframe.x = (Number(state.draggingStage.keyframe.x) || 0) + dx;
+        state.draggingStage.keyframe.y = (Number(state.draggingStage.keyframe.y) || 0) + dy;
+      } else {
+        comp.x += dx; comp.y += dy;
+      }
+    }
+    state.draggingStage.start = p;
+  }, { history: false, full: false });
+});
+
+els.stage.addEventListener("pointerup", () => {
+  if (!state.draggingStage) return;
+  const before = state.draggingStage.origin;
+  state.draggingStage = null;
+  if (before !== JSON.stringify(state.chart)) {
+    state.history.push(before);
+    scheduleSave();
+  }
+  renderInspector();
+});
+
+els.stage.addEventListener("pointercancel", () => { state.draggingStage = null; });
+
+for (const item of document.querySelectorAll("[data-add],[data-event]")) {
+  const type = item.dataset.add || `fx:${item.dataset.event}`;
+  item.addEventListener("dragstart", (e) => {
+    e.dataTransfer.setData("text/rhythm-type", type);
+    e.dataTransfer.effectAllowed = "copy";
+  });
+  item.addEventListener("click", () => {
+    if (type.startsWith("fx:")) addEvent(type.slice(3));
+    else addComponent(type);
+  });
+}
+
+els.stageWrap.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+  els.stageWrap.classList.add("drop-hot");
+});
+els.stageWrap.addEventListener("dragleave", () => els.stageWrap.classList.remove("drop-hot"));
+els.stageWrap.addEventListener("drop", (e) => {
+  e.preventDefault();
+  els.stageWrap.classList.remove("drop-hot");
+  const type = e.dataTransfer.getData("text/rhythm-type");
+  if (!type) return;
+  if (type.startsWith("fx:")) addEvent(type.slice(3));
+  else addComponent(type, stageCoords(e));
+});
+
+/* ---------- transport / audio ---------- */
+
+async function ensureAudioContext() {
+  if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (state.audioCtx.state === "suspended") await state.audioCtx.resume();
+  return state.audioCtx;
+}
+
+async function ensureTransport() {
+  const ctx = await ensureAudioContext();
+  const sig = signature();
+  if (state.transport && state.transportSignature === sig) return state.transport;
+  let buffer = state.audioBuffer;
+  const audio = state.chart.meta.audio;
+  if (!buffer && audio?.kind === "url" && audio.src && audio.src !== "local-audio") {
+    try {
+      setStatus("正在加载在线音频…");
+      const res = await fetch(audio.src, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      buffer = await ctx.decodeAudioData((await res.arrayBuffer()).slice(0));
+      state.audioBuffer = buffer;
+      state.peaks = extractPeaks(buffer, Math.max(600, Math.ceil(buffer.duration * state.pxPerSec)));
+      drawWaveformView();
+    } catch (err) {
+      console.warn("[rhythm-editor] 在线音频不可用，回退合成曲", err);
+      toast("在线音频加载失败，预览暂用合成曲：" + err.message, "error");
+    }
+  }
+  if (!buffer) {
+    buffer = getSynthTrack(ctx, {
+      bpm: Number(state.chart.meta.bpm) || 120,
+      duration: Number(state.chart.meta.duration) || 16
+    });
+    state.audioBuffer = buffer;
+  }
+  state.transport = new AudioTransport(ctx, buffer, {
+    offset: Number(state.chart.meta.offset) || 0,
+    duration: Number(state.chart.meta.duration) || 16
+  });
+  state.transportSignature = sig;
+  state.transport.seek(state.previewTime);
+  return state.transport;
+}
+
+function resetAudio() {
+  if (state.transport?.playing) state.transport.pause();
+  state.transport = null;
+  state.transportSignature = "";
+  state.audioBuffer = null;
+  state.peaks = null;
+  state.playing = false;
+}
+
+async function togglePlay() {
+  if (state.playing) {
+    state.transport?.pause();
+    state.playing = false;
+    state.previewTime = state.transport?.time ?? state.previewTime;
+    setStatus("已暂停");
+    return;
+  }
+  try {
+    const tr = await ensureTransport();
+    if (state.previewTime >= (Number(state.chart.meta.duration) || 16) - .01) setCurrentTime(0, { force: true });
+    tr.play(state.previewTime);
+    state.playing = true;
+    setStatus("播放中：预览与音频时钟同步");
+    if (!state.frame) state.frame = requestAnimationFrame(loop);
+  } catch (err) {
+    toast("播放失败：" + err.message, "error");
+  }
+}
+
+function loop() {
+  state.frame = 0;
+  if (!state.playing || !state.transport) return;
+  const t = state.transport.time;
+  if (t >= Number(state.chart.meta.duration) - .01) {
+    state.playing = false;
+    state.transport.pause();
+    state.previewTime = Number(state.chart.meta.duration);
+    ensurePreview(state.previewTime, true);
+    updateTimeUI();
+    return;
+  }
+  ensurePreview(t);
+  updateTimeUI();
+  drawTimeline();
+  state.frame = requestAnimationFrame(loop);
+}
+
+function seekBy(delta) {
+  setCurrentTime(currentTime() + delta);
+}
+
+/* ---------- waveform ---------- */
+
+function waveWidth() {
+  return Math.max(900, Math.ceil((Number(state.chart.meta.duration) + Number(state.chart.meta.offset || 0)) * state.pxPerSec));
+}
+
+function baseWaveKey() {
+  return `${state.chart.meta.duration}|${state.chart.meta.offset}|${state.pxPerSec}|${state.chart.meta.bpm}|${state.audioName}`;
+}
+
+function drawWaveformView() {
+  const w = waveWidth();
+  const h = 140;
+  if (els.wave.width !== w || els.wave.height !== h) {
+    els.wave.width = w;
+    els.wave.height = h;
+  }
+  drawWaveform(els.wave, {
+    peaks: state.peaks,
+    duration: Number(state.chart.meta.duration) || 16,
+    offset: Number(state.chart.meta.offset) || 0,
+    bpm: Number(state.chart.meta.bpm) || 120,
+    pxPerSec: state.pxPerSec,
+    waveform: state.chart.meta.audio?.waveform || "synth",
+    audioDuration: state.audioBuffer?.duration || 0,
+    playhead: currentTime()
+  });
+  updateTimeUI();
+}
+
+function clampChartTimes(duration) {
+  const d = Number(duration) || 16;
+  for (const c of state.chart.components) {
+    if (Number.isFinite(c.start)) c.start = clamp(c.start, 0, d);
+    if (Number.isFinite(c.end)) c.end = clamp(c.end, 0, d);
+    if (c.type === "text") {
+      c.start = clamp(Number(c.start) || 0, 0, d);
+      c.end = clamp(Number(c.end) || Math.min(d, c.start + 2.6), 0, d);
+      if (c.end <= c.start) c.end = Math.min(d, c.start + Math.max(.1, d - c.start));
+    }
+    if (Array.isArray(c.keyframes)) {
+      for (const k of c.keyframes) k.t = clamp(Number(k.t) || 0, 0, d);
+      c.keyframes.sort((a, b) => a.t - b.t);
+    }
+  }
+  for (const e of state.chart.events || []) e.t = clamp(Number(e.t) || 0, 0, d);
+  state.chart.events.sort((a, b) => a.t - b.t);
+  state.chart.meta.previewStart = clamp(Number(state.chart.meta.previewStart) || 0, 0, d);
+}
+
+function loadAudioFile(file) {
+  if (!file) return;
+  if (file.size > 40 * 1024 * 1024) { toast("音频超过 40MB，请先压缩。", "error"); return; }
+  setStatus("正在解码音频…");
+  ensureAudioContext().then(async (ctx) => {
+    const buffer = await decodeAudioFile(file, ctx);
+    state.audioBuffer = buffer;
+    state.audioFile = file;
+    state.audioName = file.name;
+    state.peaks = extractPeaks(buffer, Math.max(600, Math.ceil(buffer.duration * state.pxPerSec)));
+    apply(() => {
+      state.chart.meta.audio = { kind: "url", src: "local-audio", license: "请确认你拥有该音乐的使用授权" };
+      state.chart.meta.duration = Math.min(900, Math.max(1, buffer.duration - (Number(state.chart.meta.offset) || 0)));
+      clampChartTimes(state.chart.meta.duration);
+    }, { history: true, rebuild: false });
+    resetTransportKeepAudio();
+    renderMeta();
+    drawWaveformView();
+    drawTimeline();
+    setStatus(`已载入音频：${file.name}，时长 ${buffer.duration.toFixed(1)}s；可在“谱面信息”里上传到站点 KV。`);
+  }).catch((err) => {
+    toast("音频解码失败：" + err.message, "error");
+    setStatus("音频解码失败，保留合成曲。");
+  });
+}
+
+function resetTransportKeepAudio() {
+  if (state.transport?.playing) state.transport.pause();
+  state.transport = null;
+  state.transportSignature = "";
+  state.playing = false;
+}
+
+async function uploadAudioToSite() {
+  const token = localStorage.getItem("zfsn_admin_token") || "";
+  if (!token) { toast("请先从管理员后台登录，浏览器里没有管理员令牌。", "error"); return; }
+  if (!state.audioFile) { toast("先导入一份本地音乐，再上传。", "error"); return; }
+  const current = state.chart.meta.audio;
+  if (current?.kind === "url" && current.src && current.src !== "local-audio") {
+    toast("当前谱面已经引用在线音频：" + current.src, "ok");
+    return;
+  }
+  setStatus("正在上传音频到站点 KV…");
+  try {
+    const fd = new FormData();
+    fd.append("file", state.audioFile, state.audioFile.name);
+    const res = await fetch("../api/admin/rhythm/audio", {
+      method: "POST",
+      headers: { "X-Admin-Token": token },
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    apply(() => {
+      state.chart.meta.audio = {
+        kind: "url",
+        src: data.url,
+        license: state.chart.meta.audio?.license || "请确认你拥有该音乐的使用授权"
+      };
+    });
+    setStatus(`音频已上传：${data.url}（${data.sizeText || ""}）`);
+    renderMeta();
+    toast("音频已上传，导出 JSON 后游戏页可以直接加载。", "ok");
+  } catch (err) {
+    toast("音频上传失败：" + err.message, "error");
+    setStatus("音频上传失败，仍保留本地音频引用。");
+  }
+}
+
+function useSynthAudio() {
+  state.audioBuffer = null;
+  state.audioFile = null;
+  state.peaks = null;
+  state.audioName = "";
+  apply(() => {
+    state.chart.meta.audio = { kind: "synth", id: state.chart.meta.id, license: "原创合成曲" };
+    delete state.chart.meta.synth;
+    state.chart.meta.duration = Math.max(4, Number(state.chart.meta.duration) || 16);
+  });
+  resetTransportKeepAudio();
+  renderMeta();
+  drawWaveformView();
+  setStatus("使用内置原创合成曲");
+}
+
+els.wave.addEventListener("pointerdown", (e) => {
+  const rect = els.wave.getBoundingClientRect();
+  const x = e.clientX - rect.left + els.waveScroll.scrollLeft;
+  const raw = timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec);
+  const t = state.snap ? snapTime(raw, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4) : raw;
+  setCurrentTime(t);
+  const move = (ev) => {
+    const xx = ev.clientX - rect.left + els.waveScroll.scrollLeft;
+    const rr = timeFromX(xx, Number(state.chart.meta.offset) || 0, state.pxPerSec);
+    setCurrentTime(state.snap ? snapTime(rr, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4) : rr);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+});
+
+els.wave.addEventListener("dblclick", (e) => {
+  const rect = els.wave.getBoundingClientRect();
+  const x = e.clientX - rect.left + els.waveScroll.scrollLeft;
+  const raw = timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec);
+  const t = snapTime(raw, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4);
+  quickAddSpear(clamp(t, 0, Number(state.chart.meta.duration) || 16), e.altKey || e.shiftKey ? "reversal" : "normal");
+});
+
+/* ---------- timeline ---------- */
+
+function renderTimelineLabels() {
+  els.timelineLabels.innerHTML = "";
+  const spacer = document.createElement("div");
+  spacer.style.height = `${rulerHeight}px`;
+  els.timelineLabels.appendChild(spacer);
+  for (const row of rows()) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "tl-label";
+    el.style.height = `${rowHeight}px`;
+    if (row.kind === "event") {
+      el.textContent = "· 全局事件";
+      el.classList.add("event-row");
+      if (state.selection?.type === "event") el.classList.add("active");
+      el.addEventListener("click", () => select("event", 0));
+    } else {
+      el.textContent = `${row.c.type} · ${row.c.id}`;
+      if (state.selection?.type === "component" && state.selection.id === row.c.id) el.classList.add("active");
+      el.addEventListener("click", () => select("component", row.c));
+    }
+    els.timelineLabels.appendChild(el);
+  }
+}
+
+function timelineMetrics() {
+  return { width: waveWidth(), height: timelineHeight() };
+}
+
+function timeToX(t) {
+  return (t + (Number(state.chart.meta.offset) || 0)) * state.pxPerSec;
+}
+
+function drawTimeline() {
+  const { width, height } = timelineMetrics();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (els.timeline.width !== Math.round(width * dpr) || els.timeline.height !== Math.round(height * dpr)) {
+    els.timeline.width = Math.round(width * dpr);
+    els.timeline.height = Math.round(height * dpr);
+  }
+  els.timeline.style.width = `${width}px`;
+  els.timeline.style.height = `${height}px`;
+  const ctx = els.timeline.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#050509";
+  ctx.fillRect(0, 0, width, height);
+
+  // BPM grid
+  const bpm = Number(state.chart.meta.bpm) || 120;
+  const beat = 60 / bpm;
+  const offset = Number(state.chart.meta.offset) || 0;
+  const duration = Number(state.chart.meta.duration) || 16;
+  const stepBeats = state.pxPerSec > 150 ? 1 : (state.pxPerSec > 60 ? 4 : 8);
+  ctx.font = "8px monospace";
+  for (let b = 0; b * beat <= duration + .001; b += 1) {
+    const x = Math.round((b * beat + offset) * state.pxPerSec) + .5;
+    const isBar = b % 4 === 0;
+    ctx.strokeStyle = isBar ? "rgba(244,244,244,.18)" : "rgba(244,244,244,.07)";
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+    if (b % stepBeats === 0) {
+      ctx.fillStyle = "rgba(244,244,244,.38)";
+      ctx.fillText(`${(b * beat).toFixed(1)}s`, x + 3, 9);
+    }
+  }
+
+  // rows
+  const list = rows();
+  list.forEach((row, i) => {
+    const y = rulerHeight + i * rowHeight;
+    const selected = row.kind === "component"
+      ? state.selection?.type === "component" && state.selection.id === row.c.id
+      : state.selection?.type === "event";
+    ctx.fillStyle = selected ? "rgba(92,255,138,.075)" : (i % 2 ? "rgba(255,255,255,.022)" : "rgba(255,255,255,.008)");
+    ctx.fillRect(0, y, width, rowHeight);
+    ctx.strokeStyle = "rgba(255,255,255,.06)";
+    ctx.beginPath();
+    ctx.moveTo(0, y + .5);
+    ctx.lineTo(width, y + .5);
+    ctx.stroke();
+    if (row.kind === "component") {
+      drawKeyframes(ctx, row.c, y + rowHeight / 2);
+    } else {
+      drawEvents(ctx, y + rowHeight / 2);
+    }
+  });
+
+  // playhead
+  const px = Math.round(timeToX(currentTime())) + .5;
+  ctx.strokeStyle = "#5cff8a";
+  ctx.beginPath();
+  ctx.moveTo(px, 0);
+  ctx.lineTo(px, height);
+  ctx.stroke();
+  ctx.fillStyle = "#5cff8a";
+  ctx.beginPath();
+  ctx.moveTo(px - 4, 0); ctx.lineTo(px + 4, 0); ctx.lineTo(px, 5); ctx.closePath(); ctx.fill();
+}
+
+function drawKeyframes(ctx, comp, cy) {
+  const kfs = Array.isArray(comp.keyframes) ? comp.keyframes : [];
+  for (const k of kfs) {
+    const x = timeToX(Number(k.t) || 0);
+    const selected = state.selectedKeyframe === k;
+    ctx.save();
+    ctx.translate(x, cy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = selected ? "#5cff8a" : "#f4f4f4";
+    ctx.fillRect(-3.5, -3.5, 7, 7);
+    ctx.strokeStyle = "#050509";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-3.5, -3.5, 7, 7);
+    ctx.restore();
+  }
+}
+
+function drawEvents(ctx, cy) {
+  for (const e of state.chart.events) {
+    const x = timeToX(Number(e.t) || 0);
+    ctx.save();
+    ctx.translate(x, cy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = "#ffd34d";
+    ctx.fillRect(-3, -3, 6, 6);
+    ctx.restore();
+  }
+}
+
+els.timeline.addEventListener("pointerdown", (e) => {
+  const rect = els.timeline.getBoundingClientRect();
+  const x = e.clientX - rect.left + els.timelineScroll.scrollLeft;
+  const y = e.clientY - rect.top;
+  if (y < rulerHeight) {
+    setCurrentTime(timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec));
+    return;
+  }
+  const index = Math.floor((y - rulerHeight) / rowHeight);
+  const list = rows();
+  if (index < 0 || index >= list.length) return;
+  const row = list[index];
+  if (row.kind === "event") {
+    // choose nearest event
+    let best = -1, bd = 10;
+    state.chart.events.forEach((ev, i) => {
+      const d = Math.abs(timeToX(ev.t) - x);
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best >= 0) {
+      select("event", best);
+      state.draggingKeyframe = { type: "event", ev: state.chart.events[best], before: JSON.stringify(state.chart) };
+      els.timeline.setPointerCapture?.(e.pointerId);
+      return;
+    }
+    setCurrentTime(timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec));
+    return;
+  }
+  const comp = row.c;
+  let best = null, bd = 12;
+  for (const k of comp.keyframes || []) {
+    const d = Math.abs(timeToX(k.t) - x);
+    if (d < bd) { bd = d; best = k; }
+  }
+  if (best) {
+    select("component", comp);
+    state.selectedKeyframe = best;
+    state.draggingKeyframe = { type: "component", comp, k: best, before: JSON.stringify(state.chart) };
+    els.timeline.setPointerCapture?.(e.pointerId);
+    renderInspector();
+    drawTimeline();
+    return;
+  }
+  select("component", comp);
+  setCurrentTime(timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec));
+});
+
+els.timeline.addEventListener("pointermove", (e) => {
+  if (!state.draggingKeyframe) return;
+  const rect = els.timeline.getBoundingClientRect();
+  const x = e.clientX - rect.left + els.timelineScroll.scrollLeft;
+  let t = timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec);
+  if (state.snap) t = snapTime(t, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4);
+  t = clamp(t, 0, Number(state.chart.meta.duration) || 16);
+  const d = state.draggingKeyframe;
+  if (d.type === "component") {
+    apply(() => {
+      d.k.t = Number(t.toFixed(3));
+      d.comp.keyframes.sort((a, b) => a.t - b.t);
+      state.selectedKeyframe = d.k;
+    }, { history: false, full: false });
+  } else {
+    apply(() => {
+      d.ev.t = Number(t.toFixed(3));
+      state.chart.events.sort((a, b) => a.t - b.t);
+      state.selection = { type: "event", index: state.chart.events.indexOf(d.ev) };
+    }, { history: false, full: false });
+  }
+  renderTimelineLabels();
+});
+
+function finishKeyframeDrag() {
+  if (!state.draggingKeyframe) return;
+  const before = state.draggingKeyframe.before;
+  state.draggingKeyframe = null;
+  if (before !== JSON.stringify(state.chart)) {
+    state.history.push(before);
+    scheduleSave();
+    setStatus("关键帧已移动");
+  }
+  renderInspector();
+  drawTimeline();
+}
+els.timeline.addEventListener("pointerup", finishKeyframeDrag);
+els.timeline.addEventListener("pointercancel", () => { state.draggingKeyframe = null; });
+
+function syncScroll(from, to) {
+  if (state.scrollLock) return;
+  state.scrollLock = true;
+  to.scrollLeft = from.scrollLeft;
+  requestAnimationFrame(() => { state.scrollLock = false; });
+}
+els.waveScroll.addEventListener("scroll", () => syncScroll(els.waveScroll, els.timelineScroll));
+els.timelineScroll.addEventListener("scroll", () => syncScroll(els.timelineScroll, els.waveScroll));
+
+/* ---------- inspector ---------- */
+
+function el(tag, cls = "", text = "") {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== "") n.textContent = text;
+  return n;
+}
+
+function field(parent, label, value, onChange, type = "number", attrs = {}) {
+  const wrap = el("label", "field");
+  wrap.appendChild(el("span", "", label));
+  let input;
+  if (type === "select") {
+    input = document.createElement("select");
+    for (const [val, text] of attrs.options || []) {
+      const o = document.createElement("option");
+      o.value = val; o.textContent = text; o.selected = String(value) === String(val);
+      input.appendChild(o);
+    }
+  } else if (type === "checkbox") {
+    input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = !!value;
+  } else if (type === "textarea") {
+    input = document.createElement("textarea");
+    input.rows = 3;
+    input.value = value ?? "";
+  } else {
+    input = document.createElement("input");
+    input.type = type;
+    if (type === "number") {
+      if (attrs.min != null) input.min = attrs.min;
+      if (attrs.max != null) input.max = attrs.max;
+      if (attrs.step != null) input.step = attrs.step;
+    }
+    if (type === "color") input.value = value || "#ffffff";
+    else input.value = value ?? "";
+  }
+  if (type !== "checkbox" && type !== "select") {
+    if (attrs.placeholder) input.placeholder = attrs.placeholder;
+  }
+  input.addEventListener("change", () => {
+    let v;
+    if (type === "checkbox") v = input.checked;
+    else if (type === "number") v = input.value === "" ? 0 : Number(input.value);
+    else v = input.value;
+    onChange(v);
+  });
+  wrap.appendChild(input);
+  parent.appendChild(wrap);
+  return input;
+}
+
+function section(parent, title) {
+  const h = el("div", "sec-title", title);
+  parent.appendChild(h);
+  return h;
+}
+
+function renderInspector() {
+  if (!els.inspector) return;
+  els.inspector.innerHTML = "";
+  const comp = getSelectedComponent();
+  const event = getSelectedEvent();
+  if (!comp && !event) {
+    els.inspector.appendChild(el("div", "hint", "在舞台或时间轴里选择一个组件。左键拖动舞台上的组件可以改位置；拖左侧组件库到舞台可以新增。"));
+    return;
+  }
+  if (event) return renderEventInspector(event);
+  if (comp) return renderComponentInspector(comp);
+}
+
+function renderComponentInspector(comp) {
+  const hasKeys = !!(comp.keyframes && comp.keyframes.length);
+  const title = el("div", "inspector-title", `${comp.type} · ${comp.id}`);
+  els.inspector.appendChild(title);
+  const hint = el("div", "hint", comp.type === "frame" ? "按住线框内部拖动可选中组件；线框本身在舞台上的命中范围是它的矩形。" : "");
+  if (hint.textContent) els.inspector.appendChild(hint);
+  if (hasKeys) els.inspector.appendChild(el("div", "hint", "该组件已启用关键帧：位置、旋转、缩放、透明度和颜色以关键帧为准。在舞台拖动会自动在当前时间补一个关键帧；也可以直接选下方菱形编辑。"));
+
+  section(els.inspector, "身份");
+  const idRow = el("div", "field");
+  idRow.appendChild(el("span", "", "ID / 类型"));
+  idRow.appendChild(el("code", "", comp.id));
+  els.inspector.appendChild(idRow);
+
+  if ((comp.type === "soul" || comp.type === "frame" || comp.type === "text" || comp.type === "beam") && !hasKeys) {
+    section(els.inspector, "位置");
+    field(els.inspector, "X", comp.x, (v) => apply(() => { comp.x = v; }));
+    field(els.inspector, "Y", comp.y, (v) => apply(() => { comp.y = v; }));
+  }
+
+  if (comp.type === "soul") {
+    section(els.inspector, "灵魂");
+    if (!hasKeys) field(els.inspector, "颜色", comp.color, (v) => apply(() => { comp.color = v; }), "color");
+    field(els.inspector, "HP", comp.hp, (v) => apply(() => { comp.hp = Math.max(1, Math.round(v)); comp.maxHp = Math.max(comp.maxHp || 60, comp.hp); }), "number", { min: 1, max: 999, step: 1 });
+    field(els.inspector, "最大 HP", comp.maxHp, (v) => apply(() => { comp.maxHp = Math.max(1, Math.round(v)); comp.hp = Math.min(comp.hp || comp.maxHp, comp.maxHp); }), "number", { min: 1, max: 999, step: 1 });
+    field(els.inspector, "受击半径", comp.hitRadius, (v) => apply(() => { comp.hitRadius = v; }), "number", { min: 4, max: 80 });
+    els.inspector.appendChild(el("div", "hint", "本期只实现绿色格挡玩法；其他颜色只影响显示。"));
+  }
+
+  if (comp.type === "frame") {
+    section(els.inspector, "线框");
+    field(els.inspector, "形状", comp.shape, (v) => apply(() => { comp.shape = v; }), "select", { options: [["rect", "矩形"], ["ellipse", "圆形 / 椭圆"], ["polygon", "多边形"]] });
+    if (!hasKeys) {
+      field(els.inspector, "宽", comp.w, (v) => apply(() => { comp.w = v; }), "number", { min: 1 });
+      field(els.inspector, "高", comp.h, (v) => apply(() => { comp.h = v; }), "number", { min: 1 });
+      field(els.inspector, "颜色", comp.color, (v) => apply(() => { comp.color = v; }), "color");
+      field(els.inspector, "透明度", comp.opacity, (v) => apply(() => { comp.opacity = v; }), "number", { min: 0, max: 1, step: .05 });
+    }
+    field(els.inspector, "线宽", comp.lineWidth, (v) => apply(() => { comp.lineWidth = v; }), "number", { min: 1 });
+    if (comp.shape === "polygon") {
+      field(els.inspector, "点集 x,y; x,y", (comp.points || []).map((p) => `${p.x},${p.y}`).join("; "), (v) => {
+        apply(() => {
+          comp.points = v.split(";").map((p) => p.split(",").map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite)).map(([x, y]) => ({ x, y }));
+        });
+      }, "text");
+    }
+  }
+
+  if (comp.type === "spear") {
+    section(els.inspector, "矛");
+    field(els.inspector, "类型", comp.kind, (v) => apply(() => {
+      comp.kind = v;
+      if (v === "reversal") {
+        comp.color = "#ffd34d";
+        comp.triggerDistance = comp.triggerDistance ?? 190;
+        comp.pause = comp.pause ?? .16;
+        comp.turnDuration = comp.turnDuration ?? .34;
+        comp.turnDirection = comp.turnDirection ?? 1;
+      } else {
+        comp.color = "#f4f4f4";
+      }
+    }), "select", { options: [["normal", "普通矛"], ["reversal", "黄色反转矛"]] });
+    field(els.inspector, "起点 X", comp.from?.x ?? 0, (v) => apply(() => { comp.from = comp.from || {}; comp.from.x = v; }));
+    field(els.inspector, "起点 Y", comp.from?.y ?? 0, (v) => apply(() => { comp.from = comp.from || {}; comp.from.y = v; }));
+    field(els.inspector, "速度", comp.speed, (v) => apply(() => { comp.speed = v; }), "number", { min: 10, max: 4000 });
+    field(els.inspector, "视觉长度", comp.length, (v) => apply(() => { comp.length = v; }), "number", { min: 4, max: 400 });
+    field(els.inspector, "线宽", comp.width ?? 15, (v) => apply(() => { comp.width = v; }), "number", { min: 1, max: 60 });
+    field(els.inspector, "颜色", comp.color, (v) => apply(() => { comp.color = v; }), "color");
+    field(els.inspector, "伤害", comp.damage ?? 5, (v) => apply(() => { comp.damage = Math.round(v); }), "number", { min: 0, max: 99, step: 1 });
+    field(els.inspector, "可被盾牌挡住", comp.blockable !== false, (v) => apply(() => { comp.blockable = v; }), "checkbox");
+    field(els.inspector, "生成时间（秒）", comp.start ?? 0, (v) => apply(() => { comp.start = clamp(v, 0, Number(state.chart.meta.duration) || 16); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
+    if (comp.kind === "reversal") {
+      section(els.inspector, "反转参数");
+      field(els.inspector, "触发距离", comp.triggerDistance ?? 190, (v) => apply(() => { comp.triggerDistance = v; }), "number", { min: 20, max: 600 });
+      field(els.inspector, "停顿时长", comp.pause ?? .16, (v) => apply(() => { comp.pause = v; }), "number", { min: 0, max: 3, step: .01 });
+      field(els.inspector, "旋转时长", comp.turnDuration ?? .34, (v) => apply(() => { comp.turnDuration = v; }), "number", { min: .1, max: 3, step: .01 });
+      field(els.inspector, "旋转方向", String(comp.turnDirection ?? 1), (v) => apply(() => { comp.turnDirection = Number(v); }), "select", { options: [["1", "顺时针"], ["-1", "逆时针"]] });
+    }
+    els.inspector.appendChild(el("div", "hint", "矛的运动由起点、速度和反转参数计算；游戏入口目前不接受矛关键帧。"));
+  }
+
+  if (comp.type === "beam") {
+    section(els.inspector, "光束炮");
+    field(els.inspector, "瞄准", comp.aim || "soul", (v) => apply(() => { comp.aim = v; }), "select", { options: [["soul", "自动瞄准灵魂"]] });
+    if (!hasKeys) {
+      field(els.inspector, "初始旋转（度）", (comp.rotation ?? 0) * 180 / Math.PI, (v) => apply(() => { comp.rotation = v * Math.PI / 180; }), "number", { step: 1 });
+      field(els.inspector, "缩放", comp.scale ?? 1, (v) => apply(() => { comp.scale = v; }), "number", { min: .1, max: 4, step: .05 });
+      field(els.inspector, "光束颜色", comp.color ?? "#dff3ff", (v) => apply(() => { comp.color = v; }), "color");
+    }
+    field(els.inspector, "光束宽度", comp.beamWidth ?? 36, (v) => apply(() => { comp.beamWidth = v; }), "number", { min: 4, max: 200 });
+    field(els.inspector, "光束长度", comp.beamLength ?? 900, (v) => apply(() => { comp.beamLength = v; }), "number", { min: 20, max: 2000 });
+    section(els.inspector, "阶段时长");
+    field(els.inspector, "入场", comp.enterDuration ?? .45, (v) => apply(() => { comp.enterDuration = v; }), "number", { min: 0, max: 2, step: .05 });
+    field(els.inspector, "预警", comp.warningDuration ?? .45, (v) => apply(() => { comp.warningDuration = v; }), "number", { min: 0, max: 2, step: .05 });
+    field(els.inspector, "蓄力", comp.chargeDuration ?? .65, (v) => apply(() => { comp.chargeDuration = v; }), "number", { min: 0, max: 3, step: .05 });
+    field(els.inspector, "发射", comp.fireDuration ?? .5, (v) => apply(() => { comp.fireDuration = v; }), "number", { min: .05, max: 5, step: .05 });
+    field(els.inspector, "消散", comp.fadeDuration ?? .35, (v) => apply(() => { comp.fadeDuration = v; }), "number", { min: 0, max: 2, step: .05 });
+    field(els.inspector, "伤害", comp.damage ?? 8, (v) => apply(() => { comp.damage = Math.round(v); }), "number", { min: 0, max: 99, step: 1 });
+    field(els.inspector, "可被盾牌挡住", comp.blockable !== false, (v) => apply(() => { comp.blockable = v; }), "checkbox");
+    field(els.inspector, "生成时间（秒）", comp.start ?? 0, (v) => apply(() => { comp.start = clamp(v, 0, Number(state.chart.meta.duration) || 16); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
+  }
+
+  if (comp.type === "text") {
+    section(els.inspector, "文字");
+    field(els.inspector, "内容", comp.text, (v) => apply(() => { comp.text = v; }), "textarea");
+    field(els.inspector, "字号", comp.size ?? 22, (v) => apply(() => { comp.size = v; }), "number", { min: 8, max: 160 });
+    if (!hasKeys) {
+      field(els.inspector, "颜色", comp.color ?? "#f4f4f4", (v) => apply(() => { comp.color = v; }), "color");
+      field(els.inspector, "透明度", comp.opacity ?? 1, (v) => apply(() => { comp.opacity = v; }), "number", { min: 0, max: 1, step: .05 });
+    }
+    field(els.inspector, "字体", comp.font ?? "mc", (v) => apply(() => { comp.font = v; }), "select", { options: [["mc", "站点默认（Minecraft 像素）"], ["mono", "等宽字体"], ["sans", "无衬线"]] });
+    field(els.inspector, "对齐", comp.align ?? "center", (v) => apply(() => { comp.align = v; }), "select", { options: [["center", "居中"], ["left", "左对齐"], ["right", "右对齐"]] });
+    field(els.inspector, "开始时间", comp.start ?? 0, (v) => apply(() => { comp.start = clamp(v, 0, Number(state.chart.meta.duration) || 16); if (comp.end <= comp.start) comp.end = Math.min(Number(state.chart.meta.duration) || 16, comp.start + .5); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
+    field(els.inspector, "结束时间", comp.end ?? Math.min(Number(state.chart.meta.duration) || 16, (comp.start || 0) + 2.6), (v) => apply(() => { comp.end = Math.max((comp.start || 0) + .1, clamp(v, 0, Number(state.chart.meta.duration) || 16)); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
+    const twEnabled = !!comp.typewriter?.enabled;
+    field(els.inspector, "逐字打出", twEnabled, (v) => apply(() => { comp.typewriter = comp.typewriter || { charsPerSecond: 24, punctuationPause: .18, sound: false }; comp.typewriter.enabled = v; }), "checkbox");
+    if (twEnabled) {
+      field(els.inspector, "每秒字数", comp.typewriter?.charsPerSecond ?? 24, (v) => apply(() => { comp.typewriter.charsPerSecond = v; }), "number", { min: 1, max: 80 });
+      field(els.inspector, "标点停顿", comp.typewriter?.punctuationPause ?? .18, (v) => apply(() => { comp.typewriter.punctuationPause = v; }), "number", { min: 0, max: 2, step: .01 });
+      field(els.inspector, "每字提示音", comp.typewriter?.sound === true, (v) => apply(() => { comp.typewriter.sound = v; }), "checkbox");
+    }
+  }
+
+  section(els.inspector, "关键帧");
+  if (comp.type === "spear") {
+    els.inspector.appendChild(el("div", "hint", "当前游戏引擎的矛使用程序化弹道，不接受矛关键帧；这里只编辑起点、速度与反转参数。"));
+  } else {
+    const kfBar = el("div", "kf-bar");
+    const addKf = el("button", "mini-btn", "＋ 在当前时间加关键帧");
+    addKf.type = "button";
+    addKf.addEventListener("click", () => addKeyframe(comp));
+    kfBar.appendChild(addKf);
+    els.inspector.appendChild(kfBar);
+  }
+  if (comp.type !== "spear" && comp.keyframes?.length) {
+    const list = el("div", "kf-list");
+    comp.keyframes.forEach((k, i) => {
+      const b = el("button", "kf-chip");
+      b.type = "button";
+      b.textContent = `${Number(k.t).toFixed(2)}s${k.ease ? " · " + k.ease : ""}`;
+      if (k === state.selectedKeyframe) b.classList.add("active");
+      b.addEventListener("click", () => { state.selectedKeyframe = k; renderInspector(); drawTimeline(); });
+      list.appendChild(b);
+    });
+    els.inspector.appendChild(list);
+    const k = state.selectedKeyframe && comp.keyframes.includes(state.selectedKeyframe) ? state.selectedKeyframe : null;
+    if (k) {
+      section(els.inspector, "选中关键帧");
+      field(els.inspector, "时间", k.t, (v) => apply(() => { k.t = clamp(v, 0, Number(state.chart.meta.duration) || 16); comp.keyframes.sort((a, b) => a.t - b.t); }));
+      field(els.inspector, "X", k.x ?? comp.x ?? 0, (v) => apply(() => { k.x = v; }));
+      field(els.inspector, "Y", k.y ?? comp.y ?? 0, (v) => apply(() => { k.y = v; }));
+      if (comp.type === "frame") {
+        field(els.inspector, "宽", k.w ?? comp.w ?? 0, (v) => apply(() => { k.w = v; }));
+        field(els.inspector, "高", k.h ?? comp.h ?? 0, (v) => apply(() => { k.h = v; }));
+      }
+      if (comp.type === "soul") {
+        field(els.inspector, "颜色", k.color ?? comp.color ?? "#5cff8a", (v) => apply(() => { k.color = v; }), "color");
+      } else if (comp.type !== "frame") {
+        field(els.inspector, "旋转（弧度）", k.rotation ?? 0, (v) => apply(() => { k.rotation = v; }), "number", { step: .01 });
+        field(els.inspector, "缩放", k.scale ?? 1, (v) => apply(() => { k.scale = v; }), "number", { step: .05 });
+        field(els.inspector, "透明度", k.opacity ?? 1, (v) => apply(() => { k.opacity = v; }), "number", { min: 0, max: 1, step: .05 });
+        field(els.inspector, "颜色", k.color ?? "#f4f4f4", (v) => apply(() => { k.color = v; }), "color");
+      }
+      field(els.inspector, "缓动", k.ease ?? "linear", (v) => apply(() => { k.ease = v; }), "select", { options: [["linear", "线性"], ["easeIn", "先慢后快"], ["easeOut", "先快后慢"], ["step", "阶跃"]] });
+      const del = el("button", "mini-btn danger", "删除这个关键帧");
+      del.type = "button";
+      del.addEventListener("click", () => apply(() => {
+        comp.keyframes = comp.keyframes.filter((x) => x !== k);
+        state.selectedKeyframe = null;
+      }));
+      const copyK = el("button", "mini-btn", "复制到下一拍");
+      copyK.type = "button";
+      copyK.addEventListener("click", () => apply(() => {
+        const beat = 60 / (Number(state.chart.meta.bpm) || 120);
+        const nt = clamp(Number((k.t + beat).toFixed(3)), 0, Number(state.chart.meta.duration) || 16);
+        const nk = { ...deepClone(k), t: nt };
+        comp.keyframes = (comp.keyframes || []).filter((x) => Math.abs(x.t - nt) > .002);
+        comp.keyframes.push(nk);
+        comp.keyframes.sort((a, b) => a.t - b.t);
+        state.selectedKeyframe = nk;
+      }));
+      els.inspector.appendChild(del);
+      els.inspector.appendChild(copyK);
+    }
+  } else if (comp.type !== "spear") {
+    els.inspector.appendChild(el("div", "hint", "还没有关键帧。添加后可以在下方时间轴拖动菱形。"));
+  }
+
+  const presetRow = el("div", "kf-bar");
+  const savePresetBtn = el("button", "mini-btn", "保存为我的默认模板");
+  savePresetBtn.type = "button";
+  savePresetBtn.addEventListener("click", () => savePreset(comp));
+  const clearPresetBtn = el("button", "mini-btn", "恢复内置默认");
+  clearPresetBtn.type = "button";
+  clearPresetBtn.addEventListener("click", () => clearPreset(comp));
+  presetRow.appendChild(savePresetBtn);
+  presetRow.appendChild(clearPresetBtn);
+  els.inspector.appendChild(presetRow);
+
+  const del = el("button", "mini-btn danger", `删除组件 ${comp.id}`);
+  del.type = "button";
+  del.addEventListener("click", () => {
+    if (comp.type === "soul") { toast("灵魂是必需组件，不能删除。", "error"); return; }
+    if (!confirm(`删除 ${comp.id}？`)) return;
+    apply(() => {
+      state.chart.components = state.chart.components.filter((c) => c !== comp);
+      state.selection = null;
+      state.selectedKeyframe = null;
+    });
+  });
+  els.inspector.appendChild(del);
+}
+
+function makeKeyframeAt(comp, t) {
+  const existing = (comp.keyframes || []).find((k) => Math.abs(k.t - t) < .002);
+  if (existing) return existing;
+  const sampled = sampleKeyframes(comp.keyframes || [], t, comp);
+  const k = {
+    t,
+    x: sampled.x, y: sampled.y,
+    rotation: sampled.rotation || 0,
+    scale: sampled.scale || 1,
+    opacity: sampled.opacity ?? 1,
+    color: sampled.color || comp.color || "#f4f4f4",
+    ease: "linear"
+  };
+  if (comp.type === "frame") { k.w = sampled.w; k.h = sampled.h; }
+  comp.keyframes = comp.keyframes || [];
+  comp.keyframes.push(k);
+  comp.keyframes.sort((a, b) => a.t - b.t);
+  return k;
+}
+
+function addKeyframe(comp) {
+  if (comp.type === "spear") {
+    toast("矛目前使用程序化弹道，不能加关键帧。", "error");
+    return;
+  }
+  apply(() => {
+    const t = Number(currentTime().toFixed(3));
+    const k = makeKeyframeAt(comp, t);
+    state.selection = { type: "component", id: comp.id };
+    state.selectedKeyframe = k;
+  });
+  setStatus("关键帧已添加；在时间轴里拖动菱形可改时间。");
+}
+
+function renderEventInspector(event) {
+  els.inspector.appendChild(el("div", "inspector-title", `事件 · ${event.type}`));
+  field(els.inspector, "时间", event.t, (v) => apply(() => { event.t = clamp(v, 0, Number(state.chart.meta.duration) || 16); state.chart.events.sort((a, b) => a.t - b.t); state.selection = { type: "event", index: state.chart.events.indexOf(event) }; }));
+  field(els.inspector, "类型", event.type, (v) => apply(() => { event.type = v; }), "select", { options: [["shake", "屏幕震动"], ["flash", "闪白"], ["background", "背景切换"], ["zoom", "缩放"], ["hue", "色相变化"], ["particles", "粒子"], ["vignette", "暗角"]] });
+  if (event.type !== "background" && event.type !== "particles") {
+    field(els.inspector, "持续时长", event.duration ?? .3, (v) => apply(() => { event.duration = v; }), "number", { min: .01, step: .01 });
+  }
+  if (event.type === "shake") field(els.inspector, "强度", event.intensity ?? 6, (v) => apply(() => { event.intensity = v; }), "number", { min: 0, max: 40, step: .5 });
+  if (event.type === "flash") {
+    field(els.inspector, "颜色", event.color ?? "#f4f4f4", (v) => apply(() => { event.color = v; }), "color");
+    field(els.inspector, "透明度", event.alpha ?? .5, (v) => apply(() => { event.alpha = v; }), "number", { min: 0, max: 1, step: .05 });
+  }
+  if (event.type === "background") field(els.inspector, "颜色", event.color ?? "#07070b", (v) => apply(() => { event.color = v; }), "color");
+  if (event.type === "zoom") field(els.inspector, "缩放", event.scale ?? 1.08, (v) => apply(() => { event.scale = v; }), "number", { min: .2, max: 4, step: .01 });
+  if (event.type === "hue") field(els.inspector, "色相偏移（度）", event.degrees ?? 40, (v) => apply(() => { event.degrees = v; }), "number", { min: -360, max: 360, step: 1 });
+  if (event.type === "particles") {
+    field(els.inspector, "数量", event.count ?? 18, (v) => apply(() => { event.count = Math.round(v); }), "number", { min: 1, max: 120, step: 1 });
+    field(els.inspector, "颜色", event.color ?? "#5cff8a", (v) => apply(() => { event.color = v; }), "color");
+    field(els.inspector, "X", event.x ?? 480, (v) => apply(() => { event.x = v; }));
+    field(els.inspector, "Y", event.y ?? 300, (v) => apply(() => { event.y = v; }));
+  }
+  if (event.type === "vignette") field(els.inspector, "强度", event.intensity ?? .5, (v) => apply(() => { event.intensity = v; }), "number", { min: 0, max: 1, step: .05 });
+  field(els.inspector, "附带音效", event.sfx ?? "", (v) => apply(() => { if (v) event.sfx = v; else delete event.sfx; }), "select", { options: [["", "无"], ["ding", "叮"], ["hit", "受伤"], ["warn", "预警"], ["charge", "蓄力"], ["beam", "光束"], ["whoosh", "呼啸"], ["thunder", "雷鸣"], ["text", "文字提示"]] });
+  const note = el("div", "hint", "“文字”请用组件库里的文字组件；全局事件负责镜头、颜色、粒子和暗角。");
+  els.inspector.appendChild(note);
+  const del = el("button", "mini-btn danger", "删除事件");
+  del.type = "button";
+  del.addEventListener("click", () => {
+    apply(() => {
+      state.chart.events.splice(state.selection.index, 1);
+      state.selection = null;
+    });
+  });
+  els.inspector.appendChild(del);
+}
+
+/* ---------- metadata ---------- */
+
+function renderMeta() {
+  if (!els.meta) return;
+  els.meta.innerHTML = "";
+  const m = state.chart.meta;
+  field(els.meta, "标题", m.title, (v) => apply(() => { m.title = v || "未命名"; }), "text");
+  field(els.meta, "作者", m.artist, (v) => apply(() => { m.artist = v; }), "text");
+  field(els.meta, "ID", m.id, (v) => apply(() => { m.id = String(v || "chart").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+/, "").slice(0, 64) || "chart"; }), "text");
+  field(els.meta, "BPM", m.bpm, (v) => apply(() => { m.bpm = v; }), "number", { min: 20, max: 400 });
+  field(els.meta, "偏移（秒）", m.offset, (v) => apply(() => { m.offset = v; }), "number", { step: .01 });
+  field(els.meta, "时长（秒）", m.duration, (v) => {
+    apply(() => { m.duration = clamp(v, 1, 900); clampChartTimes(m.duration); });
+    state.previewTime = clamp(state.previewTime, 0, m.duration);
+    resetTransportKeepAudio();
+  }, "number", { min: 1, max: 900, step: .1 });
+  field(els.meta, "难度（1-10）", m.difficulty, (v) => apply(() => { m.difficulty = clamp(v, 1, 10); }), "number", { min: 1, max: 10, step: 1 });
+  field(els.meta, "试听起点（秒）", m.previewStart ?? 0, (v) => apply(() => { m.previewStart = clamp(v, 0, Number(m.duration) || 16); }), "number", { min: 0, step: .1 });
+  field(els.meta, "介绍", m.description, (v) => apply(() => { m.description = v; }), "textarea");
+  field(els.meta, "音频授权备注", m.audio?.license ?? "", (v) => apply(() => { m.audio = m.audio || { kind: "synth", id: m.id }; m.audio.license = v; }), "text");
+
+  const audioRow = el("div", "meta-audio");
+  const pick = el("button", "pixel-btn tiny", "上传/更换音乐");
+  pick.type = "button";
+  pick.addEventListener("click", () => $("audio-file")?.click());
+  const synth = el("button", "pixel-btn tiny", "改用内置合成曲");
+  synth.type = "button";
+  synth.addEventListener("click", useSynthAudio);
+  audioRow.appendChild(pick);
+  audioRow.appendChild(synth);
+  if (m.audio?.kind === "url" && m.audio.src === "local-audio" && state.audioFile) {
+    const upload = el("button", "pixel-btn tiny accent", "上传音频到站点");
+    upload.type = "button";
+    upload.addEventListener("click", uploadAudioToSite);
+    audioRow.appendChild(upload);
+  }
+  els.meta.appendChild(audioRow);
+  const audioText = m.audio?.kind === "synth"
+    ? "当前：内置原创合成曲（无外部版权素材）"
+    : (m.audio?.src === "local-audio"
+      ? `当前：本地音乐 ${state.audioName || ""}（尚未上传）`
+      : `当前：在线音频 ${m.audio?.src || ""}`);
+  els.meta.appendChild(el("div", "audio-note", audioText));
+  els.meta.appendChild(el("div", "audio-note", "请确认你拥有该音乐的使用授权；上传按钮只会把音频写入你的站点 KV，不会写进谱面 JSON。"));
+}
+
+/* ---------- header / actions ---------- */
+
+function updateActions() {
+  const chart = state.chart;
+  if (els.title) els.title.textContent = chart.meta.title;
+  if (els.bpm) els.bpm.textContent = `${chart.meta.bpm} BPM`;
+}
+
+function bindActions() {
+  $("act-undo")?.addEventListener("click", undo);
+  $("act-redo")?.addEventListener("click", redo);
+  $("act-save")?.addEventListener("click", () => saveAutosave(state.chart).then(() => { if (els.saveState) els.saveState.textContent = "已手动保存"; }).catch((e) => toast("保存失败：" + e.message, "error")));
+  $("act-export")?.addEventListener("click", exportChart);
+  $("act-import")?.addEventListener("change", (e) => importChart(e.target.files?.[0]));
+  $("act-import-btn")?.addEventListener("click", () => $("act-import")?.click());
+  $("act-preview")?.addEventListener("click", togglePlay);
+  $("act-preview-all")?.addEventListener("click", async () => {
+    if (state.playing) { state.transport?.pause(); state.playing = false; }
+    setCurrentTime(0, { force: true });
+    await togglePlay();
+  });
+  $("act-playtest")?.addEventListener("click", playtest);
+  $("act-new")?.addEventListener("click", newDraft);
+  $("act-rew")?.addEventListener("click", () => seekBy(-5));
+  $("act-fwd")?.addEventListener("click", () => seekBy(5));
+  $("act-snap")?.addEventListener("change", (e) => { state.snap = e.target.checked; });
+  $("zoom-wave")?.addEventListener("input", (e) => {
+    state.pxPerSec = Number(e.target.value);
+    drawWaveformView();
+    drawTimeline();
+  });
+  $("act-dup")?.addEventListener("click", duplicateSelected);
+  $("act-del")?.addEventListener("click", deleteSelected);
+  $("btn-open-audio")?.addEventListener("click", () => $("audio-file")?.click());
+  $("btn-synth")?.addEventListener("click", useSynthAudio);
+  $("btn-add-key")?.addEventListener("click", () => {
+    const comp = getSelectedComponent();
+    if (comp) addKeyframe(comp);
+    else toast("先在舞台或时间轴选中一个组件。", "error");
+  });
+  $("audio-file")?.addEventListener("change", (e) => loadAudioFile(e.target.files?.[0]));
+  window.addEventListener("keydown", (e) => {
+    if (e.target.matches("input,textarea,select")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copyComponent(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteComponent(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveAutosave(state.chart).then(() => setStatus("已手动保存草稿")).catch((err) => toast("保存失败：" + err.message, "error")); }
+    if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); seekBy(1); }
+  });
+}
+
+function undo() {
+  const prev = state.history.undo(JSON.stringify(state.chart));
+  if (prev == null) { toast("没有可撤销的操作。"); return; }
+  state.chart = prev;
+  state.selection = null;
+  state.selectedKeyframe = null;
+  state.transport = null;
+  state.transportSignature = "";
+  state.playing = false;
+  state.previewDirty = true;
+  renderAll();
+  scheduleSave();
+}
+
+function redo() {
+  const next = state.history.redo(JSON.stringify(state.chart));
+  if (next == null) { toast("没有可重做的操作。"); return; }
+  state.chart = next;
+  state.selection = null;
+  state.selectedKeyframe = null;
+  state.transport = null;
+  state.transportSignature = "";
+  state.playing = false;
+  state.previewDirty = true;
+  renderAll();
+  scheduleSave();
+}
+
+function duplicateSelected() {
+  const comp = getSelectedComponent();
+  if (!comp) { toast("先选中一个组件。"); return; }
+  copyComponent(comp);
+  pasteComponent();
+}
+
+function copyComponent(comp = getSelectedComponent()) {
+  if (!comp) { toast("先选中一个组件。"); return; }
+  state.clipboard = deepClone(comp);
+  toast(`已复制 ${comp.id}，Ctrl+V 粘贴。`, "ok");
+}
+
+function pasteComponent() {
+  if (!state.clipboard) { toast("剪贴板里没有组件。", "error"); return; }
+  const src = state.clipboard;
+  if (src.type === "soul" || src.type === "frame") { toast("灵魂和线框不能重复。", "error"); return; }
+  const copy = deepClone(src);
+  copy.id = uid(src.type);
+  if (copy.from) { copy.from.x += 30; copy.from.y += 30; }
+  else { copy.x += 30; copy.y += 30; }
+  if (Array.isArray(copy.keyframes)) copy.keyframes = copy.keyframes.map((k) => ({ ...k }));
+  apply(() => {
+    state.chart.components.push(copy);
+    state.selection = { type: "component", id: copy.id };
+  });
+}
+
+function deleteSelected() {
+  if (state.selection?.type === "event") {
+    apply(() => { state.chart.events.splice(state.selection.index, 1); state.selection = null; });
+    return;
+  }
+  const comp = getSelectedComponent();
+  if (!comp) return;
+  if (state.selectedKeyframe && comp.keyframes?.includes(state.selectedKeyframe)) {
+    const k = state.selectedKeyframe;
+    apply(() => {
+      comp.keyframes = comp.keyframes.filter((x) => x !== k);
+      state.selectedKeyframe = null;
+    });
+    setStatus("关键帧已删除");
+    return;
+  }
+  if (comp.type === "soul") { toast("灵魂是必需组件，不能删除。", "error"); return; }
+  if (!confirm(`删除 ${comp.id}？`)) return;
+  apply(() => {
+    state.chart.components = state.chart.components.filter((c) => c !== comp);
+    state.selection = null;
+    state.selectedKeyframe = null;
+  });
+}
+
+function exportChart() {
+  try {
+    const errors = chartErrors(state.chart);
+    if (errors.length) {
+      toast("导出前校验失败：\n" + errors.slice(0, 4).join("\n"), "error");
+      return;
+    }
+    const filename = `${state.chart.meta.id || "chart"}.json`;
+    downloadJson(filename, state.chart);
+    toast("已导出 " + filename, "ok");
+  } catch (err) {
+    toast("导出失败：" + err.message, "error");
+  }
+}
+
+function importChart(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result));
+      const errors = chartErrors(data);
+      if (errors.length) {
+        toast("导入失败：\n" + errors.slice(0, 5).join("\n"), "error");
+        return;
+      }
+      state.chart = normalizeChart(data);
+      state.selection = null;
+      state.selectedKeyframe = null;
+      state.history = new History();
+      state.history.push(JSON.stringify(state.chart));
+      state.transport = null;
+      state.transportSignature = "";
+      state.audioBuffer = null;
+      state.peaks = null;
+      state.playing = false;
+      renderAll();
+      scheduleSave();
+      toast("谱面已导入：" + file.name, "ok");
+    } catch (err) {
+      toast("导入失败：" + err.message, "error");
+    }
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+function playtest() {
+  try {
+    const errors = chartErrors(state.chart);
+    if (errors.length) { toast("试玩前校验失败：\n" + errors.slice(0, 4).join("\n"), "error"); return; }
+    localStorage.setItem("zfsn_rhythm_editor_chart", JSON.stringify(state.chart));
+    if (state.chart.meta.audio?.kind === "url" && state.chart.meta.audio.src === "local-audio") {
+      toast("试玩页无法访问你本地的音频文件；会尝试用合成曲占位。", "error");
+    }
+    window.open("./play.html?chart=editor-preview", "_blank");
+  } catch (err) {
+    toast("试玩失败：" + err.message, "error");
+  }
+}
+
+function newDraft() {
+  if (!confirm("新建空白谱面？当前未导出的内容会被自动保存覆盖。")) return;
+  state.chart = newChart();
+  state.selection = null;
+  state.selectedKeyframe = null;
+  state.history = new History();
+  state.history.push(JSON.stringify(state.chart));
+  state.transport = null;
+  state.transportSignature = "";
+  state.audioBuffer = null;
+  state.peaks = null;
+  state.playing = false;
+  state.previewTime = 0;
+  renderAll();
+  scheduleSave();
+  toast("已新建空白谱面。", "ok");
+}
+
+/* ---------- boot ---------- */
+
+function renderAll() {
+  updateActions();
+  renderMeta();
+  renderInspector();
+  renderTimelineLabels();
+  drawWaveformView();
+  drawTimeline();
+  ensurePreview(currentTime(), true);
+}
+
+async function boot() {
+  bindActions();
+  const head = document.createElement("div");
+  head.className = "wave-playhead";
+  els.waveScroll.appendChild(head);
+  state.renderer = new Renderer(els.stage, { width: 960, height: 600, background: "#050509" });
+  const params = new URLSearchParams(location.search);
+  let initial = null;
+  if (params.get("demo")) {
+    try {
+      const r = await fetch(`./charts/${params.get("demo")}.json`, { cache: "no-store" });
+      if (r.ok) initial = await r.json();
+    } catch {}
+  }
+  if (!initial) {
+    try {
+      initial = await loadAutosave();
+    } catch {}
+  }
+  if (initial && chartErrors(initial).length === 0) {
+    state.chart = normalizeChart(initial);
+  } else {
+    state.chart = newChart();
+  }
+  state.history.push(JSON.stringify(state.chart));
+  state.previewTime = Number(state.chart.meta.previewStart) || 0;
+  renderAll();
+  setStatus("就绪：拖动组件、打关键帧、播放预览。按空格播放/暂停。");
+
+  // Admin badge: the editor is a local authoring tool; the token is only needed by server write APIs.
+  const token = localStorage.getItem("zfsn_admin_token") || "";
+  if (!token) {
+    if (els.adminState) els.adminState.textContent = "本地编辑模式（未登录管理员也可编辑草稿）";
+  } else {
+    try {
+      const r = await fetch("../api/admin/check", { headers: { "X-Admin-Token": token } });
+      if (els.adminState) els.adminState.textContent = r.ok ? "管理员已登录；导出后可交给站点上传接口" : "管理员令牌未通过；仍可本地编辑";
+    } catch {
+      if (els.adminState) els.adminState.textContent = "管理员令牌已保存；本地编辑模式";
+    }
+  }
+  if (els.adminLink) els.adminLink.href = "../admin/";
+  window.zfsnEditor = {
+    get chart() { return state.chart; },
+    get selection() { return state.selection; },
+    get errors() { return chartErrors(state.chart); },
+    get time() { return currentTime(); },
+    get playing() { return state.playing; },
+    addComponent,
+    addEvent,
+    addKeyframe,
+    copyComponent,
+    pasteComponent,
+    setTime: setCurrentTime,
+    play: togglePlay,
+    exportChart,
+    validate: () => chartErrors(state.chart)
+  };
+}
+
+boot().catch((err) => {
+  console.error(err);
+  setStatus("编辑器启动失败：" + err.message);
+  toast("编辑器启动失败：" + err.message, "error");
+});

@@ -7,6 +7,7 @@ import { createAudioContext, getSynthTrack, MusicPlayer, SynthSfx } from "../cor
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const CHART_ID = params.get("chart") || "first-beat";
+const EDITOR_PREVIEW = CHART_ID === "editor-preview";
 const SILENT = params.has("silent");
 const SETTINGS_KEY = "zfsn.rhythm.settings";
 
@@ -259,6 +260,20 @@ function beginRun() {
   raf = requestAnimationFrame(loop);
 }
 
+async function loadChartAudio(ctx) {
+  const audio = chart?.meta?.audio;
+  if (audio?.kind === "url" && audio.src && audio.src !== "local-audio") {
+    const res = await fetch(audio.src, { cache: "no-store" });
+    if (!res.ok) throw new Error(`音频读取失败：HTTP ${res.status}`);
+    const bytes = await res.arrayBuffer();
+    return await ctx.decodeAudioData(bytes);
+  }
+  return getSynthTrack(ctx, {
+    bpm: chart.meta.bpm,
+    duration: chart.meta.duration
+  });
+}
+
 async function startWithAudio() {
   els.begin.disabled = true;
   els.begin.textContent = "合成曲目…";
@@ -268,10 +283,18 @@ async function startWithAudio() {
       await new Promise(requestAnimationFrame);
       if (!audioCtx) audioCtx = createAudioContext();
       if (audioCtx.state === "suspended") await audioCtx.resume();
-      const buffer = getSynthTrack(audioCtx, {
-        bpm: chart.meta.bpm,
-        duration: chart.meta.duration
-      });
+      let buffer;
+      try {
+        buffer = await loadChartAudio(audioCtx);
+      } catch (err) {
+        if (chart.meta.audio?.kind === "url") {
+          console.warn("[rhythm] 自定义音频不可用，回退到合成曲", err);
+          buffer = getSynthTrack(audioCtx, { bpm: chart.meta.bpm, duration: chart.meta.duration });
+          els.startNote.textContent = "自定义音频不可用，已回退到内置合成曲。";
+        } else {
+          throw err;
+        }
+      }
       music = new MusicPlayer(audioCtx, buffer, settings.volume * .62);
       sfx = new SynthSfx(audioCtx, settings.volume * .78);
     }
@@ -366,17 +389,26 @@ function restart() {
   beginRun();
 }
 
+async function loadChart() {
+  if (EDITOR_PREVIEW) {
+    const raw = localStorage.getItem("zfsn_rhythm_editor_chart");
+    if (!raw) throw new Error("浏览器里没有找到编辑器试玩谱面。请回到编辑器点「试玩」。");
+    return JSON.parse(raw);
+  }
+  const res = await fetch("/rhythm/charts/index.json", { cache: "no-store" });
+  if (!res.ok) throw new Error(`读取谱面索引失败：HTTP ${res.status}`);
+  const index = await res.json();
+  const item = (index.charts || []).find((x) => x.id === CHART_ID);
+  if (!item) throw new Error(`谱面索引里没有 "${CHART_ID}"`);
+  const chartRes = await fetch(`/rhythm/charts/${encodeURIComponent(item.file)}`, { cache: "no-store" });
+  if (!chartRes.ok) throw new Error(`读取谱面失败：HTTP ${chartRes.status}`);
+  return await chartRes.json();
+}
+
 async function boot() {
   applySettingsToControls();
   try {
-    const res = await fetch("/rhythm/charts/index.json", { cache: "no-store" });
-    if (!res.ok) throw new Error(`读取谱面索引失败：HTTP ${res.status}`);
-    const index = await res.json();
-    const item = (index.charts || []).find((x) => x.id === CHART_ID);
-    if (!item) throw new Error(`谱面索引里没有 "${CHART_ID}"`);
-    const chartRes = await fetch(`/rhythm/charts/${encodeURIComponent(item.file)}`, { cache: "no-store" });
-    if (!chartRes.ok) throw new Error(`读取谱面失败：HTTP ${chartRes.status}`);
-    chart = assertPlayable(await chartRes.json());
+    chart = assertPlayable(await loadChart());
     renderer = new Renderer(els.canvas, chart.stage);
     engine = new RhythmEngine(chart);
     engine.shield.width = settings.shieldWidth * Math.PI / 180;
@@ -385,8 +417,13 @@ async function boot() {
     els.meta.textContent = `${chart.meta.artist} · BPM ${chart.meta.bpm} · Lv.${chart.meta.difficulty}`;
     els.startTitle.textContent = chart.meta.title;
     els.startDesc.textContent = chart.meta.description || "绿色心形固定在战斗框中央，把护盾转向矛来的方向。";
-    els.startNote.textContent = "首次会合成一段原创芯片曲，需要一两秒。按方向键 / WASD 举盾，空格暂停。";
-    els.begin.textContent = SILENT ? "静音开始" : "合成并开始";
+    const localEditorAudio = chart.meta.audio?.kind === "url" && chart.meta.audio.src === "local-audio";
+    els.startNote.textContent = localEditorAudio
+      ? "这是编辑器的本地音频引用，浏览器无法把它一起分享；当前会用内置合成曲占位。正式发布前请上传音频并替换 src。"
+      : (chart.meta.audio?.kind === "url"
+        ? "自定义音乐加载后会与谱面时钟同步。按方向键 / WASD 举盾，空格暂停。"
+        : "首次会合成一段原创芯片曲，需要一两秒。按方向键 / WASD 举盾，空格暂停。");
+    els.begin.textContent = SILENT ? "静音开始" : (chart.meta.audio?.kind === "url" ? "载入音频并开始" : "合成并开始");
     els.begin.disabled = false;
     document.title = `${chart.meta.title} · 节拍护盾`;
 

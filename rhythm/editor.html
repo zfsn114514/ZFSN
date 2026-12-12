@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>谱面编辑器 · 节拍护盾</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="editor.css?v=20261212n">
+</head>
+<body class="rhythm-page editor-page">
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient-orb a"></span>
+    <span class="ambient-orb b"></span>
+    <span class="ambient-grid"></span>
+  </div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <div class="editor-shell">
+    <header class="editor-top">
+      <a class="back-link" href="./">← 选曲</a>
+      <div class="editor-brand">
+        <span class="brand-mark">◆</span>
+        <b>ZFSN RHYTHM LAB</b>
+        <span>/ CHART EDITOR</span>
+        <span id="save-state" class="save-state">已自动保存</span>
+        <span id="editor-status" class="dim save-state"></span>
+      </div>
+      <div class="editor-actions">
+        <a id="admin-link" class="editor-link" href="../admin/" target="_blank" rel="noopener">管理员</a>
+        <button id="act-new" class="pixel-btn small" type="button">新建</button>
+        <button id="act-import-btn" class="pixel-btn small" type="button">导入 JSON</button>
+        <button id="act-export" class="pixel-btn small" type="button">导出 JSON</button>
+        <button id="act-playtest" class="pixel-btn small accent" type="button">试玩当前</button>
+      </div>
+    </header>
+
+    <div id="admin-banner" class="admin-banner" hidden>
+      未检测到管理员会话。现在可以本地编辑和导出；谱面不会写回站点。需要保存到站点时，请先从
+      <a href="../admin/" target="_blank" rel="noopener">管理员后台</a> 登录。<span id="admin-state"></span>
+    </div>
+
+    <main class="editor-layout">
+      <aside class="editor-panel library-panel">
+        <div class="panel-head"><span>组件库</span><span class="dim">拖入舞台</span></div>
+        <div class="library-list" id="library-list">
+          <button class="lib-item" draggable="true" data-add="soul"><i class="lib-icon heart"></i><span>灵魂</span><small>soul</small></button>
+          <button class="lib-item" draggable="true" data-add="frame"><i class="lib-icon frame"></i><span>线框</span><small>frame</small></button>
+          <button class="lib-item" draggable="true" data-add="spear"><i class="lib-icon spear"></i><span>普通矛</span><small>spear</small></button>
+          <button class="lib-item" draggable="true" data-add="reversal"><i class="lib-icon spear yellow"></i><span>黄色反转矛</span><small>reversal</small></button>
+          <button class="lib-item" draggable="true" data-add="text"><i class="lib-icon text">T</i><span>文字</span><small>text</small></button>
+          <button class="lib-item" draggable="true" data-add="beam"><i class="lib-icon beam"></i><span>龙骨光束炮</span><small>beam</small></button>
+        </div>
+        <div class="panel-subhead">全局特效</div>
+        <div class="library-list compact" id="effect-list">
+          <button class="lib-item" draggable="true" data-event="shake"><span>震动</span><small>shake</small></button>
+          <button class="lib-item" draggable="true" data-event="flash"><span>闪白</span><small>flash</small></button>
+          <button class="lib-item" draggable="true" data-event="background"><span>背景切换</span><small>background</small></button>
+          <button class="lib-item" draggable="true" data-event="zoom"><span>缩放</span><small>zoom</small></button>
+          <button class="lib-item" draggable="true" data-event="hue"><span>色相</span><small>hue</small></button>
+          <button class="lib-item" draggable="true" data-event="particles"><span>粒子</span><small>particles</small></button>
+          <button class="lib-item" draggable="true" data-event="vignette"><span>暗角</span><small>vignette</small></button>
+        </div>
+        <div class="library-tip">提示：组件拖到舞台中央会落在鼠标位置；也可以直接点击按钮，按当前播放时间新建。</div>
+      </aside>
+
+      <section class="editor-center">
+        <div class="editor-stage-panel">
+          <div class="panel-head">
+            <span>舞台预览 <em id="chart-title">未命名谱面</em> <em id="chart-bpm" class="dim">120 BPM</em></span>
+            <span class="dim">同一引擎渲染</span>
+          </div>
+          <div class="stage-wrap" id="stage-wrap">
+            <canvas id="stage" width="960" height="600" aria-label="谱面舞台预览"></canvas>
+            <div id="stage-drop" class="stage-drop">松手添加组件</div>
+          </div>
+          <div class="stage-foot">
+            <span id="stage-time">00:00.000</span>
+            <span id="stage-selection" class="dim">未选择组件</span>
+            <button id="act-del" class="pixel-btn tiny danger" type="button">删除选中</button>
+            <button id="act-dup" class="pixel-btn tiny" type="button">复制选中</button>
+          </div>
+        </div>
+
+        <div class="editor-wave-panel">
+          <div class="wave-toolbar">
+            <button id="btn-open-audio" class="pixel-btn tiny" type="button">导入音乐</button>
+            <button id="btn-synth" class="pixel-btn tiny" type="button">使用合成曲</button>
+            <label class="inline-check"><input id="act-snap" type="checkbox" checked> 吸附节拍</label>
+            <label class="inline-check">缩放 <input id="zoom-wave" type="range" min="40" max="240" value="100"></label>
+            <span id="audio-name" class="dim audio-name">原创合成曲</span>
+          </div>
+          <div class="wave-scroll" id="wave-scroll">
+            <canvas id="wave" width="1200" height="150"></canvas>
+          </div>
+        </div>
+
+        <div class="transport">
+          <button id="act-rew" class="pixel-btn tiny" type="button">−5s</button>
+          <button id="act-preview" class="pixel-btn play" type="button" aria-label="播放">▶</button>
+          <button id="act-fwd" class="pixel-btn tiny" type="button">+5s</button>
+          <button id="act-preview-all" class="pixel-btn tiny" type="button">从头预览</button>
+          <span class="transport-time"><b id="duration-readout">00:00.00 / 00:16.00</b></span>
+          <button id="btn-add-key" class="pixel-btn tiny accent" type="button">+ 关键帧</button>
+          <button id="act-undo" class="pixel-btn tiny" type="button">撤销</button>
+          <button id="act-redo" class="pixel-btn tiny" type="button">重做</button>
+          <button id="act-save" class="pixel-btn tiny" type="button">保存草稿</button>
+        </div>
+
+        <div class="editor-timeline-panel">
+          <div class="panel-head">
+            <span>关键帧时间轴</span>
+            <span class="dim">拖动菱形改时间 · 双击行定位</span>
+          </div>
+          <div class="timeline-body">
+            <div id="timeline-labels" class="timeline-labels"></div>
+            <div id="timeline-scroll" class="timeline-scroll">
+              <canvas id="timeline" width="1200" height="240"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="editor-panel inspector-panel">
+        <div class="panel-head"><span>属性</span><span id="inspector-kind" class="dim">未选择</span></div>
+        <div id="inspector" class="inspector-form"></div>
+        <div class="panel-subhead">谱面信息</div>
+        <div id="meta" class="meta-form"></div>
+      </aside>
+    </main>
+    <div class="editor-shortcuts">
+      快捷键：空格 播放/暂停 · Ctrl+Z / Ctrl+Shift+Z 撤销/重做 · Ctrl+C / Ctrl+V 复制/粘贴组件 ·
+      Delete 删除选中关键帧或组件 · Ctrl+S 保存草稿 · Ctrl+D 就地复制 · ←/→ 前后 1 秒<br>
+      波形上双击节拍点可快速放普通矛；Alt/Shift + 双击放黄色反转矛。单次点击波形用于定位。
+    </div>
+  </div>
+
+  <input id="audio-file" type="file" accept="audio/*" hidden>
+  <input id="act-import" type="file" accept="application/json,.json" hidden>
+
+  <script type="module" src="./js/editor/editor.js?v=20261212n"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
