@@ -65,3 +65,72 @@ html[data-theme=eldenring] #page-guest .glist .gitem:hover{
 }
 html[data-theme=eldenring] #page-guest .glist .gitem.clamped::after{color:var(--gold);letter-spacing:.16em}
 html[data-theme=eldenring] #page-guest .glist .gitem .msg-voice{border-radius:0;background:rgba(216,180,106,.06);border-color:rgba(216,180,106,.28)}
+
+/* ═══ 方块世界（blockcraft）═════════════════════════════════════════
+   这个主题是 html[data-block-theme=on] 起作用，不是 data-theme=blockcraft，
+   之前完全没接管留言卡，于是卡片一直保持经典红黑的圆角玻璃样式。
+   这里按方块主题的规则重做：0 圆角 + 石质纹理 + 2px 硬边 + 斜面高光。 */
+html[data-block-theme=on] #page-guest{
+  --gb-radius:0px;
+  --gb-surface:var(--mc-panel);
+  --gb-border:#101014;
+  --gb-signal:var(--mc-grass-hi);
+  --gb-tag:var(--mc-ink-dim);
+  --gb-tag-bg:var(--mc-slot);
+  --gb-tag-border:var(--mc-slate-lo);
+  --gb-avatar-radius:0px;
+  --gb-avatar-ink:var(--mc-ink-invert);
+  --gb-shadow:var(--mc-bevel-out),var(--mc-shadow-hard);
+  --gb-body:var(--mc-ink);
+}
+html[data-block-theme=on] #page-guest .gbar,
+html[data-block-theme=on] #page-guest .gempty{
+  border:2px solid #101014;border-radius:0;
+  background-color:var(--mc-panel);background-image:var(--mc-tex-panel);background-size:64px 64px;
+  box-shadow:var(--mc-bevel-out),var(--mc-shadow-hard);
+}
+html[data-block-theme=on] #page-guest .gstat .v{background:none;color:var(--mc-gold);-webkit-text-fill-color:currentColor;font-family:var(--mc-font)}
+html[data-block-theme=on] #page-guest .glist .gitem{
+  border:2px solid #101014;border-radius:0;margin:0;
+  background-color:var(--mc-panel);background-image:var(--mc-tex-panel);background-size:64px 64px;
+  box-shadow:var(--mc-bevel-out),var(--mc-shadow-hard);
+  color:var(--mc-ink);
+}
+html[data-block-theme=on] #page-guest .glist .gitem::before{display:none}
+html[data-block-theme=on] #page-guest .glist .gitem:hover{
+  border-color:var(--mc-gold-lo);
+  box-shadow:var(--mc-bevel-out),var(--mc-shadow-hard),0 0 0 2px rgba(242,201,76,.28);
+  transform:none;
+}
+html[data-block-theme=on] #page-guest .glist .gitem header{
+  padding-bottom:8px;border-bottom:2px solid rgba(0,0,0,.45);
+}
+html[data-block-theme=on] #page-guest .glist .gitem .who{
+  color:var(--mc-ink);font-family:var(--mc-font);font-size:13px;letter-spacing:.04em;
+}
+html[data-block-theme=on] #page-guest .glist .gitem .av{
+  background:var(--mc-grass);color:var(--mc-ink-invert);border:2px solid #101014;border-radius:0;
+  box-shadow:var(--mc-bevel-slot);font-family:var(--mc-font);font-weight:700;
+}
+html[data-block-theme=on] #page-guest .glist .gitem .av img{border-radius:0}
+html[data-block-theme=on] #page-guest .glist .gitem .loc{
+  background:var(--mc-slot);color:var(--mc-ink-dim);border:2px solid var(--mc-slate-lo);border-radius:0;
+  font-family:var(--mc-font);font-size:11px;box-shadow:var(--mc-bevel-slot);
+}
+html[data-block-theme=on] #page-guest .glist .gitem .when{
+  color:var(--mc-ink-mute);font-family:var(--mc-font);font-size:11px;letter-spacing:.04em;
+}
+html[data-block-theme=on] #page-guest .glist .gitem .body{
+  color:var(--mc-ink);font-family:var(--mc-font);line-height:1.9;
+}
+html[data-block-theme=on] #page-guest .glist .gitem .ip{color:var(--mc-ink-mute)}
+html[data-block-theme=on] #page-guest .glist .gitem .msg-imgs img{
+  border-radius:0;border:2px solid #101014;image-rendering:pixelated;
+}
+html[data-block-theme=on] #page-guest .glist .gitem .msg-imgs img:hover{border-color:var(--mc-gold-lo)}
+html[data-block-theme=on] #page-guest .glist .gitem .msg-voice{
+  border-radius:0;background:var(--mc-slot);border:2px solid var(--mc-slate-lo);color:var(--mc-ink-dim);
+}
+html[data-block-theme=on] #page-guest .glist .gitem .msg-voice svg,
+html[data-block-theme=on] #page-guest .glist .gitem .msg-voice b{color:var(--mc-grass-hi)}
+html[data-block-theme=on] #page-guest .glist .gitem.clamped::after{color:var(--mc-gold);font-family:var(--mc-font)}html[data-block-theme=on] #page-guest .glist .gitem .when{font-size:11px}
