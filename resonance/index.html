@@ -152,7 +152,10 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
   .stage{inset:40px 0 0 0;padding:6px}
   /* 保持 16:9，不拉伸画面；竖屏时上下留白，摇杆固定在屏幕底部 */
   .frame{width:100%;border-radius:9px}
-  .hud{padding:8px 9px}
+  /* 窄屏把小字 HUD 挪到框底（画面下方是空的），避免压住顶部的 Boss */
+  .hud{top:auto;bottom:0;padding:8px 9px 9px;
+    background:linear-gradient(0deg,rgba(5,5,8,.72),rgba(5,5,8,0));
+    background-size:100% 46px;background-position:bottom;background-repeat:no-repeat}
   .hp{max-width:none}
   .tips{display:none}
   .screen p{font-size:12.5px}
@@ -163,7 +166,7 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
 @media (max-width:700px) and (orientation:portrait){
   .stage{align-items:flex-start;padding-top:14px}
   .frame{max-height:calc(100dvh - 60px)}
-  .hud{font-size:10px;gap:4px;padding:7px 9px;background-size:100% 40px}
+  .hud{font-size:10px;gap:4px}
 }
 </style>
 </head>
