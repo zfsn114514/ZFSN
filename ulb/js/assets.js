@@ -7,9 +7,11 @@
 export const IMAGE_BASE = "./assets/img/";
 
 const FILES = {
+  sans_body: "sans_body.png",
   sans_head: "sans_head.png",
-  sans_torso: "sans_torso.png",
-  sans_legs: "sans_legs.png",
+  sans_head_blink: "sans_head_blink.png",
+  sans_head_angry: "sans_head_angry.png",
+  sans_head_glow: "sans_head_glow.png",
   soul: "soul.png",
   soul_hit: "soul_hit.png",
   blaster: "blaster.png",

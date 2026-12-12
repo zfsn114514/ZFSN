@@ -353,7 +353,10 @@ class Game {
       return;
     }
 
-    r.drawSans(b.time, b.runner.phase === "wave" ? "attack" : "idle");
+    // Sans 站在战斗框上沿之上 14px，框变高时跟着上移，避免被框压住
+    const feet = Math.min(232, b.box.cur.y - 14);
+    const mood = b.player.invuln > 0 ? "hurt" : b.runner.phase === "wave" ? "attack" : b.runner.phase === "dialogue" ? "talk" : "idle";
+    r.drawSans(b.time, mood, feet);
 
     if (b.runner.phase === "dialogue") {
       r.drawFrame(b.box);
@@ -390,7 +393,7 @@ class Game {
 
     this.hud.drawButtons(r.ctx);
     this.hud.drawStatus(r.ctx, b.player);
-    this.hud.drawWaveLabel(r.ctx, b.runner.waveName, b.runner.phase === "wave" ? b.runner.waveTime : 9, Math.max(60, b.box.cur.y - 46));
+    this.hud.drawWaveLabel(r.ctx, b.runner.waveName, b.runner.phase === "wave" ? b.runner.waveTime : 9, 40);
 
     if (this.debug) this.drawDebug(b);
   }

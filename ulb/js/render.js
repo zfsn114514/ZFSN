@@ -5,7 +5,14 @@
 
 import { drawBox } from "./box.js";
 
-const SANS = { cx: 320, feet: 240, scale: 1.35 };
+/**
+ * Sans 的拼接方式：直接取原版示例帧（Example\_0.png，640×480）里的整段身体像素，
+ * 只有头单独画在上面，这样才能保证领口、手臂、腿的接缝和原版一模一样。
+ *   body 裁片 116×102，顶部在 feet-100
+ *   head 31×31 素材按 2 倍绘制（62×62），顶部在 feet-152，正好压住领口
+ * 早期版本用 1.35 倍的三张散件硬拼，偏移是估的，导致「头悬空 + 领口横条外露」。
+ */
+const SANS = { cx: 320, feet: 232, scale: 2, bodyTop: -100, headTop: -152 };
 
 function tint(img, color) {
   const c = document.createElement("canvas");
@@ -45,17 +52,45 @@ export class Renderer {
     ctx.fillRect(0, 0, cv.width, cv.height);
   }
 
-  /** Sans：头 / 身 / 腿三张图拼起来，脚底固定在 SANS.feet */
-  drawSans(t, mood = "idle") {
+  /**
+   * Sans：整段身体 + 单独的头
+   * mood:
+   *   idle   呼吸起伏 + 每 4.2s 眨一次眼
+   *   talk   对话中快速点头（原版没有张嘴帧，说话感靠这个）
+   *   hurt   受击无敌期内换「嘴角带血」的头
+   *   attack 蓄力时轻微抖
+   * feetY 可传，用来让 Sans 始终站在战斗框上沿之上
+   */
+  drawSans(t, mood = "idle", feetY = SANS.feet) {
     const { ctx, img } = this;
-    const s = SANS.scale;
-    const bob = mood === "idle" ? Math.sin(t * 2.2) * 1.2 : 0;
+    let bob = 0;
+    if (mood === "idle") bob = Math.sin(t * 2.2) * 1.2;
+    else if (mood === "talk") bob = Math.sin(t * 14) * 1.6;
+    else if (mood === "attack") bob = Math.sin(t * 40) * 0.6;
+    const feet = feetY + bob;
     const cx = SANS.cx;
-    const feet = SANS.feet + bob;
-    const head = img.sans_head, torso = img.sans_torso, legs = img.sans_legs;
-    ctx.drawImage(head, Math.round(cx - (head.width * s) / 2), Math.round(feet - 86 * s), head.width * s, head.height * s);
-    ctx.drawImage(torso, Math.round(cx - (torso.width * s) / 2), Math.round(feet - 53 * s), torso.width * s, torso.height * s);
-    ctx.drawImage(legs, Math.round(cx - (legs.width * s) / 2), Math.round(feet - 22 * s), legs.width * s, legs.height * s);
+
+    // 头部表情：受击 → 无高光的死眼；出招 → 右眼燃蓝（原版 A36）；平时 → 正常脸 + 眨眼
+    const blink = mood === "idle" && t % 4.2 < 0.12;
+    let head = img.sans_head;
+    if (mood === "hurt" && img.sans_head_angry) head = img.sans_head_angry;
+    else if (mood === "attack" && img.sans_head_glow) head = img.sans_head_glow;
+    else if (blink && img.sans_head_blink) head = img.sans_head_blink;
+
+    // 身体是原版 2 倍像素的整段裁片，按原尺寸贴，不再缩放
+    const body = img.sans_body;
+    if (body) {
+      ctx.drawImage(body, Math.round(cx - body.width / 2), Math.round(feet + SANS.bodyTop), body.width, body.height);
+    }
+
+    const s = SANS.scale;
+    ctx.drawImage(
+      head,
+      Math.round(cx - (head.width * s) / 2),
+      Math.round(feet + SANS.headTop),
+      head.width * s,
+      head.height * s
+    );
   }
 
   /** 骨头：纯白/蓝/橙实心矩形，和原版那种硬边骨刺一致 */

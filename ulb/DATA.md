@@ -207,3 +207,16 @@ node --no-warnings ulb/tools/validate-data.mjs
 **没有** eval / Function 型脚本钩子，这是刻意的：模组 JSON 可能来自他人，字符串执行等于把站点交给对方。
 纯数据能表达的（速度、数量、角度、间隔、生命周期、图案、运动）都已经参数化；
 确实需要新玩法时，按第 7 节在 `ulb/js/bullets.js` 里加一个图案或运动函数，再在数据里引用它的名字。
+
+## 10. 素材与表情（改美术时看这里）
+
+| 文件 | 来源 | 说明 |
+| --- | --- | --- |
+| `sans_body.png` | 解包帧 `Example\_0.png` 裁片（116×102） | 整段身体（夹克+手臂+腿）原样裁下来，按原尺寸贴，接缝和原版一致 |
+| `sans_head.png` | `Sans Head\Animation 0` | 平常脸（眼窝带高光），按 2 倍绘制成 62×62 |
+| `sans_head_blink.png` | `Animation 13` | 眨眼，每 4.2s 闭 0.12s |
+| `sans_head_angry.png` | `Animation 16` | 受击时换成无高光的死眼 |
+| `sans_head_glow.png` | `Animation 36` | 出招时右眼燃蓝（原版这张就是这个用途） |
+
+位置常量在 `js/render.js` 顶部的 `SANS`：`bodyTop = -100`、`headTop = -152`（相对脚底 feet）。
+换素材时只要保持「头 31×31、2 倍绘制」这个约定，偏移不用改。
