@@ -165,7 +165,7 @@ body.editor-resizing .editor-resizer.horizontal{cursor:row-resize}
 .component-actions{display:flex;gap:6px;margin:9px 0 4px}
 .keyframe-editor{padding:0 10px 8px;font-size:10px;color:var(--dim);line-height:1.6}
 .kf-summary{margin:5px 0;color:var(--ink);font-size:10px}
-.kf-list{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+.kf-list{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0;max-height:132px;overflow:auto;padding-right:2px}
 .kf-chip{border:1px solid rgba(255,255,255,.25);padding:3px 5px;font-size:9px;color:var(--dim);cursor:pointer}
 .kf-chip.selected,.kf-chip.active{border-color:var(--yellow);color:var(--yellow)}
 .kf-chip:hover{border-color:#fff;color:#fff}
