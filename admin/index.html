@@ -1855,23 +1855,7 @@ $("#gotosite").addEventListener("click", function(){
 });
 
 /* 启动时校验已有会话 / 尝试自动登录 */
-(function boot(){
-  var savedUser = localStorage.getItem(ADMIN_USER_KEY);
-  if (savedUser) usernameInput.value = savedUser;
-  if (localStorage.getItem(ADMIN_REMEMBER_KEY) === "1") rememberInput.checked = true;
-  if (localStorage.getItem(ADMIN_AUTO_KEY) === "1") {
-    autoInput.checked = true;
-    rememberInput.checked = true;
-  }
-  loadCaptcha();
-
-  var t = localStorage.getItem(TOKEN_KEY);
-  if (t) {
-    api("/api/admin/check").then(function(d){
-      if (d.valid) enterApp();
-    }).catch(function(){ /* 静默，留在登录页 */ });
-    return;
-  }
+function tryAutoLogin(){
   if (!autoInput.checked) return;
   api("/api/admin/remember", { method: "POST", credentials: "include" })
     .then(function(d){
@@ -1887,6 +1871,31 @@ $("#gotosite").addEventListener("click", function(){
       autoInput.checked = false;
       lerr.textContent = "自动登录已失效，请重新登录";
     });
+}
+
+(function boot(){
+  var savedUser = localStorage.getItem(ADMIN_USER_KEY);
+  if (savedUser) usernameInput.value = savedUser;
+  if (localStorage.getItem(ADMIN_REMEMBER_KEY) === "1") rememberInput.checked = true;
+  if (localStorage.getItem(ADMIN_AUTO_KEY) === "1") {
+    autoInput.checked = true;
+    rememberInput.checked = true;
+  }
+  loadCaptcha();
+
+  var t = localStorage.getItem(TOKEN_KEY);
+  if (t) {
+    api("/api/admin/check").then(function(d){
+      if (d.valid) { enterApp(); return; }
+      localStorage.removeItem(TOKEN_KEY);
+      tryAutoLogin();
+    }).catch(function(){
+      localStorage.removeItem(TOKEN_KEY);
+      tryAutoLogin();
+    });
+    return;
+  }
+  tryAutoLogin();
 })();
 
 /* ══════ 标签切换 ══════ */
