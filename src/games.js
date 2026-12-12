@@ -13,6 +13,7 @@ import * as L from "./lib.js";
 import { publicUser } from "./voice-core.js";
 import { SITE_APEX, parseCookies, sha256Hex } from "./voice-core.js";
 import { currentUser } from "./voice-auth.js";
+import { ensureGameSchema } from "./game-schema.js";
 
 const GAME_COOKIE = "zf_game_sid";
 const GAME_TTL = 30 * 24 * 60 * 60 * 1000;
@@ -217,6 +218,7 @@ export async function saveSoloRecord(env, user, body) {
  */
 export async function saveMatchResult(env, match) {
   if (!env || !env.DB || !match || !match.id) return;
+  await ensureGameSchema(env);
   const players = match.players || {};
   const entries = Object.keys(players).map(function (id) { return players[id]; });
   if (entries.length !== 2) return;
@@ -268,6 +270,8 @@ export async function handleGameAPI(request, env, ctx, url) {
   const p = url.pathname;
   if (p.indexOf("/api/games/") !== 0) return null;
   const method = request.method;
+  // 远程 D1 尚未执行 0010 时，首个游戏请求顺手幂等补齐，避免直接 500。
+  await ensureGameSchema(env);
 
   /* ── 游戏登录态 ────────────────────────────────────────────── */
   if (p === "/api/games/session" && method === "GET") {
