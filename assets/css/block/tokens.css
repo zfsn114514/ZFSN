@@ -1,0 +1,238 @@
+/* ═══════════════════════════════════════════════════════════════════
+   方块世界主题 · 设计令牌（tokens）
+   ───────────────────────────────────────────────────────────────────
+   作用域：所有规则都挂在 html[data-block-theme=on] 下面。
+   主题关闭时这份文件即使被加载也完全不产生样式，站点保持原样。
+
+   命名约定：
+     --mc-*     颜色 / 尺寸 / 动效令牌（mc = Minecraft-style，不是官方名称）
+     --mc-tex-* 程序化纹理（由 assets/js/block/textures.js 运行时写入 dataURL）
+   纹理走变量而不是直接写背景色，是为了让 JS 生成的 16×16 噪点纹理
+   可以按需替换 / 关闭（低性能设备只留纯色，视觉退化但依然成立）。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 像素字体：缝合像素字体 12px（SIL OFL 1.1）。
+   文件为子集化版本，仅保留拉丁 / 标点 / CJK 统一表意文字，
+   授权原文见 /assets/fonts/OFL-fusion-pixel.txt。
+   font-display:swap —— 字体没下完时先用系统字体，避免首屏空白。 */
+@font-face{
+  font-family:'ZFPixel';
+  src:url('/assets/fonts/zf-pixel-12px.woff2') format('woff2');
+  font-weight:400;
+  font-style:normal;
+  font-display:swap;
+}
+
+html[data-block-theme=on]{
+  /* ── 4px 像素网格 ───────────────────────────────────────────── */
+  --mc-unit:4px;
+  --mc-1:4px; --mc-2:8px; --mc-3:12px; --mc-4:16px; --mc-5:24px; --mc-6:32px;
+
+  /* ── 字符与字号 ──────────────────────────────────────────────
+     像素字体按 12 的整数倍排版才不会出现半像素模糊：
+     正文 14px（12px 字面 + 2px 行距余量），标题走 24/36/48。 */
+  --mc-font:'ZFPixel','Microsoft YaHei UI','PingFang SC',ui-monospace,monospace;
+  --mc-fs-xs:12px; --mc-fs-sm:13px; --mc-fs-md:14px; --mc-fs-lg:18px;
+  --mc-fs-xl:24px; --mc-fs-2xl:36px; --mc-fs-3xl:48px;
+  --mc-lh:1.7;
+
+  /* ── 动效 ────────────────────────────────────────────────────
+     方块主题的动效是"干脆"的：没有缓动曲线，只有 90/160/240ms 三档。 */
+  --mc-t-fast:90ms;
+  --mc-t-base:160ms;
+  --mc-t-slow:240ms;
+  --mc-ease:steps(4,end);
+
+  /* ── 层级 ────────────────────────────────────────────────────
+     低于站点原有弹窗（1200），高于内容层（5）。 */
+  --mc-z-bg:0;
+  --mc-z-hud:40;
+  --mc-z-toast:1100;
+
+  /* ── 圆角 ────────────────────────────────────────────────────
+     全站 0 圆角是这套皮肤的骨头，不要为了"柔和"改它。 */
+  --mc-radius:0px;
+}
+
+/* ═══ 夜晚（默认）════════════════════════════════════════════════
+   深板岩底色 + 石质面板 + 亮字。对比度按 WCAG AA 校验：
+   --mc-ink(#ece9e2) 在 --mc-bg(#121216) 上约 15:1。 */
+html[data-block-theme=on]{
+  --mc-bg:#121216;
+  --mc-bg-2:#1a1a20;
+  --mc-panel:#2b2b33;
+  --mc-panel-2:#35353f;
+  --mc-panel-3:#3f3f4a;
+  --mc-slot:#141418;
+  --mc-slot-2:#1d1d23;
+  --mc-ink:#ece9e2;
+  --mc-ink-dim:#b9b5ab;
+  --mc-ink-mute:#8e8a82;
+  --mc-ink-invert:#1b1b20;
+
+  /* 主色板：石头 / 泥土 / 草 / 深板岩 / 红石 / 青金石 / 金 */
+  --mc-stone:#7d7d7d;
+  --mc-stone-hi:#a8a8a8;
+  --mc-stone-lo:#5a5a5a;
+  --mc-dirt:#8b5a2b;
+  --mc-dirt-lo:#6b431e;
+  --mc-grass:#5fa93a;
+  --mc-grass-hi:#7fc95a;
+  --mc-slate:#4a4a55;
+  --mc-slate-lo:#33333c;
+  --mc-redstone:#c8322b;
+  --mc-redstone-hi:#ff5a4f;
+  --mc-lapis:#2f5fd0;
+  --mc-lapis-hi:#5b8bff;
+  --mc-gold:#f2c94c;
+  --mc-gold-hi:#ffe58a;
+  --mc-gold-lo:#b8912a;
+
+  /* 语义 */
+  --mc-ok:#5fa93a;
+  --mc-warn:#e0a13a;
+  --mc-bad:#c8322b;
+
+  /* 边框与阴影：外亮内暗的双色斜面，是整套皮肤最重要的识别点。
+     上/左亮 + 下/右暗 = 凸起；反过来 = 凹槽。 */
+  --mc-bevel-out:inset 2px 2px 0 rgba(255,255,255,.22), inset -2px -2px 0 rgba(0,0,0,.55);
+  --mc-bevel-in:inset 2px 2px 0 rgba(0,0,0,.55), inset -2px -2px 0 rgba(255,255,255,.14);
+  --mc-bevel-slot:inset 2px 2px 0 rgba(0,0,0,.7), inset -2px -2px 0 rgba(255,255,255,.08);
+  --mc-outline:2px solid #0a0a0c;
+  --mc-shadow-hard:4px 4px 0 rgba(0,0,0,.55);
+  --mc-shadow-soft:0 12px 32px rgba(0,0,0,.55);
+  --mc-focus:#f2c94c;
+  --mc-focus-ring:0 0 0 2px #121216, 0 0 0 6px rgba(242,201,76,.55);
+
+  /* 面板上的"网格线"：物品栏那种 1px 分隔 */
+  --mc-grid:rgba(255,255,255,.06);
+  --mc-grid-dark:rgba(0,0,0,.35);
+}
+
+/* ═══ 白天 ═══════════════════════════════════════════════════════
+   浅色不是把深色反过来：面板用原版物品栏的浅灰 #c6c6c6，
+   字色压到 #2b2b2b（对比度约 11:1），泥土/草木保持暖色。 */
+html[data-block-theme=on][data-block-mode=day]{
+  --mc-bg:#d8d3c6;
+  --mc-bg-2:#cfc9ba;
+  --mc-panel:#c6c6c6;
+  --mc-panel-2:#d4d4d4;
+  --mc-panel-3:#b6b6b6;
+  --mc-slot:#8b8b8b;
+  --mc-slot-2:#9c9c9c;
+  --mc-ink:#26262a;
+  --mc-ink-dim:#4a4a4e;
+  --mc-ink-mute:#5f5f63;
+  --mc-ink-invert:#1f1f24;
+
+  /* 白天的石头要更亮，否则按钮上的深色字看不清；
+     --mc-ink-invert 同步压深，保证石质按钮的文字对比度 ≥ 4.5:1。 */
+  --mc-stone:#b4b4b4;
+  --mc-stone-hi:#cfcfcf;
+  --mc-stone-lo:#8a8a8a;
+
+  --mc-bevel-out:inset 2px 2px 0 rgba(255,255,255,.75), inset -2px -2px 0 rgba(0,0,0,.35);
+  --mc-bevel-in:inset 2px 2px 0 rgba(0,0,0,.35), inset -2px -2px 0 rgba(255,255,255,.6);
+  --mc-bevel-slot:inset 2px 2px 0 rgba(0,0,0,.45), inset -2px -2px 0 rgba(255,255,255,.45);
+  --mc-outline:2px solid #6f6f6f;
+  --mc-shadow-hard:4px 4px 0 rgba(0,0,0,.22);
+  --mc-shadow-soft:0 10px 26px rgba(0,0,0,.18);
+  --mc-focus-ring:0 0 0 2px #d8d3c6, 0 0 0 6px rgba(47,95,208,.5);
+  --mc-grid:rgba(0,0,0,.08);
+  --mc-grid-dark:rgba(0,0,0,.18);
+}
+
+/* 系统偏好为浅色、且用户没手动选过昼夜时，由 JS 打上 data-block-mode。
+   这里再补一条媒体查询兜底：JS 没跑（脚本被拦）也不会强行深色刺眼。 */
+@media (prefers-color-scheme: light){
+  html[data-block-theme=on]:not([data-block-mode]){
+    --mc-bg:#d8d3c6;
+    --mc-bg-2:#cfc9ba;
+    --mc-panel:#c6c6c6;
+    --mc-panel-2:#d4d4d4;
+    --mc-panel-3:#b6b6b6;
+    --mc-slot:#8b8b8b;
+    --mc-slot-2:#9c9c9c;
+    --mc-ink:#26262a;
+    --mc-ink-dim:#4a4a4e;
+    --mc-ink-mute:#5f5f63;
+    --mc-ink-invert:#f4f2ec;
+  }
+}
+
+/* ── 纹理兜底色 ────────────────────────────────────────────────
+   textures.js 会把 --mc-tex-* 覆盖成真正的噪点贴图；
+   脚本没跑 / 生成失败时这些纯色仍然成立，不会出现白块。 */
+html[data-block-theme=on]{
+  --mc-tex-bg:none;
+  --mc-tex-panel:none;
+  --mc-tex-button:none;
+  --mc-tex-slot:none;
+  --mc-tex-dirt:none;
+  --mc-tex-grass:none;
+  --mc-tex-planks:none;
+  --mc-tex-deepslate:none;
+}
+
+/* ── 基础排版 ────────────────────────────────────────────────────
+   body 的背景强制走方块底：主站会把 --bg 内联写在 <html> 上，
+   内联样式优先级高于任何选择器，所以这里必须用 !important 才压得住。 */
+html[data-block-theme=on] body{
+  background-color:var(--mc-bg) !important;
+  background-image:var(--mc-tex-bg) !important;
+  background-size:64px 64px !important;
+  color:var(--mc-ink);
+  font-family:var(--mc-font);
+  font-size:var(--mc-fs-md);
+  line-height:var(--mc-lh);
+  -webkit-font-smoothing:none;
+  text-rendering:optimizeSpeed;
+  letter-spacing:.02em;
+}
+
+html[data-block-theme=on] ::selection{
+  background:var(--mc-gold);
+  color:#1b1b20;
+}
+
+/* 标题一律像素字 + 轻微硬阴影，模拟游戏内文字描边 */
+html[data-block-theme=on] h1,
+html[data-block-theme=on] h2,
+html[data-block-theme=on] h3{
+  font-family:var(--mc-font);
+  letter-spacing:.04em;
+  text-shadow:2px 2px 0 rgba(0,0,0,.45);
+}
+
+html[data-block-theme=on] a{color:var(--mc-gold)}
+
+html[data-block-theme=on] code,
+html[data-block-theme=on] kbd,
+html[data-block-theme=on] samp{
+  font-family:ui-monospace,'Cascadia Mono',monospace;
+  background:var(--mc-slot);
+  border:2px solid rgba(0,0,0,.5);
+  padding:1px 6px;
+}
+
+/* ── 键盘焦点 ───────────────────────────────────────────────────
+   全站统一金色 4px 外环 + 深色内衬，保证在石头灰和泥土棕上都看得见。
+   焦点永远用 box-shadow 画，不占布局，不会把网格挤歪。 */
+html[data-block-theme=on] :focus{outline:none}
+html[data-block-theme=on] :focus-visible{
+  outline:none;
+  box-shadow:var(--mc-focus-ring) !important;
+  border-radius:0;
+}
+
+/* ── 减少动态效果 ───────────────────────────────────────────────
+   系统开启"减少动态"后，全站动画时长归零；粒子/全景由 JS 侧直接不启动。 */
+@media (prefers-reduced-motion: reduce){
+  html[data-block-theme=on] *,
+  html[data-block-theme=on] *::before,
+  html[data-block-theme=on] *::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+}

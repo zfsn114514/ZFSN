@@ -300,13 +300,13 @@
 /assets/js/danmaku.de1add44.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/appearance.6a4273c1.js
+/assets/js/appearance.19a99e71.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/site-settings-browser.24eabfd3.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/visitor-theme.ead9079c.js
+/assets/js/visitor-theme.8361565e.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/markdown.42400e06.js
@@ -342,16 +342,16 @@
 /assets/css/guestbook-themes.04e7e5d0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/visitor-theme.e257e98f.css
+/assets/css/visitor-theme.3a0ffc07.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/work-editor.f25be757.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/appearance-admin.d5cc88ba.css
+/assets/css/appearance-admin.9e37d449.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/admin-studio.3908d4c5.css
+/assets/css/admin-studio.601f4b1f.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/typing.c1443e55.js
@@ -401,3 +401,9 @@
 # Service Worker 不跟随页面 CSP，单独收紧：只允许它请求本站。
 /fizzdoc/sw.js
   Content-Security-Policy: default-src 'none'; connect-src 'self'
+
+# ── 方块主题字体长缓存 ──────────────────────────────────────────
+# 只给字体：像素字体 450KB，每次回源验证太浪费；文件名带版本语义，
+# 真要替换时改名 + 同步 tokens.css 里的 url 即可。
+/assets/fonts/*
+  Cache-Control: public, max-age=2592000

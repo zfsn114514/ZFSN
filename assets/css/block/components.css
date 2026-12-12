@@ -1,0 +1,513 @@
+/* ═══════════════════════════════════════════════════════════════════
+   方块世界主题 · 基础组件库
+   ───────────────────────────────────────────────────────────────────
+   只"换皮"不改骨架：所有规则都只动颜色 / 边框 / 阴影 / 字体，
+   不改 display、grid 列数、padding 的水平值 —— 原站布局与功能不受影响。
+   新增的结构性组件（快捷栏、物品格、成就弹窗）走各自的页面样式。
+
+   组件清单：
+     1. 按钮（石质 / 主色 / 危险 / 小尺寸 / 图标）
+     2. 输入框、文本域、下拉
+     3. 复选、单选、开关、滑条
+     4. 面板、卡片、物品格
+     5. 顶栏与导航
+     6. 滚动条
+     7. 弹窗与提示框
+     8. 进度（经验条）
+     9. 标签、分隔线、页脚
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ═══ 1. 按钮 ═════════════════════════════════════════════════════
+   石质按钮 = 石头纹理底 + 外亮内暗斜面 + 底部 2px 硬阴影。
+   按下时下移 2px 并把斜面反过来，像真的被按进面板里。 */
+html[data-block-theme=on] .btn,
+html[data-block-theme=on] button.btn,
+html[data-block-theme=on] .btn:visited{
+  border-radius:var(--mc-radius);
+  border:0;
+  padding:10px 18px;
+  font-family:var(--mc-font);
+  font-size:var(--mc-fs-sm);
+  font-weight:400;
+  letter-spacing:.04em;
+  color:var(--mc-ink-invert);
+  background-color:var(--mc-stone);
+  background-image:var(--mc-tex-button);
+  background-size:32px 32px;
+  box-shadow:var(--mc-bevel-out), 0 2px 0 #2a2a2a, var(--mc-shadow-hard);
+  text-shadow:1px 1px 0 rgba(255,255,255,.25);
+  transform:none;
+  transition:background-color var(--mc-t-fast) linear, box-shadow var(--mc-t-fast) linear, transform var(--mc-t-fast) linear, color var(--mc-t-fast) linear;
+}
+html[data-block-theme=on] .btn:hover,
+html[data-block-theme=on] button.btn:hover{
+  background-color:var(--mc-stone-hi);
+  color:#111;
+  transform:none;
+  box-shadow:var(--mc-bevel-out), 0 3px 0 #2a2a2a, 0 0 0 2px rgba(242,201,76,.35), var(--mc-shadow-hard);
+}
+html[data-block-theme=on] .btn:active,
+html[data-block-theme=on] button.btn:active{
+  transform:translateY(2px);
+  box-shadow:var(--mc-bevel-in), 0 0 0 #2a2a2a;
+}
+html[data-block-theme=on] .btn:disabled,
+html[data-block-theme=on] .btn[aria-disabled=true]{
+  opacity:.55;
+  filter:grayscale(.7) brightness(.8);
+  cursor:not-allowed;
+  transform:none;
+  box-shadow:var(--mc-bevel-out);
+}
+/* 白天按钮底色浅，白色文字阴影会糊成一团，去掉更干净 */
+html[data-block-theme=on][data-block-mode=day] .btn,
+html[data-block-theme=on][data-block-mode=day] button.btn{text-shadow:none}
+
+/* 主按钮：草绿 / 金边，用于"保存""确认"这类正向操作 */
+html[data-block-theme=on] .btn.primary{
+  background-color:var(--mc-grass);
+  color:#10240a;
+  text-shadow:1px 1px 0 rgba(255,255,255,.35);
+}
+html[data-block-theme=on] .btn.primary:hover{
+  background-color:var(--mc-grass-hi);
+  box-shadow:var(--mc-bevel-out), 0 3px 0 #2f5c1d, 0 0 0 2px rgba(242,201,76,.5), var(--mc-shadow-hard);
+}
+
+/* 幽灵 / 次级：深板岩 */
+html[data-block-theme=on] .btn.ghost{
+  background-color:var(--mc-panel-2);
+  color:var(--mc-ink);
+  border:0;
+  box-shadow:var(--mc-bevel-out), 0 2px 0 #16161a, var(--mc-shadow-hard);
+  text-shadow:1px 1px 0 rgba(0,0,0,.4);
+}
+html[data-block-theme=on] .btn.ghost:hover{
+  background-color:var(--mc-panel-3);
+  color:var(--mc-ink);
+}
+
+/* 危险：红石 */
+html[data-block-theme=on] .btn.danger{
+  background-color:var(--mc-redstone);
+  color:#fff;
+  border:0;
+  text-shadow:1px 1px 0 rgba(0,0,0,.45);
+  box-shadow:var(--mc-bevel-out), 0 2px 0 #5c120e, var(--mc-shadow-hard);
+}
+html[data-block-theme=on] .btn.danger:hover{
+  background-color:var(--mc-redstone-hi);
+  color:#fff;
+}
+
+html[data-block-theme=on] .btn.sm{padding:6px 12px;font-size:var(--mc-fs-xs)}
+
+/* 裸按钮（导航、关闭、图标按钮）不要石头底，只保留焦点与悬停反馈 */
+html[data-block-theme=on] button:not(.btn),
+html[data-block-theme=on] [role=button]:not(.btn){
+  font-family:var(--mc-font);
+}
+
+/* ═══ 2. 输入框 / 文本域 / 下拉 ════════════════════════════════
+   深色"槽位"：内凹斜面 + 黑底。聚焦时金色描边，光标用 2px 方块。 */
+html[data-block-theme=on] input[type=text],
+html[data-block-theme=on] input[type=password],
+html[data-block-theme=on] input[type=search],
+html[data-block-theme=on] input[type=email],
+html[data-block-theme=on] input[type=number],
+html[data-block-theme=on] input[type=url],
+html[data-block-theme=on] input[type=tel],
+html[data-block-theme=on] textarea,
+html[data-block-theme=on] select{
+  font-family:var(--mc-font);
+  font-size:var(--mc-fs-md);
+  color:var(--mc-ink);
+  background-color:var(--mc-slot);
+  background-image:var(--mc-tex-slot);
+  background-size:32px 32px;
+  border:0;
+  border-radius:0;
+  box-shadow:var(--mc-bevel-slot);
+  caret-color:var(--mc-gold);
+  transition:box-shadow var(--mc-t-fast) linear, background-color var(--mc-t-fast) linear;
+  padding:9px 10px;
+}
+html[data-block-theme=on] input::placeholder,
+html[data-block-theme=on] textarea::placeholder{color:var(--mc-ink-mute)}
+
+html[data-block-theme=on] input:focus,
+html[data-block-theme=on] textarea:focus,
+html[data-block-theme=on] select:focus{
+  outline:none;
+  background-color:var(--mc-slot-2);
+  box-shadow:var(--mc-bevel-slot), 0 0 0 2px var(--mc-gold), 0 0 10px rgba(242,201,76,.35);
+}
+
+/* 光标闪烁：caret-color 是浏览器原生方块光标，配合 1.2s 闪烁已经很像游戏内 */
+@keyframes mc-caret{0%,49%{caret-color:var(--mc-gold)}50%,100%{caret-color:transparent}}
+html[data-block-theme=on] input:focus,
+html[data-block-theme=on] textarea:focus{animation:mc-caret 1.2s steps(1,end) infinite}
+
+html[data-block-theme=on] select{
+  appearance:none;
+  padding-right:30px;
+  background-image:var(--mc-tex-slot), linear-gradient(45deg,transparent 50%,var(--mc-ink-dim) 50%), linear-gradient(135deg,var(--mc-ink-dim) 50%,transparent 50%);
+  background-position:0 0, calc(100% - 16px) 50%, calc(100% - 10px) 50%;
+  background-size:32px 32px, 6px 6px, 6px 6px;
+  background-repeat:repeat, no-repeat, no-repeat;
+}
+
+html[data-block-theme=on] .fld > label,
+html[data-block-theme=on] label{color:var(--mc-ink-dim)}
+
+/* ═══ 3. 复选 / 单选 / 开关 / 滑条 ═════════════════════════════ */
+html[data-block-theme=on] input[type=checkbox],
+html[data-block-theme=on] input[type=radio]{
+  appearance:none;
+  width:16px;height:16px;
+  flex:0 0 auto;
+  background-color:var(--mc-slot);
+  box-shadow:var(--mc-bevel-slot);
+  border:0;border-radius:0 !important;
+  margin:0 6px 0 0;
+  vertical-align:-3px;
+  cursor:pointer;
+  position:relative;
+}
+html[data-block-theme=on] input[type=checkbox]:checked,
+html[data-block-theme=on] input[type=radio]:checked{
+  background-color:var(--mc-grass);
+  box-shadow:var(--mc-bevel-out);
+}
+html[data-block-theme=on] input[type=checkbox]:checked::after{
+  content:"";
+  position:absolute;inset:0;
+  background:
+    linear-gradient(45deg,transparent 42%,#132a0b 42% 58%,transparent 58%) 3px 7px/9px 4px no-repeat,
+    linear-gradient(-45deg,transparent 42%,#132a0b 42% 58%,transparent 58%) 9px 5px/7px 9px no-repeat;
+}
+html[data-block-theme=on] input[type=radio]{border-radius:0}
+html[data-block-theme=on] input[type=radio]:checked::after{
+  content:"";
+  position:absolute;inset:5px;
+  background:#132a0b;
+}
+html[data-block-theme=on] input[type=checkbox]:disabled,
+html[data-block-theme=on] input[type=radio]:disabled{opacity:.45;cursor:not-allowed}
+
+/* 滑条：细轨 + 方块手柄（音量条 / 视距条同款） */
+html[data-block-theme=on] input[type=range]{
+  appearance:none;
+  height:20px;
+  background:transparent;
+  cursor:pointer;
+}
+html[data-block-theme=on] input[type=range]::-webkit-slider-runnable-track{
+  height:6px;
+  background:var(--mc-slot);
+  box-shadow:var(--mc-bevel-slot);
+  border-radius:0;
+}
+html[data-block-theme=on] input[type=range]::-webkit-slider-thumb{
+  appearance:none;
+  width:14px;height:18px;
+  margin-top:-6px;
+  background-color:var(--mc-stone);
+  background-image:var(--mc-tex-button);
+  background-size:20px 20px;
+  box-shadow:var(--mc-bevel-out), 0 1px 0 #222;
+  border-radius:0;
+  border:0;
+}
+html[data-block-theme=on] input[type=range]::-moz-range-track{
+  height:6px;background:var(--mc-slot);box-shadow:var(--mc-bevel-slot);
+}
+html[data-block-theme=on] input[type=range]::-moz-range-thumb{
+  width:14px;height:18px;border:0;border-radius:0;
+  background-color:var(--mc-stone);
+  background-image:var(--mc-tex-button);
+  background-size:20px 20px;
+  box-shadow:var(--mc-bevel-out);
+}
+html[data-block-theme=on] input[type=range]:focus-visible::-webkit-slider-thumb{
+  box-shadow:var(--mc-bevel-out), 0 0 0 3px var(--mc-gold);
+}
+
+/* ═══ 4. 面板 / 卡片 / 物品格 ══════════════════════════════════
+   卡片只改皮：背景换成带纹理的石板，边框用 2px 硬边 + 斜面，
+   不改网格列宽 —— 原来几列现在还是几列。 */
+html[data-block-theme=on] .card,
+html[data-block-theme=on] .vcard,
+html[data-block-theme=on] .hs-card,
+html[data-block-theme=on] .sgame,
+html[data-block-theme=on] .panel{
+  border-radius:0;
+  background-color:var(--mc-panel);
+  background-image:var(--mc-tex-panel);
+  background-size:64px 64px;
+  border:2px solid #101014;
+  box-shadow:var(--mc-bevel-out), var(--mc-shadow-hard);
+  color:var(--mc-ink);
+}
+html[data-block-theme=on] .card:hover,
+html[data-block-theme=on] .vcard:hover,
+html[data-block-theme=on] .hs-card:hover,
+html[data-block-theme=on] .sgame:hover{
+  border-color:var(--mc-gold-lo);
+  box-shadow:var(--mc-bevel-out), var(--mc-shadow-hard), 0 0 0 2px rgba(242,201,76,.28);
+  transform:none;
+}
+html[data-block-theme=on] .card::after{display:none}
+
+/* 物品格：相册 / 创造模式物品栏共用 */
+html[data-block-theme=on] .mc-slot{
+  position:relative;
+  background-color:var(--mc-slot);
+  background-image:var(--mc-tex-slot);
+  background-size:32px 32px;
+  box-shadow:var(--mc-bevel-slot);
+  border-radius:0;
+}
+
+/* ═══ 5. 顶栏与导航 ════════════════════════════════════════════
+   顶栏变成一条石质横梁；导航文字改成"槽位"样式，当前页高亮金框。
+   注意：不改 topbar 的 position/fixed 与 padding，避免遮挡头像。 */
+html[data-block-theme=on] .topbar{
+  background-color:var(--mc-bg-2) !important;
+  background-image:var(--mc-tex-panel);
+  background-size:64px 64px;
+  border-bottom:2px solid #0a0a0c;
+  box-shadow:0 2px 0 rgba(255,255,255,.06);
+}
+html[data-block-theme=on] .topbar.scrolled{
+  background-color:var(--mc-bg-2) !important;
+  box-shadow:0 4px 0 rgba(0,0,0,.45);
+}
+/* .nav 是 .topbar 的**兄弟**节点（不是子节点），选择器必须直接命中 body > .nav；
+   原站还有一条 `html .nav button` 的高优先级规则，这里靠多一个属性选择器压过去。 */
+html[data-block-theme=on] body > .nav button{
+  color:var(--mc-ink-dim);
+  border-radius:0;
+  border:2px solid transparent;
+  padding:6px 10px;
+  letter-spacing:.06em;
+  transition:color var(--mc-t-fast) linear, background-color var(--mc-t-fast) linear;
+}
+html[data-block-theme=on] body > .nav button:hover{
+  color:var(--mc-ink);
+  background:rgba(255,255,255,.06);
+}
+html[data-block-theme=on] body > .nav button.active{
+  color:var(--mc-gold);
+  background:rgba(0,0,0,.35);
+  border-color:#0a0a0c;
+  box-shadow:var(--mc-bevel-in), 0 0 0 1px rgba(242,201,76,.45);
+}
+html[data-block-theme=on] body > .nav button.active::after{display:none}
+
+/* 站名标记：红石方块 */
+html[data-block-theme=on] .topbar .mark{color:var(--mc-ink)}
+html[data-block-theme=on] .topbar .mark .dot{
+  border-radius:0;
+  width:8px;height:8px;
+  background:var(--mc-redstone);
+  box-shadow:var(--mc-bevel-out), 0 0 8px rgba(200,50,43,.6);
+  animation:none;
+}
+
+/* ═══ 6. 滚动条 ════════════════════════════════════════════════ */
+html[data-block-theme=on] *{scrollbar-width:thin;scrollbar-color:var(--mc-stone) var(--mc-slot)}
+html[data-block-theme=on] ::-webkit-scrollbar{width:12px;height:12px}
+html[data-block-theme=on] ::-webkit-scrollbar-track{
+  background:var(--mc-slot);
+  box-shadow:var(--mc-bevel-slot);
+}
+html[data-block-theme=on] ::-webkit-scrollbar-thumb{
+  background-color:var(--mc-stone);
+  background-image:var(--mc-tex-button);
+  background-size:32px 32px;
+  box-shadow:var(--mc-bevel-out);
+  border-radius:0;
+  border:2px solid #1b1b20;
+}
+html[data-block-theme=on] ::-webkit-scrollbar-thumb:hover{background-color:var(--mc-stone-hi)}
+html[data-block-theme=on] ::-webkit-scrollbar-corner{background:var(--mc-slot)}
+
+/* ═══ 7. 弹窗 / 提示框 ═════════════════════════════════════════
+   模态框 = 游戏菜单：深色遮罩 + 灰面板 + 顶部标题栏。 */
+html[data-block-theme=on] dialog,
+html[data-block-theme=on] .modal,
+html[data-block-theme=on] .pinmodal > div{
+  background-color:var(--mc-panel);
+  background-image:var(--mc-tex-panel);
+  background-size:64px 64px;
+  color:var(--mc-ink);
+  border:2px solid #0a0a0c;
+  border-radius:0;
+  box-shadow:var(--mc-bevel-out), 0 0 0 4px rgba(0,0,0,.35), var(--mc-shadow-soft);
+}
+html[data-block-theme=on] dialog::backdrop,
+html[data-block-theme=on] .modal::backdrop{
+  background:rgba(4,4,8,.72);
+}
+html[data-block-theme=on] .modal .head,
+html[data-block-theme=on] dialog .head{
+  border-bottom:2px solid #0a0a0c;
+  box-shadow:0 1px 0 rgba(255,255,255,.08);
+}
+
+/* 物品提示框：深紫黑底 + 渐变紫边框（首行名称白字，后面说明灰紫） */
+html[data-block-theme=on] .mc-tip{
+  position:fixed;
+  z-index:var(--mc-z-toast);
+  max-width:280px;
+  padding:8px 10px;
+  pointer-events:none;
+  background:linear-gradient(180deg,#160a1e,#1d0f2a);
+  border:2px solid transparent;
+  border-image:linear-gradient(135deg,#5b2b8a,#b06bff 45%,#3a1a5c) 1;
+  box-shadow:0 0 0 1px #0a0610, 6px 6px 0 rgba(0,0,0,.45);
+  color:#d9c9ee;
+  font-size:var(--mc-fs-sm);
+  line-height:1.5;
+}
+html[data-block-theme=on] .mc-tip strong{
+  display:block;
+  color:#fff;
+  font-weight:400;
+  margin-bottom:2px;
+  text-shadow:1px 1px 0 #000;
+}
+html[data-block-theme=on] .mc-tip span{color:#a894c4}
+
+/* ═══ 8. 进度：经验条 ══════════════════════════════════════════
+   绿色高光条 + 深色槽。上传 / 加载 / 阅读进度都用它。 */
+html[data-block-theme=on] .mc-xp,
+html[data-block-theme=on] progress{
+  appearance:none;
+  width:100%;
+  height:12px;
+  border:0;
+  border-radius:0;
+  background:var(--mc-slot);
+  box-shadow:var(--mc-bevel-slot);
+  overflow:hidden;
+}
+html[data-block-theme=on] .mc-xp > i{
+  display:block;
+  height:100%;
+  width:var(--value,0%);
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.45),transparent 45%),
+    linear-gradient(90deg,#4e9a2f,#7fd44a 55%,#a8f06a);
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.28), inset 0 2px 0 rgba(255,255,255,.35);
+  transition:width var(--mc-t-base) linear;
+}
+html[data-block-theme=on] progress::-webkit-progress-bar{background:var(--mc-slot);box-shadow:var(--mc-bevel-slot)}
+html[data-block-theme=on] progress::-webkit-progress-value{
+  background:linear-gradient(180deg,rgba(255,255,255,.45),transparent 45%),linear-gradient(90deg,#4e9a2f,#7fd44a);
+}
+html[data-block-theme=on] progress::-moz-progress-bar{
+  background:linear-gradient(180deg,rgba(255,255,255,.45),transparent 45%),linear-gradient(90deg,#4e9a2f,#7fd44a);
+}
+
+/* ═══ 9. 标签 / 分隔线 / 页脚 ═════════════════════════════════ */
+html[data-block-theme=on] .tag,
+html[data-block-theme=on] .chip{
+  border-radius:0;
+  background:var(--mc-slot-2);
+  border:2px solid #0a0a0c;
+  box-shadow:var(--mc-bevel-out);
+  color:var(--mc-ink-dim);
+  font-size:var(--mc-fs-xs);
+}
+html[data-block-theme=on] hr{
+  border:0;
+  height:2px;
+  background:repeating-linear-gradient(90deg,var(--mc-grid) 0 4px,transparent 4px 8px);
+}
+html[data-block-theme=on] footer{
+  border-top:2px solid #0a0a0c;
+  background-color:var(--mc-bg-2);
+  background-image:var(--mc-tex-deepslate);
+  background-size:64px 64px;
+  color:var(--mc-ink-dim);
+}
+
+/* 版权声明：只在方块主题下出现，由 theme.js 注入 */
+html[data-block-theme=on] .mc-legal{
+  margin:10px auto 0;
+  max-width:960px;
+  padding:0 16px;
+  font-size:11px;
+  line-height:1.7;
+  color:var(--mc-ink-mute);
+  text-align:center;
+  letter-spacing:.04em;
+}
+
+/* ═══ 附加：右上角 HUD 控制（音效 / 昼夜）═════════════════════ */
+html[data-block-theme=on] .mc-hud{
+  position:fixed;
+  top:84px;right:16px;
+  z-index:var(--mc-z-hud);
+  display:flex;
+  gap:6px;
+}
+html[data-block-theme=on] .mc-hud button{
+  width:34px;height:34px;
+  display:grid;place-items:center;
+  padding:0;
+  font-size:15px;
+  line-height:1;
+  color:var(--mc-ink);
+  background-color:var(--mc-panel-2);
+  background-image:var(--mc-tex-button);
+  background-size:32px 32px;
+  border:2px solid #0a0a0c;
+  border-radius:0;
+  box-shadow:var(--mc-bevel-out), 2px 2px 0 rgba(0,0,0,.45);
+  cursor:pointer;
+  transition:background-color var(--mc-t-fast) linear, transform var(--mc-t-fast) linear;
+}
+html[data-block-theme=on] .mc-hud button:hover{background-color:var(--mc-panel-3)}
+html[data-block-theme=on] .mc-hud button:active{transform:translateY(2px);box-shadow:var(--mc-bevel-in)}
+html[data-block-theme=on] .mc-hud button[aria-pressed=true]{
+  color:var(--mc-gold);
+  box-shadow:var(--mc-bevel-in), 0 0 0 1px rgba(242,201,76,.5);
+}
+
+/* 昼夜切换的太阳/月亮滑过动画（body 上的伪元素，1 次 600ms） */
+html[data-block-theme=on] .mc-sky-wipe{
+  position:fixed;
+  inset:0;
+  z-index:calc(var(--mc-z-toast) - 1);
+  pointer-events:none;
+  overflow:hidden;
+}
+html[data-block-theme=on] .mc-sky-wipe::before,
+html[data-block-theme=on] .mc-sky-wipe::after{
+  content:"";
+  position:absolute;
+  top:12%;
+  width:64px;height:64px;
+  border-radius:0;
+  opacity:0;
+}
+html[data-block-theme=on] .mc-sky-wipe::before{
+  left:-12%;
+  background:
+    radial-gradient(circle at 50% 50%,#ffe58a 0 34%,transparent 35%),
+    conic-gradient(from 0deg,#ffe58a 0 12%,transparent 12% 25%,#ffe58a 25% 37%,transparent 37% 50%,#ffe58a 50% 62%,transparent 62% 75%,#ffe58a 75% 87%,transparent 87%);
+}
+html[data-block-theme=on] .mc-sky-wipe::after{
+  right:-12%;
+  background:
+    radial-gradient(circle at 62% 40%,#e8e8f2 0 30%,transparent 31%),
+    radial-gradient(circle at 40% 62%,#c9cbe0 0 22%,transparent 23%),
+    radial-gradient(circle at 55% 55%,#f2f2ff 0 26%,transparent 27%);
+}
+html[data-block-theme=on] .mc-sky-wipe.to-day::before{animation:mc-sun 620ms ease-out both}
+html[data-block-theme=on] .mc-sky-wipe.to-night::after{animation:mc-moon 620ms ease-out both}
+@keyframes mc-sun{0%{opacity:0;transform:translateX(0)}20%{opacity:1}100%{opacity:0;transform:translateX(120vw)}}
+@keyframes mc-moon{0%{opacity:0;transform:translateX(0)}20%{opacity:1}100%{opacity:0;transform:translateX(-120vw)}}

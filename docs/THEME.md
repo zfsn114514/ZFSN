@@ -1,0 +1,124 @@
+# 方块世界主题（blockcraft）开发说明
+
+> 非官方粉丝风格设计，与 Mojang 和 Microsoft 无关。
+> 本目录下所有纹理、图标、音效均由代码程序化生成，不含任何官方素材。
+
+## 1. 它是什么
+
+站点第 6 个可选主题，主题 id：`blockcraft`。默认不启用，后台「站点设置 → 界面主题」或访客「切换风格」面板里可以选中；切回其它主题时页面完全恢复原样（所有样式都挂在 `html[data-block-theme=on]` 下，JS 也会移除注入的节点）。
+
+- 主站 / 打字练习：由 `assets/js/appearance.js` 按需加载 CSS，并设置 `data-theme`
+- 语音 / 管理 / AI / 小游戏等独立页：由 `assets/js/block/theme.js` 读访客偏好与站点默认值后自行决定
+- 字体：缝合像素字体 12px（SIL OFL 1.1）子集，`assets/fonts/zf-pixel-12px.woff2`，授权原文同目录
+
+## 2. 文件结构
+
+```
+assets/css/block/
+  tokens.css        设计令牌：调色板、4px 网格、斜面阴影、昼夜两套值、字体
+  components.css    基础组件：按钮 / 输入 / 复选 / 滑条 / 面板 / 滚动条 / 弹窗 / 经验条 / HUD
+assets/js/block/
+  textures.js       程序化纹理生成（16×16 噪点 → dataURL → CSS 变量）
+  sfx.js            WebAudio 音效合成 + 全局点击/悬停委托
+  theme.js          主题加载器：启用/回滚、昼夜、HUD、页脚声明
+assets/fonts/
+  zf-pixel-12px.woff2   子集化像素字体
+  OFL-fusion-pixel.txt  主字体授权
+  OFL-ark-pixel.txt / OFL-cubic-11.txt / LICENSE-galmuri.txt  组成字体的上游授权
+```
+
+后续批次会新增：`layout.css`（标题界面 / 快捷栏）、`pages-gallery.css`、`pages-voice.css`、`pages-admin.css`、`pages-games.css`、`effects.css`，以及 `hotbar.js`、`title3d.js`、`particles.js`、`gallery-skin.js`、`admin-skin.js`、`extras.js`。
+
+## 3. 设计令牌
+
+全部定义在 `tokens.css` 的 `html[data-block-theme=on]` 作用域内，命名前缀 `--mc-`。
+
+| 类别 | 变量 | 说明 |
+|---|---|---|
+| 底色 | `--mc-bg` `--mc-bg-2` | 页面底 / 次级底（顶栏、页脚） |
+| 面板 | `--mc-panel` `--mc-panel-2` `--mc-panel-3` | 物品栏面板三层灰 |
+| 槽位 | `--mc-slot` `--mc-slot-2` | 输入框、物品格的内凹底 |
+| 文字 | `--mc-ink` `--mc-ink-dim` `--mc-ink-mute` `--mc-ink-invert` | 正文 / 次要 / 弱化 / 深色底上的反白 |
+| 材质色 | `--mc-stone` `--mc-dirt` `--mc-grass` `--mc-slate` `--mc-redstone` `--mc-lapis` `--mc-gold` | 对应名字的方块材质 |
+| 斜面 | `--mc-bevel-out` `--mc-bevel-in` `--mc-bevel-slot` | 凸起 / 凹陷 / 槽位三种双色内阴影 |
+| 阴影 | `--mc-shadow-hard` `--mc-shadow-soft` | 4px 硬阴影 / 柔和投影 |
+| 尺寸 | `--mc-unit` `--mc-1…--mc-6` | 4px 网格与常用间距 |
+| 动效 | `--mc-t-fast/base/slow` `--mc-ease` | 90/160/240ms，`steps(4,end)` |
+| 纹理 | `--mc-tex-bg/panel/button/slot/dirt/grass/deepslate/planks` | 运行时由 textures.js 写入 |
+
+昼夜两套值通过 `html[data-block-mode=day]` 覆盖；JS 未执行时用 `prefers-color-scheme` 媒体查询兜底。
+
+## 4. 新增一个组件
+
+1. 在 `components.css` 末尾追加规则，选择器必须以 `html[data-block-theme=on]` 开头，避免影响其它主题：
+
+```css
+html[data-block-theme=on] .my-widget{
+  background-color:var(--mc-panel);
+  background-image:var(--mc-tex-panel);
+  background-size:64px 64px;
+  box-shadow:var(--mc-bevel-out), var(--mc-shadow-hard);
+  color:var(--mc-ink);
+  border-radius:0;
+}
+```
+
+2. 需要凹槽就用 `var(--mc-bevel-slot)`，需要凸起用 `var(--mc-bevel-out)`，按下态换成 `var(--mc-bevel-in)` + `translateY(2px)`。
+3. 尺寸一律用 `var(--mc-1…6)`（4px 倍数），字体用 `var(--mc-fs-*)`。
+4. 不能只在 hover 给出反馈：必须有 `:focus-visible`（全局已有金色焦点环，通常不用另写）。
+
+## 5. 纹理生成器
+
+```js
+window.ZFSNSkin.initTextures();      // 幂等；只在 data-block-theme=on 时生效
+window.ZFSNSkin.textureDataURL('stone');
+window.ZFSNSkin.palette('grass');    // 碎屑粒子取色用
+```
+
+- 16×16、确定性种子（同 seed 每次生成一样）
+- `mode:'alpha'` 的贴图只有半透明噪点，让 CSS 底色透出来，昼夜切换不用重新生成
+- 新贴图：在 `textures.js` 的 `DEFS` 里加一项，键名即 `--mc-tex-<键名>`
+
+## 6. 音效
+
+```js
+window.ZFSNSfx.play('click' | 'hover' | 'success' | 'error' | 'open');
+window.ZFSNSfx.setMuted(true);       // 写入 localStorage: zfsn_block_sound=off
+window.ZFSNSfx.attach();             // 全局委托（theme.js 已调用，勿重复）
+```
+
+默认音量 0.10；`AudioContext` 在第一次用户手势后才创建。音效不是唯一反馈，按钮本身有位移/变色。
+
+## 7. 主题加载器行为（theme.js）
+
+| 场景 | 行为 |
+|---|---|
+| 主站 / typing | 监听 `zfsn:appearance` 事件，由 appearance.js 决定主题；本文件只负责纹理、音效、HUD、页脚声明 |
+| 独立页面 | 读 `zfsn_visitor_theme_v1` → `zfsn_site_appearance_v1` 缓存 → `/api/appearance`，决定是否启用 |
+| 切走主题 | 移除 `data-block-theme`、HUD、页脚声明、注入的 `<link>` |
+| 昼夜 | `zfsn_block_mode=day|night`，无记录时跟随系统；切换时播放太阳/月亮滑过动画 |
+| 减少动态 | `prefers-reduced-motion: reduce` 时动画归零，天空滑过动画直接跳过 |
+
+## 8. 构建与部署
+
+```powershell
+# 改完 CSS/JS 后（appearance.js 等走哈希管线的文件必须跑）
+python tools\hash_assets.py
+
+# 只提交本次相关文件，不要 git add -A（工作区常有其它改动）
+git add -- <本次文件列表>
+git commit -m "feat(theme): ..."
+git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 push origin main
+```
+
+推送后由 Cloudflare 自动构建。本地预览：仓库根目录起静态服务器（`python -m http.server 8899`），在控制台执行 `ZFSNAppearance.chooseTheme('blockcraft')`；独立页面可先 `localStorage.setItem('zfsn_visitor_theme_v1','blockcraft')` 再刷新。
+
+> `assets/css/block/*.css` 与 `assets/js/block/*.js` 目前**不接哈希管线**，靠 `?v=版本号` 手动失效；改这些文件时记得同步 `theme.js` / `appearance.js` / 各页 `<script>` 里的版本号。
+
+## 9. 后续批次
+
+1. ✅ 令牌、纹理、基础组件、主题切换、音效与昼夜
+2. 首页标题界面、快捷栏导航、3D 低分辨率全景、闪烁小黄字、切页过渡
+3. 相册箱子界面、管理页创造模式、破坏式删除、上传经验条
+4. 语音页皮肤、小游戏"选择世界"
+5. 成就通知、加载/404、F3 调试层、自定义指针、附魔光效、碎屑粒子

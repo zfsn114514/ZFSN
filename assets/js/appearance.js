@@ -6,16 +6,18 @@
 (function () {
   'use strict';
   var isPreview = new URLSearchParams(location.search).get('appearance-preview') === '1';
-  var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring'];
+  var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft'];
 
   // 主题包：classic 由 app.css 兜底，无需额外加载；其余各对应一份独立 CSS。
+  // blockcraft（方块世界）拆成令牌 + 组件两份，按顺序并行加载。
   // 哈希清单由 hash_assets.py 写入 <meta name="theme-assets">，保持 immutable 长缓存；
   // 探测不到清单时回退无哈希源文件（本地/测试环境）。
   var themeStylesheets = {
     cyberpunk: 'assets/css/cyberpunk.css',
     nightcity: 'assets/css/nightcity.css',
     deepdive: 'assets/css/deepdive.css',
-    eldenring: 'assets/css/eldenring.css'
+    eldenring: 'assets/css/eldenring.css',
+    blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css']
   };
 
   var hashPattern = /^(.*\/)([^/]+)\.([0-9a-f]{8})\.([^.]+)$/;
@@ -47,6 +49,7 @@
   }
 
   function themeDefaults(theme) {
+    if (theme === 'blockcraft') return { theme: theme, accent: '#5fa93a', background: '#121216', motion: true };
     if (theme === 'eldenring') return { theme: theme, accent: '#d8b46a', background: '#0a0805', motion: true };
     if (theme === 'deepdive') return { theme: theme, accent: '#ff6a63', background: '#100b10', motion: true };
     if (theme === 'nightcity') return { theme: theme, accent: '#ff4d5c', background: '#070d16', motion: true };
@@ -77,7 +80,8 @@
     document.head.querySelectorAll('link[data-zfs-theme]').forEach(function(link){
       link.media = link.dataset.zfsTheme === theme ? 'all' : 'not all';
     });
-    activeLink = cssCache[theme] || null;
+    /* 缓存值可能是单个 link（旧主题）或 link 数组（方块世界） */
+    activeLink = cssCache[theme] ? (Array.isArray(cssCache[theme]) ? cssCache[theme][0] : cssCache[theme]) : null;
   }
 
   function attachThemeLink(theme, href) {
@@ -97,11 +101,18 @@
     var raw = themeStylesheets[theme];
     if (!raw) return Promise.resolve(null); // classic：基础主题，无需加载
     if (cssCache[theme]) return Promise.resolve(cssCache[theme]);
-    var href = resolveHref(raw);
-    return attachThemeLink(theme, href).then(function (link) {
-      cssCache[theme] = link;
-      return link;
+    /* 一个主题可以对应多份样式（方块世界 = 令牌 + 组件）。
+       并行加载，全部到齐才算这个主题"可用"，避免只到一半就切过去闪样式。 */
+    var hrefs = (Array.isArray(raw) ? raw : [raw]).map(resolveHref);
+    var created = [];
+    return Promise.all(hrefs.map(function (href) {
+      return attachThemeLink(theme, href).then(function (link) { created.push(link); return link; });
+    })).then(function (links) {
+      cssCache[theme] = links;
+      return links;
     }).catch(function (err) {
+      /* 失败时清掉半成品，否则下次重试会重复插入 link */
+      created.forEach(function (link) { if (link.parentNode) link.parentNode.removeChild(link); });
       delete cssCache[theme];
       throw err;
     });

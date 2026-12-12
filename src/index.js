@@ -481,7 +481,7 @@ async function proxyAiGateway(request, env, url, p) {
   return new Response(up.body, { status: up.status, statusText: up.statusText, headers: out });
 }
 
-const THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring"];
+const THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring", "blockcraft"];
 /* 首页要 302 到「后台当前主题」对应的页面。设置存在 D1 的 config 表，
    每次访问都查一次会白白多一次 D1 读 —— 实例内缓存 60 秒足够，
    管理后台改主题后最多 1 分钟生效。

@@ -3,3 +3,4 @@
 .appearance-swatch.nightcity{border-radius:0;background:linear-gradient(180deg,#071523 0 55%,#ff4d5c 55% 60%,#071523 60% 75%,#67f1ef 75% 80%,#071523 80%);border:1px solid #ff4d5c}
 .appearance-swatch.deepdive{border-radius:2px;border:1px solid #39e6c8;background:linear-gradient(135deg,#39e6c8 22%,#08131f 22%,#08131f 68%,#7fe9ff 68%)}
 .appearance-swatch.eldenring{border-radius:0;border:1px solid #d8b46a;background:radial-gradient(circle at 50% 44%,transparent 28%,#e6c68b 29% 35%,transparent 36%),radial-gradient(circle at 50% 44%,transparent 44%,#8a6630 45% 48%,transparent 49%),linear-gradient(160deg,#1a130a,#0a0704)}
+.appearance-swatch.blockcraft{border-radius:0;border:2px solid #2b2b33;background:linear-gradient(180deg,#7fc95a 0 28%,#8b5a2b 28% 100%);box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.4)}
