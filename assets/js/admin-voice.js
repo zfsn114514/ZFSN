@@ -83,161 +83,248 @@
   }
 
   function injectStyle() {
-    if ($("#zfv-style")) return;
-    var st = document.createElement("style");
-    st.id = "zfv-style";
-    st.textContent = [
-      ".zfv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px}",
-      ".zfv-card{background:var(--card,rgba(255,255,255,.025));border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}",
-      ".zfv-card.wide{grid-column:1/-1}",
-      ".zfv-card h3{font-size:13.5px;font-weight:600;letter-spacing:.06em;color:var(--red-soft);margin:0 0 14px}",
-      ".zfv-card h4{font-size:11.5px;color:var(--muted);margin:16px 0 8px;font-weight:500;letter-spacing:.06em}",
-      ".zfv-form{display:grid;gap:10px;margin-bottom:16px}",
-      ".zfv-form.tight{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px}",
-      ".zfv-form label{font-size:11px;color:var(--muted);display:grid;gap:5px}",
-      ".zfv-form input,.zfv-form select,.zfv-search input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg-soft,rgba(0,0,0,.25));color:var(--text);outline:none;font-size:12px;box-sizing:border-box}",
-      ".zfv-form input[type=checkbox]{width:auto;display:inline-block;margin-right:6px}",
-      ".zfv-search{display:flex;gap:8px;margin-bottom:12px}",
-      ".zfv-search input{flex:1}",
-      ".zfv-table{width:100%;border-collapse:collapse;font-size:11.5px}",
-      ".zfv-table th,.zfv-table td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:middle}",
-      ".zfv-table th{color:var(--muted);font-weight:500;letter-spacing:.06em;font-size:10.5px}",
-      ".zfv-table td{color:var(--text)}",
-      ".zfv-table .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em}",
-      ".zfv-table select{padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg-soft,rgba(0,0,0,.25));color:var(--text);font-size:11px}",
-      ".zfv-tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;border:1px solid var(--line);color:var(--muted)}",
-      ".zfv-tag.on{color:var(--green);border-color:rgba(80,220,140,.35)}",
-      ".zfv-tag.off{color:var(--red-soft);border-color:rgba(255,45,74,.35)}",
-      ".zfv-ops{display:flex;gap:5px;flex-wrap:wrap}",
-      ".zfv-mini{padding:4px 8px;font-size:10.5px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);cursor:pointer}",
-      ".zfv-mini:hover{color:var(--text);background:rgba(255,255,255,.06)}",
-      ".zfv-mini.danger:hover{color:#ff8a9c;border-color:rgba(255,45,74,.4)}",
-      ".zfv-newcode{margin:0 0 14px;padding:12px;border:1px dashed rgba(255,45,74,.45);border-radius:10px;background:rgba(255,45,74,.07);font-size:12px;line-height:1.8}",
-      ".zfv-newcode code{font-size:15px;letter-spacing:.14em;color:#fff;font-family:ui-monospace,Consolas,monospace}",
-      ".zfv-msg{font-size:11.5px;min-height:16px;margin-top:8px;color:var(--muted)}",
-      ".zfv-msg.ok{color:var(--green)}.zfv-msg.bad{color:var(--red-soft)}",
-      ".zfv-audit{max-height:280px;overflow:auto;font-size:11px;line-height:1.9;color:var(--muted)}",
-      ".zfv-audit .mono{font-family:ui-monospace,Consolas,monospace}",
-      ".zfv-uses{margin:6px 0 2px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03);font-size:11px;color:var(--muted)}",
-      ".zfv-err{color:var(--red-soft);font-size:11px;padding:10px 4px;line-height:1.6}",
-      ".zfv-edit{margin-top:14px;padding:14px;border:1px dashed var(--line2);border-radius:10px;background:rgba(255,255,255,.02)}",
-      "@media(max-width:760px){.zfv-grid{grid-template-columns:1fr}}"
-    ].join("\n");
-    document.head.appendChild(st);
+    // 移除旧版运行时注入的 .zfv-* 样式，避免它压在 v2 皮肤上面
+    var old = document.getElementById("zfv-style");
+    if (old) old.remove();
+    if (document.getElementById("zfv-style-v2") ||
+        document.querySelector('link[href*="admin-studio-v2.css"]')) return;
+    var link = document.createElement("link");
+    link.id = "zfv-style-v2";
+    link.rel = "stylesheet";
+    link.href = "/assets/css/admin-studio-v2.css?v=20261213";
+    document.head.appendChild(link);
   }
+  injectStyle();
 
   var AUDIO_PRESET_HTML = '<option value="low">低（24 kbps）</option>' +
     '<option value="standard">标准（48 kbps）</option>' +
     '<option value="high">高（96 kbps / 立体声）</option>' +
     '<option value="custom">自定义</option>';
 
-  var HTML = [
-    '<div class="ph"><div><h2>ZF语音</h2>',
-    '<div class="desc">邀请码 / 用户 / 频道音质 / 验证方式 / 审计 · 复用当前后台的管理员令牌 · 后端全在 Cloudflare Worker</div></div>',
-    '<button class="btn" id="zfv-refresh" type="button">刷新</button></div>',
-    '<div class="zfv-grid">',
+  var HTML = `
+<div class="zfv-page">
+  <div class="zfv-hero">
+    <div class="zfv-breadcrumb">后台管理 <span>/</span> <b>ZF语音</b></div>
+    <div class="zfv-hero-row">
+      <div>
+        <h2>ZF语音 <span class="zfv-en">VOICE STUDIO</span>
+          <span class="zfv-live" id="zfv-health"><i></i>运行中</span>
+        </h2>
+        <p>邀请码、用户、频道音质、屏幕共享与审计日志。管理接口运行在 Cloudflare Worker，媒体继续走现有语音后端。</p>
+      </div>
+      <div class="zfv-hero-actions">
+        <span class="zfv-sync" id="zfv-sync">等待同步</span>
+        <button class="btn" id="zfv-refresh" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6.8v5.1h-5.1"/><path d="M19.2 11.8a7.4 7.4 0 1 0 .2 3.4"/></svg>
+          刷新数据
+        </button>
+      </div>
+    </div>
+  </div>
 
-    '  <section class="zfv-card">',
-    '    <h3>邀请码管理</h3>',
-    '    <form class="zfv-form" id="zfv-invite-form">',
-    '      <label>有效期（留空 = 永不过期）<input type="datetime-local" id="zfv-exp"></label>',
-    '      <label>最大使用次数（留空 = 不限次数）<input type="number" id="zfv-max" min="1" max="100000" placeholder="不限次数"></label>',
-    '      <label>备注<input type="text" id="zfv-note" maxlength="120" placeholder="例如：给朋友们的"></label>',
-    '      <div><button class="btn primary" type="submit">创建邀请码</button></div>',
-    '    </form>',
-    '    <div class="zfv-newcode" id="zfv-newcode" hidden></div>',
-    '    <div class="zfv-msg" id="zfv-invite-msg"></div>',
-    '    <table class="zfv-table"><thead><tr><th>邀请码</th><th>备注</th><th>使用</th><th>有效期</th><th>操作</th></tr></thead>',
-    '      <tbody id="zfv-invite-list"><tr><td colspan="5">加载中…</td></tr></tbody></table>',
-    '  </section>',
+  <div class="zfv-stats">
+    <div class="zfv-stat">
+      <span class="zfv-stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M8 9.5h3M8 13h5M16.5 9.5v5"/></svg></span>
+      <div><b id="zfv-stat-channels">—</b><span>在线频道 / 总容量</span><small id="zfv-stat-channels-sub">正在读取频道…</small></div>
+    </div>
+    <div class="zfv-stat">
+      <span class="zfv-stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.1"/><path d="M3.8 19.2c.6-3.2 2.7-5 5.2-5s4.6 1.8 5.2 5"/><path d="M16.2 6.4a3.1 3.1 0 0 1 0 5.9M18 19.2c-.2-1.7-.7-3-1.6-4"/></svg></span>
+      <div><b id="zfv-stat-users">—</b><span>已验证用户（当前载入）</span><small id="zfv-stat-users-sub">用户目录最多显示 100 条</small></div>
+    </div>
+    <div class="zfv-stat">
+      <span class="zfv-stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 7.5v4.3h-4.3"/><path d="M19.6 11.7a7.6 7.6 0 1 0 .3 3.3"/><path d="M9.3 11.2h5.4v5.1a2.7 2.7 0 0 1-5.4 0z"/></svg></span>
+      <div><b id="zfv-stat-invites">—</b><span>已使用邀请码</span><small id="zfv-stat-invites-sub">至少被使用一次</small></div>
+    </div>
+    <div class="zfv-stat">
+      <span class="zfv-stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="6" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.8"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+      <div><b id="zfv-stat-sfu">—</b><span>语音 / SFU 节点</span><small id="zfv-stat-sfu-sub">默认节点已接入</small></div>
+    </div>
+  </div>
 
-    '  <section class="zfv-card">',
-    '    <h3>用户管理</h3>',
-    '    <div class="zfv-search"><input id="zfv-user-q" type="text" placeholder="搜索用户名 / 显示名"><button class="btn" type="button" id="zfv-user-search">搜索</button></div>',
-    '    <div class="zfv-msg" id="zfv-user-msg"></div>',
-    '    <table class="zfv-table"><thead><tr><th>用户</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>',
-    '      <tbody id="zfv-user-list"><tr><td colspan="5">加载中…</td></tr></tbody></table>',
-    '  </section>',
+  <div class="zfv-grid">
+    <section class="zfv-card">
+      <div class="zfv-card-head">
+        <div><h3>邀请码管理</h3><p>创建、复制、作废邀请码；明文只在创建时出现一次。</p></div>
+        <span class="zfv-count" id="zfv-invite-count">—</span>
+      </div>
+      <form class="zfv-form zfv-invite-form" id="zfv-invite-form">
+        <label>有效期（留空 = 永不过期）<input type="datetime-local" id="zfv-exp"></label>
+        <label>最大使用次数<input type="number" id="zfv-max" min="1" max="100000" placeholder="不限次数"></label>
+        <label>备注<input type="text" id="zfv-note" maxlength="120" placeholder="例如：给朋友们的"></label>
+        <div><button class="btn primary" type="submit">创建邀请码</button></div>
+      </form>
+      <div class="zfv-newcode" id="zfv-newcode" hidden></div>
+      <div class="zfv-msg" id="zfv-invite-msg"></div>
+      <div class="zfv-table-wrap">
+        <table class="zfv-table"><thead><tr><th>邀请码</th><th>备注</th><th>使用</th><th>有效期</th><th>操作</th></tr></thead>
+          <tbody id="zfv-invite-list"><tr><td colspan="5">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
 
-    '  <section class="zfv-card">',
-    '    <h3>系统设置</h3>',
-    '    <form class="zfv-form" id="zfv-settings-form">',
-    '      <label><span><input type="checkbox" id="zfv-reg-open" style="width:auto;margin-right:6px">开放注册</span></label>',
-    '      <label><span><input type="checkbox" id="zfv-invite-required" style="width:auto;margin-right:6px">注册必须填写邀请码</span></label>',
-    '      <label><span><input type="checkbox" id="zfv-captcha-on" style="width:auto;margin-right:6px">启用人机验证（登录 / 注册 / 游客登录）</span></label>',
-    '      <label>人机验证方式<select id="zfv-captcha-mode"><option value="image">自制图片验证码</option><option value="turnstile">Cloudflare Turnstile</option></select></label>',
-    '      <label><span><input type="checkbox" id="zfv-guest-open" style="width:auto;margin-right:6px">允许游客登录（免注册，自动分配「游客xxxx」昵称）</span></label>',
-    '      <label><span><input type="checkbox" id="zfv-allow-private" style="width:auto;margin-right:6px">允许普通用户创建私有频道</span></label>',
-    '      <label>每人私有频道上限<input type="number" id="zfv-max-private" min="1" max="100" value="10"></label>',
-    '      <label><span><input type="checkbox" id="zfv-allow-self" style="width:auto;margin-right:6px">允许普通用户添加自建 SFU 频道（可选高级模式）</span></label>',
-    '      <div><button class="btn primary" type="submit">保存设置</button></div>',
-    '      <div class="zfv-msg" id="zfv-settings-msg"></div>',
-    '    </form>',
-    '    <p class="zfv-msg">关掉「启用人机验证」后，登录 / 注册 / 游客登录都不再校验，验证方式选择也不生效。切到 Turnstile 前需先配置 TURNSTILE_SECRET_KEY 与 Site Key，否则服务端会拒绝切换。</p>',
-    '  </section>',
+    <section class="zfv-card">
+      <div class="zfv-card-head">
+        <div><h3>用户管理</h3><p>搜索注册用户、调整角色、禁用或重置密码。</p></div>
+        <span class="zfv-count" id="zfv-user-count">—</span>
+      </div>
+      <div class="zfv-search">
+        <span class="zfv-search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6"/><path d="m15.2 15.2 4.2 4.2"/></svg></span>
+        <input id="zfv-user-q" type="text" placeholder="搜索用户名 / 显示名">
+        <button class="btn" type="button" id="zfv-user-search">搜索</button>
+      </div>
+      <div class="zfv-msg" id="zfv-user-msg"></div>
+      <div class="zfv-table-wrap">
+        <table class="zfv-table"><thead><tr><th>用户</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
+          <tbody id="zfv-user-list"><tr><td colspan="5">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
 
-    '  <section class="zfv-card">',
-    '    <h3>审计日志（最近 100 条）</h3>',
-    '    <div class="zfv-audit" id="zfv-audit">加载中…</div>',
-    '  </section>',
+    <section class="zfv-card">
+      <div class="zfv-card-head">
+        <div><h3>系统验证与注册设置</h3><p>控制注册、邀请码、人机验证与私有频道策略。</p></div>
+        <span class="zfv-count">VOICE POLICY</span>
+      </div>
+      <form class="zfv-form" id="zfv-settings-form">
+        <div class="zfv-switch-list">
+          <label class="zfv-switch"><span><b>开放注册</b><small>关闭后普通访客不能创建新账号</small></span><input type="checkbox" id="zfv-reg-open"></label>
+          <label class="zfv-switch"><span><b>注册必须填写邀请码</b><small>配合上方邀请码管理使用</small></span><input type="checkbox" id="zfv-invite-required"></label>
+          <label class="zfv-switch"><span><b>启用人机验证</b><small>登录、注册与游客登录统一生效</small></span><input type="checkbox" id="zfv-captcha-on"></label>
+          <label class="zfv-switch"><span><b>允许游客登录</b><small>免注册，自动分配「游客xxxx」昵称</small></span><input type="checkbox" id="zfv-guest-open"></label>
+          <label class="zfv-switch"><span><b>允许私有频道</b><small>普通用户可创建自己的私有频道</small></span><input type="checkbox" id="zfv-allow-private"></label>
+          <label class="zfv-switch"><span><b>允许自建 SFU 频道</b><small>可选高级模式，默认不需要</small></span><input type="checkbox" id="zfv-allow-self"></label>
+        </div>
+        <div class="zfv-settings-row">
+          <label>人机验证方式<select id="zfv-captcha-mode"><option value="image">自制图片验证码</option><option value="turnstile">Cloudflare Turnstile</option></select></label>
+          <label>每人私有频道上限<input type="number" id="zfv-max-private" min="1" max="100" value="10"></label>
+        </div>
+        <div><button class="btn primary" type="submit">保存设置</button></div>
+        <div class="zfv-msg" id="zfv-settings-msg"></div>
+      </form>
+      <p class="zfv-settings-note">关闭人机验证后，登录 / 注册 / 游客登录都不再校验。切换 Turnstile 前需配置 TURNSTILE_SECRET_KEY 与 Site Key。</p>
+      <div class="zfv-policy-hints" aria-hidden="true">
+        <div><b>Turnstile</b><span>需要 Worker 密钥</span></div>
+        <div><b>私有频道</b><span>受用户上限约束</span></div>
+        <div><b>游客登录</b><span>免注册临时身份</span></div>
+      </div>
+    </section>
 
-    /* 阶段 4：频道与音质设置 */
-    '  <section class="zfv-card wide">',
-    '    <h3>频道管理 · 音质 / 屏幕共享上限（修改后实时下发给在线客户端）</h3>',
-    '    <div class="zfv-msg" id="zfv-channel-msg"></div>',
-    '    <table class="zfv-table"><thead><tr><th>频道</th><th>后端</th><th>可见</th><th>人数</th><th>音质</th><th>共享上限</th><th>操作</th></tr></thead>',
-    '      <tbody id="zfv-channel-list"><tr><td colspan="7">加载中…</td></tr></tbody></table>',
-    '    <div class="zfv-edit" id="zfv-channel-edit">',
-    '      <h4 id="zfv-edit-title">新建频道 / 编辑频道</h4>',
-    '      <form class="zfv-form tight" id="zfv-channel-form">',
-    '        <input type="hidden" id="zfv-ch-id">',
-    '        <label>名称<input id="zfv-ch-name" maxlength="24" placeholder="频道名称"></label>',
-    '        <label>简介<input id="zfv-ch-descr" maxlength="120"></label>',
-    '        <label>图标（emoji / 短文本）<input id="zfv-ch-icon" maxlength="40"></label>',
-    '        <label>排序值<input id="zfv-ch-ord" type="number" min="0" max="9999" value="0"></label>',
-    '        <label>最大在线人数<input id="zfv-ch-max" type="number" min="1" max="200" value="20"></label>',
-    '        <label>后端<select id="zfv-ch-backend"><option value="cloudflare">Cloudflare SFU（默认）</option><option value="self_hosted">自建 SFU（可选）</option></select></label>',
-    '        <label>可见范围<select id="zfv-ch-vis"><option value="public">公开</option><option value="private">私有</option></select></label>',
-    '        <label>谁能加入<select id="zfv-ch-scope"><option value="all">所有注册用户</option><option value="roles">仅管理员</option></select></label>',
-    '        <label>加入口令（留空不设）<input id="zfv-ch-pwd" type="password" autocomplete="new-password"></label>',
-    '        <label>音质预设<select id="zfv-ch-audio-preset">' + AUDIO_PRESET_HTML + "</select></label>",
-    '        <label>Opus 码率 kbps<input id="zfv-ch-bitrate" type="number" min="16" max="128" value="48"></label>',
-    '        <label>采样率<select id="zfv-ch-rate"><option value="16000">16 kHz</option><option value="24000">24 kHz</option><option value="48000">48 kHz</option></select></label>',
-    '        <label>声道<select id="zfv-ch-channels"><option value="1">单声道</option><option value="2">立体声</option></select></label>',
-    '        <label>帧时长<select id="zfv-ch-frame"><option value="10">10 ms</option><option value="20">20 ms</option><option value="40">40 ms</option><option value="60">60 ms</option></select></label>',
-    '        <label><span><input type="checkbox" id="zfv-ch-dtx" checked> DTX 静音抑制</span></label>',
-    '        <label><span><input type="checkbox" id="zfv-ch-fec" checked> FEC 前向纠错</span></label>',
-    '        <label><span><input type="checkbox" id="zfv-ch-screen" checked> 允许屏幕共享</span></label>',
-    '        <label>最高分辨率<select id="zfv-ch-res"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label>',
-    '        <label>最高帧率<input id="zfv-ch-fps" type="number" min="5" max="60" value="30"></label>',
-    '        <label>最高码率 kbps<input id="zfv-ch-maxbr" type="number" min="500" max="12000" value="4000"></label>',
-    '        <label>同时共享人数<input id="zfv-ch-sharers" type="number" min="1" max="4" value="2"></label>',
-    '        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">',
-    '          <button class="btn primary" type="submit">保存频道</button>',
-    '          <button class="btn" type="button" id="zfv-ch-new">新建</button>',
-    '          <span class="zfv-msg" id="zfv-ch-hint">选择上方「编辑」可修改已有频道</span>',
-    '        </div>',
-    '      </form>',
-    '    </div>',
-    '  </section>',
+    <section class="zfv-card">
+      <div class="zfv-card-head">
+        <div><h3>审计日志</h3><p>最近 100 条管理操作，用于追踪权限与频道变更。</p></div>
+        <span class="zfv-count" id="zfv-audit-count">—</span>
+      </div>
+      <div class="zfv-audit" id="zfv-audit">加载中…</div>
+    </section>
+  </div>
 
-    /* 阶段 5：可选自建服务器 */
-    '  <section class="zfv-card wide">',
-    '    <h3>自建 SFU 服务器（可选高级模式 · 默认不需要）</h3>',
-    '    <p class="zfv-msg">用户的电脑默认只用于「添加私有频道」，媒体与信令全部在 Cloudflare Worker。只有你主动填写下面的服务器并让频道选择「自建」时，才需要在自己的电脑上运行 LiveKit。HTTPS 页面必须使用 wss 域名。</p>',
-    '    <form class="zfv-form tight" id="zfv-server-form">',
-    '      <label>名称<input id="zfv-srv-name" maxlength="40" placeholder="家里电脑"></label>',
-    '      <label>域名（不要带 http://）<input id="zfv-srv-host" placeholder="voice.example.com"></label>',
-    '      <label>端口<input id="zfv-srv-port" type="number" value="7880" min="1" max="65535"></label>',
-    '      <label><span><input type="checkbox" id="zfv-srv-tls" checked> 使用 TLS（wss）</span></label>',
-    '      <div><button class="btn primary" type="submit">添加服务器</button></div>',
-    '    </form>',
-    '    <div class="zfv-msg" id="zfv-server-msg"></div>',
-    '    <table class="zfv-table"><thead><tr><th>名称</th><th>地址</th><th>状态</th><th>操作</th></tr></thead>',
-    '      <tbody id="zfv-server-list"><tr><td colspan="4">加载中…</td></tr></tbody></table>',
-    '  </section>',
-    '</div>'
-  ].join("\n");
+  <section class="zfv-card zfv-wide zfv-channels">
+    <div class="zfv-card-head">
+      <div><h3>频道管理 · 音频 &amp; 屏幕共享</h3><p>修改音质、可见范围、共享上限；保存后实时下发给在线客户端。</p></div>
+      <span class="zfv-count" id="zfv-channel-count">—</span>
+    </div>
+    <div class="zfv-msg" id="zfv-channel-msg"></div>
+    <div class="zfv-table-wrap">
+      <table class="zfv-table"><thead><tr><th>频道</th><th>后端</th><th>可见</th><th>人数</th><th>音质</th><th>共享上限</th><th>操作</th></tr></thead>
+        <tbody id="zfv-channel-list"><tr><td colspan="7">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="zfv-two-col">
+    <section class="zfv-card">
+      <div class="zfv-card-head">
+        <div><h3>新建频道 / 编辑频道</h3><p>频道参数会写入 Worker，并实时推送给在线客户端。</p></div>
+        <span class="zfv-count">CHANNEL CONFIG</span>
+      </div>
+      <div class="zfv-edit" id="zfv-channel-edit">
+        <div class="zfv-edit-head">
+          <h4 id="zfv-edit-title">新建频道</h4>
+          <span class="zfv-msg" id="zfv-ch-hint">填写后点「保存频道」创建</span>
+        </div>
+        <form class="zfv-form zfv-channel-form" id="zfv-channel-form">
+          <input type="hidden" id="zfv-ch-id">
+          <div class="zfv-form-section">
+            <div class="zfv-section-title">基本信息</div>
+            <div class="zfv-form tight">
+              <label>名称<input id="zfv-ch-name" maxlength="24" placeholder="频道名称"></label>
+              <label>简介<input id="zfv-ch-descr" maxlength="120"></label>
+              <label>图标（emoji / 短文本）<input id="zfv-ch-icon" maxlength="40"></label>
+              <label>排序值<input id="zfv-ch-ord" type="number" min="0" max="9999" value="0"></label>
+              <label>最大在线人数<input id="zfv-ch-max" type="number" min="1" max="200" value="20"></label>
+              <label>后端<select id="zfv-ch-backend"><option value="cloudflare">Cloudflare SFU（默认）</option><option value="self_hosted">自建 SFU（可选）</option></select></label>
+              <label>可见范围<select id="zfv-ch-vis"><option value="public">公开</option><option value="private">私有</option></select></label>
+              <label>谁能加入<select id="zfv-ch-scope"><option value="all">所有注册用户</option><option value="roles">仅管理员</option></select></label>
+              <label>加入口令（留空不设）<input id="zfv-ch-pwd" type="password" autocomplete="new-password"></label>
+            </div>
+          </div>
+          <div class="zfv-form-section">
+            <div class="zfv-section-title">音频编码</div>
+            <div class="zfv-form tight">
+              <label>音质预设<select id="zfv-ch-audio-preset">${AUDIO_PRESET_HTML}</select></label>
+              <label>Opus 码率 kbps<input id="zfv-ch-bitrate" type="number" min="16" max="128" value="48"></label>
+              <label>采样率<select id="zfv-ch-rate"><option value="16000">16 kHz</option><option value="24000">24 kHz</option><option value="48000">48 kHz</option></select></label>
+              <label>声道<select id="zfv-ch-channels"><option value="1">单声道</option><option value="2">立体声</option></select></label>
+              <label>帧时长<select id="zfv-ch-frame"><option value="10">10 ms</option><option value="20">20 ms</option><option value="40">40 ms</option><option value="60">60 ms</option></select></label>
+            </div>
+            <div class="zfv-form tight">
+              <label class="zfv-switch"><span><b>DTX 静音抑制</b><small>降低静音段码率</small></span><input type="checkbox" id="zfv-ch-dtx" checked></label>
+              <label class="zfv-switch"><span><b>FEC 前向纠错</b><small>弱网下优先保语音</small></span><input type="checkbox" id="zfv-ch-fec" checked></label>
+            </div>
+          </div>
+          <div class="zfv-form-section">
+            <div class="zfv-section-title">屏幕共享</div>
+            <div class="zfv-form tight">
+              <label class="zfv-switch"><span><b>允许屏幕共享</b><small>关闭后频道内不显示共享入口</small></span><input type="checkbox" id="zfv-ch-screen" checked></label>
+              <label>最高分辨率<select id="zfv-ch-res"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label>
+              <label>最高帧率<input id="zfv-ch-fps" type="number" min="5" max="60" value="30"></label>
+              <label>最高码率 kbps<input id="zfv-ch-maxbr" type="number" min="500" max="12000" value="4000"></label>
+              <label>同时共享人数<input id="zfv-ch-sharers" type="number" min="1" max="4" value="2"></label>
+            </div>
+          </div>
+          <div class="zfv-ops">
+            <button class="btn primary" type="submit">保存频道</button>
+            <button class="btn" type="button" id="zfv-ch-new">新建</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="zfv-card zfv-server-card">
+      <div class="zfv-card-head">
+        <div><h3>自建 SFU 服务器</h3><p>可选高级模式；不填则媒体全部走 Cloudflare Worker。</p></div>
+        <span class="zfv-count">OPTIONAL</span>
+      </div>
+      <p class="zfv-settings-note">用户电脑默认只用于「添加私有频道」与文件存储，媒体与信令由现有语音后端处理。只有主动填写服务器并让频道选择「自建」时，才需要在本机运行 LiveKit。HTTPS 页面必须使用 wss 域名。</p>
+      <div class="zfv-server-hint">
+        <i></i>
+        <div><b>默认链路 · Cloudflare Worker → 本地语音后端</b><span>私有频道与文件存储继续由你的电脑负责，不需要额外配置 SFU。</span></div>
+      </div>
+      <form class="zfv-form tight" id="zfv-server-form">
+        <label>名称<input id="zfv-srv-name" maxlength="40" placeholder="家里电脑"></label>
+        <label>域名（不要带 http://）<input id="zfv-srv-host" placeholder="voice.example.com"></label>
+        <label>端口<input id="zfv-srv-port" type="number" value="7880" min="1" max="65535"></label>
+        <label class="zfv-switch"><span><b>使用 TLS（wss）</b><small>HTTPS 页面必须开启</small></span><input type="checkbox" id="zfv-srv-tls" checked></label>
+        <div><button class="btn primary" type="submit">添加服务器</button></div>
+      </form>
+      <div class="zfv-msg" id="zfv-server-msg"></div>
+      <div class="zfv-table-wrap">
+        <table class="zfv-table"><thead><tr><th>名称</th><th>地址</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="zfv-server-list"><tr><td colspan="4">加载中…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="zfv-server-help">
+        <b>自建 SFU 配置顺序</b>
+        <ol>
+          <li><em>在本机启动 LiveKit</em>，确认 7880 端口可访问。</li>
+          <li><em>填写 wss 域名与端口</em>，HTTPS 页面不要使用 ws。</li>
+          <li><em>到频道编辑里选择「自建 SFU」</em>，保存后实时生效。</li>
+        </ol>
+      </div>
+    </section>
+  </div>
+</div>
+`;
 
   function msg(id, text, kind) {
     var el = $(id);
@@ -255,11 +342,69 @@
     return isNaN(d.getTime()) ? "—" : d.toLocaleString("zh-CN", { hour12: false });
   }
 
+  /* ── 统计卡 / 同步状态（全部复用现有接口的返回数据，不新增接口） ── */
+  var invitesCache = [];
+  var usersCache = [];
+  var serversCache = [];
+  var statsFlags = { invites: false, users: false, servers: false, channels: false };
+
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  function setHealth(ok) {
+    var el = $("#zfv-health");
+    if (!el) return;
+    el.classList.toggle("bad", !ok);
+    el.innerHTML = "<i></i>" + (ok ? "运行中" : "接口异常");
+  }
+
+  function markSynced() {
+    var el = $("#zfv-sync");
+    if (!el) return;
+    var d = new Date();
+    el.textContent = "已同步 · " + d.toLocaleTimeString("zh-CN", { hour12: false });
+  }
+
+  function updateStats() {
+    if (statsFlags.channels) {
+      var online = 0, cap = 0;
+      channelsCache.forEach(function (c) {
+        online += Number(c.online) || 0;
+        cap += Number(c.maxUsers) || 0;
+      });
+      setText("#zfv-stat-channels", channelsCache.length ? online + " / " + cap : "—");
+      setText("#zfv-stat-channels-sub", channelsCache.length + " 个频道已登记");
+      setText("#zfv-channel-count", channelsCache.length + " 个频道");
+    }
+    if (statsFlags.users) {
+      setText("#zfv-stat-users", usersCache.length);
+      setText("#zfv-stat-users-sub", usersCache.length >= 100 ? "达到 100 条上限，仅显示当前页" : "当前载入的用户数");
+      setText("#zfv-user-count", usersCache.length + " 位用户");
+    }
+    if (statsFlags.invites) {
+      var used = invitesCache.filter(function (it) {
+        return !it.deleted && Number(it.useCount) > 0;
+      }).length;
+      setText("#zfv-stat-invites", used);
+      setText("#zfv-stat-invites-sub", "至少被使用一次");
+      setText("#zfv-invite-count", invitesCache.length + " 个邀请码");
+    }
+    if (statsFlags.servers) {
+      setText("#zfv-stat-sfu", serversCache.length + 1);
+      setText("#zfv-stat-sfu-sub", serversCache.length ? "默认节点 + " + serversCache.length + " 台自建" : "默认节点已接入");
+    }
+  }
+
   /* ── 邀请码 ───────────────────────────────────────────────── */
   function loadInvites() {
     return call("/api/voice/admin/invites").then(function (d) {
       var tb = $("#zfv-invite-list");
       var items = d.items || [];
+      invitesCache = items;
+      statsFlags.invites = true;
+      updateStats();
       if (!items.length) { tb.innerHTML = '<tr><td colspan="5">还没有邀请码</td></tr>'; return; }
       tb.innerHTML = items.map(function (it) {
         var dead = it.deleted || (it.expiresAt && it.expiresAt < Date.now()) ||
@@ -355,6 +500,9 @@
       .then(function (d) {
         var tb = $("#zfv-user-list");
         var items = d.items || [];
+        usersCache = items;
+        statsFlags.users = true;
+        updateStats();
         if (!items.length) { tb.innerHTML = '<tr><td colspan="5">没有匹配的用户</td></tr>'; return; }
         tb.innerHTML = items.map(function (u) {
           var st = u.status === "active" ? '<span class="zfv-tag on">正常</span>'
@@ -437,13 +585,17 @@
   function loadAudit() {
     return call("/api/voice/admin/audit").then(function (d) {
       var items = d.items || [], box = $("#zfv-audit");
+      setText("#zfv-audit-count", items.length + " 条记录");
       if (!items.length) { box.textContent = "暂无记录"; return; }
       box.innerHTML = items.slice(0, 40).map(function (a) {
         return '<div><span class="mono">' + esc(fmt(a.ts)) + "</span> · " +
           esc(a.actor || "—") + " · <strong>" + esc(a.action) + "</strong> · " +
           esc(a.target || "—") + " · " + esc(a.ip || "—") + "</div>";
       }).join("");
-    }).catch(function (e) { $("#zfv-audit").innerHTML = '<div class="zfv-err">' + esc(e.message) + "</div>"; });
+    }).catch(function (e) {
+      setText("#zfv-audit-count", "读取失败");
+      $("#zfv-audit").innerHTML = '<div class="zfv-err">' + esc(e.message) + "</div>";
+    });
   }
 
   /* ── 频道管理（阶段 4） ───────────────────────────────────── */
@@ -451,6 +603,8 @@
   function loadChannels() {
     return call("/api/voice/admin/channels").then(function (d) {
       channelsCache = d.items || [];
+      statsFlags.channels = true;
+      updateStats();
       var tb = $("#zfv-channel-list");
       if (!channelsCache.length) { tb.innerHTML = '<tr><td colspan="7">还没有频道</td></tr>'; return; }
       tb.innerHTML = channelsCache.map(function (c) {
@@ -583,6 +737,9 @@
   function loadServers() {
     return call("/api/voice/admin/servers").then(function (d) {
       var items = d.items || [], tb = $("#zfv-server-list");
+      serversCache = items;
+      statsFlags.servers = true;
+      updateStats();
       if (!items.length) { tb.innerHTML = '<tr><td colspan="4">未配置（默认不需要，媒体全部走 Cloudflare SFU）</td></tr>'; return; }
       tb.innerHTML = items.map(function (s) {
         return '<tr data-id="' + esc(s.id) + '"><td>' + esc(s.name) + "</td>" +
@@ -618,10 +775,45 @@
   var loaded = false;
   function loadAll() {
     lastError = "";
+    var syncEl = $("#zfv-sync");
+    if (syncEl) syncEl.textContent = "同步中…";
     return Promise.all([
       loadInvites(), loadUsers(""), loadSettings(), loadAudit(), loadChannels(), loadServers()
-    ]).then(function () { loaded = true; }).catch(function (e) {
+    ]).then(function () {
+      loaded = true;
+      updateStats();
+      markSynced();
+      setHealth(true);
+    }).catch(function (e) {
       lastError = e.message;
+      setHealth(false);
+      if (syncEl) syncEl.textContent = "同步失败";
+    });
+  }
+
+  /* ── 后台外壳增强脚本：按需加载，失败时仍保留原后台可用 ─── */
+  function loadShell(done) {
+    if (window.ZFSNAdminShell) { done(); return; }
+    var old = document.getElementById("zfsn-admin-shell");
+    if (old) {
+      old.addEventListener("load", done);
+      old.addEventListener("error", done);
+      return;
+    }
+    var s = document.createElement("script");
+    s.id = "zfsn-admin-shell";
+    s.src = "/assets/js/admin-shell.js?v=20261213";
+    s.onload = done;
+    s.onerror = done;
+    document.head.appendChild(s);
+  }
+
+  function boot() {
+    loadShell(function () {
+      if (window.ZFSNAdminShell && window.ZFSNAdminShell.enhance) {
+        window.ZFSNAdminShell.enhance();
+      }
+      init();
     });
   }
 
@@ -634,13 +826,17 @@
     var btn = document.createElement("button");
     btn.setAttribute("data-tab", "voice");
     btn.textContent = "ZF语音";
-    tabs.appendChild(btn);
+    var opsGroup = tabs.querySelector('[data-nav-group="ops"]');
+    (opsGroup || tabs).appendChild(btn);
 
     var pane = document.createElement("div");
     pane.className = "pane";
     pane.id = "pane-voice";
     pane.innerHTML = HTML;
     tabs.parentNode.appendChild(pane);
+    if (window.ZFSNAdminShell && window.ZFSNAdminShell.refresh) {
+      window.ZFSNAdminShell.refresh();
+    }
 
     function showVoicePane() {
       $$(".tabs button").forEach(function (x) { x.classList.toggle("on", x === btn); });
@@ -687,6 +883,6 @@
     }, 2000);
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
