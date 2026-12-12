@@ -54,3 +54,21 @@ npm run voice:social:test
 ```
 
 测试用真实 SQLite 执行迁移，并 stub 平台网络响应，覆盖：Google 建号、邀请码消耗、pending 绑定、Steam OpenID 校验、state 不匹配拒绝。
+
+## 6. 8443 本地 IIS 镜像
+
+如果通过 `https://zfsnnb.dpdns.org:8443` 访问本地 IIS 镜像，IIS ARR 默认会把 Worker 返回的外部 302 `Location` 改写成当前 8443 域名，导致 Google/Steam 跳到：
+
+```text
+https://zfsnnb.dpdns.org:8443/o/oauth2/v2/auth...
+https://zfsnnb.dpdns.org:8443/openid/login...
+```
+
+这两个路径在 IIS 上不存在，会返回 404。关闭 ARR 的响应头主机重写即可：
+
+```powershell
+& "$env:windir\System32\inetsrv\appcmd.exe" set config /section:system.webServer/proxy /reverseRewriteHostInResponseHeaders:false
+```
+
+该设置是服务器级的，重装 IIS 或重建 ARR 后需要重新执行。关闭后 8443 会正常跳转到 `accounts.google.com` 和 `steamcommunity.com`，OAuth 回调仍走规范的 443 地址。
+
