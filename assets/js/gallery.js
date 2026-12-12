@@ -131,10 +131,16 @@
       return;
     }
     window.ZFSN.openPrivatePin("输入 4 位 PIN 查看私密相册", function () {
+      /* 只重拉当前层级的 browse，不再额外 loadFolders()。
+         私密票已经写进 sessionStorage，browse 会直接带回私密文件夹；
+         保持滚动位置，避免解锁后视口跳回顶部，像整页刷新了一遍。 */
+      var prevUnlocked = state.unlocked;
+      var y = window.scrollY;
       state.unlocked = true;
-      loadFolders().then(function () {
-        return loadBrowse(state.activeFolder);
+      loadBrowse(state.activeFolder).then(function () {
+        requestAnimationFrame(function () { window.scrollTo(0, y); });
       }).catch(function (e) {
+        state.unlocked = prevUnlocked;
         toast(e.message || "私密相册加载失败", true);
       });
     });

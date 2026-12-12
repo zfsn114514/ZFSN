@@ -1777,6 +1777,9 @@
    */
   var wdRoot = $("#wd-root");
   window.__zfsnWorkId = null;
+  /* 当前详情页的评论列表。发表评论成功后直接追加并局部重绘，
+     不再重新请求 /api/works/:id，避免整块详情页闪一下 skeleton。 */
+  var WORK_COMMENTS = [];
 
   function loadWork(id){
     window.__zfsnWorkId = id;
@@ -1859,6 +1862,7 @@
   function renderWork(d){
     var w = d.item || {};
     var cmts = d.commentList || [];
+    WORK_COMMENTS = cmts.slice();
     var prev = d.prev, next = d.next;
 
     injectWorkJsonLd(w);
@@ -2056,13 +2060,17 @@
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") sendWorkComment(w.id);
     });
 
-    renderWorkComments(cmts);
+    renderWorkComments(WORK_COMMENTS);
     ensureMe();
     applyIdentity();
   }
 
   function renderWorkComments(list){
     var box = $("#wdc-list");
+    /* 评论数和详情页统计跟着列表一起更新，不再靠重新拉详情。 */
+    var cnt = $("#wdc-count"), stat = $("#wd-s-cmt");
+    if (cnt) cnt.textContent = list.length ? list.length + " 条评论" : "还没有人评论";
+    if (stat) stat.textContent = list.length;
     if (!box) return;
     if (!list.length){
       box.innerHTML = '<div class="wdc-empty">还没有评论 — 来抢第一个沙发</div>';
@@ -2140,14 +2148,31 @@
 
     api("/api/works/" + workId + "/comments", {
       method: "POST", body: JSON.stringify({ name: name, text: text })
-    }).then(function(){
+    }).then(function(d){
       $("#wdc-send").disabled = false;
       try { localStorage.setItem("zfsn_cmt_name", name); } catch (e) {}
       msg.textContent = "已发表 ✓"; msg.className = "msg ok";
       textEl.value = "";
-      // 重新拉详情，评论列表和计数一起刷新
-      loadWork(workId);
-      refreshCounts();
+      /* 接口已经把新评论回传了：直接追加到当前列表并局部重绘。
+         绝不能再 loadWork(workId) —— 那会把 #wd-root 整块换成 skeleton，
+         用户就会看到「发完评论页面重载一遍」的闪烁。 */
+      var item = d && d.item;
+      if (window.__zfsnWorkId === workId) {
+        if (!item) {
+          item = {
+            id: "local-" + Date.now(), workId: workId, name: name, text: text,
+            avatar: "", geo: {}, ts: Date.now(), time: ""
+          };
+        }
+        WORK_COMMENTS.push(item);
+        renderWorkComments(WORK_COMMENTS);
+        /* 作品墙卡片上的评论数也同步改掉，不用再拉一次 /api/works。 */
+        var cb = gallery.querySelector('button[data-cmt="' + workId + '"] .n');
+        if (cb) cb.textContent = WORK_COMMENTS.length;
+        GALLERY_CACHE.forEach(function(x){
+          if (x.id === workId) x.comments = WORK_COMMENTS.length;
+        });
+      }
       setTimeout(function(){ if (msg.className.indexOf("ok") >= 0) msg.textContent = ""; }, 2400);
     }).catch(function(e){
       $("#wdc-send").disabled = false;
@@ -3312,6 +3337,32 @@
     gAppendBatch();
   }
 
+  /* 发表留言成功后把新留言直接插到最前面，不再 loadMessages() 重拉整页。
+     后端已经返回完整 item（含图片/语音 URL），这里只做一次局部插入。 */
+  function prependMessage(m){
+    if (!m || !glist) return;
+    var empty = glist.querySelector(".gempty");
+    if (empty) glist.innerHTML = "";
+    MSG_ALL.unshift(m);
+    MSG_SHOWN = Math.min(MSG_SHOWN + 1, MSG_ALL.length);
+    var el = makeMsgItem(m);
+    el.__idx = 0;
+    el.setAttribute("data-idx", "0");
+    glist.insertBefore(el, glist.firstChild);
+    /* 现有卡片的 data-idx 整体后移一位，保证「加载更多」仍从正确位置继续。 */
+    var cards = glist.querySelectorAll(".gitem");
+    for (var i = 1; i < cards.length; i++){
+      cards[i].__idx = i;
+      cards[i].setAttribute("data-idx", String(i));
+    }
+    markClamped(el);
+    gUpdateMore();
+    if (gcount){
+      var cur = parseInt(String(gcount.textContent || "").replace(/[^\d]/g, ""), 10);
+      gcount.textContent = isNaN(cur) ? String(MSG_ALL.length) : String(cur + 1);
+    }
+  }
+
   /* 后端连不上时给出可操作的排查指引。
      要点：区分"访问者是不是本机"——本机多半是服务没启动，
      外部访客则多半是端口没映射到公网，两者的解法完全不同。 */
@@ -3611,7 +3662,16 @@
       pendingVoice = null;
       renderAttachPreview();
       closeModal();
-      loadMessages();
+      /* 直接把新留言插到列表最前面。不要 loadMessages()：
+         那会重新请求并重建整个留言列表，用户会看到页面「刷一遍」。 */
+      var item = d && d.item;
+      if (!item){
+        item = {
+          id: "local-" + Date.now(), name: name, text: text, avatar: "",
+          ts: Date.now(), time: "", geo: {}, images: [], voices: [], deleted: false
+        };
+      }
+      prependMessage(item);
       // 让「我的位置」也刷新一下
       if (!myGeo) loadMyGeo();
     }).catch(function(e){
