@@ -1127,6 +1127,9 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       .themebg-color-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
       .themebg-color-row code{white-space:nowrap;font-size:11px;color:var(--muted)}
       .themebg-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;cursor:pointer}
+      /* .fld label 是 block + 大写 + 字距，会把行内勾选框挤成竖排，这里用更高优先级拉回来 */
+      .fld .themebg-color-row .themebg-check{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+        font-size:12px;letter-spacing:0;text-transform:none;color:var(--text);margin:0}
       .themebg-check input{accent-color:var(--red)}
       .themebg-color-row input[type=color]{width:52px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent}
     </style>
