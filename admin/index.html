@@ -163,6 +163,44 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .storage-item .s-meta{font-size:11px;color:var(--dim);margin-top:5px}
 .storage-note{margin-top:13px;font-size:11px;color:var(--dim);line-height:1.7}
 
+/* ── 谱面编辑器入口 ── */
+.rhythm-admin-card{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(560px 180px at 88% 0%,rgba(92,255,138,.09),transparent 70%),
+    linear-gradient(145deg,rgba(12,18,16,.96),rgba(7,9,12,.96));
+  border-color:rgba(92,255,138,.22);
+}
+.rhythm-admin-card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(92,255,138,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(92,255,138,.035) 1px,transparent 1px);
+  background-size:26px 26px;
+  mask-image:linear-gradient(to bottom,black,transparent 72%);
+}
+.rhythm-admin-head{display:flex;align-items:flex-start;gap:16px;position:relative;z-index:1}
+.rhythm-admin-icon{
+  width:58px;height:58px;flex:0 0 58px;border:1px solid rgba(92,255,138,.42);
+  border-radius:13px;display:grid;place-items:center;
+  background:rgba(92,255,138,.06);box-shadow:0 0 30px rgba(92,255,138,.12),inset 0 0 22px rgba(92,255,138,.05);
+  color:#5cff8a;
+}
+.rhythm-admin-icon svg{width:34px;height:34px;filter:drop-shadow(0 0 8px rgba(92,255,138,.55))}
+.rhythm-admin-copy{min-width:0}
+.rhythm-admin-copy h3{margin-bottom:8px;color:#8dffb0;font-size:14px;letter-spacing:.12em}
+.rhythm-admin-copy p{font-size:11.5px;line-height:1.8;color:var(--muted);max-width:760px}
+.rhythm-admin-actions{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 16px;position:relative;z-index:1}
+.rhythm-admin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;position:relative;z-index:1}
+.rhythm-admin-cell{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.025);padding:10px 11px}
+.rhythm-admin-cell b{display:block;color:#dfffee;font-size:11px;letter-spacing:.06em;margin-bottom:4px}
+.rhythm-admin-cell span{display:block;color:var(--faint);font-size:10px;line-height:1.6}
+.rhythm-admin-card .hint{position:relative;z-index:1;margin-top:14px}
+@media (max-width:760px){
+  .rhythm-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rhythm-admin-head{gap:11px}
+  .rhythm-admin-icon{width:46px;height:46px;flex-basis:46px}
+  .rhythm-admin-icon svg{width:27px;height:27px}
+}
+
 /* 标签页 */
 .tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:26px;border-bottom:1px solid var(--line);padding-bottom:0}
 .tabs button{
@@ -865,6 +903,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <button data-tab="ai">AI 设置</button>
       <button data-tab="aichat">AI 会话</button>
       <button data-tab="inter">作品互动</button>
+      <button data-tab="rhythm">谱面编辑器</button>
       <button data-tab="net">自检</button>
       <button data-tab="sec">安全设置</button>
     </div>
@@ -1398,7 +1437,43 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <div id="ilist"><div class="sk"></div><div class="sk"></div></div>
     </div>
 
-    <!-- ── 安全设置 ── -->
+    <!-- ── 谱面编辑器入口 ── -->
+    <div class="pane" id="pane-rhythm">
+      <div class="ph">
+        <div>
+          <h2>谱面编辑器</h2>
+          <div class="desc">节拍护盾的音乐游戏与可视化谱面创作工具 · 管理员快捷入口</div>
+        </div>
+        <a class="btn primary" href="../rhythm/editor.html" target="_blank" rel="noopener">打开编辑器 ↗</a>
+      </div>
+      <div class="form rhythm-admin-card">
+        <div class="rhythm-admin-head">
+          <div class="rhythm-admin-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 21s-7.5-4.6-9.4-9.2C1.4 8.6 3.1 5.2 6.4 4.4c2.1-.5 4.1.4 5.6 2 1.5-1.6 3.5-2.5 5.6-2 3.3.8 5 4.2 3.8 7.4C19.5 16.4 12 21 12 21z"/>
+              <path d="M5.8 12.2a6.2 6.2 0 0 1 12.4 0" stroke-dasharray="2.2 3.2"/>
+            </svg>
+          </div>
+          <div class="rhythm-admin-copy">
+            <h3>RHYTHM LAB / CHART EDITOR</h3>
+            <p>在后台登录状态下直接进入可视化谱面编辑器：导入音乐、查看波形、拖入组件、打关键帧，然后导出 JSON 或保存到 Cloudflare D1。编辑器的写接口会复用当前浏览器里的管理员令牌。</p>
+          </div>
+        </div>
+        <div class="rhythm-admin-actions">
+          <a class="btn primary" href="../rhythm/editor.html" target="_blank" rel="noopener">进入可视化编辑器 ↗</a>
+          <a class="btn" href="../rhythm/" target="_blank" rel="noopener">打开选曲 / 试玩页 ↗</a>
+          <a class="btn" href="../rhythm/DATA.md" target="_blank" rel="noopener">谱面格式文档 ↗</a>
+        </div>
+        <div class="rhythm-admin-grid">
+          <div class="rhythm-admin-cell"><b>同引擎预览</b><span>编辑器舞台和游戏使用同一套渲染 / 判定引擎。</span></div>
+          <div class="rhythm-admin-cell"><b>素材与音效</b><span>贴图、背景、字体、合成音效和上传音频。</span></div>
+          <div class="rhythm-admin-cell"><b>谱面数据</b><span>导入 / 导出 JSON，或保存到 D1 跨设备载入。</span></div>
+          <div class="rhythm-admin-cell"><b>排行榜</b><span>结算页可上传成绩，选曲页显示 TOP 5。</span></div>
+        </div>
+        <div class="hint">如果编辑器提示“没有管理员令牌”，请先在本后台完成登录，再回来点击进入。编辑器页面本身是静态页面，真正的权限校验在保存 / 上传接口上。</div>
+      </div>
+    </div>
+
     <!-- ── 部署自检 ── -->
     <div class="pane" id="pane-net">
       <div class="ph">
