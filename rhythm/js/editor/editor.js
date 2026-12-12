@@ -34,6 +34,13 @@ const els = {
 };
 
 const STEP = 1 / 120;
+const LAYOUT_KEY = "zfsn.rhythm.editor.layout";
+const LAYOUT_LIMITS = {
+  left: [140, 420],
+  right: [220, 520],
+  wave: [90, 300],
+  timeline: [140, 560]
+};
 const PRESET_KEY = "zfsn.rhythm.editor.presets";
 const PRESET_FIELDS = {
   soul: ["color", "hp", "maxHp", "hitRadius"],
@@ -1960,6 +1967,160 @@ function renderMeta() {
   els.meta.appendChild(stageRow);
 }
 
+/* ---------- resizable layout ---------- */
+
+let layoutRedrawFrame = 0;
+let layoutResizeTimer = 0;
+
+function layoutRoot() {
+  return document.querySelector(".editor-layout");
+}
+
+function layoutProp(key) {
+  return { left: "--editor-left", right: "--editor-right", wave: "--wave-height", timeline: "--timeline-height" }[key];
+}
+
+function layoutClamp(key, value) {
+  const range = LAYOUT_LIMITS[key];
+  if (!range) return value;
+  let next = Math.round(Number(value));
+  if (!Number.isFinite(next)) return range[0];
+  next = Math.max(range[0], Math.min(range[1], next));
+  if (key === "left" || key === "right") {
+    const root = layoutRoot();
+    if (root && window.innerWidth > 900) {
+      const total = root.getBoundingClientRect().width;
+      const left = parseFloat(root.style.getPropertyValue("--editor-left")) || document.querySelector(".library-panel")?.getBoundingClientRect().width || 188;
+      const right = parseFloat(root.style.getPropertyValue("--editor-right")) || document.querySelector(".inspector-panel")?.getBoundingClientRect().width || 292;
+      const minCenter = 360;
+      const handles = 24;
+      next = Math.min(next, total - handles - minCenter - (key === "left" ? right : left));
+      next = Math.max(range[0], next);
+    }
+  }
+  return next;
+}
+
+function scheduleLayoutRedraw() {
+  if (layoutRedrawFrame) return;
+  layoutRedrawFrame = requestAnimationFrame(() => {
+    layoutRedrawFrame = 0;
+    if (!state.chart) return;
+    drawWaveformView();
+    drawTimeline();
+  });
+}
+
+function setLayoutValue(key, value, persist = false) {
+  const root = layoutRoot();
+  const prop = layoutProp(key);
+  if (!root || !prop) return;
+  root.style.setProperty(prop, `${layoutClamp(key, value)}px`);
+  if (persist) saveLayout();
+  if (key === "left" || key === "right") scheduleLayoutRedraw();
+}
+
+function saveLayout() {
+  const root = layoutRoot();
+  if (!root) return;
+  const data = {};
+  for (const key of Object.keys(LAYOUT_LIMITS)) {
+    const value = parseFloat(root.style.getPropertyValue(layoutProp(key)));
+    if (Number.isFinite(value)) data[key] = value;
+  }
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(data)); } catch (_) {}
+}
+
+function initLayout() {
+  const root = layoutRoot();
+  if (!root) return;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null"); } catch (_) { saved = null; }
+  if (!saved || typeof saved !== "object") return;
+  for (const key of Object.keys(LAYOUT_LIMITS)) {
+    const value = Number(saved[key]);
+    if (Number.isFinite(value)) root.style.setProperty(layoutProp(key), `${layoutClamp(key, value)}px`);
+  }
+}
+
+function reflowLayout() {
+  const root = layoutRoot();
+  if (!root) return;
+  let changed = false;
+  for (const key of Object.keys(LAYOUT_LIMITS)) {
+    const value = parseFloat(root.style.getPropertyValue(layoutProp(key)));
+    if (!Number.isFinite(value)) continue;
+    const next = layoutClamp(key, value);
+    if (next !== Math.round(value)) {
+      root.style.setProperty(layoutProp(key), `${next}px`);
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveLayout();
+    scheduleLayoutRedraw();
+  }
+}
+
+function resetLayout(notify = true) {
+  const root = layoutRoot();
+  if (root) {
+    for (const key of Object.keys(LAYOUT_LIMITS)) root.style.removeProperty(layoutProp(key));
+  }
+  try { localStorage.removeItem(LAYOUT_KEY); } catch (_) {}
+  scheduleLayoutRedraw();
+  if (notify) toast("编辑器布局已恢复默认", "ok");
+}
+
+function setupResizers() {
+  document.querySelectorAll(".editor-resizer").forEach((handle) => {
+    const key = handle.dataset.resize;
+    if (!key || !LAYOUT_LIMITS[key]) return;
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startLeft = document.querySelector(".library-panel")?.getBoundingClientRect().width || 188;
+      const startRight = document.querySelector(".inspector-panel")?.getBoundingClientRect().width || 292;
+      const startWave = els.wave?.getBoundingClientRect().height || 140;
+      const startTimeline = document.querySelector(".timeline-body")?.getBoundingClientRect().height || 240;
+      const row = key === "wave" || key === "timeline";
+      let moved = false;
+      document.body.classList.add("editor-resizing");
+      if (row) document.body.classList.add("editor-resizing-row");
+      handle.classList.add("active");
+      const move = (ev) => {
+        let next = 0;
+        if (key === "left") next = startLeft + ev.clientX - startX;
+        else if (key === "right") next = startRight - (ev.clientX - startX);
+        else if (key === "wave") next = startWave + (ev.clientY - startY);
+        else if (key === "timeline") next = startTimeline - (ev.clientY - startY);
+        if (!moved && Math.abs(key === "left" || key === "right" ? ev.clientX - startX : ev.clientY - startY) < 2) return;
+        moved = true;
+        ev.preventDefault();
+        setLayoutValue(key, next);
+      };
+      const end = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        document.body.classList.remove("editor-resizing", "editor-resizing-row");
+        handle.classList.remove("active");
+        if (moved) saveLayout();
+      };
+      window.addEventListener("pointermove", move, { passive: false });
+      window.addEventListener("pointerup", end, { once: true });
+      window.addEventListener("pointercancel", end, { once: true });
+    });
+    handle.addEventListener("dblclick", () => resetLayout());
+  });
+  window.addEventListener("resize", () => {
+    clearTimeout(layoutResizeTimer);
+    layoutResizeTimer = window.setTimeout(reflowLayout, 120);
+  });
+}
+
 /* ---------- header / actions ---------- */
 
 function updateActions() {
@@ -2334,6 +2495,8 @@ function renderAll() {
 
 async function boot() {
   bindActions();
+  initLayout();
+  setupResizers();
   const head = document.createElement("div");
   head.className = "wave-playhead";
   els.waveScroll.appendChild(head);
