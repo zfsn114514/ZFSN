@@ -831,6 +831,91 @@ function seekBy(delta) {
   setCurrentTime(currentTime() + delta);
 }
 
+/* ---------- keyboard editing ---------- */
+
+function editableTarget(target) {
+  return !!(target instanceof Element && target.closest("input,textarea,select,[contenteditable='true'],[contenteditable='']"));
+}
+
+function uiControlTarget(target) {
+  return !!(target instanceof Element && target.closest("button,a,label"));
+}
+
+function shortcutStep(beats = 1) {
+  if (!state.snap) return .05 * beats;
+  const bpm = Number(state.chart.meta.bpm) || 120;
+  return (60 / bpm) * .25 * beats;
+}
+
+function snappedPlayhead() {
+  const t = currentTime();
+  if (!state.snap) return t;
+  return snapTime(t, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4);
+}
+
+function nudgeSelection(dir, { beats = 1 } = {}) {
+  const delta = dir * shortcutStep(beats);
+  const duration = Number(state.chart.meta.duration) || 16;
+  const comp = getSelectedComponent();
+
+  if (comp && state.selectedKeyframe && comp.keyframes?.includes(state.selectedKeyframe)) {
+    apply(() => {
+      const k = state.selectedKeyframe;
+      k.t = clamp(Number((k.t + delta).toFixed(3)), 0, duration);
+      comp.keyframes.sort((a, b) => a.t - b.t);
+    });
+    setStatus(`关键帧${dir < 0 ? "前移" : "后移"} ${Math.abs(delta).toFixed(3)}s`);
+    return;
+  }
+
+  if (state.selection?.type === "event") {
+    const event = getSelectedEvent();
+    if (!event) return;
+    apply(() => {
+      event.t = clamp(Number((event.t + delta).toFixed(3)), 0, duration);
+      state.chart.events.sort((a, b) => a.t - b.t);
+      state.selection = { type: "event", index: state.chart.events.indexOf(event) };
+    });
+    setStatus(`事件${dir < 0 ? "前移" : "后移"} ${Math.abs(delta).toFixed(3)}s`);
+    return;
+  }
+
+  const list = getMultiComponents();
+  if (!list.length) {
+    setCurrentTime(currentTime() + delta);
+    return;
+  }
+  apply(() => {
+    for (const item of list) {
+      if (Number.isFinite(item.start)) item.start = clamp(Number((item.start + delta).toFixed(3)), 0, duration);
+      if (Number.isFinite(item.end)) item.end = clamp(Number((item.end + delta).toFixed(3)), 0, duration);
+      if (Array.isArray(item.keyframes)) {
+        for (const k of item.keyframes) k.t = clamp(Number((k.t + delta).toFixed(3)), 0, duration);
+        item.keyframes.sort((a, b) => a.t - b.t);
+      }
+    }
+  });
+  setStatus(`${list.length > 1 ? `${list.length} 个组件` : list[0].id}${dir < 0 ? "前移" : "后移"} ${Math.abs(delta).toFixed(3)}s`);
+}
+
+function cycleSelection(dir) {
+  const list = state.chart.components;
+  if (!list.length) return;
+  const current = getSelectedComponent();
+  const from = current ? list.indexOf(current) : (dir > 0 ? -1 : 0);
+  const next = (from + dir + list.length) % list.length;
+  select("component", list[next]);
+  setStatus(`已选中 ${list[next].id}（${next + 1}/${list.length}）`);
+}
+
+function toggleSnap() {
+  state.snap = !state.snap;
+  const box = $("act-snap");
+  if (box) box.checked = state.snap;
+  setStatus(state.snap ? "节拍吸附已开启" : "节拍吸附已关闭");
+  toast(state.snap ? "节拍吸附：开启" : "节拍吸附：关闭");
+}
+
 /* ---------- waveform ---------- */
 
 function waveWidth() {
@@ -1917,14 +2002,16 @@ function bindActions() {
   });
   $("audio-file")?.addEventListener("change", (e) => loadAudioFile(e.target.files?.[0]));
   window.addEventListener("keydown", (e) => {
-    if (e.target.matches("input,textarea,select")) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copyComponent(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteComponent(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveAutosave(state.chart).then(() => setStatus("已手动保存草稿")).catch((err) => toast("保存失败：" + err.message, "error")); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+    if (editableTarget(e.target)) return;
+    const key = (e.key || "").toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && key === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && key === "y") { e.preventDefault(); redo(); return; }
+    if (mod && key === "d") { e.preventDefault(); duplicateSelected(); return; }
+    if (mod && key === "c") { e.preventDefault(); copyComponent(); return; }
+    if (mod && key === "v") { e.preventDefault(); pasteComponent(); return; }
+    if (mod && key === "s") { e.preventDefault(); saveAutosave(state.chart).then(() => setStatus("已手动保存草稿")).catch((err) => toast("保存失败：" + err.message, "error")); return; }
+    if (mod && key === "a") {
       e.preventDefault();
       state.multi = state.chart.components.map((c) => c.id);
       state.selection = state.multi.length ? { type: "component", id: state.multi[state.multi.length - 1] } : null;
@@ -1932,12 +2019,49 @@ function bindActions() {
       renderInspector();
       drawStageOverlay();
       drawTimeline();
+      setStatus(`已全选 ${state.multi.length} 个组件`);
+      return;
     }
-    if (e.key === "Escape") { select(null); }
-    if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
-    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-1); }
-    if (e.key === "ArrowRight") { e.preventDefault(); seekBy(1); }
+    if (mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      const comp = getSelectedComponent();
+      if (comp) moveLayer(comp, e.key === "ArrowUp" ? 1 : -1);
+      return;
+    }
+    if (e.key === "Escape") { select(null); return; }
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelected(); return; }
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); return; }
+    if (e.code === "BracketLeft" || e.code === "BracketRight") {
+      e.preventDefault();
+      nudgeSelection(e.code === "BracketLeft" ? -1 : 1, { beats: e.shiftKey ? 4 : 1 });
+      return;
+    }
+    if (e.code === "Tab") {
+      if (uiControlTarget(e.target)) return;
+      e.preventDefault();
+      cycleSelection(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      setCurrentTime(e.key === "Home" ? 0 : (Number(state.chart.meta.duration) || 16));
+      return;
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      seekBy((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 5 : 1));
+      return;
+    }
+    if (e.code === "KeyG" && !mod && !e.altKey) { e.preventDefault(); toggleSnap(); return; }
+    if (e.code === "KeyN" && !mod && !e.altKey) { e.preventDefault(); quickAddSpear(snappedPlayhead(), e.shiftKey ? "reversal" : "normal"); return; }
+    if (e.code === "KeyK" && !mod && !e.altKey) {
+      e.preventDefault();
+      const comp = getSelectedComponent();
+      if (comp) addKeyframe(comp);
+      else toast("先选中一个组件，再按 K 添加关键帧。", "error");
+      return;
+    }
+    if (e.code === "KeyB" && !mod && !e.altKey) { e.preventDefault(); addComponent("beam"); return; }
   });
 }
 
