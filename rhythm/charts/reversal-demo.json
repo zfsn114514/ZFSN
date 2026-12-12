@@ -44,6 +44,46 @@
       "hitRadius": 17
     },
     {
+      "id": "intro-title",
+      "type": "text",
+      "text": "黄色回身",
+      "x": 480,
+      "y": 190,
+      "size": 34,
+      "color": "#ffd447",
+      "align": "center",
+      "font": "mc",
+      "start": 0.25,
+      "end": 2.4,
+      "opacity": 0.92,
+      "typewriter": {
+        "enabled": true,
+        "charsPerSecond": 7,
+        "punctuationPause": 0.2,
+        "sound": false
+      }
+    },
+    {
+      "id": "intro-hint",
+      "type": "text",
+      "text": "听提示音，跟着黄矛最后的方向举盾",
+      "x": 480,
+      "y": 516,
+      "size": 13,
+      "color": "#c9d2d0",
+      "align": "center",
+      "font": "mc",
+      "start": 1.1,
+      "end": 4.3,
+      "opacity": 0.78,
+      "typewriter": {
+        "enabled": true,
+        "charsPerSecond": 13,
+        "punctuationPause": 0.3,
+        "sound": false
+      }
+    },
+    {
       "id": "intro-top",
       "type": "spear",
       "kind": "normal",
@@ -216,7 +256,47 @@
       "aim": "soul"
     }
   ],
-  "events": [],
+  "events": [
+    {
+      "t": 3.92,
+      "type": "flash",
+      "duration": 0.18,
+      "color": "#ffd447",
+      "alpha": 0.12,
+      "sfx": "warn"
+    },
+    {
+      "t": 4.0,
+      "type": "shake",
+      "duration": 0.32,
+      "intensity": 5
+    },
+    {
+      "t": 4.0,
+      "type": "particles",
+      "x": 480,
+      "y": 300,
+      "count": 18,
+      "color": "#ffd447"
+    },
+    {
+      "t": 8.0,
+      "type": "background",
+      "color": "#0a0b12"
+    },
+    {
+      "t": 10.0,
+      "type": "zoom",
+      "duration": 0.35,
+      "scale": 1.035
+    },
+    {
+      "t": 13.8,
+      "type": "vignette",
+      "duration": 2.2,
+      "intensity": 0.36
+    }
+  ],
   "settings": {
     "shield": {
       "radius": 58,

@@ -381,6 +381,48 @@ export class SynthSfx {
     }
   }
 
+  text() {
+    this.tone(880, .015, "square", .018);
+    this.tone(1320, .02, "triangle", .012, .015);
+  }
+
+  warn() {
+    this.tone(520, .12, "square", .05);
+    this.tone(780, .1, "triangle", .04, .1);
+  }
+
+  charge() {
+    this.tone(140, .5, "sawtooth", .045, 0, 420);
+    this.noise(.18, .025);
+  }
+
+  whoosh() {
+    this.tone(240, .25, "sawtooth", .04, 0, -160);
+    this.noise(.16, .035);
+  }
+
+  thunder() {
+    this.tone(70, .5, "sawtooth", .08, 0, -30);
+    this.noise(.4, .08);
+  }
+
+  fx(id) {
+    if (id === "ding") this.ding();
+    else if (id === "hit") this.hit();
+    else if (id === "text") this.text();
+    else if (id === "warn") this.warn();
+    else if (id === "charge") this.charge();
+    else if (id === "whoosh") this.whoosh();
+    else if (id === "thunder") this.thunder();
+    else if (id === "beam") this.beam();
+  }
+
+  beam() {
+    this.tone(110, .55, "sawtooth", .07, 0, -40);
+    this.tone(330, .4, "square", .035);
+    this.noise(.3, .04);
+  }
+
   ui() {
     this.tone(520, .025, "square", .05);
   }

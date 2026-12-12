@@ -1,11 +1,11 @@
 # 节拍护盾 · 谱面格式 DATA.md
 
-当前版本：`zfsn.rhythm.chart` v1（P1 已完成；P2 加入黄色反转矛）。
+当前版本：`zfsn.rhythm.chart` v1（P1 完成；P2 加入黄色反转矛、文字和全局特效；P3 加入光束炮）。
 
 ## 1. 基本约定
 
 - 时间单位统一为 **秒**，允许小数。BPM 只用于编辑器网格和生成器，运行时不再把拍换算成秒。
-- 坐标系：左上角为 `(0, 0)`，右下角为 `(stage.width, stage.height)`，单位为逻辑像素。P1 默认 `960 × 600`。
+- 坐标系：左上角为 `(0, 0)`，右下角为 `(stage.width, stage.height)`，单位为逻辑像素。默认舞台为 `960 × 600`。
 - 角度单位统一为 **弧度**。`0` 向右，`Math.PI / 2` 向下（Canvas 的 y 轴向下）。
 - 谱面是静态 JSON，不把音频、图片、字体转成 Base64。资源用 URL 或 `asset id` 引用。
 - 每首谱面必须只有一个 `soul`；最多一个 `frame`；组件 `id` 在谱面内唯一。
@@ -83,8 +83,8 @@
 ```
 
 - 心形由 Canvas 代码绘制，不是图片/字体角色。
-- P1 中玩家不能移动心；心的位置由谱面决定。
-- `keyframes` 可记录 `x/y/color`（P1 读取这三个；`rotation/scale/opacity` 已在格式中预留）。
+- 玩家不能移动心；心的位置由谱面决定。
+- `keyframes` 可记录 `x/y/color/scale/opacity/rotation`；心的位置移动会带动护盾。
 - 其他颜色只影响显示；数据结构没有绑定绿色玩法。
 
 ### frame
@@ -98,7 +98,7 @@
 }
 ```
 
-战斗框。P1 读取 `x/y/w/h/color/lineWidth`；可选 `keyframes`。
+战斗框。引擎读取 `x/y/w/h/color/lineWidth`；可选 `keyframes`。
 
 ### spear（普通矛 / 黄色反转矛）
 
@@ -139,6 +139,112 @@
 **判定**：矛头第一次进入 `shield.radius` 时，用“心 → 矛头”的来向与护盾中心角比较；差值在 `widthDeg/2 + 6.3°` 内则格挡。未格挡的矛继续飞到 `soul.hitRadius` 内才扣血。普通矛和黄矛的冲锋阶段使用同一套判定。
 
 **格挡等级**：成功格挡后，用 `|差值| / (widthDeg / 2)` 给出 `PERFECT`（≤0.22）、`GREAT`（≤0.55）、`GOOD`（≤0.90）、`BAD`（≤1.20）。等级影响基础分（150/120/95/60）、火花数量、扩散环、浮动文字颜色和格挡音高；连击加成固定为 `当前连击 × 5`。等级不需要写进谱面，由引擎按盾弧宽度和来向实时计算。
+
+### text
+
+```json
+{
+  "id": "intro",
+  "type": "text",
+  "text": "第一行\n第二行",
+  "x": 480, "y": 180,
+  "size": 28,
+  "color": "#f5f5f5",
+  "align": "center",
+  "font": "mc",
+  "start": 0.5,
+  "end": 4.5,
+  "opacity": 0.9,
+  "typewriter": {
+    "enabled": true,
+    "charsPerSecond": 10,
+    "punctuationPause": 0.2,
+    "sound": true
+  },
+  "keyframes": [
+    { "t": 0.5, "y": 200, "opacity": 0, "ease": "easeOut" },
+    { "t": 1.0, "y": 180, "opacity": 0.9 }
+  ]
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `text` | 1~1000 个字符，支持 `\n` 换行 |
+| `x/y` | 文字锚点，允许略微超出舞台 |
+| `size` | 8~160 px，默认 28 |
+| `align` | `left / center / right` |
+| `font` | `mc`（站点 MCBitmap）/ `mono` / `sans` |
+| `start/end` | 出现和消失时间；`end` 必须大于 `start` |
+| `opacity` | 0~1，关键帧可以继续覆盖 |
+| `typewriter` | 逐字显示：`charsPerSecond` 1~80，`punctuationPause` 0~2 秒，`sound` 控制每字提示音 |
+| `keyframes` | `x/y/scale/opacity/rotation/color` |
+
+逐字显示时按 `AudioContext` 的谱面时间计算已显示字符，不按帧数。游戏内按 **T** 可以跳过当前文字。
+
+### beam（原创龙骨炮）
+
+```json
+{
+  "id": "cannon-left",
+  "type": "beam",
+  "x": 150, "y": 300,
+  "rotation": 0,
+  "scale": 1,
+  "start": 3,
+  "enterDuration": 0.45,
+  "warningDuration": 0.45,
+  "chargeDuration": 0.65,
+  "fireDuration": 0.5,
+  "fadeDuration": 0.35,
+  "beamWidth": 36,
+  "beamLength": 900,
+  "color": "#8fffe1",
+  "damage": 8,
+  "blockable": true,
+  "aim": "soul",
+  "keyframes": []
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `x/y` | 炮口坐标 |
+| `rotation` | 炮口朝向，弧度；`aim:"soul"` 时在入场帧自动朝向心 |
+| `scale` | 炮身缩放，0.1~4 |
+| `start` | 开始入场的时间 |
+| `enterDuration` | 入场旋转/缩放时长，0~2 秒 |
+| `warningDuration` | 预警线时长，0~2 秒 |
+| `chargeDuration` | 蓄力时长，0~3 秒 |
+| `fireDuration` | 发射时长，0.05~5 秒 |
+| `fadeDuration` | 消散时长，0~2 秒 |
+| `beamWidth` | 光束宽度，4~200 |
+| `beamLength` | 光束最大长度，20~2000 |
+| `color` | 光束和炮口颜色 |
+| `damage` | 命中扣血，0~99 |
+| `blockable` | 为 `true` 时，盾朝向炮口来向即可吸收光束 |
+| `keyframes` | `x/y/rotation/scale/opacity/color` |
+
+判定使用旋转矩形与心的判定圆：光束方向上的投影在炮口到 `beamLength` 之间，垂距小于 `beamWidth/2 + hitRadius` 即命中。吸收时光束在盾弧半径处截断，不扣血；未吸收则只结算一次伤害。炮头、骨刺、肋骨环和光束全部由 Canvas 代码绘制，没有使用现成游戏贴图。
+
+### 全局事件
+
+```json
+{ "t": 4.5, "type": "shake", "duration": 0.32, "intensity": 5, "sfx": "warn" }
+```
+
+| 类型 | 字段 | 说明 |
+| --- | --- | --- |
+| `shake` | `duration` 0.01~5、`intensity` 0~40 | 屏幕震动 |
+| `flash` | `duration` 0.01~3、`alpha` 0~1、`color` | 全屏闪白/闪色 |
+| `background` | `color` | 切换舞台背景色 |
+| `zoom` | `duration`、`scale` 0.2~4 | 以舞台中心缩放，先放后收 |
+| `hue` | `duration`、`degrees` -360~360 | 色相脉冲 |
+| `particles` | `x/y`、`count` 1~120、`color` | 在指定位置爆出像素粒子 |
+| `vignette` | `duration`、`intensity` 0~1 | 暗角 |
+
+所有事件都可以带 `sfx`，取值为 `ding / hit / warn / charge / beam / whoosh / thunder / text`，由 `SynthSfx` 现场合成。事件按 `t` 排序执行，不依赖帧率。
+
 
 ## 4. 完整最小示例
 
@@ -273,17 +379,106 @@
 
 实际可玩的四根黄矛版本见 `rhythm/charts/reversal-demo.json`，已登记在 `charts/index.json`。
 
-## 6. 校验与测试
+## 6. 光束炮与文字完整示例
+
+这份谱面可以另存为 `rhythm/charts/beam-example.json`：文字先出现，左侧龙骨炮完成入场、预警、蓄力后发射。它的 `blockable` 为 `true`，盾朝左即可吸收。
+
+```json
+{
+  "schema": "zfsn.rhythm.chart",
+  "version": 1,
+  "meta": {
+    "id": "beam-example",
+    "title": "龙骨炮示例",
+    "artist": "ZFSN Synth Lab",
+    "bpm": 120,
+    "offset": 0,
+    "duration": 8,
+    "difficulty": 3,
+    "description": "一座左侧龙骨炮，配一段逐字文字。",
+    "previewStart": 0,
+    "audio": { "kind": "synth", "id": "beam-example", "license": "原创合成曲" }
+  },
+  "stage": { "width": 960, "height": 600, "background": "#07070b" },
+  "components": [
+    {
+      "id": "battle-frame",
+      "type": "frame",
+      "x": 160, "y": 100, "w": 640, "h": 400,
+      "color": "#f5f5f5", "lineWidth": 3
+    },
+    {
+      "id": "soul",
+      "type": "soul",
+      "x": 480, "y": 300,
+      "color": "#5cff8a",
+      "hp": 60, "maxHp": 60, "hitRadius": 17
+    },
+    {
+      "id": "caption",
+      "type": "text",
+      "text": "龙骨炮",
+      "x": 480, "y": 170,
+      "size": 30, "color": "#8fffe1",
+      "align": "center", "font": "mc",
+      "start": 0.3, "end": 2.6,
+      "typewriter": {
+        "enabled": true,
+        "charsPerSecond": 8,
+        "punctuationPause": 0.2,
+        "sound": true
+      }
+    },
+    {
+      "id": "cannon-left",
+      "type": "beam",
+      "x": 150, "y": 300,
+      "rotation": 0,
+      "scale": 1,
+      "start": 1.0,
+      "enterDuration": 0.3,
+      "warningDuration": 0.3,
+      "chargeDuration": 0.4,
+      "fireDuration": 0.4,
+      "fadeDuration": 0.3,
+      "beamWidth": 36,
+      "beamLength": 900,
+      "color": "#8fffe1",
+      "damage": 8,
+      "blockable": true,
+      "aim": "soul"
+    }
+  ],
+  "events": [
+    {
+      "t": 2.0,
+      "type": "shake",
+      "duration": 0.3,
+      "intensity": 5,
+      "sfx": "warn"
+    }
+  ],
+  "settings": {
+    "shield": { "radius": 58, "widthDeg": 90, "transition": 0.09 },
+    "invincible": 1
+  }
+}
+```
+
+实际可玩的版本见 `rhythm/charts/beam-demo.json`（三座炮、文字和暗角）。
+
+## 7. 校验与测试
 
 ```powershell
 node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs
 ```
 
-校验器会返回 `{ ok, errors, warnings }`，错误路径精确到 `components[3].keyframes[2].t`。游戏入口额外调用 `assertPlayable()`：当前引擎已接受 `normal` 和 `reversal` 矛；全局事件、矛关键帧仍会被明确拒绝，避免“谱面能载入但行为不对”。
+校验器会返回 `{ ok, errors, warnings }`，错误路径精确到 `components[3].keyframes[2].t`。游戏入口额外调用 `assertPlayable()`：当前引擎已接受 `normal / reversal / text / beam` 组件和七种全局事件；矛的关键帧运动仍留给编辑器批次，会在入口明确报错。
 
-## 7. 当前边界
+## 8. 当前边界
 
-- P2 已实现 `normal` 和 `reversal` 矛；黄矛的触发距离、停顿、旋转时长和旋转方向都可配置。
-- `events` 已保留结构，但当前引擎不会执行全局事件（震动、闪白、文字等）。
+- P2/P3 已实现 `normal`、`reversal`、`text`、`beam` 组件和 `shake / flash / background / zoom / hue / particles / vignette` 事件。
+- 文字支持逐字显示、标点停顿和每字合成音；游戏内按 T 跳过。
+- 光束炮的 `x/y/rotation/scale/opacity/color` 可由关键帧控制，尺寸和五段时长目前使用组件固定参数。
 - 音频目前是原创合成曲；以后接入用户上传音乐时，`audio.kind` 改成 `url`，并把文件通过管理员接口上传到 KV，不能在 JSON 里塞 data URL。
-- 普通矛和黄矛目前都是程序化直线/绕心运动；关键帧控制矛运动留给编辑器批次。
+- 矛的关键帧运动、管理员编辑器、谱面 KV 上传和排行榜尚未完成。

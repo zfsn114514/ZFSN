@@ -4,8 +4,9 @@ import fs from "node:fs";
 
 import { RhythmEngine, DIRECTION_ANGLES, JUDGEMENTS, judgeBlock } from "../rhythm/js/core/engine.js";
 import { assertPlayable } from "../rhythm/js/core/engine.js";
+import { countVisible } from "../rhythm/js/core/text.js";
 
-function chartWithSpears(spears, { duration = 6 } = {}) {
+function chartWithSpears(spears, { duration = 6, extra = [], events = [] } = {}) {
   return assertPlayable({
     schema: "zfsn.rhythm.chart",
     version: 1,
@@ -23,9 +24,10 @@ function chartWithSpears(spears, { duration = 6 } = {}) {
     components: [
       { id: "frame", type: "frame", x: 160, y: 100, w: 640, h: 400, color: "#ffffff", lineWidth: 3 },
       { id: "soul", type: "soul", x: 480, y: 300, color: "#5cff8a", hp: 60, maxHp: 60, hitRadius: 17 },
+      ...extra,
       ...spears
     ],
-    events: [],
+    events,
     settings: {
       shield: { radius: 58, widthDeg: 90, transition: .01 },
       invincible: 1
@@ -144,6 +146,128 @@ test("方向切换后能格挡另一侧", () => {
   assert.equal(e.stats.blocks, 1);
   assert.equal(e.stats.hits, 0);
   assert.equal(e.soul.hp, 60);
+});
+
+test("逐字显示会按标点停顿，跳过文字后一次显示完整内容", () => {
+  assert.equal(countVisible("你好，世界", .5, 10, .2), 3);
+  assert.equal(countVisible("你好，世界", .75, 10, .2), 5);
+  const chart = chartWithSpears([], {
+    duration: 4,
+    extra: [{
+      id: "caption", type: "text", text: "你好，世界", x: 480, y: 200,
+      size: 20, start: 0, end: 4,
+      typewriter: { enabled: true, charsPerSecond: 10, punctuationPause: .2, sound: true }
+    }]
+  });
+  const e = new RhythmEngine(chart);
+  e.advanceTo(.55);
+  const text = e.texts[0];
+  assert.equal(text.visibleCount, 3);
+  assert.ok(e.events.some((x) => x.type === "text" && x.phase === "show"));
+  assert.ok(e.events.some((x) => x.type === "text" && x.phase === "char"));
+  e.skipText();
+  assert.equal(text.visibleCount, 5);
+});
+
+test("全局事件会驱动背景、闪白、震动、缩放、色相、粒子和暗角", () => {
+  const chart = chartWithSpears([], {
+    duration: 3,
+    events: [
+      { t: .2, type: "background", color: "#112233" },
+      { t: .2, type: "flash", duration: .8, color: "#ffd447", alpha: .6, sfx: "warn" },
+      { t: .2, type: "shake", duration: .8, intensity: 8 },
+      { t: .2, type: "zoom", duration: .8, scale: 1.2 },
+      { t: .2, type: "hue", duration: .8, degrees: 40 },
+      { t: .2, type: "vignette", duration: .8, intensity: .6 },
+      { t: .2, type: "particles", x: 480, y: 300, count: 7, color: "#ff0000" }
+    ]
+  });
+  const e = new RhythmEngine(chart);
+  e.advanceTo(.6);
+  assert.equal(e.fx.background, "#112233");
+  assert.ok(e.fx.flash > 0);
+  assert.ok(e.fx.zoom > 1);
+  assert.ok(e.fx.hue > 0);
+  assert.ok(e.fx.vignette > 0);
+  assert.ok(Math.abs(e.fx.shakeX) + Math.abs(e.fx.shakeY) > 0);
+  assert.ok(e.particles.length > 0);
+  assert.ok(e.events.some((x) => x.type === "fx-sound" && x.id === "warn"));
+});
+
+const beam = (id, extra = {}) => ({
+  id,
+  type: "beam",
+  x: 200,
+  y: 300,
+  rotation: 0,
+  scale: 1,
+  start: .1,
+  enterDuration: .1,
+  warningDuration: .1,
+  chargeDuration: .1,
+  fireDuration: .5,
+  fadeDuration: .2,
+  beamWidth: 40,
+  beamLength: 800,
+  color: "#8fffe1",
+  damage: 8,
+  blockable: true,
+  aim: "soul",
+  ...extra
+});
+
+test("光束炮会经历入场/预警/蓄力/发射，盾朝来向可吸收", () => {
+  const chart = chartWithSpears([], { duration: 2, extra: [beam("cannon")] });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "left" });
+  e.advanceTo(.8);
+  assert.equal(e.stats.beamBlocks, 1);
+  assert.equal(e.stats.beamHits, 0);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.soul.hp, 60);
+  const phases = e.events.filter((x) => x.type === "beam").map((x) => x.phase);
+  assert.deepEqual(phases, ["enter", "warning", "charge", "fire"]);
+});
+
+test("光束炮未被盾吸收时会按伤害扣血，且只结算一次", () => {
+  const chart = chartWithSpears([], { duration: 2, extra: [beam("cannon", { blockable: false })] });
+  const e = new RhythmEngine(chart);
+  e.setInput({ dir: "left" });
+  e.advanceTo(1.6);
+  assert.equal(e.stats.beamHits, 1);
+  assert.equal(e.stats.hits, 1);
+  assert.equal(e.soul.hp, 52);
+  assert.equal(e.stats.beamBlocks, 0);
+});
+
+test("光束示例曲可由自动护盾完整通关：三座炮全部吸收", () => {
+  const demo = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/beam-demo.json", import.meta.url), "utf8"));
+  const chart = assertPlayable(demo);
+  const e = new RhythmEngine(chart);
+  const dirs = ["up", "right", "down", "left"];
+  let last = "up";
+  for (let i = 0; i < 120 * 16; i++) {
+    const b = e.beams.find((x) => ["enter", "warning", "charge", "fire"].includes(x.state));
+    if (b) {
+      const incoming = Math.atan2(b.y - e.soul.y, b.x - e.soul.x);
+      let best = "up";
+      let bestDiff = Infinity;
+      for (const d of dirs) {
+        const diff = Math.abs(Math.atan2(Math.sin(incoming - DIRECTION_ANGLES[d]), Math.cos(incoming - DIRECTION_ANGLES[d])));
+        if (diff < bestDiff) { bestDiff = diff; best = d; }
+      }
+      last = best;
+    }
+    e.setInput({ dir: last });
+    e.advanceTo((i + 1) / 120);
+    if (e.status !== "playing") break;
+  }
+  assert.equal(e.status, "cleared");
+  assert.equal(e.soul.hp, 60);
+  assert.equal(e.stats.beamBlocks, 3);
+  assert.equal(e.stats.beamHits, 0);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.result.rating, "S");
 });
 
 test("HP 归零会失败并产生 F 评级", () => {

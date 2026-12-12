@@ -1,6 +1,7 @@
 /* Canvas 渲染器：游戏和以后的编辑器预览共用同一套画法。 */
 
 import { clamp, lerp } from "./keyframes.js";
+import { splitVisibleLines, TEXT_FONTS } from "./text.js";
 
 const HEART = [
   "01100000110",
@@ -52,9 +53,10 @@ export class Renderer {
     this.ctx.imageSmoothingEnabled = false;
   }
 
-  drawBackground() {
+  drawBackground(engine) {
     const ctx = this.ctx;
-    const { width, height, background } = this.stage;
+    const { width, height } = this.stage;
+    const background = engine?.fx?.background || this.stage.background;
     ctx.fillStyle = background || "#07070b";
     ctx.fillRect(0, 0, width, height);
 
@@ -270,6 +272,187 @@ export class Renderer {
     ctx.restore();
   }
 
+  drawBeamWarning(b, alpha) {
+    if (b.state !== "warning" && b.state !== "charge") return;
+    const ctx = this.ctx;
+    const length = b.beamLength || 900;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle);
+    ctx.globalAlpha = alpha * (b.state === "warning" ? .7 : .35);
+    ctx.strokeStyle = b.color || "#8fffe1";
+    ctx.lineWidth = b.state === "warning" ? 2 : 1;
+    ctx.setLineDash([8, 9]);
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(length, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 末端的菱形落点，让预警线不是一条没有目标的虚线。
+    ctx.fillStyle = b.color || "#8fffe1";
+    ctx.beginPath();
+    ctx.moveTo(length + 8, 0);
+    ctx.lineTo(length, -7);
+    ctx.lineTo(length - 8, 0);
+    ctx.lineTo(length, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* 原创的“龙骨炮”炮头：暗色楔形炮身 + 两枚向后掠的骨刺 + 三道肋骨环。
+     没有复刻任何作品的头骨/炮口造型；炮口在局部坐标 (0,0)，向 +x 方向发射。 */
+  drawBeamCannon(b, alpha) {
+    const ctx = this.ctx;
+    const scale = Math.max(.01, (b.scale ?? 1) * (b.visualScale ?? 1));
+    const color = b.color || "#8fffe1";
+    const firing = b.state === "fire";
+
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = "round";
+    ctx.shadowColor = color;
+    ctx.shadowBlur = firing ? 24 : b.state === "charge" ? 15 : 6;
+
+    // 向后伸出的两枚骨刺，先画，让炮身压住它们的根部。
+    ctx.fillStyle = "#dfe9e0";
+    ctx.strokeStyle = "#10171a";
+    ctx.lineWidth = 3;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-58, side * 16);
+      ctx.lineTo(-92, side * 48);
+      ctx.lineTo(-72, side * 34);
+      ctx.lineTo(-28, side * 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 楔形炮身。
+    const body = [
+      [-96, -28], [-16, -18], [-4, -11], [-4, 11], [-16, 18], [-96, 28]
+    ];
+    ctx.beginPath();
+    body.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+    ctx.fillStyle = "#11191c";
+    ctx.fill();
+    ctx.strokeStyle = "#dfe9e0";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // 三道肋骨环；它们让炮身像一截龙骨，而不是普通圆筒。
+    for (const x of [-24, -43, -62]) {
+      ctx.beginPath();
+      ctx.moveTo(x, -16);
+      ctx.quadraticCurveTo(x + 8, 0, x, 16);
+      ctx.strokeStyle = "rgba(200,218,208,.72)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // 炮口：深色环 + 发光内芯；蓄力时内芯变大。
+    const charge = b.state === "charge"
+      ? .5 + .5 * Math.sin((b.timer || 0) * 24)
+      : b.state === "fire" ? 1 : .55;
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fillStyle = "#070b0d";
+    ctx.fill();
+    ctx.strokeStyle = "#dfe9e0";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 7 + charge * 3, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha * (.55 + charge * .45);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+
+    // 侧面的一枚“眼”形符文，纯装饰，不构成头骨。
+    ctx.beginPath();
+    ctx.moveTo(-35, 0);
+    ctx.lineTo(-43, -5);
+    ctx.lineTo(-50, 0);
+    ctx.lineTo(-43, 5);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha * .85;
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+
+    if (b.state === "charge") {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 + charge * 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  drawBeamBlast(b, alpha) {
+    if (b.state !== "fire" && !(b.state === "fade" && b.resolved)) return;
+    const ctx = this.ctx;
+    const maxLength = b.beamLength || 900;
+    // 被盾吸收时，光束在盾弧处截断，而不是整条穿过心。
+    const length = b.blocked && b.absorbLength
+      ? Math.max(8, Math.min(maxLength, b.absorbLength))
+      : maxLength;
+    const width = b.beamWidth || 34;
+    const color = b.color || "#8fffe1";
+
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 26;
+
+    const gradient = ctx.createLinearGradient(0, 0, length, 0);
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(.12, color);
+    gradient.addColorStop(.72, "rgba(140,255,230,.34)");
+    gradient.addColorStop(1, "rgba(140,255,230,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, -width / 2, length, width);
+
+    ctx.fillStyle = "#f4ffff";
+    ctx.globalAlpha = alpha * .9;
+    ctx.fillRect(0, -width * .12, length, width * .24);
+
+    // 炮口和末端各有一团光晕，避免光束像一条生硬的矩形。
+    for (const [x, r] of [[0, width * .9], [length, width * .55]]) {
+      const g = ctx.createRadialGradient(x, 0, 1, x, 0, r);
+      g.addColorStop(0, "rgba(255,255,255,.95)");
+      g.addColorStop(.35, color);
+      g.addColorStop(1, "rgba(140,255,230,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawBeams(engine) {
+    for (const b of engine.beams) {
+      if (b.state === "waiting" || b.state === "done" || !b.alpha) continue;
+      const alpha = clamp(b.alpha * (b.opacity ?? 1), 0, 1);
+      if (!alpha) continue;
+      this.drawBeamWarning(b, alpha);
+      this.drawBeamCannon(b, alpha);
+      this.drawBeamBlast(b, alpha);
+    }
+  }
+
   drawSpear(s) {
     const ctx = this.ctx;
     // 矛的碰撞仍然用谱面里的 length；这里只放大视觉，让箭头在战斗框里更清楚。
@@ -321,6 +504,40 @@ export class Renderer {
     ctx.restore();
   }
 
+  drawTexts(engine) {
+    const ctx = this.ctx;
+    for (const t of engine.texts) {
+      if (!t.active || t.visibleCount <= 0) continue;
+      const lines = splitVisibleLines(t.text, t.visibleCount);
+      if (!lines.length) continue;
+      const size = t.size || 28;
+      const lineHeight = size * 1.25;
+      const totalHeight = Math.max(0, lines.length - 1) * lineHeight;
+      const font = TEXT_FONTS[t.font] || TEXT_FONTS.mc;
+      const scale = t.scale || 1;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(t.opacity ?? 1, 0, 1);
+      ctx.translate(t.x, t.y);
+      ctx.rotate(t.rotation || 0);
+      ctx.scale(scale, scale);
+      ctx.font = `${size}px ${font}`;
+      ctx.textAlign = t.align || "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(2, size * .16);
+      ctx.strokeStyle = "rgba(0,0,0,.88)";
+      ctx.fillStyle = t.color || "#f5f5f5";
+
+      lines.forEach((line, i) => {
+        const y = -totalHeight / 2 + i * lineHeight;
+        ctx.strokeText(line, 0, y);
+        ctx.fillText(line, 0, y);
+      });
+      ctx.restore();
+    }
+  }
+
   drawParticles(engine) {
     const ctx = this.ctx;
     for (const p of engine.particles) {
@@ -334,7 +551,20 @@ export class Renderer {
 
   draw(engine) {
     const ctx = this.ctx;
-    this.drawBackground();
+    const fx = engine.fx || {};
+    this.drawBackground(engine);
+
+    ctx.save();
+    if (fx.zoom && Math.abs(fx.zoom - 1) > .001) {
+      const cx = this.stage.width / 2;
+      const cy = this.stage.height / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(fx.zoom, fx.zoom);
+      ctx.translate(-cx, -cy);
+    }
+    if (fx.shakeX || fx.shakeY) ctx.translate(fx.shakeX || 0, fx.shakeY || 0);
+    if (fx.hue) ctx.filter = `hue-rotate(${fx.hue}deg)`;
+
     this.drawFrame(engine);
 
     const s = engine.soul;
@@ -365,12 +595,34 @@ export class Renderer {
       });
     }
 
+    this.drawBeams(engine);
     this.drawParticles(engine);
+    this.drawTexts(engine);
     this.drawJudgements(engine);
+    ctx.restore();
 
     if (engine.hitFlash > 0) {
       ctx.fillStyle = `rgba(255,40,70,${engine.hitFlash * .18})`;
       ctx.fillRect(0, 0, this.stage.width, this.stage.height);
+    }
+
+    if (fx.vignette > 0) {
+      const cx = this.stage.width / 2;
+      const cy = this.stage.height / 2;
+      const g = ctx.createRadialGradient(cx, cy, Math.min(this.stage.width, this.stage.height) * .2, cx, cy, Math.max(this.stage.width, this.stage.height) * .72);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(.55, "rgba(0,0,0,0)");
+      g.addColorStop(1, `rgba(0,0,0,${clamp(fx.vignette, 0, 1) * .85})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.stage.width, this.stage.height);
+    }
+
+    if (fx.flash > 0) {
+      ctx.save();
+      ctx.globalAlpha = clamp(fx.flash, 0, 1);
+      ctx.fillStyle = fx.flashColor || "#ffffff";
+      ctx.fillRect(0, 0, this.stage.width, this.stage.height);
+      ctx.restore();
     }
   }
 }

@@ -22,6 +22,17 @@
       "description": "黄矛会先停住，绕到心的对侧再冲回来。听到提示音后，把盾转向它最终冲来的方向；普通矛用来找拍子。",
       "file": "reversal-demo.json",
       "previewStart": 3.8
+    },
+    {
+      "id": "beam-demo",
+      "title": "龙骨光束",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 120,
+      "difficulty": 4,
+      "duration": 14,
+      "description": "三座原创龙骨炮从不同方向蓄力。预警线亮起时把盾转向炮口，发射阶段就能吸收光束；蓄力越久，炮口越亮。",
+      "file": "beam-demo.json",
+      "previewStart": 3.2
     }
   ]
 }

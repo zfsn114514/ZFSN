@@ -4,6 +4,7 @@ import {
   angleDiff, clamp, normalizeAngle, sampleKeyframes
 } from "./keyframes.js";
 import { normalizeChart, validateChart } from "./schema.js";
+import { countVisible, textLength } from "./text.js";
 
 export const STEP = 1 / 120;
 
@@ -42,6 +43,17 @@ export class RhythmEngine {
     this.particles = [];
     this.spears = [];
     this.judges = [];
+    this.beams = chart.components
+      .filter((c) => c.type === "beam")
+      .map((c) => ({
+        ...c,
+        state: "waiting",
+        timer: 0,
+        angle: c.rotation ?? 0,
+        visualScale: 0,
+        alpha: 0,
+        resolved: false
+      }));
     this.spawned = new Set();
     this.events = [];
 
@@ -92,12 +104,31 @@ export class RhythmEngine {
     this.invincibleTimer = 0;
     this.hitFlash = 0;
     this.blockPulse = 0;
+    this.texts = chart.components
+      .filter((c) => c.type === "text")
+      .map((c) => ({ ...c, visibleCount: 0, active: false, revealed: false }));
+    this.skippedTexts = new Set();
+    this.fx = {
+      background: chart.stage.background,
+      shakeX: 0,
+      shakeY: 0,
+      flash: 0,
+      flashColor: "#ffffff",
+      zoom: 1,
+      hue: 0,
+      vignette: 0
+    };
+    this.activeEffects = [];
+    this.pendingEvents = [...(chart.events || [])].sort((a, b) => a.t - b.t);
+    this.nextEvent = 0;
     this.stats = {
       blocks: 0,
       hits: 0,
       combo: 0,
       maxCombo: 0,
       score: 0,
+      beamBlocks: 0,
+      beamHits: 0,
       grades: { perfect: 0, great: 0, good: 0, bad: 0 }
     };
     this.result = null;
@@ -145,6 +176,135 @@ export class RhythmEngine {
       if (Number.isFinite(sample.w)) this.frame.w = sample.w;
       if (Number.isFinite(sample.h)) this.frame.h = sample.h;
     }
+    for (const text of this.texts) {
+      const sample = sampleKeyframes(text.keyframes, time, {
+        x: text.x,
+        y: text.y,
+        scale: 1,
+        opacity: text.opacity ?? 1,
+        rotation: text.rotation ?? 0,
+        color: text.color
+      });
+      if (Number.isFinite(sample.x)) text.x = sample.x;
+      if (Number.isFinite(sample.y)) text.y = sample.y;
+      if (Number.isFinite(sample.scale)) text.scale = sample.scale;
+      if (Number.isFinite(sample.opacity)) text.opacity = sample.opacity;
+      if (Number.isFinite(sample.rotation)) text.rotation = sample.rotation;
+      if (sample.color) text.color = sample.color;
+    }
+    for (const beam of this.beams) {
+      const sample = sampleKeyframes(beam.keyframes, time, {
+        x: beam.x,
+        y: beam.y,
+        rotation: beam.angle,
+        scale: beam.scale ?? 1,
+        opacity: beam.opacity ?? 1,
+        color: beam.color
+      });
+      if (Number.isFinite(sample.x)) beam.x = sample.x;
+      if (Number.isFinite(sample.y)) beam.y = sample.y;
+      if (Number.isFinite(sample.rotation)) beam.angle = sample.rotation;
+      if (Number.isFinite(sample.scale)) beam.scale = sample.scale;
+      if (Number.isFinite(sample.opacity)) beam.opacity = sample.opacity;
+      if (sample.color) beam.color = sample.color;
+    }
+  }
+
+  updateTexts() {
+    for (const text of this.texts) {
+      const start = text.start ?? 0;
+      const end = text.end ?? this.chart.meta.duration;
+      const visible = this.time >= start && this.time <= end;
+      if (!visible) {
+        text.active = false;
+        text.visibleCount = 0;
+        continue;
+      }
+      if (!text.active) {
+        text.active = true;
+        this.events.push({ type: "text", phase: "show", id: text.id });
+      }
+      const total = textLength(text.text);
+      const tw = text.typewriter;
+      if (!tw || !tw.enabled || this.skippedTexts.has(text.id)) {
+        text.visibleCount = total;
+      } else {
+        text.visibleCount = countVisible(
+          text.text,
+          Math.max(0, this.time - start),
+          tw.charsPerSecond,
+          tw.punctuationPause
+        );
+      }
+      if (tw?.sound && text.visibleCount > text.revealed && text.visibleCount > 0) {
+        this.events.push({ type: "text", phase: "char", id: text.id });
+      }
+      text.revealed = text.visibleCount;
+    }
+  }
+
+  skipText() {
+    for (const text of this.texts) {
+      if (text.active || (this.time >= (text.start ?? 0) && this.time <= (text.end ?? this.chart.meta.duration))) {
+        this.skippedTexts.add(text.id);
+      }
+    }
+    this.updateTexts();
+  }
+
+  triggerEvent(e) {
+    if (e.type === "background") {
+      this.fx.background = e.color;
+    } else if (e.type === "particles") {
+      this.spawnSparks(e.x, e.y, e.color || "#f5f5f5", e.count || 18);
+    } else {
+      this.activeEffects.push({
+        ...e,
+        start: this.time,
+        end: this.time + Math.max(.01, e.duration || .2)
+      });
+    }
+    if (e.sfx) this.events.push({ type: "fx-sound", id: e.sfx });
+  }
+
+  updateEffects() {
+    while (this.nextEvent < this.pendingEvents.length &&
+           this.pendingEvents[this.nextEvent].t <= this.time + 1e-9) {
+      this.triggerEvent(this.pendingEvents[this.nextEvent]);
+      this.nextEvent++;
+    }
+
+    this.fx.shakeX = 0;
+    this.fx.shakeY = 0;
+    this.fx.flash = 0;
+    this.fx.zoom = 1;
+    this.fx.hue = 0;
+    this.fx.vignette = 0;
+
+    const keep = [];
+    for (const e of this.activeEffects) {
+      const span = Math.max(.001, e.end - e.start);
+      const p = clamp((this.time - e.start) / span, 0, 1);
+      if (p >= 1) continue;
+      if (e.type === "shake") {
+        const amp = (e.intensity || 0) * (1 - p);
+        this.fx.shakeX += (Math.random() * 2 - 1) * amp;
+        this.fx.shakeY += (Math.random() * 2 - 1) * amp;
+      } else if (e.type === "flash") {
+        this.fx.flash = Math.max(this.fx.flash, (e.alpha ?? .5) * (1 - p));
+        this.fx.flashColor = e.color || "#ffffff";
+      } else if (e.type === "zoom") {
+        this.fx.zoom *= 1 + ((e.scale ?? 1.08) - 1) * Math.sin(Math.PI * p);
+      } else if (e.type === "hue") {
+        this.fx.hue += (e.degrees || 0) * Math.sin(Math.PI * p);
+      } else if (e.type === "vignette") {
+        this.fx.vignette += (e.intensity ?? .5) * (1 - p);
+      }
+      keep.push(e);
+    }
+    this.activeEffects = keep;
+    this.fx.vignette = clamp(this.fx.vignette, 0, 1);
+    this.fx.hue = clamp(this.fx.hue, -360, 360);
   }
 
   updateShield(dt) {
@@ -290,6 +450,158 @@ export class RhythmEngine {
     }
   }
 
+  addShake(intensity = 5, duration = .35) {
+    this.activeEffects.push({
+      type: "shake",
+      intensity,
+      start: this.time,
+      end: this.time + Math.max(.01, duration)
+    });
+  }
+
+  beamContainsSoul(b) {
+    const dx = this.soul.x - b.x;
+    const dy = this.soul.y - b.y;
+    const cos = Math.cos(b.angle);
+    const sin = Math.sin(b.angle);
+    const along = dx * cos + dy * sin;
+    const perp = -dx * sin + dy * cos;
+    return along >= -this.soul.hitRadius &&
+      along <= (b.beamLength || 900) + this.soul.hitRadius &&
+      Math.abs(perp) <= (b.beamWidth || 34) / 2 + this.soul.hitRadius;
+  }
+
+  checkBeamHit(b) {
+    if (!this.beamContainsSoul(b)) return false;
+    const incoming = Math.atan2(b.y - this.soul.y, b.x - this.soul.x);
+    b.resolved = true;
+    if (b.blockable && this.shieldCovers(incoming)) {
+      b.blocked = true;
+      b.state = "fade";
+      b.timer = 0;
+      b.absorbLength = Math.max(0, Math.hypot(this.soul.x - b.x, this.soul.y - b.y) - this.shield.radius);
+      this.stats.blocks++;
+      this.stats.beamBlocks++;
+      this.stats.combo++;
+      this.stats.maxCombo = Math.max(this.stats.maxCombo, this.stats.combo);
+      const gained = 320 + this.stats.combo * 5;
+      this.stats.score += gained;
+      this.blockPulse = 1;
+      const px = this.soul.x + Math.cos(incoming) * this.shield.radius;
+      const py = this.soul.y + Math.sin(incoming) * this.shield.radius;
+      this.spawnSparks(px, py, b.color || "#8fffe1", 26);
+      this.judges.push({
+        label: "ABSORB",
+        id: "beam",
+        color: b.color || "#8fffe1",
+        size: 8,
+        score: gained,
+        x: px,
+        y: py,
+        age: 0,
+        life: .9
+      });
+      this.events.push({
+        type: "beam-block",
+        x: px,
+        y: py,
+        id: b.id,
+        score: gained
+      });
+      return true;
+    }
+
+    b.state = "fade";
+    b.timer = 0;
+    this.stats.beamHits++;
+    this.damageSoul(this.soul.x, this.soul.y, b.damage || 8, "beam");
+    this.events.push({
+      type: "beam-hit",
+      x: this.soul.x,
+      y: this.soul.y,
+      id: b.id,
+      damage: b.damage || 8
+    });
+    return true;
+  }
+
+  updateBeams(dt) {
+    for (const b of this.beams) {
+      if (b.state === "waiting") {
+        if (this.time < b.start) continue;
+        b.state = "enter";
+        b.timer = 0;
+        if (b.aim === "soul") {
+          b.angle = Math.atan2(this.soul.y - b.y, this.soul.x - b.x);
+        }
+        this.events.push({ type: "beam", phase: "enter", id: b.id });
+      }
+
+      if (b.state === "enter") {
+        b.timer += dt;
+        const p = clamp(b.timer / Math.max(.001, b.enterDuration ?? .45), 0, 1);
+        b.visualScale = .2 + .8 * p;
+        b.alpha = p;
+        if (p >= 1) {
+          b.state = "warning";
+          b.timer = 0;
+          b.visualScale = 1;
+          b.alpha = 1;
+          this.events.push({ type: "beam", phase: "warning", id: b.id });
+        }
+        continue;
+      }
+
+      if (b.state === "warning") {
+        b.timer += dt;
+        b.alpha = 1;
+        if (b.timer >= (b.warningDuration ?? .45)) {
+          b.state = "charge";
+          b.timer = 0;
+          this.events.push({ type: "beam", phase: "charge", id: b.id });
+        }
+        continue;
+      }
+
+      if (b.state === "charge") {
+        b.timer += dt;
+        b.alpha = 1;
+        if (b.timer >= (b.chargeDuration ?? .65)) {
+          b.state = "fire";
+          b.timer = 0;
+          b.resolved = false;
+          this.addShake(5, .45);
+          this.events.push({ type: "beam", phase: "fire", id: b.id });
+        }
+        continue;
+      }
+
+      if (b.state === "fire") {
+        b.alpha = 1;
+        b.visualScale = 1;
+        if (!b.resolved) this.checkBeamHit(b);
+        if (b.state !== "fire") continue;
+        b.timer += dt;
+        if (b.timer >= (b.fireDuration ?? .5)) {
+          b.state = "fade";
+          b.timer = 0;
+        }
+        continue;
+      }
+
+      if (b.state === "fade") {
+        b.timer += dt;
+        const p = clamp(b.timer / Math.max(.001, b.fadeDuration ?? .35), 0, 1);
+        b.alpha = 1 - p;
+        b.visualScale = 1 - p * .8;
+        if (p >= 1) {
+          b.state = "done";
+          b.alpha = 0;
+        }
+      }
+    }
+  }
+
   blockSpear(s, incoming) {
     const grade = judgeBlock(this.shield.width, angleDiff(incoming, this.shield.angle));
     const x = this.soul.x + Math.cos(incoming) * this.shield.radius;
@@ -330,17 +642,21 @@ export class RhythmEngine {
   }
 
   hitSoul(s) {
-    this.spawnSparks(s.x, s.y, "#ff4f68", 18);
+    this.damageSoul(s.x, s.y, s.damage, "spear");
+  }
+
+  damageSoul(x, y, damage, source = "spear") {
+    this.spawnSparks(x, y, "#ff4f68", source === "beam" ? 28 : 18);
     if (this.invincibleTimer > 0) {
-      this.events.push({ type: "immune", x: s.x, y: s.y });
+      this.events.push({ type: "immune", x, y, source });
       return;
     }
-    this.soul.hp = Math.max(0, this.soul.hp - s.damage);
+    this.soul.hp = Math.max(0, this.soul.hp - damage);
     this.stats.hits++;
     this.stats.combo = 0;
     this.invincibleTimer = this.invincibleDuration;
     this.hitFlash = 1;
-    this.events.push({ type: "hit", x: s.x, y: s.y, hp: this.soul.hp, damage: s.damage });
+    this.events.push({ type: "hit", x, y, hp: this.soul.hp, damage, source });
     if (this.soul.hp <= 0) this.finish(false);
   }
 
@@ -394,8 +710,11 @@ export class RhythmEngine {
     if (this.status !== "playing") return;
     this.time += dt;
     this.applyAnimations(this.time);
+    this.updateTexts();
+    this.updateEffects();
     this.updateShield(dt);
     this.spawnDue();
+    this.updateBeams(dt);
     this.updateSpears(dt);
     this.updateParticles(dt);
     this.updateJudges(dt);
@@ -434,6 +753,8 @@ export class RhythmEngine {
       rating,
       blocks: this.stats.blocks,
       hits: this.stats.hits,
+      beamBlocks: this.stats.beamBlocks,
+      beamHits: this.stats.beamHits,
       maxCombo: this.stats.maxCombo,
       score: this.stats.score,
       grades: { ...this.stats.grades },
@@ -458,6 +779,8 @@ export class RhythmEngine {
       maxHp: this.soul.maxHp,
       blocks: this.stats.blocks,
       hits: this.stats.hits,
+      beamBlocks: this.stats.beamBlocks,
+      beamHits: this.stats.beamHits,
       combo: this.stats.combo,
       maxCombo: this.stats.maxCombo,
       score: this.stats.score,
@@ -472,7 +795,7 @@ export class RhythmEngine {
 
 /**
  * 游戏入口比 schema 多一道“本期引擎是否实现”的检查。
- * 这样未来字段可以先写进 DATA.md，但不会在 P1 里悄悄播错。
+ * 这样未来字段可以先写进 DATA.md，但不会在引擎里悄悄播错。
  */
 export function assertPlayable(raw) {
   const v = validateChart(raw);
@@ -486,9 +809,6 @@ export function assertPlayable(raw) {
     if (c.type === "spear" && Array.isArray(c.keyframes) && c.keyframes.length) {
       throw new Error(`组件 ${c.id}：当前矛使用程序化运动，关键帧控制将在编辑器批次加入`);
     }
-  }
-  if (Array.isArray(raw.events) && raw.events.length) {
-    throw new Error("P1 引擎尚未实现全局事件，请先把 events 留空");
   }
   return normalizeChart(raw);
 }

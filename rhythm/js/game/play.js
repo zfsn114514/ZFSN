@@ -176,6 +176,19 @@ function handleEvents(events) {
       if (sfx) sfx.hit();
     } else if (e.type === "reversal") {
       if (sfx) sfx.reversal(e.phase);
+    } else if (e.type === "text") {
+      if (sfx && e.phase === "char") sfx.text();
+    } else if (e.type === "fx-sound") {
+      if (sfx) sfx.fx(e.id);
+    } else if (e.type === "beam") {
+      if (sfx) {
+        if (e.phase === "warning") sfx.warn();
+        else if (e.phase === "charge") sfx.charge();
+        else if (e.phase === "fire") sfx.beam();
+        else if (e.phase === "enter") sfx.ui();
+      }
+    } else if (e.type === "beam-block") {
+      if (sfx) sfx.ding("perfect");
     } else if (e.type === "clear") {
       if (!finished) finishRun(e.result, true);
     } else if (e.type === "fail") {
@@ -433,6 +446,12 @@ function bindEvents() {
       e.preventDefault();
       if (paused) resumeGame();
       else pauseGame();
+      return;
+    }
+    if (e.code === "KeyT") {
+      if (!started || paused || finished || !engine) return;
+      e.preventDefault();
+      engine.skipText();
       return;
     }
     const dir = DIR_KEYS[e.code];

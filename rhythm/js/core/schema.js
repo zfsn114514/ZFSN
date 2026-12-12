@@ -4,14 +4,17 @@
  * 时间单位统一为秒；BPM 只用于编辑器网格和谱面生成，运行时不再换算。
  */
 
+import { TEXT_ALIGNS, TEXT_FONTS } from "./text.js";
+import { SFX_IDS } from "./sfx-library.js";
+
 export const SCHEMA_NAME = "zfsn.rhythm.chart";
 export const SCHEMA_VERSION = 1;
 
-export const COMPONENT_TYPES = ["soul", "frame", "spear"];
+export const COMPONENT_TYPES = ["soul", "frame", "spear", "text", "beam"];
 export const SPEAR_KINDS = ["normal", "reversal"];
 export const EASINGS = ["linear", "easeIn", "easeOut", "step"];
 export const EVENT_TYPES = [
-  "shake", "flash", "background", "zoom", "hue", "particles", "vignette", "text"
+  "shake", "flash", "background", "zoom", "hue", "particles", "vignette"
 ];
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -118,6 +121,101 @@ function checkSpear(errors, c, path, stage, duration) {
   }
   checkColor(errors, c.color, `${path}.color`, { optional: true });
   checkKeyframes(errors, c.keyframes, `${path}.keyframes`, duration);
+}
+
+function checkText(errors, c, path, stage, duration) {
+  if (!isStr(c.text)) add(errors, `${path}.text`, "不能为空");
+  else if (Array.from(c.text).length > 1000) add(errors, `${path}.text`, "最多 1000 个字符");
+  checkNumber(errors, c.x, `${path}.x`, -400, stage.width + 400);
+  checkNumber(errors, c.y, `${path}.y`, -400, stage.height + 400);
+  checkNumber(errors, c.size ?? 28, `${path}.size`, 8, 160);
+  checkColor(errors, c.color, `${path}.color`, { optional: true });
+  if (c.align !== undefined && !TEXT_ALIGNS.includes(c.align)) {
+    add(errors, `${path}.align`, `必须是 ${TEXT_ALIGNS.join(" / ")} 之一`);
+  }
+  if (c.font !== undefined && !Object.hasOwn(TEXT_FONTS, c.font)) {
+    add(errors, `${path}.font`, `必须是 ${Object.keys(TEXT_FONTS).join(" / ")} 之一`);
+  }
+  checkNumber(errors, c.start ?? 0, `${path}.start`, 0, duration);
+  if (c.end !== undefined) {
+    checkNumber(errors, c.end, `${path}.end`, 0, duration);
+    if (isNum(c.start) && isNum(c.end) && c.end <= c.start) {
+      add(errors, `${path}.end`, "必须大于 start");
+    }
+  }
+  if (c.opacity !== undefined) checkNumber(errors, c.opacity, `${path}.opacity`, 0, 1);
+  if (c.rotation !== undefined) checkNumber(errors, c.rotation, `${path}.rotation`, -Math.PI * 2, Math.PI * 2);
+  if (c.typewriter !== undefined) {
+    if (!isObj(c.typewriter)) add(errors, `${path}.typewriter`, "必须是对象");
+    else {
+      if (c.typewriter.enabled !== undefined && !isBool(c.typewriter.enabled)) {
+        add(errors, `${path}.typewriter.enabled`, "必须是布尔值");
+      }
+      checkNumber(errors, c.typewriter.charsPerSecond ?? 24, `${path}.typewriter.charsPerSecond`, 1, 80);
+      checkNumber(errors, c.typewriter.punctuationPause ?? .18, `${path}.typewriter.punctuationPause`, 0, 2);
+      if (c.typewriter.sound !== undefined && !isBool(c.typewriter.sound)) {
+        add(errors, `${path}.typewriter.sound`, "必须是布尔值");
+      }
+    }
+  }
+  checkKeyframes(errors, c.keyframes, `${path}.keyframes`, duration);
+}
+
+
+function checkBeam(errors, c, path, stage, duration) {
+  checkNumber(errors, c.x, `${path}.x`, -400, stage.width + 400);
+  checkNumber(errors, c.y, `${path}.y`, -400, stage.height + 400);
+  checkNumber(errors, c.rotation ?? 0, `${path}.rotation`, -Math.PI * 2, Math.PI * 2);
+  checkNumber(errors, c.scale ?? 1, `${path}.scale`, .1, 4);
+  checkNumber(errors, c.start, `${path}.start`, 0, duration);
+  checkNumber(errors, c.enterDuration ?? .45, `${path}.enterDuration`, 0, 2);
+  checkNumber(errors, c.warningDuration ?? .45, `${path}.warningDuration`, 0, 2);
+  checkNumber(errors, c.chargeDuration ?? .65, `${path}.chargeDuration`, 0, 3);
+  checkNumber(errors, c.fireDuration ?? .5, `${path}.fireDuration`, .05, 5);
+  checkNumber(errors, c.fadeDuration ?? .35, `${path}.fadeDuration`, 0, 2);
+  checkNumber(errors, c.beamWidth ?? 34, `${path}.beamWidth`, 4, 200);
+  checkNumber(errors, c.beamLength ?? 900, `${path}.beamLength`, 20, 2000);
+  checkColor(errors, c.color, `${path}.color`, { optional: true });
+  if (c.damage !== undefined) checkNumber(errors, c.damage, `${path}.damage`, 0, 99, { integer: true });
+  if (c.blockable !== undefined && !isBool(c.blockable)) add(errors, `${path}.blockable`, "必须是布尔值");
+  if (c.aim !== undefined && c.aim !== "soul") add(errors, `${path}.aim`, '目前只支持 "soul"');
+  if (c.opacity !== undefined) checkNumber(errors, c.opacity, `${path}.opacity`, 0, 1);
+  checkKeyframes(errors, c.keyframes, `${path}.keyframes`, duration);
+}
+
+function checkEvent(errors, e, path, stage, duration) {
+  checkNumber(errors, e.t, `${path}.t`, 0, duration);
+  if (!EVENT_TYPES.includes(e.type)) {
+    add(errors, `${path}.type`, `未知全局事件类型：${e.type}`);
+    return;
+  }
+  if (e.sfx !== undefined && !SFX_IDS.includes(e.sfx)) {
+    add(errors, `${path}.sfx`, `必须是合成音效 ID：${SFX_IDS.join(" / ")}`);
+  }
+  if (e.type === "shake") {
+    checkNumber(errors, e.duration ?? .25, `${path}.duration`, .01, 5);
+    checkNumber(errors, e.intensity ?? 6, `${path}.intensity`, 0, 40);
+  } else if (e.type === "flash") {
+    checkNumber(errors, e.duration ?? .18, `${path}.duration`, .01, 3);
+    checkNumber(errors, e.alpha ?? .5, `${path}.alpha`, 0, 1);
+    checkColor(errors, e.color, `${path}.color`, { optional: true });
+  } else if (e.type === "background") {
+    checkColor(errors, e.color, `${path}.color`);
+  } else if (e.type === "zoom") {
+    checkNumber(errors, e.duration ?? .3, `${path}.duration`, .01, 5);
+    checkNumber(errors, e.scale ?? 1.08, `${path}.scale`, .2, 4);
+  } else if (e.type === "hue") {
+    checkNumber(errors, e.duration ?? .35, `${path}.duration`, .01, 5);
+    checkNumber(errors, e.degrees ?? 40, `${path}.degrees`, -360, 360);
+  } else if (e.type === "particles") {
+    checkNumber(errors, e.x, `${path}.x`, -400, stage.width + 400);
+    checkNumber(errors, e.y, `${path}.y`, -400, stage.height + 400);
+    checkNumber(errors, e.count ?? 18, `${path}.count`, 1, 120, { integer: true });
+    checkColor(errors, e.color, `${path}.color`, { optional: true });
+  } else if (e.type === "vignette") {
+    checkNumber(errors, e.duration ?? .4, `${path}.duration`, .01, 5);
+    checkNumber(errors, e.intensity ?? .5, `${path}.intensity`, 0, 1);
+  }
 }
 
 /**
@@ -241,6 +339,10 @@ export function validateChart(raw, options = {}) {
         checkKeyframes(errors, c.keyframes, `${p}.keyframes`, duration);
       } else if (c.type === "spear") {
         checkSpear(errors, c, p, stage, duration);
+      } else if (c.type === "text") {
+        checkText(errors, c, p, stage, duration);
+      } else if (c.type === "beam") {
+        checkBeam(errors, c, p, stage, duration);
       }
     });
   }
@@ -263,8 +365,7 @@ export function validateChart(raw, options = {}) {
     else raw.events.forEach((e, i) => {
       const p = `events[${i}]`;
       if (!isObj(e)) return add(errors, p, "必须是对象");
-      checkNumber(errors, e.t, `${p}.t`, 0, duration);
-      if (!EVENT_TYPES.includes(e.type)) add(errors, `${p}.type`, `未知全局事件类型：${e.type}`);
+      checkEvent(errors, e, p, stage, duration);
     });
   }
 
@@ -286,10 +387,8 @@ export function validateChart(raw, options = {}) {
     }
   }
 
-  if (options.warnUnimplemented !== false && isObj(raw.meta) && Array.isArray(raw.components)) {
-    if (Array.isArray(raw.events) && raw.events.length) {
-      warnings.push({ path: "events", message: "全局事件已写入格式，但当前引擎尚未实现，游戏会拒绝播放" });
-    }
+  if (options.warnUnimplemented !== false) {
+    // 目前没有需要额外提示“格式已预留但引擎未实现”的字段。
   }
 
   return { ok: errors.length === 0, errors, warnings };
@@ -312,6 +411,28 @@ export function normalizeChart(raw) {
   chart.settings.shield.widthDeg ??= 90;
   chart.settings.shield.transition ??= 0.09;
   chart.settings.invincible ??= 1;
+  for (const e of chart.events) {
+    if (e.type === "shake") {
+      e.duration ??= .25;
+      e.intensity ??= 6;
+    } else if (e.type === "flash") {
+      e.duration ??= .18;
+      e.alpha ??= .5;
+      e.color ??= "#ffffff";
+    } else if (e.type === "zoom") {
+      e.duration ??= .3;
+      e.scale ??= 1.08;
+    } else if (e.type === "hue") {
+      e.duration ??= .35;
+      e.degrees ??= 40;
+    } else if (e.type === "particles") {
+      e.count ??= 18;
+      e.color ??= "#f5f5f5";
+    } else if (e.type === "vignette") {
+      e.duration ??= .4;
+      e.intensity ??= .5;
+    }
+  }
   for (const c of chart.components) {
     if (c.type === "soul") {
       c.color ??= "#5cff8a";
@@ -333,6 +454,41 @@ export function normalizeChart(raw) {
         c.turnDuration ??= .55;
         c.turnDirection ??= 1;
       }
+    }
+    if (c.type === "text") {
+      c.text ??= "文字";
+      c.x ??= chart.stage.width / 2;
+      c.y ??= chart.stage.height / 2;
+      c.size ??= 28;
+      c.color ??= "#f5f5f5";
+      c.align ??= "center";
+      c.font ??= "mc";
+      c.start ??= 0;
+      c.end ??= chart.meta.duration;
+      c.opacity ??= 1;
+      c.rotation ??= 0;
+      if (c.typewriter !== undefined) {
+        c.typewriter.enabled ??= true;
+        c.typewriter.charsPerSecond ??= 24;
+        c.typewriter.punctuationPause ??= .18;
+        c.typewriter.sound ??= false;
+      }
+    }
+    if (c.type === "beam") {
+      c.rotation ??= 0;
+      c.scale ??= 1;
+      c.enterDuration ??= .45;
+      c.warningDuration ??= .45;
+      c.chargeDuration ??= .65;
+      c.fireDuration ??= .5;
+      c.fadeDuration ??= .35;
+      c.beamWidth ??= 34;
+      c.beamLength ??= 900;
+      c.color ??= "#8fffe1";
+      c.damage ??= 8;
+      c.blockable ??= true;
+      c.aim ??= "soul";
+      c.opacity ??= 1;
     }
   }
   return chart;

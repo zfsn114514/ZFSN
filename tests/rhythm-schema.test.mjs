@@ -72,6 +72,84 @@ test("黄矛的触发距离/停顿/旋转时长越界会给出精确路径", () 
   assert.ok(v.errors.some((e) => e.path.endsWith(".turnDuration")));
 });
 
+test("文字组件会校验字体、对齐、时间范围和逐字参数", () => {
+  const chart = clone(demo);
+  chart.components.push({
+    id: "caption", type: "text", text: "", x: 480, y: 200,
+    size: 20, start: 3, end: 2, align: "diagonal", font: "comic",
+    typewriter: { enabled: true, charsPerSecond: 0, punctuationPause: 3 }
+  });
+  const v = validateChart(chart);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.path.endsWith(".text")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".end")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".align")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".font")));
+  assert.ok(v.errors.some((e) => e.path.includes("charsPerSecond")));
+  assert.ok(v.errors.some((e) => e.path.includes("punctuationPause")));
+});
+
+test("文字组件的常用字段有缺省值", () => {
+  const chart = clone(demo);
+  chart.components.push({
+    id: "caption", type: "text", text: "测试", x: 460, y: 180
+  });
+  const playable = assertPlayable(chart);
+  const text = playable.components.find((c) => c.id === "caption");
+  assert.equal(text.size, 28);
+  assert.equal(text.font, "mc");
+  assert.equal(text.align, "center");
+  assert.equal(text.end, chart.meta.duration);
+  assert.equal(text.opacity, 1);
+});
+
+test("全局事件缺少字段或数值越界会给出精确路径", () => {
+  const chart = clone(demo);
+  chart.events = [
+    { t: 1, type: "shake", duration: 9, intensity: 99 },
+    { t: 2, type: "flash", duration: .2, alpha: 2, sfx: "laser" },
+    { t: 3, type: "particles", x: 9999, y: 300, count: 0 }
+  ];
+  const v = validateChart(chart);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.path === "events[0].duration"));
+  assert.ok(v.errors.some((e) => e.path === "events[0].intensity"));
+  assert.ok(v.errors.some((e) => e.path === "events[1].alpha"));
+  assert.ok(v.errors.some((e) => e.path === "events[1].sfx"));
+  assert.ok(v.errors.some((e) => e.path === "events[2].x"));
+  assert.ok(v.errors.some((e) => e.path === "events[2].count"));
+});
+
+test("光束炮的尺寸、时长和伤害越界会给出精确路径", () => {
+  const chart = clone(demo);
+  chart.components.push({
+    id: "beam", type: "beam", x: 150, y: 300, start: 1,
+    beamWidth: 1, beamLength: 5000, damage: 120,
+    enterDuration: -1, warningDuration: 4, chargeDuration: 5,
+    fireDuration: 0, fadeDuration: 9, scale: 9, aim: "left"
+  });
+  const v = validateChart(chart);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.path.endsWith(".beamWidth")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".beamLength")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".damage")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".enterDuration")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".warningDuration")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".chargeDuration")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".fireDuration")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".fadeDuration")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".scale")));
+  assert.ok(v.errors.some((e) => e.path.endsWith(".aim")));
+});
+
+test("光束示例曲已登记并可以被引擎接受", () => {
+  const chart = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/beam-demo.json", import.meta.url), "utf8"));
+  const playable = assertPlayable(chart);
+  assert.equal(playable.components.filter((c) => c.type === "beam").length, 3);
+  const index = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/index.json", import.meta.url), "utf8"));
+  assert.ok(index.charts.some((c) => c.id === "beam-demo"));
+});
+
 test("HP 大于上限会被拒绝", () => {
   const chart = clone(demo);
   const soul = chart.components.find((c) => c.type === "soul");

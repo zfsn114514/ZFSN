@@ -4,6 +4,8 @@ P1 可玩版本：选曲 → 游戏 → 结算。绿色心形、四方向护盾�
 
 P2 已加入黄色反转矛：它先飞近，在 `triggerDistance` 处停住，沿半圆绕到心的对侧，再只冲锋一次。四条路线都可在谱面里配置停顿、旋转时长和旋转方向；渲染器会用黄色虚线弧提示它的回身路线。
 
+P2 同时加入了文字组件（逐字显示、标点停顿、每字合成音、T 跳过）和七种全局事件（震动、闪白、背景切换、缩放、色相、粒子、暗角），事件可附带合成音效。P3 加入了原创龙骨光束炮：入场、预警线、蓄力、发射、消散五段，光束用旋转矩形与心判定，盾朝炮口可截断吸收。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -30,6 +32,7 @@ node tools/dev/serve.cjs 8801 D:/ZFSNwebsite
 - `http://127.0.0.1:8801/rhythm/` 选曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入普通矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=reversal-demo` 直接进入黄矛示例曲
+- `http://127.0.0.1:8801/rhythm/play.html?chart=beam-demo` 直接进入龙骨炮示例曲
 
 不要直接双击 `rhythm/index.html`：ES module 和 `fetch` 在 `file://` 下会被浏览器拦住。
 
@@ -50,7 +53,9 @@ rhythm/
   style.css                  黑底白框像素风
   js/core/schema.js          谱面校验与默认值
   js/core/keyframes.js       关键帧/缓动（编辑器复用）
-  js/core/engine.js          固定 120Hz 逻辑、护盾/矛/HP/结算
+  js/core/text.js            逐字显示、字体映射（游戏与编辑器复用）
+  js/core/sfx-library.js     合成音效 ID 表
+  js/core/engine.js          固定 120Hz 逻辑、护盾/矛/光束/HP/结算
   js/core/renderer.js        Canvas 绘制，游戏与编辑器预览共用
   js/core/audio.js           原创合成曲、MusicPlayer、合成音效
   js/game/select.js          选曲交互、试听
@@ -58,6 +63,7 @@ rhythm/
   charts/index.json          曲目索引
   charts/first-beat.json     41 根普通矛的示例谱
   charts/reversal-demo.json  普通矛 + 4 根黄色反转矛的示例谱
+  charts/beam-demo.json      三座龙骨炮 + 文字 + 全局事件的示例谱
   DATA.md                    谱面格式说明
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
 tests/rhythm-schema.test.mjs
@@ -72,7 +78,7 @@ tests/rhythm-replay.test.mjs
 
 ## 部署到 Cloudflare
 
-P1 全部是静态资源，不需要新增 D1/KV 绑定：
+当前游戏全部是静态资源，不需要新增 D1/KV 绑定：
 
 ```powershell
 npx wrangler deploy
@@ -82,6 +88,4 @@ npx wrangler deploy
 
 ## 下一批
 
-P2 剩余：全局特效、文字、贴图、合成音效库、战斗框/背景关键帧。
-P3：光束炮。
-P4：管理员谱面编辑器（舞台、波形、时间轴、关键帧、自动保存、导入导出）。
+P4：管理员谱面编辑器（舞台、波形、时间轴、关键帧、自动保存、导入导出）、谱面/音频上传、排行榜。
