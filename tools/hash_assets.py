@@ -120,7 +120,9 @@ def main():
             text = f.read()
         orig = text
         for rel, newrel, h in plan:
-            # 匹配 src=".../app.js" 和 src=".../app.<旧hash>.js"
+            # 匹配 src=".../app.js"、src=".../app.<旧hash>.js"，以及老写法 src="app.js?v=20261213a"
+            # ⚠ ?v=… 那段必须一起吃掉：否则引号前多了查询串，正则匹配不上，
+            #   文件名换了引用却留在旧值，上线就是 404（2026-12-13 真踩过）。
             d, fn = os.path.split(rel)
             stem, ext = os.path.splitext(fn)
             pat = re.compile(
@@ -128,6 +130,7 @@ def main():
                 r"(?P<root>(?:\.\./|\./)*)" + re.escape(d + "/") + re.escape(stem) +
                 r'(?:\.[0-9a-f]{%d})?' % HASH_LEN +
                 re.escape(ext) +
+                r'(?:\?[^"\']*)?' +
                 r'(?P<post>["\'])'
             )
             new_text, n = pat.subn(lambda m: m.group("pre") + m.group("root") + newrel + m.group("post"), text)
