@@ -162,6 +162,13 @@ a{color:inherit}
 .hp-track i{display:block;height:100%;width:100%;background:var(--green);box-shadow:0 0 8px rgba(92,255,138,.55);transition:width .12s linear,background .2s}
 .hud-value{color:var(--ink);font-size:11px}
 .hud-stat b{color:var(--ink);font-weight:400;margin-left:3px}
+.pause-btn{
+  width:30px;height:26px;padding:0;border:1px solid rgba(255,255,255,.45);
+  background:#0b0b10;color:var(--ink);font:inherit;line-height:1;cursor:pointer;
+  box-shadow:2px 2px 0 #000;
+}
+.pause-btn:hover,.pause-btn:focus-visible{border-color:var(--ink);outline:none}
+.pause-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #000}
 .stage-frame{
   position:relative;isolation:isolate;margin:clamp(10px,2vh,22px) auto 0;
   width:min(100%,1040px,calc((100dvh - 250px) * 1.6));

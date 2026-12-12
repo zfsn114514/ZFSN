@@ -18,6 +18,7 @@ const els = {
   hpText: $("hp-text"),
   score: $("score"),
   combo: $("combo"),
+  pauseBtn: $("pause-btn"),
   hint: $("game-hint"),
   startOverlay: $("start-overlay"),
   startTitle: $("start-title"),
@@ -95,6 +96,7 @@ function showError(message) {
   els.resultOverlay.hidden = true;
   els.errorOverlay.hidden = false;
   els.errorText.textContent = message;
+  if (els.pauseBtn) els.pauseBtn.disabled = true;
   document.title = "谱面错误 · 节拍护盾";
 }
 
@@ -216,6 +218,12 @@ function beginRun() {
   els.pauseOverlay.hidden = true;
   els.resultOverlay.hidden = true;
   els.errorOverlay.hidden = true;
+  if (els.pauseBtn) {
+    els.pauseBtn.disabled = false;
+    els.pauseBtn.textContent = "Ⅱ";
+    els.pauseBtn.setAttribute("aria-label", "暂停");
+    els.pauseBtn.title = "暂停";
+  }
   els.hint.hidden = false;
   els.hint.classList.remove("hidden");
   clearTimeout(hintTimer);
@@ -265,6 +273,11 @@ function pauseGame() {
   paused = true;
   if (music) music.pause();
   els.pauseOverlay.hidden = false;
+  if (els.pauseBtn) {
+    els.pauseBtn.textContent = "▶";
+    els.pauseBtn.setAttribute("aria-label", "继续");
+    els.pauseBtn.title = "继续";
+  }
   document.title = "已暂停 · 节拍护盾";
 }
 
@@ -275,6 +288,11 @@ async function resumeGame() {
   paused = false;
   els.pauseOverlay.hidden = true;
   lastFrame = performance.now();
+  if (els.pauseBtn) {
+    els.pauseBtn.textContent = "Ⅱ";
+    els.pauseBtn.setAttribute("aria-label", "暂停");
+    els.pauseBtn.title = "暂停";
+  }
   document.title = "战斗 · 节拍护盾";
 }
 
@@ -290,6 +308,7 @@ function finishRun(result, cleared) {
   stopAudio();
   paused = false;
   els.pauseOverlay.hidden = true;
+  if (els.pauseBtn) els.pauseBtn.disabled = true;
   els.hint.classList.add("hidden");
   updateHud();
   renderer.draw(engine);
@@ -366,6 +385,10 @@ async function boot() {
 
 function bindEvents() {
   els.begin.addEventListener("click", startWithAudio);
+  els.pauseBtn?.addEventListener("click", () => {
+    if (paused) resumeGame();
+    else pauseGame();
+  });
   els.resume.addEventListener("click", resumeGame);
   els.restart.addEventListener("click", () => {
     els.pauseOverlay.hidden = true;
