@@ -362,7 +362,8 @@
     var meta = [];
     if (Number(item.children)) meta.push(item.children + " 个子相册");
     meta.push((Number(item.photos) || 0) + " 张照片");
-    if (cat) meta.push(cat);
+    /* 相册名常常就是分类名，重复写一遍只是占位置 */
+    if (cat && cat !== item.name) meta.push(cat);
     var upd = Number(item.updated) || Number(item.ts) || 0;
     return '<article class="gallery-folder" data-folder="' + esc(item.id) + '">' +
       '<div class="gallery-folder-cover">' + cover +
