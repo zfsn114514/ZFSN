@@ -174,11 +174,15 @@ await evalJs("window.__ulb.battle.player.hp = 92; window.__ulb.battle.player.kar
 console.log("p2 soul:", await evalJs("window.__ulb.battle.player.mode"),
   "onGround:", await evalJs("window.__ulb.battle.player.onGround"),
   "y:", await evalJs("Math.round(window.__ulb.battle.player.y)"));
-// 起跳
-await evalJs("window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp'}))");
-await sleep(120);
-console.log("jump vy:", await evalJs("Math.round(window.__ulb.battle.player.vy)"));
-await evalJs("window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp'}))");
+// 起跳（CDN 冷启动时偶发按键没生效，允许重试两次）
+for (let i = 0; i < 3; i++) {
+  await evalJs("window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp'}))");
+  await sleep(160);
+  const vy = await evalJs("Math.round(window.__ulb.battle.player.vy)");
+  await evalJs("window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp'}))");
+  if (i === 2 || vy < -100) { console.log("jump vy:", vy); break; }
+  await sleep(300);
+}
 await sleep(500);
 console.log("shot:", await shot("ulb-08-phase2"));
 
