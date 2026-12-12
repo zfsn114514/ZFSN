@@ -3,6 +3,7 @@
 // ★ 本文件必须与 src/site-settings.js 保持一致，改一边就要同步另一边。
 const nodeDefaults = [
   { icon: 'ai-hub', title: 'AI Hub', sub: 'LOCAL WORKSPACE', href: '/ai/', target: '_self', tone: 'accent', play: false },
+  { icon: 'typing', title: '打字练习', sub: 'TYPING LAB', href: 'typing/', target: '_self', tone: 'accent', play: false },
   { icon: 'bili', title: '哔哩哔哩', sub: 'BILIBILI', href: 'https://space.bilibili.com/1220210222', target: '_blank', tone: 'blue', play: false },
   { icon: 'steam', title: 'Steam', sub: 'ZFSN114514', href: 'https://steamcommunity.com/id/ZFSN114514/', target: '_blank', tone: 'steel', play: false },
   { icon: 'xbox', title: 'Xbox', sub: 'ZFSN114514', href: 'https://www.xbox.com/zh-CN/play/user/ZFSN114514', target: '_blank', tone: 'green', play: false },
@@ -188,13 +189,6 @@ function normalizeSite(value = {}, strict = false) {
       for(const raw of value.nodes) {
         const item = cleanNode(raw, strict, bad);
         if(!item) continue;
-        if(item.icon === 'typing' || /^\/?typing(?:\/|$)/i.test(item.href)) {
-          if(!list.some(n => n.icon === 'rhythm')) {
-            const rhythm = nodeDefaults.find(n => n.icon === 'rhythm');
-            if(rhythm) list.push({ ...rhythm });
-          }
-          continue;
-        }
         list.push(item);
       }
       for(const d of nodeDefaults) {
