@@ -1,0 +1,154 @@
+(function(){
+// Shared by Worker and browser: typed, backward-compatible site settings.
+// ★ 本文件必须与 src/site-settings.js 保持一致，改一边就要同步另一边。
+const nodeDefaults = [
+  { icon: 'ai-hub', title: 'AI Hub', sub: 'LOCAL WORKSPACE', href: '/ai/', target: '_self', tone: 'accent', play: false },
+  { icon: 'bili', title: '哔哩哔哩', sub: 'BILIBILI', href: 'https://space.bilibili.com/1220210222', target: '_blank', tone: 'blue', play: false },
+  { icon: 'steam', title: 'Steam', sub: 'ZFSN114514', href: 'https://steamcommunity.com/id/ZFSN114514/', target: '_blank', tone: 'steel', play: false },
+  { icon: 'xbox', title: 'Xbox', sub: 'ZFSN114514', href: 'https://www.xbox.com/zh-CN/play/user/ZFSN114514', target: '_blank', tone: 'green', play: false },
+  { icon: 'pvz', title: '植物大战老马', sub: '浏览器直接玩', href: '/pvz/pvz-portable.html', target: '_self', tone: 'lime', play: true },
+  { icon: 'minecraft', title: '方块世界 2D', sub: '原版贴图 · 沙盒生存', href: '/minecraft/', target: '_self', tone: 'teal', play: true },
+  { icon: 'rhythm', title: '节拍护盾', sub: '原创音游 · 护盾格挡', href: '/rhythm/', target: '_self', tone: 'green', play: true },
+  { icon: 'board', title: '在线画板', sub: '白板 / 流程图 · 自动保存', href: '/board/', target: '_self', tone: 'rose', play: true },
+  { icon: 'fizzdoc', title: '文件工具箱', sub: 'PDF / 图片 / 音视频 · 本地处理', href: '/fizzdoc/', target: '_self', tone: 'gold', play: false }
+];
+const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', 'gold', 'violet'];
+const nodeMax = 12;
+
+const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
+  // 首页动态背景：视频 / GIF 铺满首屏，透明度与模糊可调；只在首页生效（见 appearance.js）
+  backgroundVideo: '', videoOpacity: 45, videoBlur: 0,
+  // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
+  hero: { kicker: '01 / IDENTITY', kickerSub: '个人终端',
+    taglines: ['Silver hair. Red oni. Zero limits.', '二次元 / 游戏 / 创作', 'Welcome to my corner of the internet.'] },
+  menu: { home: '首页', works: '作品', apps: '应用', bili: 'B站', steam: '游戏', guest: '留言' },
+  typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true },
+  nodes: nodeDefaults.map(n => ({ ...n })) };
+const typingBackgrounds = ['aurora', 'grid', 'stars', 'scan', 'gradient', 'plain'];
+
+function cleanNode(raw, strict, bad) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { if (strict) bad(); return null; }
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  if (!title || title.length > 24 || /[<>]/.test(title)) { if (strict) bad(); return null; }
+  const href = typeof raw.href === 'string' ? raw.href.trim() : '';
+  if (!href || href.length > 300 || !/^(?:https?:\/\/[^\s"'<>]+|\/[^\s"'<>]*|#[^\s"'<>]*|[A-Za-z0-9][A-Za-z0-9._~\/-]*)$/.test(href) || href.includes('..')) { if (strict) bad(); return null; }
+  const sub = typeof raw.sub === 'string' ? raw.sub.trim().slice(0, 40) : '';
+  const icon = typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim().slice(0, 16) : 'link';
+  if (/[<>]/.test(icon)) { if (strict) bad(); return null; }
+  if (raw.tone !== undefined && raw.tone !== '' && nodeTones.indexOf(raw.tone) < 0) { if (strict) bad(); }
+  return { icon, title, sub, href, target: raw.target === '_blank' ? '_blank' : '_self',
+    tone: nodeTones.indexOf(raw.tone) >= 0 ? raw.tone : 'accent', play: raw.play === true };
+}
+
+function normalizeSite(value = {}, strict = false) {
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })) };
+  const bad = () => { throw new Error('站点设置格式错误'); };
+  for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
+    if (value[key] === undefined) continue;
+    if (!Number.isInteger(value[key]) || value[key]<min || value[key]>max) { if(strict)bad(); continue; }
+    result[key]=value[key];
+  }
+  if (value.danmaku !== undefined) { if(typeof value.danmaku==='boolean')result.danmaku=value.danmaku;else if(strict)bad(); }
+  if (value.visitorThemeSwitcher !== undefined) { if(typeof value.visitorThemeSwitcher==='boolean')result.visitorThemeSwitcher=value.visitorThemeSwitcher;else if(strict)bad(); }
+  if(value.effects !== undefined) {
+    if(!value.effects || typeof value.effects!=='object' || Array.isArray(value.effects)){if(strict)bad();}
+    else for(const key of Object.keys(result.effects)) {
+      if(value.effects[key]===undefined)continue;
+      if(typeof value.effects[key]==='boolean')result.effects[key]=value.effects[key];else if(strict)bad();
+    }
+  }
+  if(value.backgroundImage !== undefined) {
+    if(typeof value.backgroundImage !== 'string'){if(strict)bad();return result;}
+    const url = value.backgroundImage;
+    if(url.length<=800 && (!url || /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url)) && !url.includes('..')) result.backgroundImage=url;
+    else if(strict)bad();
+  }
+  /* 首页动态背景：只接受 mp4/webm/ogv/m4v/gif，且必须是站内或 https 资源。
+   * 前端 video 元素按扩展名区分：视频走 <video>，gif 走 <img>。 */
+  if(value.backgroundVideo !== undefined) {
+    if(typeof value.backgroundVideo !== 'string'){if(strict)bad();}
+    else {
+      const url = value.backgroundVideo.trim();
+      if(!url) result.backgroundVideo='';
+      else if(url.length<=800 && /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url) && !url.includes('..') && /\.(?:mp4|webm|ogv|m4v|gif)(?:[?#].*)?$/i.test(url)) result.backgroundVideo=url;
+      else if(strict)bad();
+    }
+  }
+  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24]]) {
+    if(value[key]===undefined)continue;
+    if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
+    else if(strict)bad();
+  }
+  if(value.siteAvatar !== undefined) {
+    if(typeof value.siteAvatar !== 'string'){if(strict)bad();return result;}
+    const url = value.siteAvatar;
+    if(url.length<=800 && (!url || /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url)) && !url.includes('..')) result.siteAvatar=url;
+    else if(strict)bad();
+  }
+  if(value.hero !== undefined) {
+    if(!value.hero || typeof value.hero!=='object' || Array.isArray(value.hero)){if(strict)bad();}
+    else {
+      const h = value.hero;
+      for(const key of ['kicker','kickerSub']){
+        if(h[key]===undefined)continue;
+        if(typeof h[key]!=='string' || /[\x00-\x1f<>]/.test(h[key])){if(strict)bad();continue;}
+        result.hero[key]=h[key].trim().slice(0,40);
+      }
+      if(h.taglines !== undefined){
+        if(!Array.isArray(h.taglines) || h.taglines.length>12){if(strict)bad();}
+        else {
+          const list=[];
+          for(const raw of h.taglines){
+            if(typeof raw!=='string'){if(strict)bad();continue;}
+            const line=raw.replace(/<[^>]*>/g,'').replace(/[\x00-\x1f<>]/g,'').trim().slice(0,90);
+            if(line) list.push(line);
+          }
+          /* 全部清空表示恢复默认文案，不当作错误 */
+          if(list.length) result.hero.taglines=list;
+        }
+      }
+    }
+  }
+  if(value.menu !== undefined) {
+    if(!value.menu || typeof value.menu!=='object' || Array.isArray(value.menu)){if(strict)bad();}
+    else for(const key of Object.keys(result.menu)){
+      if(value.menu[key]===undefined)continue;
+      if(typeof value.menu[key]!=='string' || !value.menu[key].trim() || value.menu[key].length>16 || /[\x00-\x1f<>]/.test(value.menu[key])){if(strict)bad();continue;}
+      result.menu[key]=value.menu[key].trim();
+    }
+  }
+  if(value.typing !== undefined) {
+    if(!value.typing || typeof value.typing!=='object' || Array.isArray(value.typing)){if(strict)bad();return result;}
+    const t = value.typing;
+    if(t.background!==undefined){
+      if(typingBackgrounds.indexOf(t.background)>=0) result.typing.background=t.background;
+      else if(strict)bad();
+    }
+    if(t.glow!==undefined){
+      if(Number.isInteger(t.glow) && t.glow>=0 && t.glow<=100) result.typing.glow=t.glow;
+      else if(strict)bad();
+    }
+    if(t.fontSize!==undefined){
+      if(Number.isInteger(t.fontSize) && t.fontSize>=16 && t.fontSize<=44) result.typing.fontSize=t.fontSize;
+      else if(strict)bad();
+    }
+    for(const key of ['lockIME','allowArticles','allowFontSize']) {
+      if(t[key]===undefined)continue;
+      if(typeof t[key]==='boolean') result.typing[key]=t[key];
+      else if(strict)bad();
+    }
+  }
+  if(value.nodes !== undefined) {
+    if(!Array.isArray(value.nodes) || value.nodes.length > nodeMax){if(strict)bad();}
+    else {
+      const list = [];
+      for(const raw of value.nodes) { const item = cleanNode(raw, strict, bad); if(item && item.icon !== 'typing' && !/^\/?typing(?:\/|$)/i.test(item.href)) list.push(item); }
+      if(list.length) result.nodes = list;
+      else if(strict) bad();
+    }
+  }
+  return result;
+}
+
+window.ZFSNSiteSettings={normalizeSite,siteDefaults,typingBackgrounds,nodeDefaults,nodeTones,nodeMax};
+})();

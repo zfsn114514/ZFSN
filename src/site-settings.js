@@ -2,13 +2,14 @@
 // 首页「接入节点」默认卡片。后台可以整体替换/增删，这里同时充当兜底与「恢复默认」的样本。
 export const nodeDefaults = [
   { icon: 'ai-hub', title: 'AI Hub', sub: 'LOCAL WORKSPACE', href: '/ai/', target: '_self', tone: 'accent', play: false },
-  { icon: 'typing', title: '打字练习', sub: 'TYPING LAB', href: 'typing/', target: '_self', tone: 'accent', play: false },
   { icon: 'bili', title: '哔哩哔哩', sub: 'BILIBILI', href: 'https://space.bilibili.com/1220210222', target: '_blank', tone: 'blue', play: false },
   { icon: 'steam', title: 'Steam', sub: 'ZFSN114514', href: 'https://steamcommunity.com/id/ZFSN114514/', target: '_blank', tone: 'steel', play: false },
   { icon: 'xbox', title: 'Xbox', sub: 'ZFSN114514', href: 'https://www.xbox.com/zh-CN/play/user/ZFSN114514', target: '_blank', tone: 'green', play: false },
   { icon: 'pvz', title: '植物大战老马', sub: '浏览器直接玩', href: '/pvz/pvz-portable.html', target: '_self', tone: 'lime', play: true },
   { icon: 'minecraft', title: '方块世界 2D', sub: '原版贴图 · 沙盒生存', href: '/minecraft/', target: '_self', tone: 'teal', play: true },
-  { icon: 'board', title: '在线画板', sub: '白板 / 流程图 · 自动保存', href: '/board/', target: '_self', tone: 'rose', play: true }
+  { icon: 'rhythm', title: '节拍护盾', sub: '原创音游 · 护盾格挡', href: '/rhythm/', target: '_self', tone: 'green', play: true },
+  { icon: 'board', title: '在线画板', sub: '白板 / 流程图 · 自动保存', href: '/board/', target: '_self', tone: 'rose', play: true },
+  { icon: 'fizzdoc', title: '文件工具箱', sub: 'PDF / 图片 / 音视频 · 本地处理', href: '/fizzdoc/', target: '_self', tone: 'gold', play: false }
 ];
 export const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', 'gold', 'violet'];
 export const nodeMax = 12;
@@ -141,7 +142,7 @@ export function normalizeSite(value = {}, strict = false) {
     if(!Array.isArray(value.nodes) || value.nodes.length > nodeMax){if(strict)bad();}
     else {
       const list = [];
-      for(const raw of value.nodes) { const item = cleanNode(raw, strict, bad); if(item) list.push(item); }
+      for(const raw of value.nodes) { const item = cleanNode(raw, strict, bad); if(item && item.icon !== 'typing' && !/^\/?typing(?:\/|$)/i.test(item.href)) list.push(item); }
       if(list.length) result.nodes = list;
       else if(strict) bad();
     }
