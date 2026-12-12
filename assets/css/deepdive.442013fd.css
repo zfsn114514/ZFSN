@@ -177,13 +177,16 @@ canvas#bg,.grain,.glow{display:none}
 .hero .deepdive-logo{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 26px rgba(57,230,200,.18))}
 .hero .name:hover{letter-spacing:0}
 .hero .tagline{font:11px Consolas,monospace;letter-spacing:.12em;color:var(--muted);margin:16px 0 26px;min-height:16px}
-.profile-visual{position:absolute;right:0;top:44px;width:var(--site-avatar-size,200px);max-width:320px}
-.hero .avatar-stage{width:110px;height:110px;margin:0 0 10px}
+.profile-visual{position:absolute;right:0;top:44px;width:min(var(--site-avatar-size,184px),168px);max-width:320px;z-index:4}
+/* 头像尺寸跟随后台「头像尺寸」设置，上限 168px（再大就会压到 ZFSN 标志） */
+.hero .avatar-stage{width:min(var(--site-avatar-size,184px),168px);height:min(var(--site-avatar-size,184px),168px);margin:0 0 10px}
 .profile-visual .face,.profile-visual .face img{
   border-radius:3px;border:1px solid var(--line2);box-shadow:0 12px 30px rgba(0,0,0,.55);
 }
 .rings{display:none}
 .hero .flip-hint{font:8px Consolas,monospace;text-align:left;color:var(--muted)}
+/* 标志是一整块 <h1>（比可见图形宽），会盖住右边的头像，挡掉 hover/点击；这里让它不吃鼠标事件 */
+.hero .name{pointer-events:none}
 
 .profile-actions{display:flex;flex-wrap:wrap;gap:11px}
 .profile-actions a{
