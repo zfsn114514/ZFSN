@@ -153,6 +153,21 @@
       var key = label.parentElement.dataset.go;
       if (settings.menu && settings.menu[key]) label.textContent = settings.menu[key];
     });
+    /* 首页身份舱的两段小标签（打字机文案由 app.js 读取 settings.hero.taglines） */
+    var eyebrow = document.querySelector('.profile-eyebrow');
+    var hero = settings.hero || {};
+    if (eyebrow) {
+      var kicker = String(hero.kicker == null ? '01 / IDENTITY' : hero.kicker).trim();
+      var kickerSub = String(hero.kickerSub == null ? '个人终端' : hero.kickerSub).trim();
+      eyebrow.textContent = '';
+      if (kicker) {
+        var tag = document.createElement('span');
+        tag.textContent = kicker;
+        eyebrow.appendChild(tag);
+      }
+      if (kickerSub) eyebrow.appendChild(document.createTextNode((kicker ? ' ' : '') + kickerSub));
+      eyebrow.hidden = !kicker && !kickerSub;
+    }
     syncBrand();
     /* 供首页「接入节点」等延后加载的模块直接读取当前配置（它们可能在事件之后才就绪） */
     window.__zfsnAppearance = settings;

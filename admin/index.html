@@ -784,8 +784,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.acb2af01.js"></script>
-<script src="../assets/js/appearance.79b643de.js"></script>
+<script src="../assets/js/site-settings-browser.4d770fee.js"></script>
+<script src="../assets/js/appearance.1160e1c0.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.d5cc88ba.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -1120,6 +1120,12 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <div class="fld"><label for="site-background-image">背景图片</label><input id="site-background-image" maxlength="800" placeholder="assets/… 或 https://…"><div class="hint">留空使用主题默认背景。</div><label class="btn sm">上传背景图片<input type="file" id="site-background-upload" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label></div>
           <label class="appearance-motion"><input type="checkbox" id="site-danmaku" checked> 允许首页弹幕（访客仍可自行关闭）</label>
           <label class="appearance-motion"><input type="checkbox" id="site-visitor-theme-switcher" checked> 在主页显示访客风格切换按钮</label>
+          <div class="settings-divider">身份舱文案</div>
+          <div class="grid2 site-menu-fields">
+            <div class="fld"><label for="site-hero-kicker">左上角小标签</label><input id="site-hero-kicker" maxlength="40" value="01 / IDENTITY"><div class="hint">留空则只显示右侧文字。</div></div>
+            <div class="fld"><label for="site-hero-kicker-sub">标签后的说明</label><input id="site-hero-kicker-sub" maxlength="40" value="个人终端"><div class="hint">留空则只显示左侧小标签。</div></div>
+          </div>
+          <div class="fld"><label for="site-hero-taglines">打字机文案（每行一条，最多 12 条）</label><textarea id="site-hero-taglines" rows="5" maxlength="1200" placeholder="Silver hair. Red oni. Zero limits.&#10;二次元 / 游戏 / 创作"></textarea><div class="hint">首页身份舱下方逐条轮播；清空则恢复默认三条。</div></div>
           <div class="settings-divider">鼠标与背景效果</div>
           <label class="appearance-motion"><input type="checkbox" id="site-effect-particles" checked> 背景粒子网络</label>
           <label class="appearance-motion"><input type="checkbox" id="site-effect-trail" checked> 鼠标粒子拖尾</label>
@@ -3840,6 +3846,9 @@ function appearanceValues(){
       lockIME: $("#typing-lock-ime").checked, allowArticles: $("#typing-allow-articles").checked,
       allowFontSize: $("#typing-allow-fontsize").checked },
     nodes: nodesValues(),
+    hero: { kicker: $("#site-hero-kicker").value.trim(),
+      kickerSub: $("#site-hero-kicker-sub").value.trim(),
+      taglines: $("#site-hero-taglines").value.split("\n").map(function(s){return s.trim();}).filter(Boolean).slice(0,12) },
     menu: Object.fromEntries(["home","works","apps","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})) };
 }
 function previewAppearance(){
@@ -3866,6 +3875,10 @@ function fillAppearance(value){
   $("#site-background-image").value=settings.backgroundImage;setSiteAvatarPreview(settings.siteAvatar || "");$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
   $("#site-effect-particles").checked=settings.effects.particles;$("#site-effect-trail").checked=settings.effects.trail;$("#site-effect-glow").checked=settings.effects.glow;
   Object.keys(settings.menu).forEach(function(key){$("#site-menu-"+key).value=settings.menu[key];});
+  var hero = settings.hero || ZFSNSiteSettings.siteDefaults.hero;
+  $("#site-hero-kicker").value = hero.kicker || "";
+  $("#site-hero-kicker-sub").value = hero.kickerSub || "";
+  $("#site-hero-taglines").value = (hero.taglines || []).join("\n");
   var t = settings.typing || ZFSNSiteSettings.siteDefaults.typing;
   var radio = document.querySelector('input[name="typing-bg"][value="' + t.background + '"]');
   if (radio) radio.checked = true;

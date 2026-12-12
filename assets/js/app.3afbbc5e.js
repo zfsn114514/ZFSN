@@ -406,15 +406,34 @@
   window.__zfsnCardFX = bindCardFX;
 
   /* ═══ 打字机 ═══ */
-  var lines = [
+  var DEFAULT_LINES = [
     "Silver hair. Red oni. Zero limits.",
     "\u4e8c\u6b21\u5143 / \u6e38\u620f / \u521b\u4f5c",
     "Welcome to my corner of the internet."
   ];
+  function typedLines(){
+    var cfg = window.__zfsnAppearance;
+    var list = cfg && cfg.hero && cfg.hero.taglines;
+    return (list && list.length) ? list.slice() : DEFAULT_LINES.slice();
+  }
+  var lines = typedLines();
   var el = $("#typed");
-  if (reduce){ el.textContent = lines[0]; }
+  if (reduce){
+    el.textContent = lines[0];
+    document.addEventListener("zfsn:appearance", function(){
+      lines = typedLines();
+      el.textContent = lines[0];
+    });
+  }
   else {
     var li = 0, ci = 0, del = false;
+    /* 站点设置可能比脚本晚到：拿到新文案就从头轮播 */
+    document.addEventListener("zfsn:appearance", function(){
+      var next = typedLines();
+      if (next.join("\n") === lines.join("\n")) return;
+      lines = next; li = 0; ci = 0; del = false;
+      el.textContent = "";
+    });
     (function tick(){
       if (document.documentElement.dataset.motion === "off"){ el.textContent = lines[0]; return setTimeout(tick, 500); }
       var s = lines[li];

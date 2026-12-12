@@ -14,6 +14,9 @@ export const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'r
 export const nodeMax = 12;
 
 export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
+  // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
+  hero: { kicker: '01 / IDENTITY', kickerSub: '个人终端',
+    taglines: ['Silver hair. Red oni. Zero limits.', '二次元 / 游戏 / 创作', 'Welcome to my corner of the internet.'] },
   menu: { home: '首页', works: '作品', apps: '应用', bili: 'B站', steam: '游戏', guest: '留言' },
   // 打字练习页：后台可定默认背景、光效强度、字号，并决定访客能改什么
   typing: { background: 'aurora', glow: 45, fontSize: 27, lockIME: true, allowArticles: true, allowFontSize: true },
@@ -35,7 +38,7 @@ function cleanNode(raw, strict, bad) {
     tone: nodeTones.includes(raw.tone) ? raw.tone : 'accent', play: raw.play === true };
 }
 export function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, nodes: nodeDefaults.map(n => ({ ...n })) };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })) };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -62,6 +65,30 @@ export function normalizeSite(value = {}, strict = false) {
     const url = value.siteAvatar;
     if(url.length<=800 && (!url || /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url)) && !url.includes('..')) result.siteAvatar=url;
     else if(strict)bad();
+  }
+  if(value.hero !== undefined) {
+    if(!value.hero || typeof value.hero!=='object' || Array.isArray(value.hero)){if(strict)bad();}
+    else {
+      const h = value.hero;
+      for(const key of ['kicker','kickerSub']){
+        if(h[key]===undefined)continue;
+        if(typeof h[key]!=='string' || /[\x00-\x1f<>]/.test(h[key])){if(strict)bad();continue;}
+        result.hero[key]=h[key].trim().slice(0,40);
+      }
+      if(h.taglines !== undefined){
+        if(!Array.isArray(h.taglines) || h.taglines.length>12){if(strict)bad();}
+        else {
+          const list=[];
+          for(const raw of h.taglines){
+            if(typeof raw!=='string'){if(strict)bad();continue;}
+            const line=raw.replace(/<[^>]*>/g,'').replace(/[\x00-\x1f<>]/g,'').trim().slice(0,90);
+            if(line) list.push(line);
+          }
+          /* 全部清空表示恢复默认文案，不当作错误 */
+          if(list.length) result.hero.taglines=list;
+        }
+      }
+    }
   }
   if(value.menu !== undefined) {
     if(!value.menu || typeof value.menu!=='object' || Array.isArray(value.menu)){if(strict)bad();}
