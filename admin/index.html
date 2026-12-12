@@ -1568,15 +1568,23 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
         <div class="form">
           <h3>私密作品 PIN</h3>
           <div class="desc" style="margin-bottom:14px;color:#8b8ba0;font-size:12.5px;line-height:1.6">
-            前台「作品」页的私密文件夹需要 4 位数字 PIN 才能打开。改完 PIN 后，
-            所有已经解锁过的浏览器会立即失效，需要重新输入。
+            前台「作品」页的私密文件夹支持 4 / 6 / 8 位数字 PIN。切换位数后，
+            请重新设置对应长度的 PIN；保存后所有已经解锁过的浏览器会立即失效。
           </div>
           <div class="fld">
-            <label>新的 4 位 PIN</label>
+            <label for="pin-length">PIN 位数</label>
+            <select id="pin-length">
+              <option value="4">4 位数字（默认）</option>
+              <option value="6">6 位数字</option>
+              <option value="8">8 位数字</option>
+            </select>
+          </div>
+          <div class="fld">
+            <label id="pin-new-label" for="pin-new">新的 4 位 PIN</label>
             <input id="pin-new" type="password" inputmode="numeric" maxlength="4" placeholder="4 位数字" autocomplete="new-password">
           </div>
           <div class="fld">
-            <label>再输一次</label>
+            <label id="pin-new2-label" for="pin-new2">再输一次</label>
             <input id="pin-new2" type="password" inputmode="numeric" maxlength="4" placeholder="重复输入" autocomplete="new-password">
           </div>
           <div class="frow">
@@ -3433,13 +3441,58 @@ var pinLoadState = null;
   var save = $("#pin-save");
   if (!save) return;
 
+  var lenSel = $("#pin-length");
+  var pin1 = $("#pin-new");
+  var pin2 = $("#pin-new2");
+  var PIN_LENGTHS = [4, 6, 8];
+
+  function pinLength(){
+    var n = Number(lenSel && lenSel.value);
+    return PIN_LENGTHS.indexOf(n) >= 0 ? n : 4;
+  }
+
+  function applyPinLength(){
+    var n = pinLength();
+    var l1 = $("#pin-new-label");
+    var l2 = $("#pin-new2-label");
+    if (l1) l1.textContent = "新的 " + n + " 位 PIN";
+    if (l2) l2.textContent = "再输一次（" + n + " 位）";
+    if (pin1){
+      pin1.maxLength = n;
+      pin1.placeholder = n + " 位数字";
+      if (pin1.value.length > n) pin1.value = pin1.value.slice(0, n);
+    }
+    if (pin2){
+      pin2.maxLength = n;
+      pin2.placeholder = "重复输入";
+      if (pin2.value.length > n) pin2.value = pin2.value.slice(0, n);
+    }
+  }
+
+  if (lenSel){
+    lenSel.addEventListener("change", function(){
+      pin1.value = "";
+      pin2.value = "";
+      applyPinLength();
+      var msg = $("#pin-msg");
+      if (msg){ msg.className = "msg"; msg.textContent = ""; }
+      if (pin1) pin1.focus();
+    });
+  }
+  applyPinLength();
+
   function loadPinState(){
     api("/api/admin/private-pin").then(function(d){
+      if (d && PIN_LENGTHS.indexOf(Number(d.length)) >= 0 && lenSel){
+        lenSel.value = String(d.length);
+      }
+      applyPinLength();
       var tip = $("#pin-tip");
       if (tip){
-        tip.textContent = d && d.updatedAt
+        tip.textContent = (d && d.updatedAt
           ? "PIN 最后修改时间：" + d.updatedAt
-          : "首次使用默认 PIN 是 1145，建议尽快改掉。";
+          : "首次使用默认 PIN 是 1145，建议尽快改掉。") +
+          (d && d.length ? " · 当前 " + d.length + " 位" : "");
       }
     }).catch(function(){ /* 读不到就不显示时间，不影响设置 */ });
   }
@@ -3450,24 +3503,32 @@ var pinLoadState = null;
   if (localStorage.getItem(TOKEN_KEY)) loadPinState();
 
   save.addEventListener("click", function(){
-    var p1 = $("#pin-new").value.trim();
-    var p2 = $("#pin-new2").value.trim();
+    var n = pinLength();
+    var p1 = pin1.value.trim();
+    var p2 = pin2.value.trim();
     var msg = $("#pin-msg");
     msg.className = "msg";
-    if (!/^\d{4}$/.test(p1)){ msg.className = "msg bad"; msg.textContent = "PIN 必须是 4 位数字"; return; }
+    if (!new RegExp("^\\d{" + n + "}$").test(p1)){
+      msg.className = "msg bad";
+      msg.textContent = "PIN 必须是 " + n + " 位数字";
+      return;
+    }
     if (p1 !== p2){ msg.className = "msg bad"; msg.textContent = "两次输入的 PIN 不一致"; return; }
 
     save.disabled = true;
     save.textContent = "保存中…";
-    api("/api/admin/private-pin", { method: "POST", body: JSON.stringify({ pin: p1 }) })
+    api("/api/admin/private-pin", {
+      method: "POST",
+      body: JSON.stringify({ pin: p1, length: n })
+    })
       .then(function(d){
         msg.className = "msg ok";
-        msg.textContent = "已更新，所有已解锁的浏览器需重新输入";
+        msg.textContent = "已更新为 " + n + " 位 PIN，所有已解锁的浏览器需重新输入";
         toast("私密作品 PIN 已更新", "ok");
-        $("#pin-new").value = "";
-        $("#pin-new2").value = "";
+        pin1.value = "";
+        pin2.value = "";
         var tip = $("#pin-tip");
-        if (tip && d && d.updatedAt) tip.textContent = "PIN 最后修改时间：" + d.updatedAt;
+        if (tip) tip.textContent = "PIN 最后修改时间：" + ((d && d.updatedAt) || "刚刚") + " · 当前 " + n + " 位";
       })
       .catch(function(e){
         msg.className = "msg bad";

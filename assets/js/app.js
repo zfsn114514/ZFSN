@@ -1040,7 +1040,7 @@
     if (tip){
       tip.textContent = unlocked
         ? (VAULT.open ? "点击收起" : "已解锁 · 点击展开")
-        : "需要 4 位 PIN 才能查看";
+        : "需要 " + PIN_LEN + " 位 PIN 才能查看";
     }
     var card = vaultEl("vault-card");
     if (card) card.setAttribute("aria-expanded", (unlocked && VAULT.open) ? "true" : "false");
@@ -1052,8 +1052,19 @@
   function pinHint(text, cls){
     var p = vaultEl("pin-hint");
     if (!p) return;
-    p.textContent = text || "输入 4 位 PIN 进入";
+    p.textContent = text || ("输入 " + PIN_LEN + " 位 PIN 进入");
     p.className = cls || "";
+  }
+
+  /** 按服务端返回的 PIN 位数重建圆点；默认 4 位，兼容旧配置 */
+  function pinRenderDots(){
+    var dots = vaultEl("pin-dots");
+    if (!dots) return;
+    var html = "";
+    for (var i = 0; i < PIN_LEN; i++) html += "<i></i>";
+    dots.innerHTML = html;
+    dots.setAttribute("data-len", String(PIN_LEN));
+    dots.setAttribute("aria-label", "已输入 0 位，共 " + PIN_LEN + " 位");
   }
 
   function pinPaint(){
@@ -1086,7 +1097,7 @@
     var dots = vaultEl("pin-dots");
     if (dots) dots.classList.remove("bad", "ok");
     pinPaint();
-    pinHint(msg || "输入 4 位 PIN 进入", "");
+    pinHint(msg || ("输入 " + PIN_LEN + " 位 PIN 进入"), "");
     /* ★ 性能：PIN 弹层有整屏 backdrop-filter:blur，桌面端背后粒子画布
        若继续按 mousemove 重绘，浏览器每帧都要重新模糊整个屏幕，点按键就卡。
        加 body.locked 让粒子/拖尾主循环停帧，模糊结果可缓存，弹层立刻顺滑
@@ -1263,6 +1274,9 @@
   function vaultInit(){
     vaultLoadTicket();
     api("/api/private/meta").then(function(d){
+      var n = Number(d && d.length);
+      PIN_LEN = [4, 6, 8].indexOf(n) >= 0 ? n : 4;
+      pinRenderDots();
       VAULT.has = !!(d && d.has);
       // 以服务端为准：票被改 PIN 作废时，本地不能还显示「已解锁」
       if (VAULT.token && d && d.unlocked === false) vaultSaveTicket("", 0);

@@ -265,7 +265,7 @@ function rowToWork(r) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   私密作品文件夹（4 位 PIN）
+   私密作品文件夹（4 / 6 / 8 位 PIN）
    ───────────────────────────────────────────────────────────────
    设计要点，改之前先读：
 
@@ -284,13 +284,22 @@ function rowToWork(r) {
    4) 4 位 PIN 只有 1 万种组合，哈希再强也挡不住离线爆破。
       真正的防线是**在线限流**：按 IP 每 15 分钟最多 6 次。
       这个数字改小会让正常用户频繁被锁，改大则爆破变容易。
+      默认 4 位，后台可改 6 / 8 位；位数写入 private_pin.len。
    ══════════════════════════════════════════════════════════════ */
 
 const PIN_DEFAULT = "1145";          // 首次初始化用的 PIN，之后可在后台改
+const PIN_DEFAULT_LENGTH = 4;
+const PIN_LENGTHS = [4, 6, 8];
 const PIN_TTL = 2 * 60 * 60 * 1000;  // 解锁票有效期 2 小时
 const PIN_TRY_LIMIT = 6;             // 窗口内最多尝试次数
 const PIN_TRY_WINDOW = 15 * 60 * 1000;
 const PIN_SECRET_ENV = "PRIVATE_PIN_SECRET"; // 可选：用 secret 覆盖自动生成的密钥
+
+/** 旧记录没有 len 字段时按 4 位处理，保持向后兼容 */
+function pinLengthOf(rec) {
+  const n = Number(rec && rec.len);
+  return PIN_LENGTHS.indexOf(n) >= 0 ? n : PIN_DEFAULT_LENGTH;
+}
 
 /** 读 PIN 记录；不存在就用默认 PIN 初始化一条（惰性建表，免手工迁移数据） */
 async function getPinRecord(env) {
@@ -303,6 +312,7 @@ async function getPinRecord(env) {
   }
   const rec = await L.hashPassword(PIN_DEFAULT);
   rec.ver = L.randomHex(4);
+  rec.len = PIN_DEFAULT_LENGTH;
   await env.DB.prepare(
     "INSERT INTO config (k, v) VALUES ('private_pin', ?) " +
     "ON CONFLICT(k) DO UPDATE SET v = excluded.v"
@@ -312,8 +322,12 @@ async function getPinRecord(env) {
 
 /** 存新 PIN（管理后台改 PIN 用）。ver 换新值 = 所有已签发的票立即作废。 */
 async function setPinRecord(env, pin, tz) {
+  if (PIN_LENGTHS.indexOf(String(pin).length) === -1) {
+    throw new Error("PIN 位数必须是 4、6 或 8 位");
+  }
   const rec = await L.hashPassword(pin);
   rec.ver = L.randomHex(4);
+  rec.len = String(pin).length;
   rec.at = L.stamp(L.now(), tz);
   await env.DB.prepare(
     "INSERT INTO config (k, v) VALUES ('private_pin', ?) " +
@@ -1247,10 +1261,15 @@ export async function handleAPI(request, env, ctx, url) {
     const row = await env.DB.prepare("SELECT COUNT(*) AS c FROM works WHERE private = 1").first();
     const has = !!(row && Number(row.c) > 0);
     let unlocked = false;
+    let length = PIN_DEFAULT_LENGTH;
     if (has) {
-      try { unlocked = await verifyPinToken(env, request); } catch (_) { unlocked = false; }
+      try {
+        const rec = await getPinRecord(env);
+        length = pinLengthOf(rec);
+        unlocked = await verifyPinToken(env, request);
+      } catch (_) { unlocked = false; }
     }
-    return L.ok({ has, unlocked });
+    return L.ok({ has, unlocked, length });
   }
 
   /* 私密作品列表：必须带解锁票（或管理员身份）才能拿到 */
@@ -1277,9 +1296,13 @@ export async function handleAPI(request, env, ctx, url) {
     let body;
     try { body = await L.readJSON(request, 2000); } catch (_) { return L.fail("请求体格式错误", 400); }
     const pin = String((body && body.pin) || "").trim();
-    if (!/^\d{4}$/.test(pin)) return L.fail("请输入 4 位数字 PIN", 400);
 
     const rec = await getPinRecord(env);
+    const expectedLength = pinLengthOf(rec);
+    if (!new RegExp("^\\d{" + expectedLength + "}$").test(pin)) {
+      return L.fail("请输入 " + expectedLength + " 位数字 PIN", 400);
+    }
+
     let pass = false;
     try {
       pass = await L.verifyPassword(pin, rec, env.PBKDF2_ITERATIONS);
@@ -1299,18 +1322,28 @@ export async function handleAPI(request, env, ctx, url) {
   if (p === "/api/admin/private-pin" && method === "GET") {
     if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("未登录或会话已过期", 401);
     const rec = await getPinRecord(env);
-    return L.ok({ set: !!(rec && rec.hash), updatedAt: rec && rec.at ? rec.at : "" });
+    return L.ok({
+      set: !!(rec && rec.hash),
+      updatedAt: rec && rec.at ? rec.at : "",
+      length: pinLengthOf(rec)
+    });
   }
 
-  /* 后台改 PIN：4 位数字，改完所有已解锁的票立即失效 */
+  /* 后台改 PIN：支持 4 / 6 / 8 位数字，改完所有已解锁的票立即失效 */
   if (p === "/api/admin/private-pin" && method === "POST") {
     if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("未登录或会话已过期", 401);
     let body;
     try { body = await L.readJSON(request, 2000); } catch (_) { return L.fail("请求体格式错误", 400); }
     const pin = String((body && body.pin) || "").trim();
-    if (!/^\d{4}$/.test(pin)) return L.fail("PIN 必须是 4 位数字", 400);
+    const requestedLength = Number(body && body.length) || pin.length;
+    if (PIN_LENGTHS.indexOf(requestedLength) === -1) {
+      return L.fail("PIN 位数只能是 4、6 或 8 位", 400);
+    }
+    if (!new RegExp("^\\d{" + requestedLength + "}$").test(pin)) {
+      return L.fail("PIN 必须是 " + requestedLength + " 位数字", 400);
+    }
     const rec = await setPinRecord(env, pin, tz);
-    return L.ok({ updatedAt: rec.at });
+    return L.ok({ updatedAt: rec.at, length: requestedLength });
   }
 
   if (p === "/api/admin/works/order" && method === "POST") {
