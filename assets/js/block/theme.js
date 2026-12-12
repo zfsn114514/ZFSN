@@ -20,7 +20,7 @@
   'use strict';
 
   var THEME = 'blockcraft';
-  var VERSION = '20261213c';
+  var VERSION = '20261213d';
   var CSS = [
     '/assets/css/block/tokens.css?v=' + VERSION,
     '/assets/css/block/components.css?v=' + VERSION
@@ -194,7 +194,14 @@
 
   function apply(on) { if (on) activate(); else deactivate(); }
 
+  /* 方块皮肤只在主站首页与打字练习页跟随站点主题。
+     语音 / 后台 / AI / 画板 / 扫雷 / 节奏等独立页面保持自己的设计，
+     避免 HUD（音效/昼夜）、页脚版权行、像素底纹这些碎片泄漏到别的界面。 */
+  var ALLOWED_PATHS = { '/': 1, '/index.html': 1, '/typing': 1, '/typing/': 1, '/typing/index.html': 1 };
+  function themeAllowed() { return !!ALLOWED_PATHS[location.pathname]; }
+
   function bindAppearance() {
+    if (!themeAllowed()) return;
     state.managed = true;
     var seen = null;
     function sync(theme) {
@@ -213,6 +220,8 @@
   }
 
   function bindStandalone() {
+    /* 独立页面一律不套方块皮肤（原因见 themeAllowed 的注释）。 */
+    if (!themeAllowed()) return;
     var decision = decidedByPreference();
     if (decision === null) fetchSiteTheme();
     else apply(decision);
