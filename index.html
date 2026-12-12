@@ -27,7 +27,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#07070b">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写；appearance.js 据此按需加载对应哈希 CSS。 -->
-<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.87019f6f.css","eldenring.css":"eldenring.61b3ccf8.css"}'>
+<meta name="theme-assets" content='{"cyberpunk.css":"cyberpunk.c6eb7baf.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.87019f6f.css","eldenring.css":"eldenring.40952e46.css"}'>
 
 <!-- ══ Cloudflare Web Analytics ═══════════════════════════════════════
      启用方式二选一：
@@ -123,12 +123,12 @@
 <link rel="stylesheet" href="assets/css/guestbook-themes.04e7e5d0.css">
 <link rel="stylesheet" href="assets/css/visitor-theme.3a0ffc07.css">
 <script src="assets/js/site-settings-browser.24eabfd3.js"></script>
-<script src="assets/js/appearance.19a99e71.js"></script>
+<script src="assets/js/appearance.666f1ba9.js"></script>
 <script defer src="assets/js/block/textures.js?v=20261213c"></script>
 <script defer src="assets/js/block/sfx.js?v=20261213c"></script>
-<script defer src="assets/js/block/theme.js?v=20261213d"></script>
+<script defer src="assets/js/block/theme.js?v=20261213e"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
-<link rel="stylesheet" href="assets/css/gallery.css?v=20261212b">
+<link rel="stylesheet" href="assets/css/gallery.css?v=20261213b">
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
      首屏默认 home；切页时由 setActive() 改写。 -->
@@ -416,20 +416,34 @@
 <!-- ══ 相册 ══ -->
 <section class="page" id="page-gallery">
   <div class="wrap">
-    <div class="phead" data-index="03">
-      <div class="kicker">Album</div>
-      <h2>相册<span class="heading-cursor" aria-hidden="true">_</span></h2>
-      <p>分类、文件夹与照片归档；私密文件夹需要输入私密作品 PIN 才能查看。</p>
-    </div>
+    <header class="gal-hero">
+      <div class="gal-kicker">专辑 / ALBUM</div>
+      <h2 class="gal-title">相册<span class="heading-cursor" aria-hidden="true">_</span></h2>
+      <div class="gal-sub">GALLERY ARCHIVE</div>
+      <p class="gal-desc">分类、子相册与照片归档；私密文件夹需要输入私密作品 PIN 才能查看。</p>
+      <div class="gal-stats" id="gallery-stats" hidden></div>
+    </header>
 
-    <div class="gallery-tools">
-      <div class="gtags" id="gallery-categories" role="group" aria-label="按分类筛选"></div>
-      <div class="gallery-actions">
+    <div class="gal-bar">
+      <div class="gal-chips gtags" id="gallery-categories" role="group" aria-label="按分类筛选"></div>
+      <div class="gal-tools">
+        <label class="gal-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+          <input type="search" id="gallery-search" placeholder="搜索相册…" aria-label="搜索相册" autocomplete="off">
+        </label>
         <div class="gallery-size" id="gallery-size" role="group" aria-label="照片显示尺寸">
           <button type="button" data-size="s" title="小图" aria-pressed="false">小</button>
           <button type="button" data-size="m" title="中图" class="on" aria-pressed="true">中</button>
           <button type="button" data-size="l" title="大图" aria-pressed="false">大</button>
         </div>
+        <label class="gal-sort">
+          <select id="gallery-sort" aria-label="排序方式">
+            <option value="default">默认排序</option>
+            <option value="updated">按最后更新</option>
+            <option value="photos">按照片数</option>
+            <option value="name">按名称</option>
+          </select>
+        </label>
         <button type="button" class="btn" id="gallery-admin-open" hidden>管理相册</button>
       </div>
     </div>
@@ -883,7 +897,7 @@
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
   <script defer src="assets/js/app.38166844.js"></script>
-  <script defer src="assets/js/gallery.js?v=20261213a"></script>
+  <script defer src="assets/js/gallery.js?v=20261213b"></script>
   <script defer src="assets/js/visitor-theme.8361565e.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>
