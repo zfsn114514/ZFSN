@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UNDERTALE LAST BREATH · WEB — 第一阶段 | ZFSN</title>
+<meta name="description" content="Undertale Last Breath 网页版：第一阶段「审判之厅」弹幕战，键盘 / 触屏均可，纯前端运行于 Cloudflare。">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<meta property="og:title" content="UNDERTALE LAST BREATH · WEB">
+<meta property="og:description" content="第一阶段弹幕战 · 浏览器直接玩">
+<style>
+/* 页面只做外壳，游戏画面全部在 canvas 里；字体走等宽，贴近原版像素文本观感 */
+:root{
+  --ink:#ffffff;
+  --dim:#9a9a9a;
+  --red:#ff2b2b;
+  --yellow:#ffe100;
+  --blue:#00a2ff;
+  --orange:#ff8c00;
+  --bg:#000000;
+  --mono:"Courier New",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--mono)}
+body{
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:none;
+}
+#stage{
+  position:relative;
+  width:min(100vw, calc(100vh * 4 / 3));
+  height:min(100vh, calc(100vw * 3 / 4));
+  background:#000;
+}
+canvas{
+  display:block;width:100%;height:100%;
+  image-rendering:pixelated;
+  image-rendering:-moz-crisp-edges;
+  background:#000;
+}
+
+/* ── 覆盖层（标题 / 暂停 / 结算） ───────────────────────────── */
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;
+  background:rgba(0,0,0,.92);text-align:center;padding:4vmin;
+  z-index:5;
+}
+.screen.show{display:flex}
+.screen h1{
+  margin:0;font-size:clamp(22px,4.2vmin,44px);font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;
+}
+.screen h1 .thin{display:block;font-size:.42em;letter-spacing:.34em;color:var(--dim);margin-top:.7em;font-weight:400}
+.screen p{margin:0;color:var(--dim);font-size:clamp(11px,1.7vmin,14px);line-height:1.9;max-width:52ch}
+.screen .hr{width:min(60%,360px);height:1px;background:linear-gradient(90deg,transparent,#4a4a4a,transparent)}
+.menu{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.menu button{
+  background:none;border:0;color:var(--ink);font:inherit;
+  font-size:clamp(14px,2.4vmin,22px);letter-spacing:.16em;padding:.45em 1.2em;
+  cursor:pointer;position:relative;text-transform:uppercase;
+  transition:color .12s;
+}
+.menu button:disabled{color:#4a4a4a;cursor:default}
+.menu button:not(:disabled):hover,.menu button:not(:disabled):focus-visible{color:var(--yellow);outline:none}
+.menu button:not(:disabled)::before{
+  content:"♥";position:absolute;left:-.1em;top:50%;transform:translateY(-50%);
+  font-size:.72em;color:var(--red);opacity:0;transition:opacity .12s;
+}
+.menu button:not(:disabled):hover::before,.menu button:not(:disabled):focus-visible::before{opacity:1}
+.badge{
+  font-size:clamp(10px,1.5vmin,12px);letter-spacing:.22em;color:#6a6a6a;
+  border:1px solid #2a2a2a;padding:.5em 1em;text-transform:uppercase;
+}
+.keys{font-size:clamp(10px,1.5vmin,12px);color:#7a7a7a;letter-spacing:.08em;line-height:2}
+kbd{
+  font:inherit;border:1px solid #444;border-bottom-width:2px;border-radius:3px;
+  padding:0 .45em;color:#ddd;background:#111;
+}
+.credits{
+  font-size:clamp(10px,1.55vmin,13px);line-height:2;color:#b9b9b9;
+  max-width:min(600px,86%);max-height:66vh;overflow:auto;text-align:left;
+  white-space:pre-wrap;
+}
+.credits b{color:#fff;font-weight:400}
+.err{color:#ff6b6b;font-size:12px;white-space:pre-wrap;text-align:left;max-width:80%}
+
+/* ── 触屏摇杆 / 冲刺 ─────────────────────────────────────── */
+#touch{position:absolute;inset:0;display:none;pointer-events:none;z-index:4}
+#touch.on{display:block}
+#stick{
+  position:absolute;left:6%;bottom:8%;width:24vmin;height:24vmin;
+  border:2px solid rgba(255,255,255,.18);border-radius:50%;
+  pointer-events:auto;opacity:.85;
+}
+#stick .knob{
+  position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:50%;
+  background:rgba(255,43,43,.55);border:2px solid rgba(255,255,255,.5);
+  transform:translate(-50%,-50%);
+}
+#hint{
+  position:absolute;left:0;right:0;bottom:calc(8% + 24vmin + 8px);
+  text-align:center;color:#8a8a8a;font-size:11px;letter-spacing:.1em;
+  pointer-events:none;
+}
+#topbar{
+  position:absolute;top:8px;right:10px;display:flex;gap:8px;z-index:6;
+}
+#topbar button{
+  background:rgba(0,0,0,.6);border:1px solid #333;color:#bbb;font:inherit;
+  font-size:12px;padding:3px 9px;border-radius:3px;cursor:pointer;
+}
+#topbar button:hover{color:#fff;border-color:#666}
+
+/* 触屏设备不显示键盘提示；矮视口（手机横屏）整体压缩 */
+@media (pointer: coarse){
+  .keys{display:none}
+}
+@media (max-height:520px){
+  .screen{gap:8px;padding:2vmin}
+  .screen h1{font-size:clamp(15px,5.2vh,26px)}
+  .screen h1 .thin{margin-top:.4em}
+  .menu button{font-size:clamp(12px,4vh,19px);padding:.3em 1em}
+  .badge{display:none}
+  #topbar button{font-size:11px;padding:2px 7px}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="640" height="480" aria-label="弹幕战斗画面"></canvas>
+
+  <div id="topbar">
+    <button id="btnPause" type="button" title="暂停 (Esc / P)">II</button>
+    <button id="btnMute" type="button" title="静音 (M)">♪</button>
+    <button id="btnFull" type="button" title="全屏">⛶</button>
+  </div>
+
+  <div class="screen show" id="scTitle">
+    <h1>UNDERTALE LAST BREATH<span class="thin">WEB PORT · PHASE 1</span></h1>
+    <div class="hr"></div>
+    <div class="menu">
+      <button id="btnStart" type="button">START</button>
+      <button id="btnCredits" type="button">CREDITS</button>
+    </div>
+    <div class="keys">
+      <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 ·
+      <kbd>Esc</kbd> 暂停 · <kbd>M</kbd> 静音 · <kbd>F1</kbd> 调试
+    </div>
+    <div class="badge">Fan port · 素材与剧情版权归原作者</div>
+  </div>
+
+  <div class="screen" id="scCredits">
+    <h1 style="font-size:clamp(16px,3vmin,26px)">CREDITS</h1>
+    <div class="credits" id="creditsBox"></div>
+    <div class="menu"><button id="btnBack" type="button">BACK</button></div>
+  </div>
+
+  <div class="screen" id="scPause">
+    <h1>PAUSED</h1>
+    <div class="menu">
+      <button id="btnResume" type="button">RESUME</button>
+      <button id="btnRetryP" type="button">RESTART</button>
+      <button id="btnQuit" type="button">QUIT</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scResult">
+    <h1 id="resTitle">—</h1>
+    <p id="resText">—</p>
+    <div class="menu">
+      <button id="btnRetry" type="button">RETRY</button>
+      <button id="btnHome" type="button">MENU</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scErr">
+    <h1 style="font-size:18px;color:#ff6b6b">载入失败</h1>
+    <div class="err" id="errBox"></div>
+    <p>检查 /ulb/assets 与 /ulb/data/phase1.json 是否存在。本地预览：<br>node tools/dev/static-server.mjs 18791 然后打开 /ulb/</p>
+  </div>
+
+  <div id="touch">
+    <div id="stick"><div class="knob"></div></div>
+    <div id="hint">拖动左侧摇杆移动</div>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

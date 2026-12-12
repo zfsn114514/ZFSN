@@ -59,6 +59,28 @@
 /resonance/index.html
   Content-Type: text/html; charset=utf-8
 
+# Last Breath 网页版（/ulb/）：目录入口要显式 charset，内部 index.html 由 /*.html 覆盖
+/ulb
+  Content-Type: text/html; charset=utf-8
+
+/ulb/
+  Content-Type: text/html; charset=utf-8
+
+# 战斗数据必须能立刻改完就生效，只做协商缓存
+/ulb/data/*.json
+  Cache-Control: no-cache
+
+# 精灵图几乎不改名，长缓存；替换素材请改名或加 ?v=
+/ulb/assets/img/*.png
+  Cache-Control: public, max-age=2592000
+
+# 音乐 / 音效体积大，缓存 7 天
+/ulb/assets/audio/*.ogg
+  Cache-Control: public, max-age=604800
+
+/ulb/assets/audio/*.wav
+  Cache-Control: public, max-age=604800
+
 # ZF语音：独立页面，无扩展名路径要单独列（/ 不等于 /index.html）
 /voice
   Content-Type: text/html; charset=utf-8

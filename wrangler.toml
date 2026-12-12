@@ -91,6 +91,10 @@ run_worker_first = [
   "/resonance",
   "/resonance/",
   "/resonance/index.html",
+  # Last Breath 网页版：独立目录，同样进白名单才有 301 与统一入口
+  "/ulb",
+  "/ulb/",
+  "/ulb/index.html",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js

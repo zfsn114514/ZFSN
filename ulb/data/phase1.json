@@ -1,0 +1,144 @@
+{
+  "id": "ulb-phase-1",
+  "title": "PHASE 1",
+  "subtitle": "THE JUDGEMENT HALL",
+  "note": "所有攻击都写在这里，改数值即可调难度；新增弹幕不需要动引擎。",
+  "player": { "hp": 92, "speed": 150, "level": 19 },
+  "box": { "x": 37, "y": 246, "w": 566, "h": 132 },
+  "script": [
+    { "type": "title", "text": "PHASE 1", "duration": 1.4 },
+    {
+      "type": "dialogue",
+      "lines": [
+        "* Sans is dead serious now.",
+        "* 他不再留手了。躲好，别停下。"
+      ]
+    },
+    {
+      "type": "wave",
+      "name": "STANDARD",
+      "duration": 9.5,
+      "events": [
+        {
+          "at": 0.2,
+          "repeat": { "every": 0.55, "times": 14 },
+          "spawn": { "pattern": "boneV", "x": "random", "length": 76, "speed": 150, "from": "bottom" }
+        },
+        {
+          "at": 1.4,
+          "repeat": { "every": 2.6, "times": 3 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 130, "speed": 170, "from": "left" }
+        },
+        {
+          "at": 2.7,
+          "repeat": { "every": 2.6, "times": 3 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 130, "speed": 170, "from": "right" }
+        }
+      ]
+    },
+    { "type": "wait", "duration": 0.5 },
+    {
+      "type": "wave",
+      "name": "BONE WALL",
+      "duration": 9.0,
+      "events": [
+        {
+          "at": 0.3,
+          "repeat": { "every": 1.8, "times": 5 },
+          "spawn": { "pattern": "boneWall", "from": "left", "gap": 62, "speed": 130, "thick": 24 }
+        },
+        {
+          "at": 1.2,
+          "repeat": { "every": 1.8, "times": 4 },
+          "spawn": { "pattern": "boneWall", "from": "right", "gap": 62, "speed": 130, "thick": 24 }
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": ["* 骨墙会留下一个缺口。", "* 别贴着边角走。"]
+    },
+    {
+      "type": "wave",
+      "name": "GASTER BLASTERS",
+      "duration": 8.5,
+      "events": [
+        {
+          "at": 0.4,
+          "repeat": { "every": 1.5, "times": 4 },
+          "spawn": { "pattern": "blaster", "side": "top", "offset": "random", "warn": 0.7, "fire": 0.45, "width": 46 }
+        },
+        {
+          "at": 1.15,
+          "repeat": { "every": 1.5, "times": 4 },
+          "spawn": { "pattern": "blaster", "side": "bottom", "offset": "random", "warn": 0.7, "fire": 0.45, "width": 46 }
+        },
+        {
+          "at": 2.0,
+          "repeat": { "every": 3.0, "times": 2 },
+          "spawn": { "pattern": "boneV", "x": "random", "length": 70, "speed": 160, "from": "bottom" }
+        }
+      ]
+    },
+    { "type": "wait", "duration": 0.6 },
+    {
+      "type": "wave",
+      "name": "BLUE / ORANGE",
+      "duration": 9.5,
+      "events": [
+        {
+          "at": 0.4,
+          "repeat": { "every": 1.7, "times": 5 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 566, "speed": 190, "from": "left", "color": "blue", "life": 4.2 }
+        },
+        {
+          "at": 1.25,
+          "repeat": { "every": 1.7, "times": 4 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 566, "speed": 190, "from": "right", "color": "orange", "life": 4.2 }
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        "* 蓝色：别动。橙色：别停下。",
+        "* 看懂颜色比手速重要。"
+      ]
+    },
+    {
+      "type": "wave",
+      "name": "FINAL",
+      "duration": 11.0,
+      "events": [
+        {
+          "at": 0.2,
+          "repeat": { "every": 0.42, "times": 20 },
+          "spawn": { "pattern": "boneV", "x": "random", "length": 86, "speed": 175, "from": "bottom" }
+        },
+        {
+          "at": 1.0,
+          "repeat": { "every": 2.2, "times": 4 },
+          "spawn": { "pattern": "blaster", "side": "left", "offset": "random", "warn": 0.62, "fire": 0.42, "width": 42 }
+        },
+        {
+          "at": 1.9,
+          "repeat": { "every": 2.2, "times": 4 },
+          "spawn": { "pattern": "blaster", "side": "right", "offset": "random", "warn": 0.62, "fire": 0.42, "width": 42 }
+        },
+        {
+          "at": 3.0,
+          "repeat": { "every": 2.4, "times": 3 },
+          "spawn": { "pattern": "boneWall", "from": "right", "gap": 70, "speed": 150, "thick": 22 }
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        "* ……他停了。",
+        "* （第一阶段移植到此结束，Phase 1.5 正在制作）"
+      ]
+    },
+    { "type": "title", "text": "PHASE 1 CLEAR", "duration": 1.6 }
+  ]
+}
