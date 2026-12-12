@@ -1689,19 +1689,7 @@ async function boot() {
   renderAll();
   setStatus("就绪：拖动组件、打关键帧、播放预览。按空格播放/暂停。");
 
-  // Admin badge: the editor is a local authoring tool; the token is only needed by server write APIs.
-  const token = localStorage.getItem("zfsn_admin_token") || "";
-  if (!token) {
-    if (els.adminState) els.adminState.textContent = "本地编辑模式（未登录管理员也可编辑草稿）";
-  } else {
-    try {
-      const r = await fetch("../api/admin/check", { headers: { "X-Admin-Token": token } });
-      if (els.adminState) els.adminState.textContent = r.ok ? "管理员已登录；导出后可交给站点上传接口" : "管理员令牌未通过；仍可本地编辑";
-    } catch {
-      if (els.adminState) els.adminState.textContent = "管理员令牌已保存；本地编辑模式";
-    }
-  }
-  if (els.adminLink) els.adminLink.href = "../admin/";
+  // 先暴露编辑器并完成首屏，管理员探测放后台，避免接口慢时整页像“没启动”。
   window.zfsnEditor = {
     get chart() { return state.chart; },
     get selection() { return state.selection; },
@@ -1718,6 +1706,22 @@ async function boot() {
     exportChart,
     validate: () => chartErrors(state.chart)
   };
+  if (els.adminLink) els.adminLink.href = "../admin/";
+
+  // Admin badge: the editor is a local authoring tool; the token is only needed by server write APIs.
+  void (async () => {
+    const token = localStorage.getItem("zfsn_admin_token") || "";
+    if (!token) {
+      if (els.adminState) els.adminState.textContent = "本地编辑模式（未登录管理员也可编辑草稿）";
+      return;
+    }
+    try {
+      const r = await fetch("../api/admin/check", { headers: { "X-Admin-Token": token } });
+      if (els.adminState) els.adminState.textContent = r.ok ? "管理员已登录；导出后可交给站点上传接口" : "管理员令牌未通过；仍可本地编辑";
+    } catch {
+      if (els.adminState) els.adminState.textContent = "管理员令牌已保存；本地编辑模式";
+    }
+  })();
 }
 
 boot().catch((err) => {

@@ -42,12 +42,28 @@ const KEY = "current";
 
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    // 某些浏览器隐私模式 / 多标签占用会让 open 永远不回调；超时后让编辑器退回内存草稿。
+    const timer = setTimeout(() => finish(reject, new Error("IndexedDB 打开超时")), 1500);
+    let req;
+    try {
+      req = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      finish(reject, err);
+      return;
+    }
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => finish(resolve, req.result);
+    req.onerror = () => finish(reject, req.error);
+    req.onblocked = () => finish(reject, new Error("IndexedDB 被其他标签页占用"));
   });
 }
 
