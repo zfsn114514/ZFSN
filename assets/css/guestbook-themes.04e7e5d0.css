@@ -89,7 +89,14 @@ html[data-block-theme=on] #page-guest .gempty{
   background-color:var(--mc-panel);background-image:var(--mc-tex-panel);background-size:64px 64px;
   box-shadow:var(--mc-bevel-out),var(--mc-shadow-hard);
 }
-html[data-block-theme=on] #page-guest .gstat .v{background:none;color:var(--mc-gold);-webkit-text-fill-color:currentColor;font-family:var(--mc-font)}
+/* 统计数字：白天 --mc-slot 是中灰、--mc-gold 压在上面对比不到 2:1，
+   直接改用面板主墨色（石板上 10:1，夜里深板上同样够亮），金色只留作下划强调。 */
+html[data-block-theme=on] #page-guest .gstat .v{
+  background:none;color:var(--mc-ink);-webkit-text-fill-color:currentColor;
+  font-family:var(--mc-font);padding-bottom:4px;
+  border-bottom:2px solid var(--mc-gold-lo);text-shadow:none;
+}
+html[data-block-theme=on] #page-guest .gstat .k{color:var(--mc-ink-dim);font-family:var(--mc-font);letter-spacing:.1em}
 html[data-block-theme=on] #page-guest .glist .gitem{
   border:2px solid #101014;border-radius:0;margin:0;
   background-color:var(--mc-panel);background-image:var(--mc-tex-panel);background-size:64px 64px;
