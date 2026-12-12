@@ -53,17 +53,27 @@ export class AudioKit {
     src.start();
   }
 
-  /** intro 播完自动接 loop；浏览器要求用户手势后才能播放，所以由开始按钮触发 */
+  /**
+   * intro 播完自动接 loop；浏览器要求用户手势后才能播放，所以由开始按钮触发。
+   * loopUrl 与 introUrl 相同（或省略 loop）时当成单曲循环，不再切成两段。
+   */
   startMusic(introUrl, loopUrl) {
     this.stopMusic();
+    const single = !loopUrl || loopUrl === introUrl;
     const intro = new Audio(introUrl);
-    const loop = new Audio(loopUrl);
     intro.volume = 0.55;
+    this.music = intro;
+    this.playing = true;
+    if (single) {
+      intro.loop = true;
+      this.musicLoop = null;
+      if (!this.muted) intro.play().catch(() => {});
+      return;
+    }
+    const loop = new Audio(loopUrl);
     loop.volume = 0.55;
     loop.loop = true;
-    this.music = intro;
     this.musicLoop = loop;
-    this.playing = true;
     if (this.muted) return;
     intro.play().catch(() => {});
     intro.addEventListener("ended", () => {

@@ -3,7 +3,7 @@
  * 用法：node --no-warnings ulb/tools/validate-data.mjs [文件...]
  * 默认校验 ulb/data/phase1.json。任何字段缺失/越界都会给出「路径 + 原因」，退出码非 0。
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -162,6 +162,22 @@ function validate(file) {
     if (dm.karmaMax !== undefined) needNum(dm, "karmaMax", dp, { min: 1, max: 92, required: false });
     if (dm.karmaMax !== undefined && dm.karma !== undefined && dm.karma > dm.karmaMax) {
       warn(dp, `karma(${dm.karma}) 大于 karmaMax(${dm.karmaMax})，实际会被截断`);
+    }
+  }
+  if (data.music !== undefined && data.music !== false) {
+    const mu = data.music;
+    const mp = `${p}.music`;
+    if (typeof mu !== "object" || mu === null) {
+      err(mp, "music 只能是 false（关掉音乐）或 { intro, loop } 对象");
+    } else {
+      const files = [mu.intro, mu.loop].filter((v) => v !== undefined);
+      if (!files.length) err(mp, "至少要给 intro 或 loop 一个音频文件名");
+      for (const f of files) {
+        if (typeof f !== "string") { err(mp, "音频文件名必须是字符串"); continue; }
+        if (!/\.(ogg|mp3|wav)$/i.test(f)) err(mp, `${f} 不是 ogg/mp3/wav`);
+        const abs = resolve(DATA_DIR, "..", "assets", "audio", f);
+        if (!existsSync(abs)) err(mp, `找不到音频文件 assets/audio/${f}`);
+      }
     }
   }
   if (!Array.isArray(data.script) || !data.script.length) {

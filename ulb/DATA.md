@@ -282,3 +282,23 @@ npm run ulb:bot  -- http://127.0.0.1:18791 4
 npm run ulb:bot -- http://127.0.0.1:18791 2
 # 连战第 1 次：3/4 段  p1:过(75) -> p15:过(63) -> p2:过(8) -> p3:倒(0)
 ```
+
+## 14. 音乐
+
+阶段数据里可以写 `music`，不给就用默认的审判曲（`Judgement_Intro.ogg` → `Judgemet_Loop.ogg` 前奏接循环）。
+
+```json
+"music": { "loop": "bgm_phase2.ogg" }
+```
+
+| 写法 | 行为 |
+| --- | --- |
+| 不写 `music` | 默认审判曲：intro 播完接 loop |
+| `{"intro": "a.ogg", "loop": "b.ogg"}` | 先播 intro，结束接 b 循环 |
+| `{"loop": "a.ogg"}` 或只给 `intro` | 单曲整段循环 |
+| `"music": false` | 该阶段不放音乐 |
+
+文件名相对 `ulb/assets/audio/`，校验脚本会检查文件是否存在、后缀是否为 ogg/mp3/wav。
+
+当前分配：Phase 1 审判曲 / Phase 1.5 `bgm_slaughter.ogg` / Phase 2 `bgm_phase2.ogg` / Phase 3 `bgm_phase3.ogg`。
+后三首是整轨 OGG（3.5–9.8MB），首次进阶段会边下边播；`/ulb/assets/*` 走长缓存，换曲请改名或加 `?v=`。

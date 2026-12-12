@@ -238,8 +238,16 @@ class Game {
     this._last = performance.now();
     this._acc = 0;
 
-    // 音乐与音效：用户点击后才有播放权限
-    this.audio.startMusic(AUDIO_BASE + "Judgement_Intro.ogg", AUDIO_BASE + "Judgemet_Loop.ogg");
+    // 音乐：阶段数据里的 music 优先（{intro,loop} 或 {loop}），没写就用默认审判曲
+    let bgm = null;
+    if (d.music !== false) {
+      if (d.music && (d.music.intro || d.music.loop)) {
+        bgm = { intro: d.music.intro || d.music.loop, loop: d.music.loop || d.music.intro };
+      } else {
+        bgm = { intro: "Judgement_Intro.ogg", loop: "Judgemet_Loop.ogg" };
+      }
+    }
+    if (bgm) this.audio.startMusic(AUDIO_BASE + bgm.intro, AUDIO_BASE + bgm.loop);
     if (!Object.keys(this.audio.buffers).length) {
       this.audio.loadSfx({
         hurt: AUDIO_BASE + "soul_damage_1.wav",

@@ -203,6 +203,14 @@ await evalJs("window.__ulb.battle.player.hp = 92; window.__ulb.battle.player.kar
 const p3bullets = await evalJs("window.__ulb.battle.field.count");
 console.log("p3 wave:", await evalJs("window.__ulb.battle.runner.waveName"), "bullets:", p3bullets);
 if (!(p3bullets > 0)) errors.push("Phase 3 没有生成弹幕");
+await sleep(1200);
+const p3bgm = await evalJs("window.__ulb.audio.music ? window.__ulb.audio.music.src.split('/').pop() : null");
+const p3bgmErr = await evalJs("window.__ulb.audio.music ? !!window.__ulb.audio.music.error : true");
+const p3bgmLoop = await evalJs("window.__ulb.audio.music ? window.__ulb.audio.music.loop : false");
+console.log("p3 bgm:", p3bgm, "loop:", p3bgmLoop, "error:", p3bgmErr);
+if (p3bgm !== "bgm_phase3.ogg") errors.push("Phase 3 没有切到自己的 BGM");
+if (p3bgmErr) errors.push("Phase 3 BGM 载入失败");
+if (!p3bgmLoop) errors.push("Phase 3 BGM 没有单曲循环");
 console.log("shot:", await shot("ulb-10-phase3"));
 
 // 连战模式：START -> FULL RUN，过关后自动接下一段并继承血量

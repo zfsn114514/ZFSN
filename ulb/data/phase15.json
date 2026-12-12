@@ -17,6 +17,9 @@
     "karma": 7,
     "karmaMax": 18
   },
+  "music": {
+    "loop": "bgm_slaughter.ogg"
+  },
   "box": {
     "x": 37,
     "y": 246,
