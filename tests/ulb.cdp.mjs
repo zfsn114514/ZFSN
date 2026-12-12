@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE = process.argv[2] || "http://127.0.0.1:18791";
-const PORT = 9333;
+const PORT = Number(process.env.ULB_CDP_PORT || 9444);
 const USER_DIR = "D:\\ZFSNwebsite\\tools\\dev\\_chrome-ulb";
 const SHOTS = "D:\\ZFSNwebsite\\tools\\dev\\_shots";
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";

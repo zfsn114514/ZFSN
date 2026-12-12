@@ -7,11 +7,11 @@
 export const IMAGE_BASE = "./assets/img/";
 
 const FILES = {
-  sans_body: "sans_body.png",
-  sans_head: "sans_head.png",
-  sans_head_blink: "sans_head_blink.png",
-  sans_head_angry: "sans_head_angry.png",
-  sans_head_glow: "sans_head_glow.png",
+  // Sans 整身立绘（120×142，取自原版示例帧，表情差异直接画进同一张图，避免拼接出双下巴）
+  sans_idle: "sans_idle.png",
+  sans_blink: "sans_blink.png",
+  sans_hurt: "sans_hurt.png",
+  sans_glow: "sans_glow.png",
   soul: "soul.png",
   soul_hit: "soul_hit.png",
   blaster: "blaster.png",

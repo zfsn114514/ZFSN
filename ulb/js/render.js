@@ -6,13 +6,16 @@
 import { drawBox } from "./box.js";
 
 /**
- * Sans 的拼接方式：直接取原版示例帧（Example\_0.png，640×480）里的整段身体像素，
- * 只有头单独画在上面，这样才能保证领口、手臂、腿的接缝和原版一模一样。
- *   body 裁片 116×102，顶部在 feet-100
- *   head 31×31 素材按 2 倍绘制（62×62），顶部在 feet-152，正好压住领口
- * 早期版本用 1.35 倍的三张散件硬拼，偏移是估的，导致「头悬空 + 领口横条外露」。
+ * Sans 的四个表情是四张整身图（120×142），全部来自原版示例帧 Example\_0.png 的
+ * 同一块像素：只改眼眶里的内容（闭眼 / 死眼 / 燃蓝），身体完全一致。
+ *
+ * 之前是「整段身体裁片 + 单独的头 2 倍叠上去」，但原帧里人物的头并不是那颗
+ * 31×31 头素材的等比放大（头更宽更高），叠上去必然出现两圈下巴：上面一圈来自
+ * 素材的头，下面一圈是身体裁片里原本的下巴。整身图没有接缝，也就没有这个问题。
+ *   feet 232：帧内人物脚底在 y=231，站姿以 232 为基准
+ *   top 为 232-142=90，正好是原帧里头顶那一行
  */
-const SANS = { cx: 320, feet: 232, scale: 2, bodyTop: -100, headTop: -152 };
+const SANS = { cx: 320, feet: 232, w: 120, h: 142 };
 
 function tint(img, color) {
   const c = document.createElement("canvas");
@@ -53,12 +56,12 @@ export class Renderer {
   }
 
   /**
-   * Sans：整段身体 + 单独的头
+   * Sans：一张整身图，按心情换图
    * mood:
-   *   idle   呼吸起伏 + 每 4.2s 眨一次眼
+   *   idle   呼吸起伏 + 每 4.2s 眨一次眼（换 sans_blink）
    *   talk   对话中快速点头（原版没有张嘴帧，说话感靠这个）
-   *   hurt   受击无敌期内换「嘴角带血」的头
-   *   attack 蓄力时轻微抖
+   *   hurt   受击无敌期内换成无高光的死眼
+   *   attack 蓄力时轻微抖 + 右眼燃蓝
    * feetY 可传，用来让 Sans 始终站在战斗框上沿之上
    */
   drawSans(t, mood = "idle", feetY = SANS.feet) {
@@ -70,27 +73,15 @@ export class Renderer {
     const feet = feetY + bob;
     const cx = SANS.cx;
 
-    // 头部表情：受击 → 无高光的死眼；出招 → 右眼燃蓝（原版 A36）；平时 → 正常脸 + 眨眼
+    // 表情：受击 → 死眼；出招 → 右眼燃蓝；平时 → 正常脸，每 4.2s 眨 0.12s
     const blink = mood === "idle" && t % 4.2 < 0.12;
-    let head = img.sans_head;
-    if (mood === "hurt" && img.sans_head_angry) head = img.sans_head_angry;
-    else if (mood === "attack" && img.sans_head_glow) head = img.sans_head_glow;
-    else if (blink && img.sans_head_blink) head = img.sans_head_blink;
+    let body = img.sans_idle;
+    if (mood === "hurt" && img.sans_hurt) body = img.sans_hurt;
+    else if (mood === "attack" && img.sans_glow) body = img.sans_glow;
+    else if (blink && img.sans_blink) body = img.sans_blink;
+    if (!body) return;
 
-    // 身体是原版 2 倍像素的整段裁片，按原尺寸贴，不再缩放
-    const body = img.sans_body;
-    if (body) {
-      ctx.drawImage(body, Math.round(cx - body.width / 2), Math.round(feet + SANS.bodyTop), body.width, body.height);
-    }
-
-    const s = SANS.scale;
-    ctx.drawImage(
-      head,
-      Math.round(cx - (head.width * s) / 2),
-      Math.round(feet + SANS.headTop),
-      head.width * s,
-      head.height * s
-    );
+    ctx.drawImage(body, Math.round(cx - SANS.w / 2), Math.round(feet + SANS.h * -1), SANS.w, SANS.h);
   }
 
   /** 骨头：纯白/蓝/橙实心矩形，和原版那种硬边骨刺一致 */
