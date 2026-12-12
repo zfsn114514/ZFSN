@@ -814,7 +814,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/site-settings-browser.24eabfd3.js"></script>
 <script src="../assets/js/appearance.6a4273c1.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.d5cc88ba.css">
-<link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
+<link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css?v=20261213f">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
 </head>
 <body>
@@ -868,48 +868,59 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
     <div class="sp"></div>
     <span class="me" id="sessinfo"></span>
     <button class="tb" id="gotosite">查看网站 ↗</button>
-    <button class="tb out" id="logout">退出登录</button>
+    <button class="tb out" id="logout" type="button" aria-label="退出登录" title="退出登录">退出登录</button>
   </div>
 
   <div class="wrap">
-    <!-- 统计 -->
-    <div class="stats">
-      <div class="st"><div class="v" id="k-msg">—</div><div class="k">条留言</div></div>
-      <div class="st"><div class="v" id="k-work">—</div><div class="k">个作品</div></div>
-      <div class="st"><div class="v" id="k-region">—</div><div class="k">个地区来源</div></div>
-      <div class="st"><div class="v" id="k-sess">—</div><div class="k">活跃会话</div></div>
-      <div class="st"><div class="v" id="k-kv">—</div><div class="k">KV 媒体占用</div></div>
-      <div class="st"><div class="v" id="k-kv-keys">—</div><div class="k">KV 对象数</div></div>
-    </div>
-
-    <div class="storage-panel" id="storage-panel">
-      <div class="storage-head">
-        <div>
-          <h3>存储占用</h3>
-          <div class="desc">作品图片/视频、相册、头像、留言附件与语音头像；D1 另统计表内记录数。</div>
-        </div>
-        <button class="btn sm" id="refresh-storage">刷新用量</button>
-      </div>
-      <div class="storage-grid" id="storage-grid"></div>
-      <div class="storage-note" id="storage-note"></div>
-    </div>
-
     <!-- 标签 -->
-    <div class="tabs">
-      <button data-tab="msg" class="on">留言管理</button>
-      <button data-tab="work">作品管理</button>
-      <button data-tab="about">关于我</button>
-      <button data-tab="appearance">站点设置</button>
-      <button data-tab="ai">AI 设置</button>
-      <button data-tab="aichat">AI 会话</button>
-      <button data-tab="inter">作品互动</button>
-      <button data-tab="rhythm">谱面编辑器</button>
-      <button data-tab="net">自检</button>
-      <button data-tab="sec">安全设置</button>
+    <div class="tabs" role="tablist" aria-label="管理模块">
+      <button type="button" data-tab="overview" class="on" role="tab" aria-selected="true">概览</button>
+      <button type="button" data-tab="msg" role="tab" aria-selected="false">留言管理</button>
+      <button type="button" data-tab="work" role="tab" aria-selected="false">作品管理</button>
+      <button type="button" data-tab="about" role="tab" aria-selected="false">关于我</button>
+      <button type="button" data-tab="appearance" role="tab" aria-selected="false">站点设置</button>
+      <button type="button" data-tab="ai" role="tab" aria-selected="false">AI 设置</button>
+      <button type="button" data-tab="aichat" role="tab" aria-selected="false">AI 会话</button>
+      <button type="button" data-tab="inter" role="tab" aria-selected="false">作品互动</button>
+      <button type="button" data-tab="rhythm" role="tab" aria-selected="false">谱面编辑器</button>
+      <button type="button" data-tab="net" role="tab" aria-selected="false">自检</button>
+      <button type="button" data-tab="sec" role="tab" aria-selected="false">安全设置</button>
+    </div>
+
+    <!-- ── 概览 ── -->
+    <div class="pane on" id="pane-overview" role="tabpanel">
+      <div class="ph">
+        <div>
+          <h2>工作台概览</h2>
+          <div class="desc">站点数据、存储占用与运行状态一览</div>
+        </div>
+      </div>
+
+      <!-- 统计 -->
+      <div class="stats">
+        <div class="st"><div class="v" id="k-msg">—</div><div class="k">条留言</div></div>
+        <div class="st"><div class="v" id="k-work">—</div><div class="k">个作品</div></div>
+        <div class="st"><div class="v" id="k-region">—</div><div class="k">个地区来源</div></div>
+        <div class="st"><div class="v" id="k-sess">—</div><div class="k">活跃会话</div></div>
+        <div class="st"><div class="v" id="k-kv">—</div><div class="k">KV 媒体占用</div></div>
+        <div class="st"><div class="v" id="k-kv-keys">—</div><div class="k">KV 对象数</div></div>
+      </div>
+
+      <div class="storage-panel" id="storage-panel">
+        <div class="storage-head">
+          <div>
+            <h3>存储占用</h3>
+            <div class="desc">作品图片/视频、相册、头像、留言附件与语音头像；D1 另统计表内记录数。</div>
+          </div>
+          <button class="btn sm" id="refresh-storage">刷新用量</button>
+        </div>
+        <div class="storage-grid" id="storage-grid"></div>
+        <div class="storage-note" id="storage-note"></div>
+      </div>
     </div>
 
     <!-- ── 留言管理 ── -->
-    <div class="pane on" id="pane-msg">
+    <div class="pane" id="pane-msg" role="tabpanel">
       <div class="ph">
         <div>
           <h2>留言管理</h2>
@@ -1528,60 +1539,64 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
         </div>
       </div>
 
-      <div class="form" style="max-width:540px">
-        <h3>修改管理员密码</h3>
-        <div class="fld">
-          <label>当前密码</label>
-          <input id="p-old" type="password" placeholder="请输入现在的密码" autocomplete="current-password">
+      <div class="security-grid">
+        <div class="form">
+          <h3>修改管理员密码</h3>
+          <div class="fld">
+            <label>当前密码</label>
+            <input id="p-old" type="password" placeholder="请输入现在的密码" autocomplete="current-password">
+          </div>
+          <div class="fld">
+            <label>新密码</label>
+            <input id="p-new" type="password" placeholder="至少 6 位" autocomplete="new-password">
+          </div>
+          <div class="fld">
+            <label>确认新密码</label>
+            <input id="p-new2" type="password" placeholder="再输一次" autocomplete="new-password">
+          </div>
+          <div class="frow">
+            <button class="btn primary" id="p-save">修改密码</button>
+            <span class="msg" id="p-msg" style="flex:1;text-align:right"></span>
+          </div>
         </div>
-        <div class="fld">
-          <label>新密码</label>
-          <input id="p-new" type="password" placeholder="至少 6 位" autocomplete="new-password">
-        </div>
-        <div class="fld">
-          <label>确认新密码</label>
-          <input id="p-new2" type="password" placeholder="再输一次" autocomplete="new-password">
-        </div>
-        <div class="frow">
-          <button class="btn primary" id="p-save">修改密码</button>
-          <span class="msg" id="p-msg" style="flex:1;text-align:right"></span>
-        </div>
-      </div>
 
-      <div class="form" style="max-width:540px">
-        <h3>私密作品 PIN</h3>
-        <div class="desc" style="margin-bottom:14px;color:#8b8ba0;font-size:12.5px;line-height:1.6">
-          前台「作品」页的私密文件夹需要 4 位数字 PIN 才能打开。改完 PIN 后，
-          所有已经解锁过的浏览器会立即失效，需要重新输入。
+        <div class="form">
+          <h3>私密作品 PIN</h3>
+          <div class="desc" style="margin-bottom:14px;color:#8b8ba0;font-size:12.5px;line-height:1.6">
+            前台「作品」页的私密文件夹需要 4 位数字 PIN 才能打开。改完 PIN 后，
+            所有已经解锁过的浏览器会立即失效，需要重新输入。
+          </div>
+          <div class="fld">
+            <label>新的 4 位 PIN</label>
+            <input id="pin-new" type="password" inputmode="numeric" maxlength="4" placeholder="4 位数字" autocomplete="new-password">
+          </div>
+          <div class="fld">
+            <label>再输一次</label>
+            <input id="pin-new2" type="password" inputmode="numeric" maxlength="4" placeholder="重复输入" autocomplete="new-password">
+          </div>
+          <div class="frow">
+            <button class="btn primary" id="pin-save">保存 PIN</button>
+            <span class="msg" id="pin-msg" style="flex:1;text-align:right"></span>
+          </div>
+          <div class="hint" id="pin-tip">首次使用默认 PIN 是 1145，建议尽快改掉。</div>
         </div>
-        <div class="fld">
-          <label>新的 4 位 PIN</label>
-          <input id="pin-new" type="password" inputmode="numeric" maxlength="4" placeholder="4 位数字" autocomplete="new-password">
-        </div>
-        <div class="fld">
-          <label>再输一次</label>
-          <input id="pin-new2" type="password" inputmode="numeric" maxlength="4" placeholder="重复输入" autocomplete="new-password">
-        </div>
-        <div class="frow">
-          <button class="btn primary" id="pin-save">保存 PIN</button>
-          <span class="msg" id="pin-msg" style="flex:1;text-align:right"></span>
-        </div>
-        <div class="hint" id="pin-tip">首次使用默认 PIN 是 1145，建议尽快改掉。</div>
-      </div>
 
-      <div class="form" style="max-width:540px">
-        <h3>服务信息</h3>
-        <div class="fld">
-          <label>后端接口地址</label>
-          <input id="s-api" type="text" readonly>
-        </div>
-        <div class="fld">
-          <label>密码最后修改时间</label>
-          <input id="s-updated" type="text" readonly>
-        </div>
-        <div class="fld">
-          <label>数据存储位置</label>
-          <input type="text" readonly value="server/data/ （messages.json / works.json / config.json）">
+        <div class="form security-wide">
+          <h3>服务信息</h3>
+          <div class="security-info-grid">
+            <div class="fld">
+              <label>后端接口地址</label>
+              <input id="s-api" type="text" readonly>
+            </div>
+            <div class="fld">
+              <label>密码最后修改时间</label>
+              <input id="s-updated" type="text" readonly>
+            </div>
+            <div class="fld">
+              <label>数据存储位置</label>
+              <input type="text" readonly value="server/data/" title="messages.json / works.json / config.json">
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1960,8 +1975,15 @@ function tryAutoLogin(){
 /* ══════ 标签切换 ══════ */
 $$(".tabs button").forEach(function(b){
   b.addEventListener("click", function(){
-    $$(".tabs button").forEach(function(x){ x.classList.toggle("on", x === b); });
+    $$(".tabs button").forEach(function(x){
+      x.classList.toggle("on", x === b);
+      x.setAttribute("aria-selected", x === b ? "true" : "false");
+    });
     $$(".pane").forEach(function(p){ p.classList.toggle("on", p.id === "pane-" + b.dataset.tab); });
+    /* 手机上标签是横向滚动条：点到的项自动居中，避免用户不知道还有更多模块。 */
+    if (window.matchMedia && window.matchMedia("(max-width:850px)").matches) {
+      try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch (e) {}
+    }
     if (b.dataset.tab === "net") { runVoiceCheck(); runAiCheck(); }
     if (b.dataset.tab === "inter") loadInteractions();
     if (b.dataset.tab === "about" && !ABOUT_LOADED) loadAbout();
