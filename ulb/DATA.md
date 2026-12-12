@@ -302,3 +302,13 @@ npm run ulb:bot -- http://127.0.0.1:18791 2
 
 当前分配：Phase 1 审判曲 / Phase 1.5 `bgm_slaughter.ogg` / Phase 2 `bgm_phase2.ogg` / Phase 3 `bgm_phase3.ogg`。
 后三首是整轨 OGG（3.5–9.8MB），首次进阶段会边下边播；`/ulb/assets/*` 走长缓存，换曲请改名或加 `?v=`。
+
+## 15. 攻击音效与收尾
+
+- `spawn` 里可以写 `sound` 指定音效名，不写就按图案取默认：`blaster` → `blaster`、`knife` → `knife`、`boneWall` → `slam`，写 `""` 静音。
+- 音效文件放在 `ulb/assets/audio/`，命名 `sfx_*.ogg`；音量在 `main.js` 顶部的 `SFX_GAIN` 里调。
+- 弹幕从预警进入实体的那一刻播一次；同一帧同一种音效只响一次（骨墙两块不会叠音）。
+- 受击音 `sfx_hurt.ogg`、打字音 `sfx_text.ogg`：原来是 WAV，Chrome 的 `decodeAudioData` 直接报
+  `Unable to decode audio data`，等于一直是哑的，现在都转成 OGG。
+- 最后一段（`p3`）通关时会有 1.2 秒白闪停顿再进结算，标题显示 `THE END`；
+  结算画面不再透出战斗框与 FIGHT/ACT 按钮（只剩淡淡的 Sans 骨影）。

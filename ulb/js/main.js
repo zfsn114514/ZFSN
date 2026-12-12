@@ -17,6 +17,9 @@ import { PhaseRunner } from "./phases.js";
 const STEP = 1 / 60;
 const AUDIO_BASE = "./assets/audio/";
 
+/** 各类攻击音效的默认音量（数据里的 sound 名字对应这里） */
+const SFX_GAIN = { blaster: 0.45, knife: 0.35, slam: 0.5 };
+
 const $ = (id) => document.getElementById(id);
 const screens = {
   title: $("scTitle"), select: $("scSelect"), credits: $("scCredits"), pause: $("scPause"),
@@ -250,9 +253,12 @@ class Game {
     if (bgm) this.audio.startMusic(AUDIO_BASE + bgm.intro, AUDIO_BASE + bgm.loop);
     if (!Object.keys(this.audio.buffers).length) {
       this.audio.loadSfx({
-        hurt: AUDIO_BASE + "soul_damage_1.wav",
-        text: AUDIO_BASE + "snd_txtsans.wav",
+        hurt: AUDIO_BASE + "sfx_hurt.ogg",
+        text: AUDIO_BASE + "sfx_text.ogg",
         heavy: AUDIO_BASE + "snd_heavydamage.ogg",
+        blaster: AUDIO_BASE + "sfx_blaster.ogg",
+        knife: AUDIO_BASE + "sfx_knife.ogg",
+        slam: AUDIO_BASE + "sfx_slam.ogg",
       });
     }
     $("btnMute").textContent = this.audio.muted ? "✕" : "♪";
@@ -355,12 +361,37 @@ class Game {
     b.player.tickKarma(dt);
     if (b.player.dead && this.state === "battle") this.endBattle(false);
 
+    // 攻击音效：弹幕从预警进入实体的那一帧播一次；同一帧同一音效只响一次，避免骨墙两头叠音
+    const played = new Set();
+    for (const it of b.field.items) {
+      if (!it.sound || it._snd || !it.active) continue;
+      it._snd = true;
+      if (played.has(it.sound)) continue;
+      played.add(it.sound);
+      this.audio.play(it.sound, { gain: SFX_GAIN[it.sound] ?? 0.4 });
+    }
+
+    // 打字音：每露出 3 个字响一下，别糊成一片
+    const shown = Math.floor(b.dialogueVisible);
     b.dialogueVisible += dt * 62;
+    if (b.runner.phase === "dialogue" && Math.floor(b.dialogueVisible) > shown && Math.floor(b.dialogueVisible) % 3 === 0) {
+      this.audio.play("text", { gain: 0.16, rate: 1 });
+    }
     b.flash = Math.max(0, b.flash - dt * 4);
     for (const h of b.hurtText) h.t += dt;
     b.hurtText = b.hurtText.filter((h) => h.t < 0.8);
 
-    if (b.runner.done && !this.paused) this.endBattle(true);
+    // 通关：最后一段给一次白闪 + 停顿再结算，当成收尾演出
+    if (b.runner.done && !this.paused && !b._done) {
+      b._done = true;
+      if (this.currentPhaseId === "p3") {
+        b.flash = 1;
+        this.audio.play("heavy", { gain: 0.4 });
+        setTimeout(() => { if (this.state === "battle") this.endBattle(true); }, 1200);
+      } else {
+        this.endBattle(true);
+      }
+    }
   }
 
   /** 测试钩子：把剧本推到结尾，用来验证胜利/失败分支 */
@@ -375,6 +406,7 @@ class Game {
     this.state = "result";
     this._setTouch(false);
     this.audio.stopMusic();
+    if (!win) this.audio.play("heavy", { gain: 0.7 });
     const label = this.phaseEntry?.label || "PHASE 1";
     const hp = Math.ceil(this.battle?.player.hp ?? 0);
     const maxHp = this.battle?.player?.maxHp ?? 92;
@@ -431,7 +463,9 @@ class Game {
       return;
     }
 
-    $("resTitle").textContent = win ? `${label} CLEAR` : "GAME OVER";
+    // 最后一段单独收尾：标题换成 THE END，不再走普通的 CLEAR
+    const finale = win && this.currentPhaseId === "p3";
+    $("resTitle").textContent = finale ? "THE END" : win ? `${label} CLEAR` : "GAME OVER";
     $("resTitle").style.color = win ? "#ffe100" : "#ff2b2b";
     $("resText").textContent = win
       ? (this.phaseEntry?.clearText || "撑过了这一段。")
@@ -460,8 +494,8 @@ class Game {
     const b = this.battle;
     r.clear();
 
-    if (!b) {
-      // 标题背景：淡淡的骨影
+    if (!b || this.state === "result") {
+      // 标题/结算：只留淡淡的骨影，别把战斗框和按钮透到覆盖层后面
       r.drawSans(performance.now() / 1000);
       return;
     }

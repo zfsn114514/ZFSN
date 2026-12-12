@@ -211,7 +211,24 @@ console.log("p3 bgm:", p3bgm, "loop:", p3bgmLoop, "error:", p3bgmErr);
 if (p3bgm !== "bgm_phase3.ogg") errors.push("Phase 3 没有切到自己的 BGM");
 if (p3bgmErr) errors.push("Phase 3 BGM 载入失败");
 if (!p3bgmLoop) errors.push("Phase 3 BGM 没有单曲循环");
+const sfxKeys = await evalJs("Object.keys(window.__ulb.audio.buffers).sort().join(',')");
+console.log("sfx loaded:", sfxKeys);
+for (const k of ["blaster", "knife", "slam"]) {
+  if (!sfxKeys.split(",").includes(k)) errors.push(`攻击音效 ${k} 没有预载`);
+}
 console.log("shot:", await shot("ulb-10-phase3"));
+
+// 收尾演出：白闪后 1.2s 才结算，标题是 THE END
+await evalJs("window.__ulb.skipToEnd()");
+await evalJs("window.__ulb.battle && (window.__ulb.battle.runner.index = window.__ulb.battle.runner.steps.length - 1)");
+await sleep(300);
+console.log("finale flash:", await evalJs("window.__ulb.state"), await evalJs("window.__ulb.battle ? Math.round(window.__ulb.battle.flash * 100) : -1"));
+await sleep(1500);
+const endTitle = await evalJs("document.getElementById('resTitle').textContent");
+const endText = await evalJs("document.getElementById('resText').textContent");
+console.log("p3 end:", endTitle, "|", endText);
+if (endTitle !== "THE END") errors.push("Phase 3 通关没有进入 THE END 收尾");
+console.log("shot:", await shot("ulb-12-end"));
 
 // 连战模式：START -> FULL RUN，过关后自动接下一段并继承血量
 await evalJs("document.getElementById('btnHome')?.click()");

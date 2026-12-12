@@ -44,6 +44,9 @@ export class Bullet {
       // 骨墙/激光这类需要预热或停留的用 warn / hold
       warn: 0,
       hold: 0,
+      // 音效名由图案给默认值，数据里可以覆盖（写 "" 就是静音）
+      sound: null,
+      _snd: false,
       dead: false,
     }, o);
     this.motionFn = MOTIONS[this.motion] || MOTIONS.linear;
@@ -152,6 +155,7 @@ const PATTERNS = {
       y: box.y, w: thick, h: topH,
       vx: fromLeft ? speed : -speed,
       motion: "linear", life: spec.life ?? 4.2, damage: 3,
+      sound: spec.sound ?? "slam",
     }));
     out.push(new Bullet({
       kind: "bone", axis: "v", color: spec.color || "white",
@@ -190,6 +194,7 @@ const PATTERNS = {
         vy: speed,
         ay: spec.accel ?? 220,
         motion: "accel",
+        sound: spec.sound ?? "knife",
         warn: spec.warn ?? 0.45,
         life: spec.life ?? 3,
         damage: spec.damage ?? 5,
@@ -233,6 +238,7 @@ const PATTERNS = {
       fire,
       beamRect,
       motion: "static",
+      sound: spec.sound ?? "blaster",
       life: warn + fire + 0.25,
       damage: spec.damage ?? 4,
     })];
