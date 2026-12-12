@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none" stroke="#d8b46a" stroke-linecap="round">
+  <title>黄金律法 · 头像框角饰</title>
+  <defs>
+    <g id="er-corner">
+      <path d="M2 34V2h32" stroke-width="1" opacity=".55"/>
+      <path d="M7 44V7h37" stroke-width="1.4" opacity=".9"/>
+      <path d="M14 12h30M12 14v30" stroke-width=".8" opacity=".45"/>
+      <path d="M13 13c15 0 24 7 24 18 0 7-5 11-10 11-5 0-9-3-9-8 0-4 3-7 7-7" stroke-width="1.1" opacity=".85"/>
+      <path d="M13 13c0 15 7 24 18 24 7 0 11-5 11-10 0-5-3-9-8-9-4 0-7 3-7 7" stroke-width="1.1" opacity=".85"/>
+      <path d="M40 12c6 0 9 3 9 9 0 5-4 8-8 8" stroke-width=".9" opacity=".6"/>
+      <path d="M12 40c0 6 3 9 9 9 5 0 8-4 8-8" stroke-width=".9" opacity=".6"/>
+      <path d="M20 20l5 5-5 5-5-5z" stroke-width="1" opacity=".9"/>
+      <circle cx="5.5" cy="5.5" r="1.5" fill="#d8b46a" stroke="none" opacity=".9"/>
+    </g>
+  </defs>
+  <rect x="3" y="3" width="314" height="314" stroke-width=".7" opacity=".22"/>
+  <rect x="12" y="12" width="296" height="296" stroke-width=".7" opacity=".14"/>
+  <use href="#er-corner"/>
+  <use href="#er-corner" transform="translate(320 0) scale(-1 1)"/>
+  <use href="#er-corner" transform="translate(0 320) scale(1 -1)"/>
+  <use href="#er-corner" transform="translate(320 320) scale(-1 -1)"/>
+  <path d="M160 1l6 6-6 6-6-6zM160 307l6 6-6 6-6-6zM1 160l6-6 6 6-6 6zM307 160l6-6 6 6-6 6z" stroke-width=".9" opacity=".5"/>
+</svg>

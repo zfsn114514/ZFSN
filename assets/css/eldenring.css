@@ -742,10 +742,192 @@ html[data-motion=off] .gskeleton,html[data-motion=off] .skeleton{animation:none!
   .hero>.links .card:hover,.gitem:hover,.glist .gitem:hover{transform:none}
 }
 
-/* ── 自定义背景图：保留一张黑金纱幕，别让照片把主题冲掉 ─────────── */
+/* ════════════════════════════════════════════════════════════════════════
+   v2 精修：把首页往「黄金树下的赐福」那张原画靠
+     · 背景永远是黄金树（站长传的自定义图在本主题里让位，只保留黑金纱幕）
+     · 标题区回到「LOGO → 个人档案 → 交界地」的层级，不再互相压字
+     · 赐福菜单、接入节点、头像框统一加角饰与菱形端饰
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── 背景：黄金树原画 + 雾 ─────────────────────────────────────────── */
+html[data-theme=eldenring] body::before,
 html[data-theme=eldenring][data-custom-background=on] body::before{
-  background-image:linear-gradient(180deg,rgba(10,8,5,.78),rgba(10,8,5,.92)),var(--site-background-image);
-  background-size:cover;background-position:center;opacity:1;
+  background-image:
+    radial-gradient(1180px 760px at 50% -16%,rgba(240,204,130,.13),transparent 68%),
+    linear-gradient(180deg,rgba(7,6,4,.66),rgba(6,5,3,.26) 24%,rgba(5,4,3,.5) 62%,rgba(3,2,1,.92) 100%),
+    linear-gradient(90deg,rgba(7,5,3,.7),rgba(7,5,3,.1) 40%,rgba(7,5,3,.16) 66%,rgba(6,4,2,.7) 100%),
+    url("../branding/elden-bg.jpg");
+  background-position:50% -6%,0 0,0 0,50% 26%;
+  background-size:auto,auto,auto,cover;
+  background-repeat:no-repeat;
+  opacity:1;
+}
+/* 底部雾气：一张很淡的暖灰渐变，压住页脚，画面更接近原画的景深 */
+html[data-theme=eldenring] .vignette{
+  background:
+    radial-gradient(ellipse at 50% 32%,transparent 24%,rgba(3,2,1,.72) 100%),
+    linear-gradient(180deg,rgba(216,180,106,.05),transparent 18%,transparent 64%,rgba(224,206,170,.05) 100%);
+}
+html[data-theme=eldenring] .vignette::before{opacity:.5}
+
+/* ── 顶栏：上下两道发丝金线，导航改斜杠分隔 ────────────────────────── */
+html[data-theme=eldenring] .topbar{box-shadow:inset 0 1px 0 rgba(216,180,106,.26)}
+html[data-theme=eldenring] .nav button::before{content:none}
+html[data-theme=eldenring] .nav button+.nav button::before{
+  content:"/";display:inline;font:9px var(--er-display);letter-spacing:0;
+  color:rgba(216,180,106,.42);margin-right:12px;padding:0;border:0;width:auto;height:auto;
+}
+html[data-theme=eldenring] .nav button{padding:11px 13px;letter-spacing:.26em}
+
+/* ── 标题区：LOGO / 个人档案 / 交界地 三层不再互相压 ────────────────── */
+.hero .name{grid-row:2}
+.hero .name img.eldenring-logo{filter:drop-shadow(0 10px 34px rgba(216,180,106,.14))}
+.game-menu-edition{
+  grid-column:1;grid-row:3;margin:6px 0 0;padding:0;
+}
+.game-menu-edition::before{display:none}
+.game-menu-edition span{font-size:0;letter-spacing:0;margin:0 0 14px}
+.game-menu-edition span::before{
+  content:"PERSONAL ARCHIVE — THE LANDS BETWEEN";
+  font:9px var(--er-display);letter-spacing:.46em;color:var(--gold-lo);
+}
+.game-menu-edition strong{
+  font:400 clamp(30px,3.4vw,42px)/1.1 var(--er-display);
+  letter-spacing:.42em;padding-left:.1em;
+  background:linear-gradient(180deg,#fbf2da 0%,#e9cf9c 44%,#c29a58 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 6px 26px rgba(216,180,106,.22));
+}
+.game-menu-edition::after{
+  content:"交界地 · 黄金律法";
+  display:block;margin-top:12px;
+  font:9px var(--er-display);letter-spacing:.5em;color:var(--gold-lo);
+}
+.hero .tagline{grid-row:4;margin-top:22px}
+
+/* ── 赐福菜单：加外框、角饰、悬停金色涌光 ─────────────────────────── */
+.game-main-menu{
+  grid-row:5;max-width:590px;padding:6px 0;
+  border:1px solid rgba(216,180,106,.22);border-radius:0;
+  background:linear-gradient(180deg,rgba(10,8,5,.5),rgba(8,6,4,.28));
+  box-shadow:inset 0 0 0 1px rgba(216,180,106,.06),0 24px 60px rgba(0,0,0,.35);
+}
+.game-main-menu::before{
+  left:0;right:0;top:0;bottom:auto;width:auto;height:100%;
+  background:
+    linear-gradient(#d8b46a,#d8b46a) left top/12px 1px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) left top/1px 12px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) right top/12px 1px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) right top/1px 12px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) left bottom/12px 1px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) left bottom/1px 12px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) right bottom/12px 1px no-repeat,
+    linear-gradient(#d8b46a,#d8b46a) right bottom/1px 12px no-repeat;
+  opacity:.5;pointer-events:none;
+}
+.game-main-menu a{
+  grid-template-columns:64px minmax(0,1fr) auto;min-height:70px;
+  padding:12px 20px 12px 0;border-bottom:1px solid rgba(216,180,106,.14);
+  font-size:22px;letter-spacing:.24em;
+}
+.game-main-menu a:first-of-type{border-top:0}
+.game-main-menu a:last-of-type{border-bottom:0}
+.game-main-menu a::before{
+  font-size:9.5px;letter-spacing:.16em;
+  border-right:1px solid rgba(216,180,106,.18);
+}
+.game-main-menu a::after{
+  background:linear-gradient(90deg,rgba(216,180,106,.22),rgba(216,180,106,.05) 54%,transparent);
+}
+.game-main-menu a:hover,.game-main-menu a:focus-visible{padding-left:18px}
+.game-main-menu a:hover::before{
+  color:var(--gold-hi);
+  box-shadow:inset 2px 0 0 rgba(216,180,106,.85);
+}
+.game-menu-hint{
+  margin:14px 0 0;padding:0;gap:10px;justify-content:flex-start;border:0;
+}
+.game-menu-hint span,
+.game-menu-hint::after{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:6px 11px;border:1px solid rgba(216,180,106,.2);
+  background:rgba(216,180,106,.04);
+  font:8.5px var(--er-display);letter-spacing:.24em;color:var(--gold-lo);
+}
+.game-menu-hint::after{content:"ESC 返回"}
+
+/* ── 接入节点：角饰 + 菱形徽记 ─────────────────────────────────────── */
+.portal-label{grid-row:4;margin:34px 0 14px}
+.portal-label span:first-child::before{
+  content:"✦";margin-right:9px;font-size:10px;color:var(--gold);
+  text-shadow:0 0 12px rgba(216,180,106,.7);
+}
+.portal-label::after{
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+  background:linear-gradient(90deg,rgba(216,180,106,.4),rgba(216,180,106,.06) 60%,transparent);
+}
+.hero>.links{grid-row:5;gap:12px}
+.hero>.links .card{
+  min-height:84px;grid-template-columns:46px minmax(0,1fr) auto;
+  padding:15px 18px;border:1px solid rgba(216,180,106,.22);
+  background:linear-gradient(158deg,rgba(30,23,13,.86),rgba(10,8,5,.95));
+}
+.hero>.links .card::after{
+  inset:4px;border-color:rgba(216,180,106,.12);
+}
+/* 图标背后的菱形石座 */
+.hero>.links .card .c3d{
+  display:block;position:absolute;left:15px;top:50%;z-index:0;
+  width:34px;height:34px;transform:translateY(-50%) rotate(45deg);
+  border:1px solid rgba(216,180,106,.26);border-radius:0;
+  background:radial-gradient(circle at 50% 50%,rgba(216,180,106,.16),rgba(216,180,106,.02) 70%);
+  box-shadow:0 0 18px rgba(216,180,106,.1);
+  transition:border-color .4s,box-shadow .4s;
+}
+.hero>.links .card svg{position:relative;z-index:1;width:22px;height:22px;justify-self:center}
+.hero>.links .card .txt{position:relative;z-index:1}
+.hero>.links .card .t{font-size:15.5px;letter-spacing:.16em}
+.hero>.links .card .s{font-size:9px;letter-spacing:.2em;color:#8d7a58}
+.hero>.links .card .arrow{position:relative;z-index:1;font-size:14px;color:#8d7a58}
+.hero>.links .card:hover{
+  transform:translateY(-2px);border-color:rgba(216,180,106,.6);
+  box-shadow:0 18px 42px rgba(0,0,0,.55),0 0 32px rgba(216,180,106,.14);
+}
+.hero>.links .card:hover .c3d{border-color:rgba(216,180,106,.55);box-shadow:0 0 24px rgba(216,180,106,.22)}
+.profile-actions{grid-row:6}
+
+/* ── 头像：方形角饰框 + 双环 ──────────────────────────────────────── */
+.profile-visual{padding:18px}
+.profile-visual::after{
+  content:"";position:absolute;inset:-12px -6px;pointer-events:none;z-index:2;
+  background:url("../branding/elden-frame.svg") center/100% 100% no-repeat;
+  opacity:.72;filter:drop-shadow(0 0 18px rgba(216,180,106,.18));
+}
+.avatar-stage{
+  box-shadow:
+    0 0 0 1px rgba(216,180,106,.6),
+    0 0 0 7px rgba(8,6,3,.94),
+    0 0 0 8px rgba(216,180,106,.26),
+    0 0 0 15px rgba(8,6,3,.7),
+    0 0 0 16px rgba(216,180,106,.1),
+    0 26px 70px rgba(0,0,0,.72),0 0 64px rgba(216,180,106,.16);
+}
+.avatar-stage .ring{inset:-22px;border-color:rgba(216,180,106,.34)}
+.avatar-stage .ring.r2{inset:-34px;border-color:rgba(216,180,106,.2)}
+.avatar-stage::after{
+  content:"";position:absolute;inset:-40px;border-radius:50%;pointer-events:none;
+  background:url("../branding/elden-tree.svg") center/contain no-repeat;
+  opacity:.12;
+}
+.flip-hint{margin-top:26px}
+.flip-hint::after{content:"✦ 触碰赐福以翻转 ✦";letter-spacing:.4em;color:var(--gold-lo)}
+.hero:hover .flip-hint::after{color:var(--gold)}
+
+/* ── 风格切换钮：引导之翼 ──────────────────────────────────────────── */
+html[data-theme=eldenring] #visitor-theme-toggle{font-size:0}
+html[data-theme=eldenring] #visitor-theme-toggle>span{font-size:13px;margin-right:2px}
+html[data-theme=eldenring] #visitor-theme-toggle::after{
+  content:"引导之翼（切换风格）";font:11px var(--er-display);letter-spacing:.2em;
 }
 
 /* ── 响应式 ───────────────────────────────────────────────────────── */
@@ -829,4 +1011,107 @@ html[data-theme=eldenring][data-custom-background=on] body::before{
   html[data-theme=eldenring] #visitor-theme-panel{left:12px;right:12px;bottom:calc(132px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 168px);padding:19px}
   #page-home .hero::before{display:none}
   .vignette::before{opacity:.3}
+}
+
+/* ── v2 精修：窄屏收口 ─────────────────────────────────────────────── */
+@media(max-width:980px){
+  .profile-visual{padding:12px}
+  .profile-visual::after{inset:-8px -4px}
+  .avatar-stage::after{inset:-26px}
+  .game-menu-edition{margin-top:14px}
+  .game-menu-edition strong{letter-spacing:.3em}
+  .game-main-menu{padding:4px 0;max-width:none}
+  .hero>.links{grid-row:auto}
+  .portal-label{margin:34px 0 14px}
+  .profile-actions{margin-top:30px}
+}
+@media(max-width:760px){
+  .hero .name{width:min(calc(var(--site-logo-size,470px) * .82),100%)}
+  .game-menu-edition strong{font-size:26px;letter-spacing:.24em}
+  .game-menu-edition span::before{font-size:7.5px;letter-spacing:.3em}
+  .game-menu-edition::after{font-size:8px;letter-spacing:.34em;margin-top:9px}
+  .hero .tagline{margin-top:16px}
+  .game-main-menu a{grid-template-columns:46px minmax(0,1fr) auto;min-height:58px;padding-right:14px;font-size:18px}
+  .game-main-menu a:hover,.game-main-menu a:focus-visible{padding-left:8px}
+  .game-menu-hint{flex-wrap:wrap;gap:8px;margin-top:12px}
+  .game-menu-hint span,.game-menu-hint::after{font-size:7.5px;padding:5px 8px;letter-spacing:.18em}
+  .hero>.links .card{grid-template-columns:40px minmax(0,1fr) auto;padding:13px 14px;min-height:76px}
+  .hero>.links .card .c3d{left:11px;width:30px;height:30px}
+  .hero>.links .card svg{width:20px;height:20px}
+  .flip-hint{margin-top:20px}
+  .flip-hint::after{letter-spacing:.28em}
+}
+
+/* ── v2 精修：桌面端标题居中 + 菜单右收（对齐参考图）──────────────── */
+@media(min-width:981px){
+  /* 左侧标题区整体压暗，避免金树把字吃掉 */
+  .hero::after{
+    content:"";position:absolute;z-index:-1;left:-70px;top:-50px;
+    width:min(690px,62%);height:min(660px,92%);pointer-events:none;
+    background:radial-gradient(58% 52% at 46% 46%,
+      rgba(4,3,2,.72),rgba(4,3,2,.38) 54%,rgba(4,3,2,0) 78%);
+  }
+  .hero .name{
+    width:min(480px,100%);margin:0 0 0 auto;
+  }
+  .hero .name img.eldenring-logo{
+    width:min(420px,100%);height:auto;display:block;margin:0 auto;
+  }
+  .game-menu-edition{
+    width:min(480px,100%);margin:6px 0 0 auto;padding-top:20px;
+    align-items:center;text-align:center;
+  }
+  .game-menu-edition::before{left:50%;width:120px;transform:translateX(-50%)}
+  .game-menu-edition strong{font-size:34px;letter-spacing:.44em;text-indent:.44em}
+  .hero .tagline{
+    width:min(480px,100%);margin:14px 0 0 auto;text-align:left;
+    color:#c9ae7c;text-shadow:0 1px 14px rgba(0,0,0,.85);
+  }
+  .game-main-menu{
+    width:min(470px,100%);margin:26px 0 0 auto;
+  }
+  .game-main-menu a{
+    min-height:56px;grid-template-columns:48px minmax(0,1fr) auto;
+    gap:14px;font-size:19px;letter-spacing:.18em;padding-right:16px;
+  }
+  .game-main-menu a::before{font-size:9px}
+  .game-main-menu a small{font-size:8px;letter-spacing:.24em}
+  .profile-actions{width:min(480px,100%);margin:26px 0 0 auto}
+}
+
+/* v2：参考图里没有额外操作按钮；隐藏以免压住统计条 */
+html[data-theme=eldenring] #page-home .profile-actions{display:none}
+html[data-theme=eldenring] #page-home .game-menu-edition::after{color:#b99b68}
+html[data-theme=eldenring] #page-home .game-menu-edition span{color:#b99b68}
+html[data-theme=eldenring] #page-home .avatar-stage{box-shadow:0 0 0 1px rgba(216,180,106,.45),0 0 0 8px rgba(8,6,4,.9),0 0 0 9px rgba(216,180,106,.22),0 26px 60px rgba(0,0,0,.6)}
+
+/* v2：移动端顺序与风格钮 */
+@media(max-width:980px){
+  .hero .name{max-width:100%}
+  .hero .name img.eldenring-logo{max-width:100%;height:auto}
+  .game-menu-edition{order:2;margin-top:34px;align-items:flex-start;text-align:left}
+  .hero .tagline{order:3}
+  .profile-eyebrow{margin-top:30px}
+  .game-main-menu{margin-top:24px}
+}
+@media(max-width:900px){
+  html[data-theme=eldenring] #visitor-theme-toggle{
+    left:14px;right:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));
+    width:auto;height:auto;padding:9px 12px;border-radius:0;justify-content:flex-start;
+  }
+  html[data-theme=eldenring] #visitor-theme-toggle>span{font-size:11px}
+  html[data-theme=eldenring] #visitor-theme-toggle::after{font-size:10px;letter-spacing:.1em;white-space:nowrap}
+}
+
+/* v2：移动端头像与字标收敛 */
+@media(max-width:760px){
+  .hero .name{width:auto;align-self:stretch}
+  .hero .name img.eldenring-logo{width:min(320px,84vw);max-width:100%;margin:0}
+  .profile-visual{width:auto;align-self:flex-start;margin-left:0}
+  .avatar-stage{width:min(var(--site-avatar-size,200px),168px)}
+  .avatar-stage .ring{inset:-10px}
+  .avatar-stage .ring.r2{inset:-18px}
+  .avatar-stage::after{inset:-24px}
+  .profile-visual::after{inset:-10px -2px}
+  .game-main-menu{width:100%}
 }
