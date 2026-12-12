@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 
-import { RhythmEngine } from "../rhythm/js/core/engine.js";
+import { RhythmEngine, DIRECTION_ANGLES } from "../rhythm/js/core/engine.js";
 import { assertPlayable } from "../rhythm/js/core/engine.js";
 
 function chartWithSpears(spears, { duration = 6 } = {}) {
@@ -99,6 +100,37 @@ test("时间轴结束且存活时结算为 S（零受击）", () => {
   e.advanceTo(1.4);
   assert.equal(e.status, "cleared");
   assert.equal(e.stats.hits, 0);
+  assert.equal(e.result.rating, "S");
+});
+
+test("示例曲可由自动格挡完整通关，41 根矛全部正确判定", () => {
+  const demo = JSON.parse(fs.readFileSync(new URL("../rhythm/charts/first-beat.json", import.meta.url), "utf8"));
+  const chart = assertPlayable(demo);
+  const e = new RhythmEngine(chart);
+  const dirs = ["up", "right", "down", "left"];
+  let last = "up";
+  for (let i = 0; i < 120 * 46; i++) {
+    const s = e.spears
+      .filter((x) => !x.checked)
+      .sort((a, b) => Math.hypot(a.x - e.soul.x, a.y - e.soul.y) - Math.hypot(b.x - e.soul.x, b.y - e.soul.y))[0];
+    if (s) {
+      const incoming = Math.atan2(s.y - e.soul.y, s.x - e.soul.x);
+      let best = "up";
+      let bestDiff = Infinity;
+      for (const d of dirs) {
+        const diff = Math.abs(Math.atan2(Math.sin(incoming - DIRECTION_ANGLES[d]), Math.cos(incoming - DIRECTION_ANGLES[d])));
+        if (diff < bestDiff) { bestDiff = diff; best = d; }
+      }
+      last = best;
+    }
+    e.setInput({ dir: last });
+    e.advanceTo((i + 1) / 120);
+    if (e.status !== "playing") break;
+  }
+  assert.equal(e.status, "cleared");
+  assert.equal(e.soul.hp, 60);
+  assert.equal(e.stats.hits, 0);
+  assert.equal(e.stats.blocks, 41);
   assert.equal(e.result.rating, "S");
 });
 

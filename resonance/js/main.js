@@ -122,6 +122,7 @@ if (Input.isTouch()) {
   $("touch").classList.add("on");
   input.attachStick($("stick"), $("stickKnob"));
   $("btnDash").addEventListener("pointerdown", (e) => { e.preventDefault(); input.pressDash(); });
+  if (innerHeight > innerWidth) setTimeout(() => hud.toast("横过来玩，视野更宽", 2600), 900);
 }
 
 if (audio.muted) $("btnMute").style.color = "rgba(255,255,255,.28)";

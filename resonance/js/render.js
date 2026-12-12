@@ -12,15 +12,20 @@ export class Renderer {
     this.scale = 1;
     this.resize();
     addEventListener("resize", () => this.resize());
+    addEventListener("orientationchange", () => setTimeout(() => this.resize(), 120));
+    addEventListener("load", () => this.resize());
   }
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(320, Math.round(rect.width));
-    const h = Math.round(w * 9 / 16);
+    const w = Math.max(240, Math.round(rect.width || W));
+    const h = Math.max(160, Math.round(rect.height || (w * 9) / 16));
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
-    this.scale = this.canvas.width / W;
+    // 等比缩放并居中（letterbox）：任何容器比例下画面都不会被拉伸变形
+    this.scale = Math.min(this.canvas.width / W, this.canvas.height / H);
+    this.ox = (this.canvas.width - W * this.scale) / 2;
+    this.oy = (this.canvas.height - H * this.scale) / 2;
   }
 
   begin(bg) {
@@ -28,7 +33,7 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#05060a";
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    ctx.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     ctx.fillStyle = bg || "#080a12";
     ctx.fillRect(0, 0, W, H);
   }
@@ -115,11 +120,11 @@ export class Renderer {
     ctx.translate(x, y);
 
     ctx.globalAlpha = 0.35;
-    const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 74);
+    const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 60);
     halo.addColorStop(0, coreColor);
     halo.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(0, 0, 74, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 60, 0, TAU); ctx.fill();
 
     // 外环
     ctx.globalAlpha = 0.85;
@@ -129,10 +134,10 @@ export class Renderer {
       ctx.save();
       ctx.rotate(t * (i ? -0.35 : 0.22));
       ctx.beginPath();
-      const r = 34 + i * 10;
+      const r = 28 + i * 9;
       for (let k = 0; k <= 8; k++) {
         const a = (k / 8) * TAU;
-        const rr = r + (k % 2 ? 5 : 0);
+        const rr = r + (k % 2 ? 4 : 0);
         ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
       }
       ctx.stroke();
@@ -143,18 +148,18 @@ export class Renderer {
     const beat = 1 + Math.sin(t * 3.1) * 0.06;
     ctx.globalAlpha = 1;
     ctx.fillStyle = coreColor;
-    ctx.beginPath(); ctx.arc(0, 0, 15 * beat, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 12.5 * beat, 0, TAU); ctx.fill();
 
     ctx.globalAlpha = 0.9;
     ctx.fillStyle = "#0a0508";
-    ctx.beginPath(); ctx.arc(0, 0, 7.5 * beat, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 6.2 * beat, 0, TAU); ctx.fill();
 
     // 剩余血量（阶段进度）用核心内的细条表示
     ctx.globalAlpha = 0.95;
     ctx.strokeStyle = coreColor;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.02, hpRatio));
+    ctx.arc(0, 0, 18.5, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.02, hpRatio));
     ctx.stroke();
     ctx.restore();
   }

@@ -57,7 +57,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 
 /* HUD */
 .hud{position:absolute;inset:0;pointer-events:none;padding:10px 12px;
-  display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:11px}
+  display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:11px;
+  background:linear-gradient(180deg,rgba(5,5,8,.66),rgba(5,5,8,0));
+  background-size:100% 52px;background-repeat:no-repeat}
 .hud-row{display:flex;align-items:center;gap:10px}
 .hp{flex:1;max-width:280px;height:9px;border-radius:5px;background:rgba(255,255,255,.08);
   border:1px solid rgba(255,255,255,.12);overflow:hidden}
@@ -113,7 +115,7 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
 .cue .line{width:42px;height:1px;background:var(--accent);margin:12px auto 0;opacity:.7}
 
 /* 移动端控制 */
-.touch{position:absolute;inset:0;z-index:9;display:none;pointer-events:none}
+.touch{position:fixed;inset:0;z-index:9;display:none;pointer-events:none}
 .touch.on{display:block}
 .stick{position:absolute;left:14px;bottom:14px;width:112px;height:112px;border-radius:50%;
   border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);pointer-events:auto;
@@ -148,11 +150,20 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
   .tb-title em{display:none}
   .tb-meta{font-size:10.5px;gap:8px}
   .stage{inset:40px 0 0 0;padding:6px}
-  .frame{width:100%;height:100%;aspect-ratio:auto;border-radius:9px}
+  /* 保持 16:9，不拉伸画面；竖屏时上下留白，摇杆固定在屏幕底部 */
+  .frame{width:100%;border-radius:9px}
   .hud{padding:8px 9px}
   .hp{max-width:none}
   .tips{display:none}
   .screen p{font-size:12.5px}
+  .stick{left:16px;bottom:calc(18px + env(safe-area-inset-bottom))}
+  .dashbtn{right:18px;bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+/* 竖屏时提示横过来（只提示，不阻断）；战斗框贴近顶部，摇杆留在下方 */
+@media (max-width:700px) and (orientation:portrait){
+  .stage{align-items:flex-start;padding-top:14px}
+  .frame{max-height:calc(100dvh - 60px)}
+  .hud{font-size:10px;gap:4px;padding:7px 9px;background-size:100% 40px}
 }
 </style>
 </head>
