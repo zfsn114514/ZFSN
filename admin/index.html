@@ -208,17 +208,6 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
   font-size:11px;color:#ff9aab;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
 }
 .nrow .nd b{color:#e8edf3}
-.nguide{
-  margin-top:6px;padding:16px 18px;border-radius:12px;
-  background:linear-gradient(120deg,rgba(255,45,74,.07),var(--surface2) 70%);
-  border:1px solid rgba(255,45,74,.24);
-}
-.nguide h3{font-size:13px;font-weight:600;margin-bottom:10px;color:#ff8a9c}
-.nguide ol{margin:0;padding-left:20px;font-size:12px;line-height:2;color:var(--text)}
-.nguide code{
-  background:rgba(255,255,255,.06);padding:2px 7px;border-radius:5px;
-  font-size:11px;color:#ff9aab;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
-}
 
 .btn{
   display:inline-flex;align-items:center;gap:8px;
@@ -876,7 +865,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <button data-tab="ai">AI 设置</button>
       <button data-tab="aichat">AI 会话</button>
       <button data-tab="inter">作品互动</button>
-      <button data-tab="net">部署自检</button>
+      <button data-tab="net">自检</button>
       <button data-tab="sec">安全设置</button>
     </div>
 
@@ -1414,21 +1403,6 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
     <div class="pane" id="pane-net">
       <div class="ph">
         <div>
-          <h2>部署自检</h2>
-          <div class="desc">排查「公网访客能不能访问本站」——逐项对照即可定位卡点</div>
-        </div>
-        <button class="btn" id="refresh-net">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
-          重新检测
-        </button>
-      </div>
-
-      <div class="ncheck" id="netcheck">
-        <div class="sk"></div>
-      </div>
-
-      <div class="ph" style="margin-top:26px">
-        <div>
           <h2>ZF 语音自检</h2>
           <div class="desc">语音接口、Durable Object、SFU / TURN、页面入口</div>
         </div>
@@ -1541,18 +1515,6 @@ var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAl
 var API_BASE = "";
 $("#local-online-warning").hidden = !(/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname || "") || location.origin === "http://192.168.0.100:88");
 var API_READY = null;
-
-/* 以下旧端口和隧道常量仅用于历史网络诊断，不参与接口地址选择。 */
-var HTTP_API_PORT = 3000;
-var HTTPS_API_PORT = 3443;
-
-/* Cloudflare 隧道暴露的后端地址。
-   ★ 改隧道主机名时，这里要和 index.html、D:\ZFSN-server\cloudflared\config.yml 一起改。 */
-var TUNNEL_API = "https://api.zfsnnb.dpdns.org";
-
-function isHttpsPage(){ return location.protocol === "https:"; }
-/** 当前页面协议下应该用的后端端口 */
-function apiPort(){ return isHttpsPage() ? HTTPS_API_PORT : HTTP_API_PORT; }
 
 function portOf(loc){
   if (loc.port) return loc.port;
@@ -1910,7 +1872,7 @@ $$(".tabs button").forEach(function(b){
   b.addEventListener("click", function(){
     $$(".tabs button").forEach(function(x){ x.classList.toggle("on", x === b); });
     $$(".pane").forEach(function(p){ p.classList.toggle("on", p.id === "pane-" + b.dataset.tab); });
-    if (b.dataset.tab === "net") { runNetCheck(); runVoiceCheck(); runAiCheck(); }
+    if (b.dataset.tab === "net") { runVoiceCheck(); runAiCheck(); }
     if (b.dataset.tab === "inter") loadInteractions();
     if (b.dataset.tab === "about" && !ABOUT_LOADED) loadAbout();
     if (b.dataset.tab === "ai") { loadAISettings(); loadPersonas(false); }
@@ -1918,10 +1880,7 @@ $$(".tabs button").forEach(function(b){
   });
 });
 
-/* ══════ 部署自检 ══════
-   目的：一眼看出"公网访客打不开本站"卡在哪一环。
-   分三层对照 —— 后端视角 / 浏览器视角 / 外网可达性。
-   ─────────────────────────────────────────────────── */
+/* ══════ 自检行渲染（语音 / AI 自检共用）══════ */
 
 function nrow(level, title, desc){
   var ic = level === "ok" ? "✓" : (level === "warn" ? "!" : "✕");
@@ -1929,242 +1888,6 @@ function nrow(level, title, desc){
     '<div class="nic">' + ic + '</div>' +
     '<div><div class="nt">' + title + '</div><div class="nd">' + desc + '</div></div>' +
   '</div>';
-}
-
-/** 从公网回连自己，验证端口映射是否真的生效。
-    协议必须跟当前页面一致 —— https 页面发 http 请求会被浏览器
-    按混合内容拦掉，那样"回连失败"就是假象，会把结论带偏。 */
-function probePublic(host, port, proto){
-  return new Promise(function(resolve){
-    var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    var done = false;
-    var timer = setTimeout(function(){
-      if (done) return;
-      done = true;
-      if (ctl) ctl.abort();
-      resolve(false);
-    }, 6000);
-    fetch((proto || "http:") + "//" + host + ":" + port + "/api/health?_=" + Date.now(),
-          { cache: "no-store", signal: ctl ? ctl.signal : undefined })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){
-        if (done) return;
-        done = true; clearTimeout(timer);
-        resolve(!!(d && d.ok));
-      })
-      .catch(function(){
-        if (done) return;
-        done = true; clearTimeout(timer);
-        resolve(false);
-      });
-  });
-}
-
-function runNetCheck(){
-  var box = $("#netcheck");
-  if (!box) return;
-  box.innerHTML = '<div class="sk"></div><div class="sk"></div>';
-
-  var rows = [];
-
-  api("/api/netcheck").then(function(d){
-    var localIps = d.local_ips || [];
-
-    // ① 后端在本机是否健康（能拿到这个响应，基本就已经正常了）
-    rows.push(nrow("ok", "后端服务运行中",
-      "监听 <code>" + d.listen.host + ":" + d.listen.port + "</code> · " +
-      "Node " + d.node + " · 已运行 " + d.uptime));
-
-    // ①b HTTPS 监听状态 —— 关系到 https 页面下作品/留言能否正常加载
-    if (d.https && d.https.enabled){
-      rows.push(nrow("ok", "HTTPS 已启用",
-        "端口 <code>" + d.https.port + "</code> · " +
-        (d.https.self_signed
-          ? "自签名证书（访客首次访问需点「继续前往」信任一次）"
-          : "自定义证书") +
-        "<br>路由器上要<b>单独再映射一条</b> TCP <code>" + d.https.port +
-        "</code> → 本机同一端口；只映射 " + d.listen.port +
-        " 的话 https 是打不进来的。"));
-    } else if (d.https){
-      rows.push(nrow("warn", "HTTPS 未启用",
-        "后端没加载到证书 —— 用 https 打开本站时，作品墙和留言会被浏览器的" +
-        "「混合内容」策略拦掉，表现为接口静默失败。<br>" +
-        "检查 <code>D:\\ZFSN-server\\certs\\server.crt</code> 与 <code>server.key</code> " +
-        "是否存在，或重启一次服务让它自动签发。"));
-    }
-
-    // ② 本机网卡地址 —— 路由器端口映射要转发到这里
-    if (localIps.length){
-      rows.push(nrow("ok", "本机局域网地址",
-        localIps.map(function(x){ return "<code>" + x + "</code>"; }).join(" 或 ") +
-        "<br>路由器端口映射的「内网 IP」就填这个（通常是 192.168.x.x 那个）。"));
-    } else {
-      rows.push(nrow("warn", "未检测到局域网地址",
-        "可能只有回环网卡，端口映射会没有目标。"));
-    }
-
-    // ③ 代理头信任状态 —— 影响归属地识别的准确性
-    //    ★ 2026-10 起服务端改成「对端是回环才信任代理头」：
-    //      Cloudflare 隧道从 127.0.0.1 连入 → 采信 CF-Connecting-IP（真实访客 IP）；
-    //      公网直连的访客 TCP 对端不是回环 → 代理头一律不看，伪造不了。
-    var peerShown = d.peer_ip || d.your_ip;
-    if (d.via_proxy){
-      rows.push(nrow("ok", "代理头已生效（经本机隧道/反代进入）",
-        "TCP 对端是 <code>" + peerShown + "</code>（回环），说明请求是从本机的 " +
-        "<code>cloudflared</code> / nginx 转进来的，已采信 <code>CF-Connecting-IP</code> " +
-        "得到真实访客 IP。"));
-    } else if (d.trust_proxy){
-      rows.push(nrow("ok", "已强制信任代理头",
-        "当前设了 <code>TRUST_PROXY=1</code>，会无条件采信 <code>CF-Connecting-IP</code> / " +
-        "<code>X-Forwarded-For</code>。<br>⚠ 只有前面确实有可信反代时才该这样，" +
-        "否则访客可以自己伪造归属地。"));
-    } else {
-      rows.push(nrow("ok", "直连访问（未走代理）",
-        "TCP 对端 <code>" + peerShown + "</code> 就是访客本人，直接拿它判断归属地，" +
-        "访客无法伪造。<br>经 Cloudflare 隧道访问时会自动变成上面的「代理头已生效」。"));
-    }
-
-    // ④ 当前这个管理员会话是从哪来的 —— 这才是"公网通没通"的真正判据
-    rows.push(nrow(
-      d.is_local_request ? "warn" : "ok",
-      d.is_local_request ? "你正从本机（局域网）访问" : "你正从外部网络访问 ✅",
-      "本次请求来源 IP：<code>" + d.your_ip + "</code>" +
-      (d.is_local_request
-        ? "<br>这个 IP 是内网/本机地址，说明你现在是从内网打开的本页。<br>" +
-          "<b>要验证公网，请用手机流量（关掉 WiFi）打开本站</b>，再回来点「重新检测」。"
-        : "<br><b>外网确实能打进来 —— 公网访问已经通了。</b>" +
-          "访客可以正常浏览和留言，无需再做任何配置。")));
-
-    // ⑤ 从公网回连自身 —— 注意：这一条"失败"不代表站点不通！
-    //
-    //   ⚠ 关键认知（曾导致误判）：
-    //   家用路由器绝大多数**不支持 NAT 回环**（hairpin / NAT loopback）。
-    //   也就是说：从内网去访问自己的公网 IP:端口，路由器会直接丢弃，
-    //   但外网访客访问同一个地址却完全正常。
-    //   所以这一条失败 ≠ 端口映射没生效。它只能作为"加分项"：
-    //   · 回连成功 → 100% 确定映射生效（最有力的证据）
-    //   · 回连失败 → 说明不了什么，要看下面 ⑥ 的真实外部来源判断
-    var host = location.hostname;
-    var isPublicHost = host && !/^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
-    var onCF = /^www\.zfsnnb\.dpdns\.org$/i.test(host || "");
-
-    // ⑤-a 隧道自检：页面挂在 Cloudflare 上时，"公网回连本机端口"毫无意义
-    //      （根本没有入站端口），改探隧道端点。
-    if (onCF){
-      var tp = /^https?:\/\/([^\/:]+)(?::(\d+))?/.exec(TUNNEL_API) || [];
-      var tHost = tp[1] || "api.zfsnnb.dpdns.org";
-      var tPort = tp[2] || (/^https:/.test(TUNNEL_API) ? "443" : "80");
-      return probePublic(tHost, tPort, "https:").then(function(reachable){
-        rows.push(nrow(reachable ? "ok" : "bad",
-          reachable ? "Cloudflare 隧道连通 ✅" : "Cloudflare 隧道连不上 ❌",
-          "<code>" + TUNNEL_API + "/api/health</code> " +
-          (reachable
-            ? "返回正常。<br>说明家里的 <code>cloudflared</code> 和 Node 后端都在跑，" +
-              "公网访客可以正常浏览和留言。"
-            : "没有响应。<br>请检查：<br>" +
-              "① 任务计划程序里 <code>ZFSN-Cloudflare-Tunnel</code> 是否在运行；<br>" +
-              "② Node 后端（<code>D:\\ZFSN-server\\启动服务.bat</code>）是否已启动。<br>" +
-              "（隧道走 Cloudflare 边缘，首包约 1 秒属正常，这里已给到 6 秒。）")));
-        render(rows, reachable);
-      });
-    }
-
-    if (!isPublicHost){
-      rows.push(nrow("warn", "当前不是通过公网域名访问",
-        "浏览器地址是 <code>" + (host || "本地") + "</code>。<br>" +
-        "要检验端口映射，请用公网域名（如 <code>zfsnnb.dpdns.org:" +
-        (isHttpsPage() ? HTTPS_API_PORT : HTTP_API_PORT) + "</code>）打开本页再看。"));
-      render(rows, false);
-      return;
-    }
-
-    return probePublic(host, location.port || apiPort(), location.protocol).then(function(reachable){
-      if (reachable){
-        rows.push(nrow("ok", "公网回连成功（端口映射确认生效）",
-          "<code>" + host + ":" + (location.port || apiPort()) + "</code> 可以从本机绕公网访问 —— " +
-          "端口映射已生效，访客可以正常留言。"));
-        render(rows, true);
-      } else {
-        // 回连失败：大概率是路由器不支持 NAT 回环，而非映射有问题
-        rows.push(nrow("warn", "公网回连未通过（多半是正常的）",
-          "从本机连 <code>" + host + ":" + (location.port || apiPort()) + "</code> 没成功。<br>" +
-          "<b>但这不是故障</b> —— 绝大多数家用路由器不支持 NAT 回环（hairpin），" +
-          "内网访问自己的公网地址会被丢弃，外网访客却完全正常。<br>" +
-          "要看真实结论，请参照上面 <b>④ 本次请求来源</b>：<br>" +
-          "· 若显示「外部网络访问」→ <b>已经通了</b>，无需处理；<br>" +
-          "· 若显示「本机访问」→ 用手机流量（关 WiFi）打开本站，" +
-          "若手机能打开，同样说明已经通了。"));
-        render(rows, false);
-      }
-    });
-  }).catch(function(e){
-    box.innerHTML = nrow("bad", "自检失败", esc(e.message || "无法连接后端"));
-  });
-
-  function render(list, allGood){
-    var guidePort = location.port || apiPort();
-    var guideScheme = isHttpsPage() ? "https:" : "http:";
-    var html = list.join("");
-    if (!allGood){
-      // 页面是不是 CF 静态托管 —— 是的话端口映射那套指引完全不适用
-      var onCF = /^www\.zfsnnb\.dpdns\.org$/i.test(location.hostname || "");
-      html +=
-        '<div class="nguide">' +
-        (onCF
-          ? '<h3>本站走 Cloudflare 隧道，<b>不需要</b>任何端口映射</h3>' +
-            '<p>页面由 Cloudflare Workers 提供，接口经隧道 <code>' + TUNNEL_API + '</code> ' +
-            '回到家里的 Node 后端。也就是说：<br>' +
-            '· 路由器上<b>不用开放任何入站端口</b>；<br>' +
-            '· 访客也无法通过你的公网 IP 直连到这台电脑（更安全）；<br>' +
-            '· 证书由 Cloudflare 签发，不会有"不安全"警告。<br>' +
-            '连不上时按顺序查：<br>' +
-            '① 任务计划程序里 <code>ZFSN-Cloudflare-Tunnel</code> 是否在运行；<br>' +
-            '② Node 后端（<code>D:\\ZFSN-server\\启动服务.bat</code>）是否已启动；<br>' +
-            '③ 直接打开 <code>' + TUNNEL_API + '/api/health</code>，正常应返回一段 JSON。</p>'
-          : '') +
-        '<h3>先确认一件事</h3>' +
-        '<p>判断公网有没有通，<b>只看第 ④ 项</b>：若显示「你正从外部网络访问」，' +
-        '说明已经通了，下面的步骤都不用做。<br>' +
-        '第 ⑤ 项「公网回连」失败是<b>正常现象</b>——家用路由器普遍不支持 NAT 回环，' +
-        '内网连自己的公网地址本就连不上，与访客能否访问无关。</p>' +
-        (onCF ? '' :
-        '<h3>如果确实还不通（第 ④ 项也显示本机访问，且手机流量打不开）</h3>' +
-        '<ol>' +
-        '<li>登录路由器管理页（一般 <code>192.168.0.1</code> 或 <code>192.168.1.1</code>）</li>' +
-        '<li>找到「端口转发 / 虚拟服务器 / NAT」</li>' +
-        '<li>外部端口 <code>' + guidePort + '</code> → 内部 IP 填上面那个局域网地址 → ' +
-        '内部端口 <code>' + guidePort + '</code>，协议选 <b>TCP</b></li>' +
-        '<li>保存后，用手机流量（关掉 WiFi）访问 <code>' + guideScheme + '//你的域名:' +
-        guidePort + '</code> 验证</li>' +
-        '<li>若仍不通：检查 Windows 防火墙是否放行 ' + guidePort + ' —— ' +
-        '在管理员 PowerShell 执行 <code>New-NetFirewallRule -DisplayName "ZFSN ' +
-        guidePort + '" -Direction Inbound -LocalPort ' + guidePort +
-        ' -Protocol TCP -Action Allow</code></li>' +
-        '<li>再不通：确认宽带是否有公网 IP（很多家宽是内网 IP，需要联系运营商）</li>' +
-        '</ol>') +
-        (isHttpsPage()
-          ? '<h3>HTTPS 补充说明</h3>' +
-            '<p>' + (onCF
-              ? '当前证书由 Cloudflare 签发（受信），访客不会看到任何安全警告。'
-              : '当前用的是 <b>自签名证书</b>（后端首次启动时自动签发），' +
-                '访客第一次打开会看到「您的连接不是私密连接」，点「高级 → 继续前往」即可，' +
-                '页面和留言都正常。<br>' +
-                '想去掉这个提示，把真实证书（如 Let\'s Encrypt 的 <code>fullchain.pem</code> / ' +
-                '<code>privkey.pem</code>）放到 <code>D:\\ZFSN-server\\certs\\</code>，' +
-                '或设环境变量 <code>TLS_CERT</code> / <code>TLS_KEY</code> 指向它们，然后重启服务。') +
-            '<br>⚠ 注意：<b>Cloudflare 免费版只回源固定端口</b>' +
-            '（80/443/8080/8443/2052/2053/2082/2083/2086/2087/2095/2096），' +
-            '<code>' + HTTPS_API_PORT + '</code> <b>不在名单里</b>，' +
-            '所以别再写 <code>https://域名:' + HTTPS_API_PORT + '</code> 了 —— 连不上。</p>'
-          : '') +
-        '</div>';
-    }
-    box.innerHTML = html;
-  }
-}
-
-if ($("#refresh-net")){
-  $("#refresh-net").addEventListener("click", runNetCheck);
 }
 
 /* ══════ ZF 语音自检 / AI 自检 ══════ */

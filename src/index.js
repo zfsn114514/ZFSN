@@ -1039,28 +1039,6 @@ export async function handleAPI(request, env, ctx, url) {
     });
   }
 
-  /* ── 部署自检：给管理页「部署自检」标签页用 ──────────────────
-     迁到 Workers 之后已经没有"本机端口/端口映射"这回事了，
-     所以这里如实报告：一切由 Cloudflare 边缘提供。 */
-  if (p === "/api/netcheck" && method === "GET") {
-    return L.ok({
-      your_ip: ip,
-      is_local_request: L.isPrivateIP(ip),
-      trust_proxy: true,
-      peer_ip: ip,
-      via_proxy: false,
-      listen: { host: "cloudflare-edge", port: url.port || "443" },
-      https: { enabled: true, port: 443, cert: "cloudflare-managed", self_signed: false },
-      local_ips: [],
-      site_root: "cloudflare-workers",
-      node: "workers",
-      uptime: "0s",
-      time: L.stamp(L.now(), tz),
-      colo: (request.cf && request.cf.colo) || "",
-      country: (request.cf && request.cf.country) || ""
-    });
-  }
-
   /* ── 归属地 ──────────────────────────────────────────────── */
   if (p === "/api/geo" && method === "GET") {
     return L.json(await L.lookupGeo(request, env));

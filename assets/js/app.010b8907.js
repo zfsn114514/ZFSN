@@ -2859,19 +2859,6 @@
   var API_READY = null;       // Promise
   var API_CACHE_KEY = "zfsn_api_base";
 
-  /* ⚠ 以下三个常量**已不再被 apiCandidates() 使用**（2026-10-05 收敛后）。
-   *
-   * 保留它们仅供 backendHelp() 的提示文案引用。彻底删除的话，
-   * 记得把 backendHelp() 里对应的引用一起清理。
-   *
-   * 历史背景：站点最初是「CF 静态资源 + 家里那台机器的 node 后端经
-   * cloudflared 隧道暴露」，所以要探一串候选。迁到 Workers 之后
-   * 页面与 /api/* 同源，隧道（实测 530）与 :3000（实测 502）都已失效。 */
-  var TUNNEL_API = "https://api.zfsnnb.dpdns.org";     // 已废弃，隧道计划任务已禁用
-  var HTTP_API_PORT = 3000;                            // 已废弃，旧后端已停
-  var HTTPS_API_PORT = 3443;
-
-
   /* 线上使用同源；localhost 静态预览可连接线上 Cloudflare Worker。 */
   function apiCandidates(){
     var proto = location.protocol;
