@@ -211,17 +211,19 @@ const PATTERNS = {
     const width = spec.width ?? 44;
     const offset = spec.offset ?? 0.5; // 沿边位置 0..1
     let x, y, angle, beamRect;
-    // 贴图默认朝向「下」，所以 side=top 不旋转，其余按方向旋转
+    // 贴图默认朝向「下」。头骨高 114，嘴沿要贴着战斗框边沿，不能压进框里，
+    // 所以中心离边框 60px（114/2 + 一点余量）。
+    const gap = 60;
     if (side === "top" || side === "bottom") {
       x = box.x + box.w * offset;
-      y = side === "top" ? box.y - 30 : box.y + box.h + 30;
+      y = side === "top" ? box.y - gap : box.y + box.h + gap;
       angle = side === "top" ? 0 : Math.PI;
       beamRect = side === "top"
         ? { x: x - width / 2, y: box.y, w: width, h: box.h }
         : { x: x - width / 2, y: box.y, w: width, h: box.h };
     } else {
       y = box.y + box.h * offset;
-      x = side === "left" ? box.x - 30 : box.x + box.w + 30;
+      x = side === "left" ? box.x - gap : box.x + box.w + gap;
       angle = side === "left" ? -Math.PI / 2 : Math.PI / 2;
       beamRect = side === "left"
         ? { x: box.x, y: y - width / 2, w: box.w, h: width }

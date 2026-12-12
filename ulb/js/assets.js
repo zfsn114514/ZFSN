@@ -14,7 +14,14 @@ const FILES = {
   sans_glow: "sans_glow.png",
   soul: "soul.png",
   soul_hit: "soul_hit.png",
+  // 龙骨炮：原版是多帧拼起来的张口动画（0 闭口 → 3 全开），不是单一贴图
+  blaster_0: "blaster_0.png",
+  blaster_1: "blaster_1.png",
+  blaster_2: "blaster_2.png",
+  blaster_3: "blaster_3.png",
   blaster: "blaster.png",
+  // 小骨件：真正的骨头形状（两头带骨节、中间细杆），用来拼所有骨头/骨墙
+  bone_small: "bone_small.png",
   hand: "hand.png",
   laser: "laser.png",
   bone_v: "bone_v.png",

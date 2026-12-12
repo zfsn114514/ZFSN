@@ -49,18 +49,17 @@ export class Hud {
     const fillW = Math.max(0, (barW - 4) * ratio);
     ctx.fillStyle = "#ffe100";
     ctx.fillRect(barX + 2, barY + 2, fillW, barH - 4);
-    // KR：把即将被业报吃掉的那一段画成紫色，叠在血条右侧
+    // KR：原版血条在被业报蚕食的那一段是暗红色（不是紫色）
     if (player.karma > 0) {
       const kw = Math.min(fillW, (barW - 4) * (player.karma / player.maxHp));
-      ctx.fillStyle = "#c400ff";
+      ctx.fillStyle = "#d40f0f";
       ctx.fillRect(barX + 2 + fillW - kw, barY + 2, kw, barH - 4);
     }
-    ctx.fillStyle = "#fff";
-    ctx.fillText(`${hp} / ${player.maxHp}`, 396, y);
-    if (player.karma > 0) {
-      ctx.fillStyle = "#c400ff";
-      ctx.fillText(`KR ${Math.ceil(player.karma)}`, 500, y);
-    }
+    // 数字：有 KR 时和原版一样变成红色，并在前面加 KR（KR 67 / 92）
+    const hasKr = player.karma > 0;
+    ctx.fillStyle = hasKr ? "#ff2b2b" : "#fff";
+    if (hasKr) ctx.fillText("KR", 396, y);
+    ctx.fillText(`${hp} / ${player.maxHp}`, hasKr ? 434 : 396, y);
     ctx.restore();
   }
 

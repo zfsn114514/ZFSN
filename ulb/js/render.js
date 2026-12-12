@@ -43,6 +43,14 @@ export class Renderer {
       blue: tint(images.bone_h, "#00a2ff"),
       orange: tint(images.bone_h, "#ff8c00"),
     };
+    // 小骨件：骨头/骨墙都是用这一张 10×20 的「两头骨节 + 中间细杆」拼出来的
+    if (images.bone_small) {
+      this.boneImg = {
+        white: images.bone_small,
+        blue: tint(images.bone_small, "#00a2ff"),
+        orange: tint(images.bone_small, "#ff8c00"),
+      };
+    }
     // 灵魂：原素材是白色心，按 CHARA 的红色染色
     this.soulRed = tint(images.soul, "#ff0000");
     this.soulHitRed = tint(images.soul_hit, "#ff0000");
@@ -84,29 +92,79 @@ export class Renderer {
     ctx.drawImage(body, Math.round(cx - SANS.w / 2), Math.round(feet + SANS.h * -1), SANS.w, SANS.h);
   }
 
-  /** 骨头：纯白/蓝/橙实心矩形，和原版那种硬边骨刺一致 */
+  /** 骨头：原版那种两头带骨节、中间细杆的骨形，不是一根白柱子 */
   _bone(b) {
     const { ctx } = this;
     const color = b.color === "blue" ? "#00a2ff" : b.color === "orange" ? "#ff8c00" : "#ffffff";
+    const img = (this.boneImg && this.boneImg[b.color || "white"]) || (this.boneImg && this.boneImg.white);
+    if (!img) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
+      return;
+    }
+    // 小骨件 10×20：0..5 行是骨节，6..13 行是细杆，14..19 行是另一头骨节
+    const KNOB = 6;
+    const SHAFT = 6;
+    const vertical = b.h >= b.w;
+    const thin = Math.min(b.w, b.h) <= 14;
     ctx.fillStyle = color;
+    if (thin) {
+      // 细骨：一根完整的骨头
+      if (vertical) {
+        const cx = Math.round(b.x + b.w / 2);
+        ctx.drawImage(img, 0, 0, 10, KNOB, cx - 5, Math.round(b.y), 10, KNOB);
+        ctx.drawImage(img, 0, 20 - KNOB, 10, KNOB, cx - 5, Math.round(b.y + b.h - KNOB), 10, KNOB);
+        ctx.fillRect(cx - SHAFT / 2, Math.round(b.y) + KNOB - 2, SHAFT, Math.max(0, Math.round(b.h) - KNOB * 2 + 4));
+      } else {
+        const cy = Math.round(b.y + b.h / 2);
+        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x), cy - 5, 6, 10);
+        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x + b.w - 6), cy - 5, 6, 10);
+        ctx.fillRect(Math.round(b.x) + 4, cy - SHAFT / 2, Math.max(0, Math.round(b.w) - 8), SHAFT);
+      }
+      return;
+    }
+    // 厚骨墙：整体是实心的（判定也是实心），只在两端贴上骨节，别画成一排有缝的柱子
     ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
+    const span = vertical ? b.w : b.h;
+    const n = Math.max(1, Math.round(span / 10));
+    const step = span / n;
+    for (let i = 0; i < n; i++) {
+      if (vertical) {
+        const cx = Math.round(b.x + step * (i + 0.5));
+        ctx.drawImage(img, 0, 0, 10, KNOB, cx - 5, Math.round(b.y), 10, KNOB);
+        ctx.drawImage(img, 0, 20 - KNOB, 10, KNOB, cx - 5, Math.round(b.y + b.h - KNOB), 10, KNOB);
+      } else {
+        const cy = Math.round(b.y + step * (i + 0.5));
+        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x), cy - 5, 6, 10);
+        ctx.drawImage(img, 0, 0, 6, 10, Math.round(b.x + b.w - 6), cy - 5, 6, 10);
+      }
+    }
   }
 
-  /** 冲击波头骨：画在框外，所以不参与裁剪 */
+  /** 冲击波头骨：画在框外，所以不参与裁剪。蓄力时按进度推进张口动画（原版 4 帧） */
   _beamSkull(b) {
     const { ctx, img } = this;
+    const frames = [img.blaster_0, img.blaster_1, img.blaster_2, img.blaster_3].filter(Boolean);
+    const fallback = img.blaster;
     const charging = b.t < b.warn;
-    const k = charging ? b.t / b.warn : 1;
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(b.angle);
     if (charging) {
+      const k = Math.max(0, Math.min(1, b.t / b.warn));
+      const f = frames.length ? frames[Math.min(frames.length - 1, Math.floor(k * frames.length))] : fallback;
       const s = 0.6 + k * 0.5;
       const shake = (1 - k) * 4;
       ctx.globalAlpha = 0.55 + k * 0.45;
-      ctx.drawImage(img.blaster, -44 * s + (Math.random() - 0.5) * shake, -57 * s, 88 * s, 114 * s);
+      const w = (f?.width || 88) * s;
+      const h = (f?.height || 114) * s;
+      ctx.drawImage(f || fallback, -w / 2 + (Math.random() - 0.5) * shake, -h / 2, w, h);
     } else {
-      ctx.drawImage(img.blaster, -44, -57);
+      // 开火：直接用最大张口的那一帧
+      const f = frames.length ? frames[frames.length - 1] : fallback;
+      const w = f?.width || 92;
+      const h = f?.height || 114;
+      ctx.drawImage(f, -w / 2, -h / 2, w, h);
     }
     ctx.restore();
   }
