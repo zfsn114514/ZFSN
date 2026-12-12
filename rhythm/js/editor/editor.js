@@ -1253,11 +1253,13 @@ function renderTimelineLabels() {
     el.style.height = `${rowHeight}px`;
     if (row.kind === "event") {
       el.textContent = "· 全局事件";
+      el.title = "全局事件";
       el.classList.add("event-row");
       if (state.selection?.type === "event") el.classList.add("active");
       el.addEventListener("click", () => select("event", 0));
     } else {
       el.textContent = `${row.c.type} · ${row.c.id}`;
+      el.title = `${row.c.type} · ${row.c.id}`;
       if (state.selection?.type === "component" && state.selection.id === row.c.id) el.classList.add("active");
       el.addEventListener("click", () => select("component", row.c));
     }
