@@ -40,17 +40,13 @@
 /minecraft/
   Content-Type: text/html; charset=utf-8
 
-# 节拍护盾：目录入口需要显式 charset（/ 不等同于 /index.html）
+# 节拍护盾：目录入口需要显式 charset（/ 不等同于 /index.html）；
+# 目录内的 index.html / play.html 由上面的 /*.html 覆盖，不要再写同名规则，
+# 否则 Content-Type 会被追加成重复值（见下方 AVIF 的同类说明）。
 /rhythm
   Content-Type: text/html; charset=utf-8
 
 /rhythm/
-  Content-Type: text/html; charset=utf-8
-
-/rhythm/index.html
-  Content-Type: text/html; charset=utf-8
-
-/rhythm/play.html
   Content-Type: text/html; charset=utf-8
 
 # 残响协议：目录入口 + 显式 index 都要 charset（/ 不等于 /index.html）
