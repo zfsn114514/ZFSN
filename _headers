@@ -306,7 +306,7 @@
 /assets/js/appearance.5ff1b28c.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/site-settings-browser.1f789790.js
+/assets/js/site-settings-browser.ad061549.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/visitor-theme.ef70297a.js
@@ -357,6 +357,12 @@
 /assets/css/admin-studio.601f4b1f.css
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/css/typing.ff1a711d.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/typing.c1443e55.js
+  Cache-Control: public, max-age=31536000, immutable
+
 # ── 战绩榜（/records/，游戏公开记录）──────────────────────────
 /records
   Content-Type: text/html; charset=utf-8
@@ -404,9 +410,3 @@
 # 真要替换时改名 + 同步 tokens.css 里的 url 即可。
 /assets/fonts/*
   Cache-Control: public, max-age=2592000
-
-/assets/js/typing.c1443e55.js
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/css/typing.ff1a711d.css
-  Cache-Control: public, max-age=31536000, immutable
