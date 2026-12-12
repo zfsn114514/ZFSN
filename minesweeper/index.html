@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#07070b" />
+  <title>扫雷 · 矩阵 — ZFSN GAME LAB</title>
+  <meta name="description" content="霓虹科技风扫雷：四种难度、首点安全、和弦展开、连击反馈、粒子庆祝与成绩结算。" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <div class="fx-grid" aria-hidden="true"></div>
+  <div class="fx-scanlines" aria-hidden="true"></div>
+  <div class="fx-scanbeam" aria-hidden="true"></div>
+  <div class="fx-vignette" aria-hidden="true"></div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand__mark" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <i></i><i class="is-hot"></i><i></i>
+          <i></i><i></i><i></i>
+        </div>
+        <div class="brand__text">
+          <span class="brand__eyebrow">ZFSN // MINESWEEPER</span>
+          <h1 class="brand__title">扫雷<em>矩阵</em></h1>
+        </div>
+      </div>
+
+      <nav class="diff" id="diffTabs" aria-label="难度选择">
+        <span class="diff__glider" id="diffGlider" aria-hidden="true"></span>
+        <button type="button" data-diff="beginner" class="is-active" aria-pressed="true">
+          <b>初级</b><small>9 × 9 · 10</small>
+        </button>
+        <button type="button" data-diff="intermediate" aria-pressed="false">
+          <b>中级</b><small>16 × 16 · 40</small>
+        </button>
+        <button type="button" data-diff="expert" aria-pressed="false">
+          <b>高级</b><small>16 × 30 · 99</small>
+        </button>
+        <button type="button" data-diff="custom" aria-pressed="false">
+          <b>自定义</b><small id="customDiffLabel">自由雷区</small>
+        </button>
+      </nav>
+
+      <div class="topbar__tools">
+        <button class="tool" id="pkBtn" type="button" title="与其他玩家打同一片雷区">
+          <span class="tool__glyph">⚔</span>
+          <span class="tool__text">对战</span>
+        </button>
+        <a class="tool" href="https://www.zfsnnb.dpdns.org/records/?game=minesweeper" title="查看公开战绩榜">
+          <span class="tool__glyph">🏆</span>
+          <span class="tool__text">战绩</span>
+        </a>
+        <button class="tool" id="flagToggle" type="button" aria-pressed="false" title="标记模式（F）：开启后点击即插旗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 21V4" />
+            <path d="M6 4h10l-2 4 2 4H6" fill="currentColor" fill-opacity=".18" stroke-linejoin="round" />
+          </svg>
+          <span class="tool__text">标记模式</span>
+        </button>
+        <button class="tool tool--icon" id="soundToggle" type="button" title="声音开关" aria-label="声音开关" data-muted="false">
+          <svg class="ico ico--on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" fill-opacity=".16" />
+            <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M19 6a8.5 8.5 0 0 1 0 12" opacity=".6" />
+          </svg>
+          <svg class="ico ico--off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" fill-opacity=".12" />
+            <path d="m16 9 5 6M21 9l-5 6" />
+          </svg>
+        </button>
+        <button class="tool tool--icon" id="helpBtn" type="button" title="玩法说明（H）" aria-label="玩法说明">
+          <span class="tool__glyph">?</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <section class="panel" id="panel" aria-label="扫雷游戏面板">
+        <span class="panel__sweep" aria-hidden="true"></span>
+
+        <div class="hud">
+          <div class="hud__stats">
+            <div class="stat">
+              <span class="stat__label">剩余地雷</span>
+              <span class="stat__value stat__value--danger" id="mineCounter">010</span>
+            </div>
+            <div class="stat">
+              <span class="stat__label">用时</span>
+              <span class="stat__value" id="timer">00:00.0</span>
+            </div>
+            <div class="stat stat--best">
+              <span class="stat__label">最佳</span>
+              <span class="stat__value stat__value--sm" id="bestTime">--:--</span>
+            </div>
+          </div>
+          <div class="hud__right">
+            <div class="status" id="statusChip" data-state="idle">
+              <span class="status__dot" aria-hidden="true"></span>
+              <span id="statusText">待命</span>
+            </div>
+            <div class="combo" id="comboPill" aria-hidden="true">
+              <span>COMBO</span><b id="comboValue">×2</b>
+            </div>
+            <button class="restart" id="restartBtn" type="button" title="重新开始（R）">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              <span>重开</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="board-shell" id="boardShell">
+          <div class="board-frame" id="boardFrame">
+            <div class="board" id="board" role="grid" aria-label="扫雷棋盘" tabindex="0"></div>
+            <div class="combo-layer" id="comboLayer" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="scroll-hint" id="scrollHint" hidden>拖动查看完整雷区</div>
+
+        <footer class="panel__foot">
+          <div class="legend">
+            <span class="legend__mouse"><kbd>左键</kbd>揭开</span>
+            <span class="legend__mouse"><kbd>右键</kbd>插旗 / 数字上展开</span>
+            <span class="legend__touch"><kbd>轻点</kbd>揭开</span>
+            <span class="legend__touch"><kbd>长按</kbd>标记</span>
+            <span class="legend__touch"><kbd>双击</kbd>和弦</span>
+          </div>
+          <div class="progress">
+            <div class="progress__track"><div class="progress__bar" id="progressBar"></div></div>
+            <span class="progress__text" id="progressText">0%</span>
+          </div>
+        </footer>
+
+        <div class="result" id="result" hidden>
+          <div class="result__scrim"></div>
+          <div class="result__card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+            <div class="record" id="recordRibbon" hidden><span>NEW RECORD</span></div>
+            <span class="result__eyebrow">MISSION REPORT</span>
+            <h2 id="resultTitle">雷区已肃清</h2>
+            <p class="result__sub" id="resultSub"></p>
+            <div class="result__body">
+              <div class="grade" id="resultGrade" data-grade="S">
+                <b>S</b>
+                <small>评级</small>
+              </div>
+              <div class="result__stats" id="resultStats"></div>
+            </div>
+            <div class="result__save" id="resultSaveRow">
+              <label><input type="checkbox" id="msPublic" /> 保存到公开榜</label>
+              <button class="btn btn--small" id="msSaveBtn" type="button">保存战绩</button>
+              <span id="msSaveState">默认只存本机；公开榜需登录 ZF 语音</span>
+            </div>
+            <div class="result__actions">
+              <button class="btn btn--primary" id="againBtn" type="button">再来一局</button>
+              <button class="btn" id="diffBtn" type="button">切换难度</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="hintbar">
+      <span><b>ZFSN GAME LAB</b> // FIELD 07 · MINESWEEPER</span>
+      <span class="hintbar__keys">首点必安全 · 数字为周围雷数 · 右键或触屏双击数字展开</span>
+    </footer>
+  </div>
+
+  <div class="modal" id="customModal" hidden>
+    <div class="modal__scrim" data-close="custom"></div>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+      <header class="modal__head">
+        <div>
+          <span class="modal__eyebrow">CUSTOM FIELD</span>
+          <h2 id="customTitle">自定义雷区</h2>
+        </div>
+        <button class="modal__close" type="button" data-close="custom" aria-label="关闭">✕</button>
+      </header>
+
+      <div class="field">
+        <div class="field__meta">
+          <strong>行数</strong>
+          <small>5 – 24 行</small>
+        </div>
+        <div class="stepper" data-stepper="rows">
+          <button type="button" data-step="-1" aria-label="减少行数">−</button>
+          <input id="customRows" type="number" min="5" max="24" step="1" value="12" inputmode="numeric" aria-label="行数" />
+          <button type="button" data-step="1" aria-label="增加行数">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field__meta">
+          <strong>列数</strong>
+          <small>5 – 40 列</small>
+        </div>
+        <div class="stepper" data-stepper="cols">
+          <button type="button" data-step="-1" aria-label="减少列数">−</button>
+          <input id="customCols" type="number" min="5" max="40" step="1" value="12" inputmode="numeric" aria-label="列数" />
+          <button type="button" data-step="1" aria-label="增加列数">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field__meta">
+          <strong>地雷数量</strong>
+          <small id="customMineHint">最多 135 颗</small>
+        </div>
+        <div class="stepper" data-stepper="mines">
+          <button type="button" data-step="-1" aria-label="减少地雷">−</button>
+          <input id="customMines" type="number" min="1" step="1" value="24" inputmode="numeric" aria-label="地雷数量" />
+          <button type="button" data-step="1" aria-label="增加地雷">+</button>
+        </div>
+      </div>
+
+      <div class="density">
+        <div class="density__head">
+          <span>雷区密度</span>
+          <b id="customDensity">16.7%</b>
+        </div>
+        <div class="density__track"><div class="density__bar" id="customDensityBar"></div></div>
+      </div>
+
+      <p class="form-error" id="customError" role="alert"></p>
+
+      <div class="modal__actions">
+        <button class="btn" type="button" data-close="custom">取消</button>
+        <button class="btn btn--primary" id="customApply" type="button">部署雷区</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="helpModal" hidden>
+    <div class="modal__scrim" data-close="help"></div>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <header class="modal__head">
+        <div>
+          <span class="modal__eyebrow">OPERATION MANUAL</span>
+          <h2 id="helpTitle">作战手册</h2>
+        </div>
+        <button class="modal__close" type="button" data-close="help" aria-label="关闭">✕</button>
+      </header>
+
+      <p class="help-intro">
+        在雷区中找出所有安全节点。数字代表周围八格中的地雷数量；揭开所有非雷格即胜利。
+        第一次点击永远安全，并且会打开一片区域。
+      </p>
+
+      <div class="help-block">
+        <h3>操作</h3>
+        <div class="help-rows">
+          <div class="help-row"><b>左键 / 轻点</b><span>揭开格子；空白区域自动扩散。</span></div>
+          <div class="help-row"><b>右键 / 长按</b><span>在未揭开的格子上插旗标记地雷，再次操作取消标记。</span></div>
+          <div class="help-row"><b>右键数字</b><span>周围旗数等于数字时，自动揭开其余相邻格；鼠标双击不再触发和弦。</span></div>
+          <div class="help-row"><b>标记模式</b><span>开启后单击直接插旗，适合触屏单手操作。</span></div>
+          <div class="help-row"><b>键盘</b><span>方向键移动，空格揭开，F 插旗，R 重开，1–4 切难度。</span></div>
+        </div>
+      </div>
+
+      <div class="help-block">
+        <h3>难度</h3>
+        <table class="help-table">
+          <thead><tr><th>难度</th><th>尺寸</th><th>地雷</th></tr></thead>
+          <tbody>
+            <tr><td>初级</td><td>9 × 9</td><td>10</td></tr>
+            <tr><td>中级</td><td>16 × 16</td><td>40</td></tr>
+            <tr><td>高级</td><td>16 × 30</td><td>99</td></tr>
+            <tr><td>自定义</td><td>5–24 × 5–40</td><td>自由设定</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="help-block">
+        <h3>计分</h3>
+        <div class="help-rows">
+          <div class="help-row"><b>3BV/s</b><span>每秒完成的三格块数，衡量扫雷效率；越高评级越好。</span></div>
+          <div class="help-row"><b>连击</b><span>3 秒内连续完成安全操作可累积连击，触发额外光效与音效。</span></div>
+          <div class="help-row"><b>纪录</b><span>每个难度单独保存最佳通关时间，存在浏览器本地。</span></div>
+        </div>
+      </div>
+
+      <p class="help-note">提示：插旗数量与数字一致时，右键该数字可快速展开；错误和弦会中断连击。触屏仍用双击数字。</p>
+    </div>
+  </div>
+
+  <div class="modal ms-pk" id="msPkPanel" hidden>
+    <div class="modal__scrim" data-close="pk"></div>
+    <div class="modal__card ms-pk__card" role="dialog" aria-modal="true" aria-labelledby="msPkTitle">
+      <header class="modal__head">
+        <div>
+          <span class="modal__eyebrow">MATCH ARENA</span>
+          <h2 id="msPkTitle">扫雷 PK</h2>
+        </div>
+        <button class="modal__close" type="button" data-close="pk" aria-label="关闭">✕</button>
+      </header>
+      <p class="ms-pk__desc">双方拿到同一片雷区。通关看用时，失败看揭开进度；战绩自动写入公开榜。</p>
+      <div class="ms-pk__status" id="msPkStatus">准备匹配</div>
+      <div class="ms-pk__vs" id="msPkVs" hidden>
+        <div><small>你</small><b id="msPkMe">—</b><span id="msPkMeScore">等待中</span></div>
+        <strong>VS</strong>
+        <div><small>对手</small><b id="msPkOp">—</b><span id="msPkOpScore">等待中</span></div>
+      </div>
+      <p class="ms-pk__login" id="msPkLogin" hidden>PK 需要登录 ZF 语音。<a href="https://www.zfsnnb.dpdns.org/voice/login/?next=https%3A%2F%2Fwww.zfsnnb.dpdns.org%2Fminesweeper%2F">去登录</a></p>
+      <div class="modal__actions">
+        <button class="btn btn--primary" id="msPkStart" type="button">开始匹配</button>
+        <button class="btn" id="msPkCancel" type="button" hidden>取消匹配</button>
+        <a class="btn" href="https://www.zfsnnb.dpdns.org/records/?game=minesweeper">查看战绩榜</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="sr-only" id="liveRegion" aria-live="polite"></div>
+
+  <script src="game.js?v=20261212a"></script>
+</body>
+</html>

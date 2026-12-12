@@ -75,6 +75,10 @@ run_worker_first = [
   "/typing",
   "/typing/",
   "/typing/index.html",
+  # 扫雷：已移出 GameHub，作为主站根目录独立页面发布。
+  "/minesweeper",
+  "/minesweeper/",
+  "/minesweeper/index.html",
   # 游戏公开战绩榜。
   "/records",
   "/records/",

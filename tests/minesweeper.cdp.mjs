@@ -16,7 +16,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await launch({ port: 9800 + Math.floor(Math.random() * 100) });
 try {
-  const tab = await page(browser, BASE + '/gamehub/games/puzzle/minesweeper/', { waitMs: 1800 });
+  const tab = await page(browser, BASE + '/minesweeper/', { waitMs: 1800 });
   const cells = await tab.evaluate(`document.querySelectorAll('#board .cell').length`);
   assert.equal(cells, 81, '初级棋盘应有 81 格');
   const hud = await tab.evaluate(`(function(){
