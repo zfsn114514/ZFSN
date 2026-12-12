@@ -3,6 +3,16 @@
 html[data-theme=nightcity] .hero .name{width:min(var(--site-logo-size,470px),100%);font-size:inherit}
 .hero .avatar-stage{width:var(--site-avatar-size,200px);height:var(--site-avatar-size,200px);max-width:100%}
 html[data-theme=nightcity] .profile-visual{width:max(220px,var(--site-avatar-size,200px));max-width:320px}
+/* ═══ 首页动态背景（视频 / GIF）══════════════════════════════════════
+ * 由 appearance.js 插入 body 第一个子节点，只在首页存在。
+ * z-index:0 与 #bg 粒子画布同级，靠文档顺序压在画布下面；
+ * 透明度/模糊通过 --site-video-opacity / --site-video-blur 下发。
+ * scale(1.04) 让模糊后边缘不发虚（模糊会把画面向内收缩一圈）。 */
+.site-bg-video{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--bg);contain:layout paint}
+.site-bg-video video,.site-bg-video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:var(--site-video-opacity,.45);filter:blur(var(--site-video-blur,0px)) saturate(1.05);transform:scale(1.04)}
+.site-bg-video-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.5));pointer-events:none}
+html[data-motion=off] .site-bg-video{opacity:0}
+@media(prefers-reduced-motion:reduce){.site-bg-video{opacity:0}}
 html[data-custom-background=on] body::before{background-image:linear-gradient(90deg,rgba(7,13,22,.92),rgba(7,13,22,.35)),var(--site-background-image);background-size:cover;background-position:center;opacity:.85}
 html .page.active{animation:none}
 html #wipe{background:transparent;opacity:0;pointer-events:none!important;transition:opacity .12s ease;overflow:hidden}

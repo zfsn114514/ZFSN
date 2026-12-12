@@ -59,6 +59,13 @@
 /resonance/index.html
   Content-Type: text/html; charset=utf-8
 
+# 扫雷：已移出 GameHub，目录入口同样要显式 charset（/ 不等于 /index.html）
+/minesweeper
+  Content-Type: text/html; charset=utf-8
+
+/minesweeper/
+  Content-Type: text/html; charset=utf-8
+
 # Last Breath 网页版（/ulb/）：目录入口要显式 charset，内部 index.html 由 /*.html 覆盖
 /ulb
   Content-Type: text/html; charset=utf-8
@@ -287,16 +294,16 @@
 /assets/css/guest-media.c4f8d2a0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/app.010b8907.js
+/assets/js/app.38166844.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/danmaku.de1add44.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/appearance.1160e1c0.js
+/assets/js/appearance.6a4273c1.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/site-settings-browser.4d770fee.js
+/assets/js/site-settings-browser.24eabfd3.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/visitor-theme.ead9079c.js
@@ -329,7 +336,7 @@
 /assets/css/eldenring.ca5c1292.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/site-experience.70ccfd78.css
+/assets/css/site-experience.077293a6.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/guestbook-themes.04e7e5d0.css

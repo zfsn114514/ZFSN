@@ -811,8 +811,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.4d770fee.js"></script>
-<script src="../assets/js/appearance.1160e1c0.js"></script>
+<script src="../assets/js/site-settings-browser.24eabfd3.js"></script>
+<script src="../assets/js/appearance.6a4273c1.js"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.d5cc88ba.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.3908d4c5.css">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -1146,6 +1146,21 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             </div>
           </div>
           <div class="fld"><label for="site-background-image">背景图片</label><input id="site-background-image" maxlength="800" placeholder="assets/… 或 https://…"><div class="hint">留空使用主题默认背景。</div><label class="btn sm">上传背景图片<input type="file" id="site-background-upload" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label></div>
+          <div class="settings-divider">首页动态背景（视频 / GIF）</div>
+          <div class="fld">
+            <label for="site-bgvideo-src">动态背景地址</label>
+            <input id="site-bgvideo-src" maxlength="800" placeholder="留空则不启用，例如 media/2026/bg.mp4">
+            <div class="hint">只在首页铺满整屏循环播放（静音），其它页面不受影响。支持 mp4 / webm / gif；建议压到 5MB 以内、10 秒左右的循环片段。</div>
+            <div class="site-avatar-row" style="margin-top:8px">
+              <label class="btn sm">上传视频 / GIF<input type="file" id="site-bgvideo-upload" accept="video/mp4,video/webm,image/gif" hidden></label>
+              <button class="btn sm" type="button" id="site-bgvideo-clear">清除动态背景</button>
+              <span class="hint" id="site-bgvideo-msg"></span>
+            </div>
+          </div>
+          <div class="grid2 site-menu-fields">
+            <div class="fld"><label for="site-bgvideo-opacity">不透明度 <output id="site-bgvideo-opacity-value"></output></label><input type="range" id="site-bgvideo-opacity" min="0" max="100" value="45"></div>
+            <div class="fld"><label for="site-bgvideo-blur">模糊 <output id="site-bgvideo-blur-value"></output></label><input type="range" id="site-bgvideo-blur" min="0" max="24" value="0"></div>
+          </div>
           <label class="appearance-motion"><input type="checkbox" id="site-danmaku" checked> 允许首页弹幕（访客仍可自行关闭）</label>
           <label class="appearance-motion"><input type="checkbox" id="site-visitor-theme-switcher" checked> 在主页显示访客风格切换按钮</label>
           <div class="settings-divider">身份舱文案</div>
@@ -3637,6 +3652,8 @@ function appearanceValues(){
     motion: $("#appearance-motion").checked,
     logoSize: Number($("#site-logo-size").value), avatarSize: Number($("#site-avatar-size").value),
     backgroundImage: $("#site-background-image").value.trim(), siteAvatar: $("#site-avatar-preview").dataset.path || "", danmaku: $("#site-danmaku").checked,
+    backgroundVideo: $("#site-bgvideo-src").value.trim(),
+    videoOpacity: Number($("#site-bgvideo-opacity").value), videoBlur: Number($("#site-bgvideo-blur").value),
     visitorThemeSwitcher: $("#site-visitor-theme-switcher").checked,
     effects: { particles: $("#site-effect-particles").checked, trail: $("#site-effect-trail").checked, glow: $("#site-effect-glow").checked },
     typing: { background: bgInput ? bgInput.value : "aurora",
@@ -3656,10 +3673,13 @@ function previewAppearance(){
   $("#appearance-background-value").textContent = settings.background;
   $("#typing-glow-value").textContent = settings.typing.glow + "%";
   $("#typing-font-value").textContent = settings.typing.fontSize + "px";
+  $("#site-bgvideo-opacity-value").textContent = settings.videoOpacity + "%";
+  $("#site-bgvideo-blur-value").textContent = settings.videoBlur + "px";
   if (appearanceFrame.dataset.ready === "true") {
     var previewSettings=Object.assign({},settings);
     if(/^\/?(?:api\/)?media\//.test(settings.backgroundImage)) previewSettings.backgroundImage=mUrl(settings.backgroundImage);
     if(/^\/?(?:api\/)?media\//.test(previewSettings.siteAvatar)) previewSettings.siteAvatar=mUrl(previewSettings.siteAvatar);
+    if(/^\/?(?:api\/)?media\//.test(settings.backgroundVideo)) previewSettings.backgroundVideo=mUrl(settings.backgroundVideo);
     appearanceFrame.contentWindow.postMessage({ type: "zfsn:appearance-preview", settings: previewSettings }, new URL(appearanceFrame.src, location.href).origin);
   }
 }
@@ -3671,6 +3691,8 @@ function fillAppearance(value){
   $("#appearance-motion").checked = settings.motion;
   $("#site-logo-size").value=settings.logoSize; $("#site-avatar-size").value=settings.avatarSize;
   $("#site-background-image").value=settings.backgroundImage;setSiteAvatarPreview(settings.siteAvatar || "");$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
+  $("#site-bgvideo-src").value=settings.backgroundVideo || "";
+  $("#site-bgvideo-opacity").value=settings.videoOpacity;$("#site-bgvideo-blur").value=settings.videoBlur;
   $("#site-effect-particles").checked=settings.effects.particles;$("#site-effect-trail").checked=settings.effects.trail;$("#site-effect-glow").checked=settings.effects.glow;
   Object.keys(settings.menu).forEach(function(key){$("#site-menu-"+key).value=settings.menu[key];});
   var hero = settings.hero || ZFSNSiteSettings.siteDefaults.hero;
@@ -3711,7 +3733,7 @@ $$("input[name=appearance-theme]").forEach(function(radio){ radio.addEventListen
   appearanceDirty = true; fillAppearance(Object.assign(appearanceValues(), ZFSNAppearance.defaults(radio.value), ZFSNSiteSettings.normalizeSite(appearanceValues())));
   $("#appearance-status").textContent = "预览已更新；点击保存后才会应用到网站。";
 }); });
-["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-apps", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
+["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-bgvideo-src", "#site-bgvideo-opacity", "#site-bgvideo-blur", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-apps", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
 $$("input[name=typing-bg]").forEach(function(radio){ radio.addEventListener("change", function(){ appearanceDirty = true; previewAppearance(); }); });
 $("#appearance-reset").addEventListener("click", function(){
   appearanceDirty = true; fillAppearance(ZFSNAppearance.defaults("classic"));
@@ -3731,6 +3753,21 @@ $("#site-background-upload").addEventListener("change",function(){
   var file=this.files[0];if(!file)return;this.value="";
   $("#appearance-status").textContent="背景正在上传…";
   uploadFiles("image",[file],{}).then(function(data){if(!data.files||!data.files.length)throw new Error("背景上传失败");$("#site-background-image").value=data.files[0].path;appearanceDirty=true;previewAppearance();$("#appearance-status").textContent="背景已上传，请保存并应用。";}).catch(function(error){$("#appearance-status").textContent=error.message;});
+});
+
+$("#site-bgvideo-upload").addEventListener("change",function(){
+  var file=this.files[0];if(!file)return;this.value="";
+  var msg=$("#site-bgvideo-msg"),src=$("#site-bgvideo-src");
+  msg.textContent="动态背景正在上传…";
+  uploadFiles(/\.gif$/i.test(file.name)?"image":"video",[file],{}).then(function(data){
+    if(!data.files||!data.files.length)throw new Error("动态背景上传失败");
+    src.value=data.files[0].path;appearanceDirty=true;previewAppearance();
+    msg.textContent="已上传，记得点保存并应用。";
+  }).catch(function(error){msg.textContent=error.message;});
+});
+$("#site-bgvideo-clear").addEventListener("click",function(){
+  $("#site-bgvideo-src").value="";appearanceDirty=true;previewAppearance();
+  $("#site-bgvideo-msg").textContent="已清除，记得点保存并应用。";
 });
 
 /* ── 首页头像库：历史头像留存、点击切换、单独删除 ── */

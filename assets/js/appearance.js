@@ -117,6 +117,83 @@
   }
   document.addEventListener('DOMContentLoaded',syncBrand);
 
+  /* ═══ 首页动态背景（视频 / GIF）════════════════════════════════════
+   * 只在 data-page="home" 的首页铺一层固定背景，其它页面完全不创建节点。
+   * 视频静音 + 循环 + 内联播放（iOS 必须 playsinline 才不弹全屏）；
+   * 透明度/模糊用 CSS 变量下发，改数值不需要重建元素。
+   * 节能：标签页隐藏或系统开启「减少动态效果」时暂停。 */
+  var bgVideo = null, bgVideoSrc = '', bgVideoKind = '';
+  var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  function removeBgVideo(){
+    if (bgVideo && bgVideo.parentNode) bgVideo.parentNode.removeChild(bgVideo);
+    bgVideo = null; bgVideoSrc = ''; bgVideoKind = '';
+  }
+  function syncBgVideoPlayback(){
+    if (!bgVideo) return;
+    var media = bgVideo.firstElementChild;
+    if (!media || media.tagName !== 'VIDEO') return;
+    var paused = document.hidden || document.documentElement.dataset.motion === 'off' || (reduceMotion && reduceMotion.matches);
+    if (paused) { try { media.pause(); } catch (_) {} }
+    else { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
+  }
+  function applyBackgroundVideo(raw, settings){
+    var isHome = document.body && document.body.dataset.page === 'home';
+    var src = String(raw || '').trim();
+    var root = document.documentElement;
+    if (!isHome || !src) {
+      removeBgVideo();
+      root.dataset.customVideo = 'off';
+      return;
+    }
+    root.dataset.customVideo = 'on';
+    var opacity = settings && settings.videoOpacity != null ? settings.videoOpacity : 45;
+    var blur = settings && settings.videoBlur != null ? settings.videoBlur : 0;
+    root.style.setProperty('--site-video-opacity', (Math.max(0, Math.min(100, opacity)) / 100).toFixed(2));
+    root.style.setProperty('--site-video-blur', Math.max(0, Math.min(24, blur)) + 'px');
+
+    var kind = /\.gif(?:[?#].*)?$/i.test(src) ? 'img' : 'video';
+    if (bgVideo && bgVideoKind !== kind) removeBgVideo();
+    if (!bgVideo) {
+      bgVideo = document.createElement('div');
+      bgVideo.className = 'site-bg-video';
+      bgVideo.setAttribute('aria-hidden', 'true');
+      var media;
+      if (kind === 'img') {
+        media = document.createElement('img');
+        media.alt = '';
+        media.decoding = 'async';
+      } else {
+        media = document.createElement('video');
+        media.autoplay = true;
+        media.loop = true;
+        media.muted = true;
+        media.defaultMuted = true;
+        media.playsInline = true;
+        media.setAttribute('muted', '');
+        media.setAttribute('playsinline', '');
+        media.setAttribute('webkit-playsinline', '');
+        media.preload = 'auto';
+      }
+      bgVideo.appendChild(media);
+      var scrim = document.createElement('span');
+      scrim.className = 'site-bg-video-scrim';
+      bgVideo.appendChild(scrim);
+      /* 插在 body 第一个子节点：与 #bg 画布同为 z-index:0，靠文档顺序压在画布下面 */
+      document.body.insertBefore(bgVideo, document.body.firstChild);
+      bgVideoKind = kind;
+    }
+    if (bgVideoSrc !== src) {
+      bgVideoSrc = src;
+      var el = bgVideo.firstElementChild;
+      el.src = src;
+      if (el.tagName === 'VIDEO') { try { el.load(); } catch (_) {} }
+    }
+    syncBgVideoPlayback();
+  }
+  document.addEventListener('visibilitychange', syncBgVideoPlayback);
+  if (reduceMotion && reduceMotion.addEventListener) reduceMotion.addEventListener('change', syncBgVideoPlayback);
+
   function applyBody(settings) {
     var root = document.documentElement;
     var avatarImgs = document.querySelectorAll('.avatar-stage .face.front img');
@@ -145,6 +222,9 @@
     if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (window.ZFSN.getBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
     root.dataset.siteAvatar = siteAvatar ? 'on' : 'off';
     root.dataset.customBackground = settings.backgroundImage ? 'on' : 'off';
+    var backgroundVideo = String(settings.backgroundVideo || '').trim();
+    if (/^\/?(?:api\/)?media\//.test(backgroundVideo) && window.ZFSN) backgroundVideo = (window.ZFSN.getBase() || '') + '/' + backgroundVideo.replace(/^\/+/, '');
+    applyBackgroundVideo(backgroundVideo, settings);
     root.dataset.danmaku = settings.danmaku ? 'on' : 'off';
     // PWA：手机状态栏/标题栏颜色跟随主题底色
     var themeColorMeta = document.querySelector('meta[name="theme-color"]');
@@ -179,6 +259,7 @@
       a.background === b.background && a.motion === b.motion &&
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
       a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
+      a.backgroundVideo === b.backgroundVideo && a.videoOpacity === b.videoOpacity && a.videoBlur === b.videoBlur &&
       JSON.stringify(a.typing) === JSON.stringify(b.typing) &&
       JSON.stringify(a.nodes) === JSON.stringify(b.nodes) &&
       JSON.stringify(a.menu) === JSON.stringify(b.menu);

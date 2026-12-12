@@ -14,6 +14,8 @@ export const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'r
 export const nodeMax = 12;
 
 export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', siteAvatar: '', danmaku: true, visitorThemeSwitcher: true, effects: { particles: true, trail: true, glow: true },
+  // 首页动态背景：视频 / GIF 铺满首屏，透明度与模糊可调；只在首页生效（见 appearance.js）
+  backgroundVideo: '', videoOpacity: 45, videoBlur: 0,
   // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
   hero: { kicker: '01 / IDENTITY', kickerSub: '个人终端',
     taglines: ['Silver hair. Red oni. Zero limits.', '二次元 / 游戏 / 创作', 'Welcome to my corner of the internet.'] },
@@ -58,6 +60,22 @@ export function normalizeSite(value = {}, strict = false) {
     if(typeof value.backgroundImage !== 'string'){if(strict)bad();return result;}
     const url = value.backgroundImage;
     if(url.length<=800 && (!url || /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url)) && !url.includes('..')) result.backgroundImage=url;
+    else if(strict)bad();
+  }
+  /* 首页动态背景：只接受 mp4/webm/ogv/m4v/gif，且必须是站内或 https 资源。
+   * 前端 video 元素按扩展名区分：视频走 <video>，gif 走 <img>。 */
+  if(value.backgroundVideo !== undefined) {
+    if(typeof value.backgroundVideo !== 'string'){if(strict)bad();}
+    else {
+      const url = value.backgroundVideo.trim();
+      if(!url) result.backgroundVideo='';
+      else if(url.length<=800 && /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/.test(url) && !url.includes('..') && /\.(?:mp4|webm|ogv|m4v|gif)(?:[?#].*)?$/i.test(url)) result.backgroundVideo=url;
+      else if(strict)bad();
+    }
+  }
+  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24]]) {
+    if(value[key]===undefined)continue;
+    if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
     else if(strict)bad();
   }
   if(value.siteAvatar !== undefined) {
