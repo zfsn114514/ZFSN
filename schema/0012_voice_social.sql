@@ -13,7 +13,7 @@
 -- ══════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS voice_identities (
-  provider      TEXT NOT NULL,              -- google | microsoft | steam
+  provider      TEXT NOT NULL,              -- google | github | steam
   subject       TEXT NOT NULL,              -- OIDC sub / Microsoft id / SteamID64
   user_id       TEXT NOT NULL,              -- voice_users.id
   email         TEXT,

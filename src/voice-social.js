@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════
- *  ZF语音 —— 第三方账号登录（Google / Steam）
+ *  ZF语音 —— 第三方账号登录（Google / GitHub / Steam）
  *
  *  只负责 OAuth / OpenID 的协议细节与一次性 state / pending 票据；
  *  用户创建、会话签发仍留在 voice-auth.js，复用现有邀请码、Cookie、
@@ -8,8 +8,9 @@
  *    · 不再要求先回登录页用已有账号密码绑定。
  *    旧版 pending 票据仍保留接收能力，便于升级期间平滑过渡。
  *
- *  Google 使用 OIDC 授权码 + PKCE；Steam 使用 OpenID 2.0
- *  check_authentication，不依赖 Steam Web API Key（昵称只是可选的展示信息）。
+ *  Google 使用 OIDC 授权码 + PKCE；GitHub 使用 OAuth App 授权码；
+ *  Steam 使用 OpenID 2.0 check_authentication，不依赖 Steam Web API Key
+ *  （昵称只是可选的展示信息）。
  * ══════════════════════════════════════════════════════════════ */
 
 import * as L from "./lib.js";
@@ -22,6 +23,7 @@ const PENDING_TTL = 10 * 60 * 1000;
 
 const LABELS = {
   google: "Google",
+  github: "GitHub",
   steam: "Steam"
 };
 
@@ -38,6 +40,8 @@ export class SocialError extends Error {
 export function socialProviderFlags(env) {
   return {
     google: !!(env.VOICE_GOOGLE_CLIENT_ID && env.VOICE_GOOGLE_CLIENT_SECRET),
+    // GitHub OAuth App；需要 Client ID + Client Secret。
+    github: !!(env.VOICE_GITHUB_CLIENT_ID && env.VOICE_GITHUB_CLIENT_SECRET),
     // Steam OpenID 不需要应用密钥；默认开启，可用 VOICE_STEAM_LOGIN=0 关掉。
     steam: env.VOICE_STEAM_LOGIN !== "0"
   };
@@ -53,6 +57,15 @@ function providerConfig(env, provider) {
       authorize: "https://accounts.google.com/o/oauth2/v2/auth",
       token: "https://oauth2.googleapis.com/token",
       scope: "openid email profile"
+    };
+  }
+  if (provider === "github") {
+    return {
+      clientId: env.VOICE_GITHUB_CLIENT_ID,
+      clientSecret: env.VOICE_GITHUB_CLIENT_SECRET,
+      authorize: "https://github.com/login/oauth/authorize",
+      token: "https://github.com/login/oauth/access_token",
+      scope: "read:user user:email"
     };
   }
   return { steam: true };
@@ -123,7 +136,7 @@ export async function ensureSocialSchema(env) {
 
 async function putState(env, request, provider, invite, extra) {
   const state = L.randomHex(24);
-  const verifier = provider === "steam" ? "" : L.randomHex(32);
+  const verifier = (provider === "steam" || provider === "github") ? "" : L.randomHex(32);
   const nonce = L.randomHex(16);
   const hash = await C.sha256Hex(state);
   const now = Date.now();
@@ -163,14 +176,23 @@ async function readJson(res, what) {
 async function postForm(url, fields) {
   return readJson(await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      // GitHub 的 token 端点只有在显式 Accept 时才回 JSON。
+      accept: "application/json"
+    },
     body: new URLSearchParams(fields).toString()
   }), "向平台换取令牌");
 }
 
 async function getUserInfo(url, accessToken) {
   return readJson(await fetch(url, {
-    headers: { authorization: "Bearer " + accessToken, accept: "application/json" }
+    headers: {
+      authorization: "Bearer " + accessToken,
+      accept: "application/json",
+      // GitHub API 强制要求 User-Agent，缺了会直接 403。
+      "user-agent": "ZFSN-Voice/1.0"
+    }
   }), "读取平台账号信息");
 }
 
@@ -197,6 +219,42 @@ async function finishGoogle(env, cfg, code, redirectUri, verifier) {
     subject: String(me.sub),
     email: String(me.email || ""),
     displayName: safeName(me.name || me.email, "Google 用户")
+  };
+}
+
+async function githubPrimaryEmail(token) {
+  try {
+    const list = await getUserInfo("https://api.github.com/user/emails", token);
+    if (!Array.isArray(list)) return "";
+    const verified = list.filter(function (e) { return e && e.verified && e.email; });
+    const primary = verified.filter(function (e) { return e.primary; })[0] || verified[0];
+    return primary ? String(primary.email) : "";
+  } catch (_) {
+    // 用户没公开邮箱或没授权 user:email 时，邮箱只是可选资料，不影响登录。
+    return "";
+  }
+}
+
+async function finishGithub(env, cfg, code, redirectUri) {
+  const token = await postForm(cfg.token, {
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    code: code,
+    redirect_uri: redirectUri
+  });
+  if (!token.access_token) {
+    throw new SocialError("GitHub 没有返回访问令牌" +
+      (token.error_description ? "：" + String(token.error_description).slice(0, 80) : ""), 502);
+  }
+  const me = await getUserInfo("https://api.github.com/user", token.access_token);
+  if (!me.id) throw new SocialError("GitHub 没有返回账号标识", 502);
+  let email = typeof me.email === "string" ? me.email : "";
+  if (!email) email = await githubPrimaryEmail(token.access_token);
+  return {
+    provider: "github",
+    subject: String(me.id),
+    email: email,
+    displayName: safeName(me.name || me.login, "GitHub 用户")
   };
 }
 
@@ -255,6 +313,14 @@ export async function startSocialLogin(env, request, provider, invite) {
     u.searchParams.set("code_challenge_method", "S256");
     u.searchParams.set("prompt", "select_account");
     target = u.toString();
+  } else if (provider === "github") {
+    const u = new URL(cfg.authorize);
+    u.searchParams.set("client_id", cfg.clientId);
+    u.searchParams.set("redirect_uri", redirectUri);
+    u.searchParams.set("scope", cfg.scope);
+    u.searchParams.set("state", stateInfo.state);
+    u.searchParams.set("allow_signup", "true");
+    target = u.toString();
   } else {
     const returnTo = redirectUri + "?state=" + encodeURIComponent(stateInfo.state);
     const u = new URL("https://steamcommunity.com/openid/login");
@@ -291,6 +357,11 @@ export async function finishSocialLogin(env, request, provider, url) {
 
   if (provider === "steam") {
     return { identity: await finishSteam(env, url), invite: stateRow.invite || "", stateCookie: clearStateCookie(request) };
+  }
+  if (provider === "github") {
+    const code = url.searchParams.get("code");
+    if (!code) throw new SocialError("GitHub 没有返回授权码");
+    return { identity: await finishGithub(env, cfg, code, redirectUri), invite: stateRow.invite || "", stateCookie: clearStateCookie(request) };
   }
   const code = url.searchParams.get("code");
   if (!code) throw new SocialError("平台没有返回授权码");

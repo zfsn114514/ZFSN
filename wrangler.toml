@@ -201,13 +201,18 @@ GEO_SOURCE = "cf"
 #                     未配置时后台会提示「网关密钥尚未配置」，对话仍可用本机 config.json 兜底。
 
 # ══ ZF语音 密钥（阶段 2）══════════════════════════════════════════
-# 下列三项都是保密值，**不要写在这个文件里**，用 `npx wrangler secret put <名字>`：
+# 下列各项都是保密值，**不要写在这个文件里**，用 `npx wrangler secret put <名字>`：
 #   TURNSTILE_SECRET_KEY   后台把人机验证切到 Turnstile 时必须配置；
 #                          未配置时服务端会拒绝切换（留言防灌水也共用它）
 #   VOICE_CAPTCHA_SECRET   自制验证码答案哈希的站点盐；不配置会用内置常量，
 #                          安全性下降但功能可用，生产建议配置
 #   VOICE_TURNSTILE_SITE_KEY  Turnstile 的公开 Site Key（也可复用上面已有的
 #                          TURNSTILE_SITE_KEY；两者都为空时前端会给出中文提示）
+#   VOICE_GOOGLE_CLIENT_ID / VOICE_GOOGLE_CLIENT_SECRET
+#                          Google OAuth 登录
+#   VOICE_GITHUB_CLIENT_ID / VOICE_GITHUB_CLIENT_SECRET
+#                          GitHub OAuth 登录；未配置时 GitHub 按钮隐藏
+#   STEAM_API_KEY          可选，读取 Steam 昵称；Steam OpenID 本身不需要密钥
 # 首个 ZF语音管理员用一次性脚本创建，不在代码里写死密码（按此顺序）：
 #   1) npm run voice:d1                 # 先执行 schema/0003_voice.sql 建表
 #   2) $env:VOICE_ADMIN_USERNAME="admin"; $env:VOICE_ADMIN_PASSWORD="强密码"

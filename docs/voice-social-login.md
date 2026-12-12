@@ -1,6 +1,6 @@
 # ZF 语音第三方登录配置
 
-已接入 **Google / Steam**，登录入口在 `/voice/login`。第三方账号只用于 ZF 语音普通用户，不影响 `/admin/` 管理员登录。
+已接入 **Google / GitHub / Steam**，登录入口在 `/voice/login`。第三方账号只用于 ZF 语音普通用户，不影响 `/admin/` 管理员登录。
 
 ## 1. 回调地址
 
@@ -9,6 +9,7 @@
 | 平台 | 回调地址 |
 | --- | --- |
 | Google | `https://www.zfsnnb.dpdns.org/api/voice/social/google/callback` |
+| GitHub | `https://www.zfsnnb.dpdns.org/api/voice/social/github/callback` |
 | Steam | `https://www.zfsnnb.dpdns.org/api/voice/social/steam/callback` |
 
 如果主站使用 apex 域名，就把 `www.` 换成实际访问域名；Cloudflare Worker 会按请求域名生成回调地址。
@@ -22,6 +23,21 @@
 - `VOICE_GOOGLE_CLIENT_SECRET`：Client Secret（建议用 Secret）
 
 Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application。授权重定向 URI 填上表地址。
+
+### GitHub
+GitHub → Settings → Developer settings → OAuth Apps → New OAuth App：
+
+- Homepage URL：`https://www.zfsnnb.dpdns.org/voice/`
+- Authorization callback URL：`https://www.zfsnnb.dpdns.org/api/voice/social/github/callback`
+
+创建后把 Client ID 和 Client Secret 配到 Worker：
+
+```bash
+npx wrangler secret put VOICE_GITHUB_CLIENT_ID
+npx wrangler secret put VOICE_GITHUB_CLIENT_SECRET
+```
+
+未配置时 GitHub 按钮自动隐藏，不影响 Google/Steam。
 
 ### Steam
 Steam OpenID 不需要 Client ID / Secret，默认开启。要关闭可设置：
@@ -53,22 +69,23 @@ npm run voice:social:d1:local
 npm run voice:social:test
 ```
 
-测试用真实 SQLite 执行迁移，并 stub 平台网络响应，覆盖：Google 首次登录自动建号、邀请码可选消耗、Steam 首次登录自动建号、已有绑定复用、state 不匹配拒绝。
+测试用真实 SQLite 执行迁移，并 stub 平台网络响应，覆盖：Google 首次登录自动建号、邀请码可选消耗、GitHub OAuth 自动建号与邮箱读取、Steam 首次登录自动建号、已有绑定复用、state 不匹配拒绝。
 
 ## 6. 8443 本地 IIS 镜像
 
-如果通过 `https://zfsnnb.dpdns.org:8443` 访问本地 IIS 镜像，IIS ARR 默认会把 Worker 返回的外部 302 `Location` 改写成当前 8443 域名，导致 Google/Steam 跳到：
+如果通过 `https://zfsnnb.dpdns.org:8443` 访问本地 IIS 镜像，IIS ARR 默认会把 Worker 返回的外部 302 `Location` 改写成当前 8443 域名，导致 Google/GitHub/Steam 跳到：
 
 ```text
 https://zfsnnb.dpdns.org:8443/o/oauth2/v2/auth...
+https://zfsnnb.dpdns.org:8443/login/oauth/authorize...
 https://zfsnnb.dpdns.org:8443/openid/login...
 ```
 
-这两个路径在 IIS 上不存在，会返回 404。关闭 ARR 的响应头主机重写即可：
+这些路径在 IIS 上不存在，会返回 404。关闭 ARR 的响应头主机重写即可：
 
 ```powershell
 & "$env:windir\System32\inetsrv\appcmd.exe" set config /section:system.webServer/proxy /reverseRewriteHostInResponseHeaders:false
 ```
 
-该设置是服务器级的，重装 IIS 或重建 ARR 后需要重新执行。关闭后 8443 会正常跳转到 `accounts.google.com` 和 `steamcommunity.com`，OAuth 回调仍走规范的 443 地址。
+该设置是服务器级的，重装 IIS 或重建 ARR 后需要重新执行。关闭后 8443 会正常跳转到 `accounts.google.com`、`github.com` 和 `steamcommunity.com`，OAuth 回调仍走规范的 443 地址。
 

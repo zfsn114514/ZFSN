@@ -50,6 +50,8 @@ const env = {
   VOICE_CAPTCHA_SECRET: "test-secret",
   VOICE_GOOGLE_CLIENT_ID: "google-client",
   VOICE_GOOGLE_CLIENT_SECRET: "google-secret",
+  VOICE_GITHUB_CLIENT_ID: "github-client",
+  VOICE_GITHUB_CLIENT_SECRET: "github-secret",
   VOICE_STEAM_LOGIN: "1"
 };
 const CTX = {};
@@ -111,6 +113,21 @@ globalThis.fetch = async function (url) {
       sub: googleSubject, email: "alice@example.com", email_verified: true, name: "Alice"
     }), { status: 200 });
   }
+  if (u.includes("github.com/login/oauth/access_token")) {
+    return new Response(JSON.stringify({
+      access_token: "github-at", token_type: "bearer", scope: "read:user,user:email"
+    }), { status: 200 });
+  }
+  if (u === "https://api.github.com/user") {
+    return new Response(JSON.stringify({
+      id: 424242, login: "octocat", name: "Octo Cat", email: null
+    }), { status: 200 });
+  }
+  if (u === "https://api.github.com/user/emails") {
+    return new Response(JSON.stringify([
+      { email: "octo@example.com", primary: true, verified: true }
+    ]), { status: 200 });
+  }
   if (u.includes("steamcommunity.com/openid/login")) {
     return new Response("is_valid:true\nns:http://specs.openid.net/auth/2.0\n", { status: 200 });
   }
@@ -121,6 +138,7 @@ await test("config 只暴露已配置的平台，Steam 默认/显式启用", asy
   const res = await call("GET", "/api/voice/config");
   const d = await res.json();
   assert.equal(d.social.google, true);
+  assert.equal(d.social.github, true);
   assert.equal(d.social.steam, true);
 });
 
@@ -187,6 +205,32 @@ await test("Google 已绑定身份：再次登录复用原账号，不重复建�
   const after = db.prepare("SELECT user_id FROM voice_identities WHERE provider='google' AND subject='g-auto'").get();
   assert.equal(after.user_id, before.user_id);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM voice_users").get().n, usersBefore);
+});
+
+await test("GitHub start / callback：首次登录自动建号并绑定", async function () {
+  const start = await call("GET", "/api/voice/social/github/start");
+  assert.equal(start.status, 302);
+  const loc = new URL(start.headers.get("location"));
+  assert.equal(loc.host, "github.com");
+  assert.equal(loc.pathname, "/login/oauth/authorize");
+  assert.equal(loc.searchParams.get("client_id"), "github-client");
+  assert.equal(loc.searchParams.get("scope"), "read:user user:email");
+  assert.ok(loc.searchParams.get("state"));
+  assert.equal(loc.searchParams.get("code_challenge"), null);
+  const state = loc.searchParams.get("state");
+  const sc = cookieValue(start, "zf_voice_oauth_state");
+  const cb = await call("GET",
+    "/api/voice/social/github/callback?state=" + encodeURIComponent(state) + "&code=gh-code",
+    undefined, { cookie: "zf_voice_oauth_state=" + sc });
+  assert.equal(cb.status, 302);
+  assert.equal(cb.headers.get("location"), "/voice/");
+  assert.ok(cookieValue(cb, "zf_voice_sid"));
+  const idRow = db.prepare("SELECT * FROM voice_identities WHERE provider='github' AND subject='424242'").get();
+  assert.ok(idRow && idRow.user_id);
+  assert.equal(idRow.email, "octo@example.com");
+  const user = db.prepare("SELECT * FROM voice_users WHERE id = ?").get(idRow.user_id);
+  assert.equal(user.username.startsWith("gh_"), true);
+  assert.equal(user.display_name, "Octo Cat");
 });
 
 await test("Steam callback 无邀请码：自动建号并进入语音页", async function () {

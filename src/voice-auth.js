@@ -209,7 +209,7 @@ function redirectWithCookies(location, cookies) {
 }
 
 function socialLabel(provider) {
-  return provider === "google" ? "Google" : "Steam";
+  return provider === "google" ? "Google" : provider === "github" ? "GitHub" : "Steam";
 }
 
 /** 首次社交登录时自动创建 voice_user；密码写随机值，账号不能走密码登录。
@@ -222,7 +222,7 @@ async function createSocialUser(env, settings, identity, invite, request, ctx) {
     if (!inv.ok) throw new SocialError(inv.error, 403);
   }
 
-  const prefix = identity.provider === "google" ? "g_" : "st_";
+  const prefix = identity.provider === "google" ? "g_" : identity.provider === "github" ? "gh_" : "st_";
   const label = socialLabel(identity.provider);
   const vd = C.validateDisplayName(identity.displayName);
   const displayName = vd.ok ? vd.value : (label + "用户");
@@ -538,11 +538,11 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     });
   }
 
-  /* ── 公开：第三方登录（Google / Steam）──────────────────────
+  /* ── 公开：第三方登录（Google / GitHub / Steam）────────────
      start 负责跳转平台；callback 回到 Worker 后校验 state。
      首次登录直接自动建号并绑定；已有绑定直接登录。
      邀请码可选，仅用于记录来源，不再作为首次登录的前置条件。 */
-  const socialRoute = /^\/api\/voice\/social\/(google|steam)\/(start|callback)$/.exec(p);
+  const socialRoute = /^\/api\/voice\/social\/(google|github|steam)\/(start|callback)$/.exec(p);
   if (socialRoute && m === "GET") {
     const provider = socialRoute[1];
     const action = socialRoute[2];

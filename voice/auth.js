@@ -17,7 +17,7 @@
     config: {
       registrationOpen: true, inviteRequired: true, captchaEnabled: true, guestLoginOpen: true,
       captchaMode: "image", turnstileSiteKey: "", captchaLength: 5,
-      social: { google: false, steam: false }
+      social: { google: false, github: false, steam: false }
     },
     user: null,
     captchaId: { login: "", register: "" },
@@ -327,7 +327,7 @@
     if (!link && !err) return;
     if (link === "link") {
       var provider = qs.get("provider") || "第三方";
-      var label = provider === "google" ? "Google" : provider === "steam" ? "Steam" : "第三方";
+      var label = provider === "google" ? "Google" : provider === "github" ? "GitHub" : provider === "steam" ? "Steam" : "第三方";
       showNote("请重新点击 " + label + " 登录；首次使用会自动创建 ZF 语音账号，不需要先绑定。");
     }
     if (err) showError(String(err));
@@ -349,7 +349,7 @@
         captchaMode: cfg.captchaMode === "turnstile" ? "turnstile" : "image",
         turnstileSiteKey: cfg.turnstileSiteKey || "",
         captchaLength: cfg.captchaLength || 5,
-        social: cfg.social || { google: false, steam: false }
+        social: cfg.social || { google: false, github: false, steam: false }
       };
     }
     var me = await meP;
@@ -406,7 +406,7 @@
 
     // 第三方登录：只显示真正配置好的平台；Steam 默认可用。
     var social = state.config.social || {};
-    var providers = ["google", "steam"];
+    var providers = ["google", "github", "steam"];
     var anySocial = providers.some(function (p) { return !!social[p]; });
     var socialBox = $("#auth-social");
     var orBox = $("#auth-or");
