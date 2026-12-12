@@ -7,6 +7,8 @@ const HEART = [
   "11110001111",
   "11111111111",
   "11111111111",
+  "11111111111",
+  "11111111111",
   "01111111110",
   "00111111100",
   "00011111000",
@@ -218,43 +220,48 @@ export class Renderer {
 
   drawSpear(s) {
     const ctx = this.ctx;
-    const tailX = s.x - Math.cos(s.angle) * s.length;
-    const tailY = s.y - Math.sin(s.angle) * s.length;
+    // 矛的碰撞仍然用谱面里的 length；这里只放大视觉，让箭头在战斗框里更清楚。
+    const visualLength = Math.max(68, s.length * 2);
+    const headLength = Math.max(29, visualLength * .42);
+    const headHalfWidth = 13.5;
+    const tailX = s.x - Math.cos(s.angle) * visualLength;
+    const tailY = s.y - Math.sin(s.angle) * visualLength;
+    const baseX = s.x - Math.cos(s.angle) * headLength;
+    const baseY = s.y - Math.sin(s.angle) * headLength;
     const nx = -Math.sin(s.angle);
     const ny = Math.cos(s.angle);
 
     ctx.save();
-    ctx.strokeStyle = "rgba(0,0,0,.7)";
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = "rgba(0,0,0,.78)";
+    ctx.lineWidth = 12;
     ctx.beginPath();
     ctx.moveTo(tailX, tailY);
     ctx.lineTo(s.x, s.y);
     ctx.stroke();
 
     ctx.strokeStyle = s.color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(tailX, tailY);
-    ctx.lineTo(s.x - Math.cos(s.angle) * 9, s.y - Math.sin(s.angle) * 9);
+    ctx.lineTo(baseX, baseY);
     ctx.stroke();
 
+    // 箭头：深色描边 + 实心三角，尺寸放大后仍然有清晰的轮廓。
     ctx.fillStyle = s.color;
+    ctx.strokeStyle = "rgba(0,0,0,.85)";
+    ctx.lineJoin = "miter";
+    ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(s.x, s.y);
-    ctx.lineTo(
-      s.x - Math.cos(s.angle) * 15 + nx * 7,
-      s.y - Math.sin(s.angle) * 15 + ny * 7
-    );
-    ctx.lineTo(
-      s.x - Math.cos(s.angle) * 15 - nx * 7,
-      s.y - Math.sin(s.angle) * 15 - ny * 7
-    );
+    ctx.lineTo(baseX + nx * headHalfWidth, baseY + ny * headHalfWidth);
+    ctx.lineTo(baseX - nx * headHalfWidth, baseY - ny * headHalfWidth);
     ctx.closePath();
+    ctx.stroke();
     ctx.fill();
 
     // 尾端一小段亮色，方便看清矛的朝向。
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.fillRect(tailX - 1, tailY - 1, 3, 3);
+    ctx.fillStyle = "rgba(255,255,255,.6)";
+    ctx.fillRect(tailX - 2, tailY - 2, 4, 4);
     ctx.restore();
   }
 
