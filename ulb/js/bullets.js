@@ -55,14 +55,22 @@ export class Bullet {
 
   update(dt, ctx) {
     this.t += dt;
-    if (this.t >= this.life) { this.dead = true; return; }
     if (this.warn && this.t < this.warn) return; // 预警阶段不动
     this.motionFn(this, dt, ctx);
-    // 出框太远就回收，避免越跑越多的对象堆着
     const b = ctx.box.cur;
-    const m = 220;
-    if (this.x < b.x - m || this.x > b.x + b.w + m || this.y < b.y - m || this.y > b.y + b.h + m) {
+    // 出框太远就回收，避免越跑越多的对象堆着
+    const m = 260;
+    if (this.x + this.w < b.x - m || this.x > b.x + b.w + m || this.y + this.h < b.y - m || this.y > b.y + b.h + m) {
       this.dead = true;
+      return;
+    }
+    // 寿命到了但还没完全滑出战斗框（留 24px 余量）就先别回收，否则骨头会在框里凭空消失
+    if (this.t >= this.life) {
+      const k = 24;
+      const stillInside =
+        this.x + this.w > b.x - k && this.x < b.x + b.w + k && this.y + this.h > b.y - k && this.y < b.y + b.h + k;
+      const moving = this.vx !== 0 || this.vy !== 0;
+      if (!moving || !stillInside || this.t >= this.life + 4) this.dead = true;
     }
   }
 

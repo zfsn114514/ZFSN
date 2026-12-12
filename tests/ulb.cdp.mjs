@@ -127,7 +127,10 @@ const placed = await evalJs(`(()=>{const b=window.__ulb.battle;
     return r.x+r.w/2>inner.x&&r.x+r.w/2<inner.x+inner.w&&r.y+r.h/2>inner.y&&r.y+r.h/2<inner.y+inner.h;});
   if(!pick) return 'no-bullet';
   const r=pick.kind==='beam'?pick.beamRect:pick.rect;
-  b.player.mode='red'; b.player.x=r.x+r.w/2; b.player.y=r.y+r.h/2; return 'ok';})()`);
+  b.player.mode='red'; b.player.x=r.x+r.w/2; b.player.y=r.y+r.h/2;
+  // 把这颗弹幕定住并延长寿命，别让它在这 320ms 里滑走/到期，否则测的是"接触了多久"而不是"帧伤害生效"
+  b.field.items.forEach(o=>{o.vx=0;o.vy=0;o.life=999;});
+  return 'ok';})()`);
 await sleep(320);
 const hpAfter = await evalJs("+window.__ulb.battle.player.hp.toFixed(2)");
 const kAfter = await evalJs("+window.__ulb.battle.player.karma.toFixed(2)");

@@ -583,6 +583,7 @@ class Game {
     // Sans 站在战斗框上沿之上 14px，框变高时跟着上移，避免被框压住
     const feet = Math.min(232, b.box.cur.y - 14);
     const mood = b.player.invuln > 0 ? "hurt" : b.runner.phase === "wave" ? "attack" : b.runner.phase === "dialogue" ? "talk" : "idle";
+    r.drawSans(b.time, mood, feet);
 
     if (b.runner.phase === "dialogue") {
       r.drawFrame(b.box);
@@ -591,8 +592,6 @@ class Game {
     } else {
       r.drawFrame(b.box);
       r.drawBullets(b.field, b.box);
-      // Sans 画在弹幕之后：龙骨炮从框外伸进来时不会把他的脸糊住
-      r.drawSans(b.time, mood, feet);
       r.drawSoul(b.player, b.time);
     }
 

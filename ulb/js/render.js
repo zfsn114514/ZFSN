@@ -132,30 +132,32 @@ export class Renderer {
     }
   }
 
-  /** 冲击波头骨：画在框外，所以不参与裁剪。蓄力时按进度推进张口动画（原版 4 帧） */
+  /** 冲击波头骨：画在框外，所以不参与裁剪。闭口蓄力 → 开火时张嘴（原版序列 闭口→微张→张开） */
   _beamSkull(b) {
     const { ctx, img } = this;
-    const frames = [img.blaster_0, img.blaster_1, img.blaster_2, img.blaster_3].filter(Boolean);
-    const fallback = img.blaster;
-    const charging = b.t < b.warn;
+    // 只用到前 3 帧；第 4 帧（108px 宽）是嘴张到极限的那张，一用就显得张得过大
+    const frames = [img.blaster_0, img.blaster_1, img.blaster_2].filter(Boolean);
+    const closed = frames[0] || img.blaster;
+    if (!closed) return;
+    const H = 114; // 统一身高，张合只动下巴，整只炮不会一开火就“长大”
+    const put = (f, alpha, shakeX = 0) => {
+      const s = H / f.height;
+      const w = f.width * s;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(f, -w / 2 + shakeX, -H / 2, w, H);
+    };
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(b.angle);
-    if (charging) {
+    if (b.t < b.warn) {
+      // 蓄力：闭着嘴慢慢亮起来并轻微抖动
       const k = Math.max(0, Math.min(1, b.t / b.warn));
-      const f = frames.length ? frames[Math.min(frames.length - 1, Math.floor(k * frames.length))] : fallback;
-      const s = 0.6 + k * 0.5;
-      const shake = (1 - k) * 4;
-      ctx.globalAlpha = 0.55 + k * 0.45;
-      const w = (f?.width || 88) * s;
-      const h = (f?.height || 114) * s;
-      ctx.drawImage(f || fallback, -w / 2 + (Math.random() - 0.5) * shake, -h / 2, w, h);
+      put(closed, 0.6 + k * 0.4, (Math.random() - 0.5) * (1 - k) * 3);
     } else {
-      // 开火：直接用最大张口的那一帧
-      const f = frames.length ? frames[frames.length - 1] : fallback;
-      const w = f?.width || 92;
-      const h = f?.height || 114;
-      ctx.drawImage(f, -w / 2, -h / 2, w, h);
+      // 开火：0.05s 后才张嘴，0.12s 到微张，之后保持张开的那一帧
+      const ft = b.t - b.warn;
+      const idx = ft < 0.05 ? 0 : ft < 0.12 ? 1 : Math.min(2, frames.length - 1);
+      put(frames[idx] || closed, 1);
     }
     ctx.restore();
   }
