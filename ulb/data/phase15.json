@@ -5,6 +5,7 @@
   "note": "红心阶段：刀雨 + 骨墙，节奏比 Phase 1 快一档。",
   "player": { "hp": 92, "speed": 155, "level": 19 },
   "soul": { "mode": "red" },
+  "damage": { "mode": "frame", "dps": 24, "karma": 9, "karmaMax": 18 },
   "box": { "x": 37, "y": 246, "w": 566, "h": 132 },
   "script": [
     { "type": "title", "text": "PHASE 1.5", "duration": 1.3 },

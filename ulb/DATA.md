@@ -220,3 +220,25 @@ node --no-warnings ulb/tools/validate-data.mjs
 
 位置常量在 `js/render.js` 顶部的 `SANS`：`bodyTop = -100`、`headTop = -152`（相对脚底 feet）。
 换素材时只要保持「头 31×31、2 倍绘制」这个约定，偏移不用改。
+
+## 11. 伤害模型：帧伤害与 KR
+
+原版 Sans 战没有「打一下进无敌」这回事，贴着就是每帧掉血。所以伤害分两种，写在阶段顶层：
+
+```json
+"damage": { "mode": "frame", "dps": 24, "karma": 9, "karmaMax": 18 }
+```
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `mode` | `frame` \| `iframes` | `frame`：接触期间按 `dps` 每帧结算，没有无敌；`iframes`：命一次掉一次血，然后 1.15s 无敌（老行为） |
+| `dps` | number | 每秒伤害。24 表示站着不动约 3.8s 掉光 92 血；同时压到几根骨头就叠几份 |
+| `karma` | number | 接触时每秒积攒的 KR 点数；池子上限见 `karmaMax` |
+| `karmaMax` | number | KR 池上限 |
+
+KR 的结算：只要池子里还有值，就按 4 HP/s 持续抽血，池子按 5/s 消退；
+血条右侧那段紫色就是「接下来会被 KR 吃掉的血」，数字区会显示 `KR n`。
+
+单个弹幕可以覆盖 dps：在 spawn 里写 `"dps": 40` 就比阶段默认更疼。
+
+校验脚本会打印 `帧伤害 24/s，站着不动约 3.8s 掉光血`，`dps` 高到 2s 内必死会警告。

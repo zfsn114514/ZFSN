@@ -211,6 +211,10 @@ class Game {
       flash: 0,
       hurtText: [],
       dialogueVisible: 0,
+      // 伤害模型：{ mode: "frame", dps, karma, karmaMax } 或 { mode: "iframes" }（默认）
+      damage: d.damage || { mode: "iframes" },
+      dmgText: 0,
+      dmgTimer: 0,
     };
     this.battle.box.reset();
     this.battle.player.reset(this.battle.box);
@@ -287,20 +291,46 @@ class Game {
     b.field.update(dt, ctx);
 
     // 碰撞
+    const dmgCfg = b.damage || { mode: "iframes" };
     const soul = b.player.rect;
+    let touchDps = 0;
     for (const bullet of b.field.items) {
       if (!bullet.active) continue;
       const rect = bullet.kind === "beam" ? bullet.beamRect : bullet.rect;
       if (!rect) continue;
-      if (hitTest(soul, { ...bullet, rect }, b.player.moving)) {
-        if (b.player.hurt(bullet.damage)) {
-          b.flash = 1;
-          b.hurtText.push({ x: b.player.x, y: b.player.y - 14, t: 0, v: bullet.damage });
-          this.audio.play("hurt", { gain: 0.5 });
-          if (b.player.dead) this.endBattle(false);
-        }
+      if (!hitTest(soul, { ...bullet, rect }, b.player.moving)) continue;
+      if (dmgCfg.mode === "frame") {
+        // 帧伤害：同时压到几个东西就叠几份 dps，没有无敌时间
+        touchDps += bullet.dps ?? dmgCfg.dps ?? 24;
+      } else if (b.player.hurt(bullet.damage)) {
+        b.flash = 1;
+        b.hurtText.push({ x: b.player.x, y: b.player.y - 14, t: 0, v: bullet.damage });
+        this.audio.play("hurt", { gain: 0.5 });
+        if (b.player.dead) this.endBattle(false);
       }
     }
+
+    if (touchDps > 0) {
+      const whole = b.player.contact(touchDps, dt);
+      b.flash = Math.max(b.flash, 0.6);
+      if (dmgCfg.karma) {
+        // karma = 接触时每秒积攒的 KR 点数，脱离后池子按 5/s 消退、期间持续抽血
+        b.player.addKarma(dmgCfg.karma * dt, dmgCfg.karmaMax ?? 18);
+      }
+      // 数字按 0.14s 合并一次，避免每帧蹦一个 "-1" 糊满画面
+      b.dmgText = (b.dmgText || 0) + whole;
+      b.dmgTimer = (b.dmgTimer || 0) + dt;
+      if (b.dmgTimer >= 0.14 && b.dmgText >= 1) {
+        b.hurtText.push({ x: b.player.x, y: b.player.y - 14, t: 0, v: b.dmgText });
+        b.dmgText = 0;
+        b.dmgTimer = 0;
+        this.audio.play("hurt", { gain: 0.35 });
+      }
+    } else {
+      b.dmgTimer = 0;
+    }
+    b.player.tickKarma(dt);
+    if (b.player.dead && this.state === "battle") this.endBattle(false);
 
     b.dialogueVisible += dt * 62;
     b.flash = Math.max(0, b.flash - dt * 4);
@@ -338,7 +368,7 @@ class Game {
       nextBtn.onclick = next ? () => this.startBattle(next.id) : null;
     }
     showScreen("result");
-    this.lastResult = { win, hp: this.battle?.player.hp, time: this.battle?.time };
+    this.lastResult = { win, hp: Math.ceil(this.battle?.player.hp ?? 0), time: this.battle?.time };
   }
 
   draw() {

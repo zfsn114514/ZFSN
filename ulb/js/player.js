@@ -25,6 +25,11 @@ export class Player {
     this.hitbox = HITBOX;
     this.invuln = 0;
     this.dead = false;
+    // 帧伤害：连续接触时按 dt 累计，满 1 点才在画面上跳一个数字
+    this._dmgAcc = 0;
+    // KR（业报）：一段时间内持续抽血，脱离接触后慢慢消退
+    this.karma = 0;
+    this.karmaMax = 0;
   }
 
   reset(box) {
@@ -91,6 +96,41 @@ export class Player {
     this.invuln = 1.15;
     if (this.hp <= 0) this.dead = true;
     return true;
+  }
+
+  /**
+   * 帧伤害：原版 Sans 的所有攻击都不给无敌时间，贴着就是每帧扣血。
+   * dps 为每秒伤害，按固定步长 dt 结算；返回这一帧够 1 点的整数部分。
+   */
+  contact(dps, dt) {
+    if (this.dead) return 0;
+    const raw = dps * dt;
+    this.hp = Math.max(0, this.hp - raw);
+    this._dmgAcc += raw;
+    let whole = 0;
+    if (this._dmgAcc >= 1) {
+      whole = Math.floor(this._dmgAcc);
+      this._dmgAcc -= whole;
+    }
+    if (this.hp <= 0) this.dead = true;
+    return whole;
+  }
+
+  /** 接触时累积 KR；karma 是「还会继续扣的血量池」 */
+  addKarma(v, max) {
+    this.karmaMax = Math.max(this.karmaMax, max ?? 20);
+    this.karma = Math.min(this.karmaMax, this.karma + v);
+  }
+
+  /** 每步结算 KR：池子按 poolRate 消退，只要池子还在就持续按 hpRate 抽血 */
+  tickKarma(dt, poolRate = 5, hpRate = 4) {
+    if (this.karma <= 0) {
+      this.karma = 0;
+      return;
+    }
+    this.karma = Math.max(0, this.karma - poolRate * dt);
+    this.hp = Math.max(0, this.hp - hpRate * dt);
+    if (this.hp <= 0) this.dead = true;
   }
 
   get rect() {

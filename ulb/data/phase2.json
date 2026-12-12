@@ -5,6 +5,7 @@
   "note": "蓝心阶段：有重力，↑ / W 跳，贴地横扫的骨头和光柱都要跳过去。",
   "player": { "hp": 92, "speed": 150, "level": 19 },
   "soul": { "mode": "blue", "gravity": 1500, "jump": 470 },
+  "damage": { "mode": "frame", "dps": 24, "karma": 9, "karmaMax": 18 },
   "box": { "x": 37, "y": 200, "w": 566, "h": 178 },
   "script": [
     { "type": "title", "text": "PHASE 2", "duration": 1.3 },

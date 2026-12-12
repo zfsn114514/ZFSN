@@ -4,6 +4,7 @@
   "subtitle": "THE JUDGEMENT HALL",
   "note": "所有攻击都写在这里，改数值即可调难度；新增弹幕不需要动引擎。",
   "player": { "hp": 92, "speed": 150, "level": 19 },
+  "damage": { "mode": "frame", "dps": 24, "karma": 9, "karmaMax": 18 },
   "box": { "x": 37, "y": 246, "w": 566, "h": 132 },
   "script": [
     { "type": "title", "text": "PHASE 1", "duration": 1.4 },

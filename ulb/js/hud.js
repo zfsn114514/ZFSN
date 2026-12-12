@@ -28,7 +28,7 @@ export class Hud {
     }
   }
 
-  /** 底部 HP 行：CHARA  LV 19  HP [bar] 92 / 92 */
+  /** 底部 HP 行：CHARA  LV 19  HP [bar] 92 / 92   KR xx */
   drawStatus(ctx, player) {
     const y = 462;
     ctx.save();
@@ -44,11 +44,23 @@ export class Hud {
     const barX = 282, barY = y - 8, barW = 101, barH = 17;
     ctx.drawImage(this.img.hpbar, barX, barY);
     // 血量填充（黄条，和原版 CHARA 一致）
+    const hp = Math.ceil(player.hp);
     const ratio = Math.max(0, player.hp / player.maxHp);
+    const fillW = Math.max(0, (barW - 4) * ratio);
     ctx.fillStyle = "#ffe100";
-    ctx.fillRect(barX + 2, barY + 2, Math.max(0, (barW - 4) * ratio), barH - 4);
+    ctx.fillRect(barX + 2, barY + 2, fillW, barH - 4);
+    // KR：把即将被业报吃掉的那一段画成紫色，叠在血条右侧
+    if (player.karma > 0) {
+      const kw = Math.min(fillW, (barW - 4) * (player.karma / player.maxHp));
+      ctx.fillStyle = "#c400ff";
+      ctx.fillRect(barX + 2 + fillW - kw, barY + 2, kw, barH - 4);
+    }
     ctx.fillStyle = "#fff";
-    ctx.fillText(`${player.hp} / ${player.maxHp}`, 396, y);
+    ctx.fillText(`${hp} / ${player.maxHp}`, 396, y);
+    if (player.karma > 0) {
+      ctx.fillStyle = "#c400ff";
+      ctx.fillText(`KR ${Math.ceil(player.karma)}`, 500, y);
+    }
     ctx.restore();
   }
 

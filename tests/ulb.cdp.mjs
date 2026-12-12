@@ -118,6 +118,26 @@ await evalJs("window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowRight'}
 console.log("phase1 bullets:", await evalJs("window.__ulb.battle.field.count"));
 console.log("shot:", await shot("ulb-03-battle"));
 
+// 帧伤害验证：把灵魂按在一颗弹幕上，看 HP 是否按时间连续掉
+await evalJs("(()=>{const b=window.__ulb.battle; b.player.hp=92; b.player.karma=0;})()");
+const hpBefore = await evalJs("+window.__ulb.battle.player.hp.toFixed(2)");
+const placed = await evalJs(`(()=>{const b=window.__ulb.battle;
+  const inner=b.box.inner(10);
+  const pick=b.field.items.find(o=>{const r=o.kind==='beam'?o.beamRect:o.rect; if(!o.active||!r||!(o.damage>0)) return false;
+    return r.x+r.w/2>inner.x&&r.x+r.w/2<inner.x+inner.w&&r.y+r.h/2>inner.y&&r.y+r.h/2<inner.y+inner.h;});
+  if(!pick) return 'no-bullet';
+  const r=pick.kind==='beam'?pick.beamRect:pick.rect;
+  b.player.mode='red'; b.player.x=r.x+r.w/2; b.player.y=r.y+r.h/2; return 'ok';})()`);
+await sleep(320);
+const hpAfter = await evalJs("+window.__ulb.battle.player.hp.toFixed(2)");
+const kAfter = await evalJs("+window.__ulb.battle.player.karma.toFixed(2)");
+console.log("frame dmg:", placed, hpBefore, "->", hpAfter, "karma:", kAfter,
+  "mode:", await evalJs("window.__ulb.battle.damage.mode"));
+if (placed !== "ok" || !(hpBefore - hpAfter >= 2)) errors.push("帧伤害没有按时间生效");
+if (!(kAfter > 0)) errors.push("KR 没有累积");
+console.log("shot:", await shot("ulb-09-kr"));
+await evalJs("(()=>{const b=window.__ulb.battle; b.player.hp=92; b.player.karma=0; b.player.x=320; b.player.y=270;})()");
+
 await evalJs("window.__ulb.debug = true");
 await sleep(400);
 console.log("shot:", await shot("ulb-04-debug"));
@@ -150,6 +170,7 @@ for (let i = 0; i < 12; i++) {
   await sleep(400);
 }
 await sleep(1400);
+await evalJs("window.__ulb.battle.player.hp = 92; window.__ulb.battle.player.karma = 0;");
 console.log("p2 soul:", await evalJs("window.__ulb.battle.player.mode"),
   "onGround:", await evalJs("window.__ulb.battle.player.onGround"),
   "y:", await evalJs("Math.round(window.__ulb.battle.player.y)"));

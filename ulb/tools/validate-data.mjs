@@ -144,6 +144,26 @@ function validate(file) {
       }
     }
   }
+  if (data.damage !== undefined) {
+    const dm = data.damage;
+    const dp = `${p}.damage`;
+    if (!["frame", "iframes"].includes(dm.mode)) {
+      err(`${dp}.mode`, '只能是 "frame"（每帧接触伤害）或 "iframes"（一次命中 + 无敌）');
+    }
+    if (dm.mode === "frame") {
+      needNum(dm, "dps", dp, { min: 1, max: 120 });
+      if (isNum(dm.dps)) {
+        const secs = data.player?.hp ? data.player.hp / dm.dps : 0;
+        console.log(`  ${p}: 帧伤害 ${dm.dps}/s，站着不动约 ${secs.toFixed(1)}s 掉光血`);
+        if (secs < 2) warn(dp, `dps ${dm.dps} 太高，${secs.toFixed(1)}s 就会死，几乎无法通过`);
+      }
+    }
+    if (dm.karma !== undefined) needNum(dm, "karma", dp, { min: 0, max: 60, required: false });
+    if (dm.karmaMax !== undefined) needNum(dm, "karmaMax", dp, { min: 1, max: 92, required: false });
+    if (dm.karmaMax !== undefined && dm.karma !== undefined && dm.karma > dm.karmaMax) {
+      warn(dp, `karma(${dm.karma}) 大于 karmaMax(${dm.karmaMax})，实际会被截断`);
+    }
+  }
   if (!Array.isArray(data.script) || !data.script.length) {
     err(`${p}.script`, "script 必须是非空数组");
   } else {
