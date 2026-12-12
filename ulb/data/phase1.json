@@ -90,12 +90,12 @@
         {
           "at": 0.4,
           "repeat": { "every": 1.7, "times": 5 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 566, "speed": 190, "from": "left", "color": "blue", "life": 4.2 }
+          "spawn": { "pattern": "boneH", "y": "random", "length": 240, "speed": 190, "from": "left", "color": "blue", "life": 4.2 }
         },
         {
           "at": 1.25,
           "repeat": { "every": 1.7, "times": 4 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 566, "speed": 190, "from": "right", "color": "orange", "life": 4.2 }
+          "spawn": { "pattern": "boneH", "y": "random", "length": 240, "speed": 190, "from": "right", "color": "orange", "life": 4.2 }
         }
       ]
     },
