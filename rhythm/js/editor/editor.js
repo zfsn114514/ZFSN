@@ -66,6 +66,7 @@ const state = {
   previewDirty: true,
   pxPerSec: 90,
   snap: true,
+  timelineFilter: "",
   playing: false,
   audioCtx: null,
   audioBuffer: null,
@@ -87,8 +88,11 @@ const state = {
 };
 
 const rows = () => {
-  const list = state.chart.components.map((c) => ({ kind: "component", c }));
-  list.push({ kind: "event", c: null });
+  const query = state.timelineFilter.trim().toLowerCase();
+  const list = state.chart.components
+    .filter((c) => !query || c.id.toLowerCase().includes(query) || c.type.toLowerCase().includes(query))
+    .map((c) => ({ kind: "component", c }));
+  if (!query || "event".includes(query) || "事件".includes(query)) list.push({ kind: "event", c: null });
   return list;
 };
 
@@ -216,6 +220,91 @@ function moveLayer(comp, delta) {
     list.splice(to, 0, comp);
   });
   setStatus(`${comp.id} 已${delta > 0 ? "上移" : "下移"}一层`);
+}
+
+function movableSelection() {
+  return getMultiComponents().filter((c) => c.type !== "soul" && c.type !== "frame");
+}
+
+function selectionLayout(t = currentTime()) {
+  const items = movableSelection().map((comp) => ({ comp, b: componentBounds(comp, t) }));
+  if (!items.length) return null;
+  const left = Math.min(...items.map(({ b }) => b.x));
+  const right = Math.max(...items.map(({ b }) => b.x + b.w));
+  const top = Math.min(...items.map(({ b }) => b.y));
+  const bottom = Math.max(...items.map(({ b }) => b.y + b.h));
+  return { items, left, right, top, bottom, cx: (left + right) / 2, cy: (top + bottom) / 2 };
+}
+
+function applyLayoutDeltas(deltas, t) {
+  const changed = apply(() => {
+    for (const { comp, dx, dy } of deltas) {
+      if (!dx && !dy) continue;
+      const limited = clampGroupDelta([{ comp }], dx, dy);
+      if (limited.dx || limited.dy) moveComponentBy(comp, limited.dx, limited.dy, t, {});
+    }
+  });
+  return changed;
+}
+
+function alignSelected(mode) {
+  const layout = selectionLayout();
+  if (!layout || layout.items.length < 2) {
+    toast("先选至少 2 个可移动组件（灵魂和线框不参与对齐）。", "error");
+    return;
+  }
+  const t = currentTime();
+  const deltas = layout.items.map(({ comp, b }) => {
+    let dx = 0, dy = 0;
+    if (mode === "left") dx = layout.left - b.x;
+    else if (mode === "hcenter") dx = layout.cx - (b.x + b.w / 2);
+    else if (mode === "right") dx = layout.right - (b.x + b.w);
+    else if (mode === "top") dy = layout.top - b.y;
+    else if (mode === "vcenter") dy = layout.cy - (b.y + b.h / 2);
+    else if (mode === "bottom") dy = layout.bottom - (b.y + b.h);
+    return { comp, dx, dy };
+  });
+  if (!applyLayoutDeltas(deltas, t)) return;
+  const labels = { left: "左对齐", hcenter: "水平居中", right: "右对齐", top: "顶对齐", vcenter: "垂直居中", bottom: "底对齐" };
+  setStatus(`${layout.items.length} 个组件${labels[mode] || "已对齐"}`);
+}
+
+function distributeSelected(axis) {
+  const layout = selectionLayout();
+  if (!layout || layout.items.length < 3) {
+    toast("均匀分布至少需要 3 个可移动组件。", "error");
+    return;
+  }
+  const t = currentTime();
+  const sorted = [...layout.items].sort((a, b) => {
+    const ac = axis === "x" ? a.b.x + a.b.w / 2 : a.b.y + a.b.h / 2;
+    const bc = axis === "x" ? b.b.x + b.b.w / 2 : b.b.y + b.b.h / 2;
+    return ac - bc;
+  });
+  const first = axis === "x" ? sorted[0].b.x + sorted[0].b.w / 2 : sorted[0].b.y + sorted[0].b.h / 2;
+  const last = axis === "x" ? sorted.at(-1).b.x + sorted.at(-1).b.w / 2 : sorted.at(-1).b.y + sorted.at(-1).b.h / 2;
+  const step = (last - first) / (sorted.length - 1);
+  const deltas = sorted.slice(1, -1).map(({ comp, b }, i) => {
+    const center = axis === "x" ? b.x + b.w / 2 : b.y + b.h / 2;
+    const target = first + step * (i + 1);
+    return { comp, dx: axis === "x" ? target - center : 0, dy: axis === "y" ? target - center : 0 };
+  });
+  if (!applyLayoutDeltas(deltas, t)) return;
+  setStatus(`${sorted.length} 个组件已${axis === "x" ? "水平" : "垂直"}均匀分布`);
+}
+
+function nudgeSelectedComponents(dx, dy) {
+  const comps = getMultiComponents();
+  if (!comps.length) return;
+  const limited = clampGroupDelta(comps.map((comp) => ({ comp })), dx, dy);
+  if (!limited.dx && !limited.dy) return;
+  const t = currentTime();
+  const changed = apply(() => {
+    for (const comp of comps) moveComponentBy(comp, limited.dx, limited.dy, t, {});
+  });
+  if (!changed) return;
+  const step = Math.abs(limited.dx || limited.dy).toFixed(0);
+  setStatus(`${comps.length > 1 ? `${comps.length} 个组件` : comps[0].id} 移动 ${step}px`);
 }
 
 function getSelectedEvent() {
@@ -1152,7 +1241,12 @@ function renderTimelineLabels() {
   const spacer = document.createElement("div");
   spacer.style.height = `${rulerHeight}px`;
   els.timelineLabels.appendChild(spacer);
-  for (const row of rows()) {
+  const list = rows();
+  if (!list.length) {
+    els.timelineLabels.appendChild(el("div", "tl-empty", "没有匹配的组件。清空筛选或换一个 ID / 类型关键词。"));
+    return;
+  }
+  for (const row of list) {
     const el = document.createElement("button");
     el.type = "button";
     el.className = "tl-label";
@@ -1504,29 +1598,60 @@ function renderInspector() {
 
 function renderMultiInspector(comps) {
   els.inspector.appendChild(el("div", "inspector-title", `多选 · ${comps.length} 个组件`));
-  els.inspector.appendChild(el("div", "hint", "按住 Shift / Ctrl 点击增删选择；拖动任意一个选中组件会整组移动。多选状态下不显示单个组件参数。"));
+  els.inspector.appendChild(el("div", "hint", "按住 Shift / Ctrl 点击增删选择；拖动任意一个选中组件会整组移动。Alt+方向键可像素级微调，Shift 加快 10px。"));
   const list = el("div", "kf-list");
-  for (const c of comps) list.appendChild(el("button", "kf-chip", c.id));
+  for (const c of comps) {
+    const chip = el("button", "kf-chip", c.id);
+    chip.type = "button";
+    chip.title = `选中 ${c.id}`;
+    chip.addEventListener("click", () => select("component", c));
+    list.appendChild(chip);
+  }
   els.inspector.appendChild(list);
+  const movable = comps.filter((c) => c.type !== "soul" && c.type !== "frame");
+  if (movable.length >= 2) {
+    section(els.inspector, "对齐 / 分布");
+    const alignRow = el("div", "kf-bar");
+    for (const [mode, label] of [["left", "左对齐"], ["hcenter", "水平居中"], ["right", "右对齐"], ["top", "顶对齐"], ["vcenter", "垂直居中"], ["bottom", "底对齐"]]) {
+      const b = el("button", "mini-btn", label);
+      b.type = "button";
+      b.addEventListener("click", () => alignSelected(mode));
+      alignRow.appendChild(b);
+    }
+    els.inspector.appendChild(alignRow);
+    if (movable.length >= 3) {
+      const distributeRow = el("div", "kf-bar");
+      for (const [axis, label] of [["x", "水平均匀分布"], ["y", "垂直均匀分布"]]) {
+        const b = el("button", "mini-btn", label);
+        b.type = "button";
+        b.addEventListener("click", () => distributeSelected(axis));
+        distributeRow.appendChild(b);
+      }
+      els.inspector.appendChild(distributeRow);
+    }
+  }
   const row = el("div", "kf-bar");
+  const copy = el("button", "mini-btn", "复制所选");
+  copy.type = "button";
+  copy.addEventListener("click", () => copyComponent(comps));
+  row.appendChild(copy);
   const clear = el("button", "mini-btn", "取消多选");
   clear.type = "button";
   clear.addEventListener("click", () => select("component", comps[comps.length - 1]));
   row.appendChild(clear);
-  const del = el("button", "mini-btn danger", `删除可删的 ${comps.filter((c) => c.type !== "soul" && c.type !== "frame").length} 个`);
+  const del = el("button", "mini-btn danger", `删除可删的 ${movable.length} 个`);
   del.type = "button";
   del.addEventListener("click", () => {
-    const removable = comps.filter((c) => c.type !== "soul" && c.type !== "frame");
-    if (!removable.length) { toast("灵魂和线框不能删除。", "error"); return; }
+    if (!movable.length) { toast("灵魂和线框不能删除。", "error"); return; }
     apply(() => {
-      const ids = new Set(removable.map((c) => c.id));
+      const ids = new Set(movable.map((c) => c.id));
       state.chart.components = state.chart.components.filter((c) => !ids.has(c.id));
       state.multi = [];
       state.selection = null;
       state.selectedKeyframe = null;
     });
-    toast(`已删除 ${removable.length} 个组件；Ctrl+Z 可撤销。`, "ok", { label: "撤销", onClick: undo });
-    setStatus(`已删除 ${removable.length} 个组件`);
+    toast(`已删除 ${movable.length} 个组件；Ctrl+Z 可撤销。`, "ok", { label: "撤销", onClick: undo });
+    setStatus(`已删除 ${movable.length} 个组件`);
   });
   row.appendChild(del);
   els.inspector.appendChild(row);
@@ -2180,6 +2305,26 @@ function bindActions() {
     drawWaveformView();
     drawTimeline();
   });
+  const timelineFilter = $("timeline-filter");
+  if (timelineFilter) timelineFilter.value = state.timelineFilter;
+  const applyTimelineFilter = () => {
+    state.timelineFilter = timelineFilter ? timelineFilter.value.trim() : "";
+    renderTimelineLabels();
+    drawTimeline();
+  };
+  timelineFilter?.addEventListener("input", applyTimelineFilter);
+  timelineFilter?.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    timelineFilter.value = "";
+    applyTimelineFilter();
+    timelineFilter.blur();
+  });
+  $("timeline-filter-clear")?.addEventListener("click", () => {
+    if (timelineFilter) timelineFilter.value = "";
+    applyTimelineFilter();
+    timelineFilter?.focus();
+  });
   $("act-dup")?.addEventListener("click", duplicateSelected);
   $("act-del")?.addEventListener("click", deleteSelected);
   $("btn-open-audio")?.addEventListener("click", () => $("audio-file")?.click());
@@ -2209,6 +2354,15 @@ function bindActions() {
       drawStageOverlay();
       drawTimeline();
       setStatus(`已全选 ${state.multi.length} 个组件`);
+      return;
+    }
+    if (e.altKey && !mod && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      nudgeSelectedComponents(
+        e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0,
+        e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0
+      );
       return;
     }
     if (mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -2242,6 +2396,12 @@ function bindActions() {
       return;
     }
     if (e.code === "KeyG" && !mod && !e.altKey) { e.preventDefault(); toggleSnap(); return; }
+    if (e.code === "Slash" && !mod && !e.altKey) {
+      e.preventDefault();
+      $("timeline-filter")?.focus();
+      $("timeline-filter")?.select();
+      return;
+    }
     if (e.code === "KeyN" && !mod && !e.altKey) { e.preventDefault(); quickAddSpear(snappedPlayhead(), e.shiftKey ? "reversal" : "normal"); return; }
     if (e.code === "KeyK" && !mod && !e.altKey) {
       e.preventDefault();
@@ -2285,32 +2445,52 @@ function redo() {
 }
 
 function duplicateSelected() {
-  const comp = getSelectedComponent();
-  if (!comp) { toast("先选中一个组件。"); return; }
-  copyComponent(comp);
+  const comps = getMultiComponents();
+  if (!comps.length) { toast("先选中一个组件。"); return; }
+  copyComponent(comps);
   pasteComponent();
 }
 
-function copyComponent(comp = getSelectedComponent()) {
-  if (!comp) { toast("先选中一个组件。"); return; }
-  state.clipboard = deepClone(comp);
-  toast(`已复制 ${comp.id}，Ctrl+V 粘贴。`, "ok");
+function copyComponent(comp = null) {
+  const comps = Array.isArray(comp) ? comp : (comp ? [comp] : getMultiComponents());
+  if (!comps.length) { toast("先选中一个组件。"); return; }
+  state.clipboard = comps.map((c) => deepClone(c));
+  toast(comps.length > 1 ? `已复制 ${comps.length} 个组件，Ctrl+V 粘贴。` : `已复制 ${comps[0].id}，Ctrl+V 粘贴。`, "ok");
 }
 
 function pasteComponent() {
   if (!state.clipboard) { toast("剪贴板里没有组件。", "error"); return; }
-  const src = state.clipboard;
-  if (src.type === "soul" || src.type === "frame") { toast("灵魂和线框不能重复。", "error"); return; }
-  const copy = deepClone(src);
-  copy.id = uid(src.type);
-  if (copy.from) { copy.from.x += 30; copy.from.y += 30; }
-  else { copy.x += 30; copy.y += 30; }
-  if (Array.isArray(copy.keyframes)) copy.keyframes = copy.keyframes.map((k) => ({ ...k }));
+  const sources = Array.isArray(state.clipboard) ? state.clipboard : [state.clipboard];
+  const copies = [];
+  const usedIds = new Set(state.chart.components.map((c) => c.id));
+  const nextId = (prefix) => {
+    let n = 1;
+    while (usedIds.has(`${prefix}-${n}`)) n++;
+    const id = `${prefix}-${n}`;
+    usedIds.add(id);
+    return id;
+  };
+  let skipped = 0;
+  for (const src of sources) {
+    if (!src || src.type === "soul" || src.type === "frame") { skipped++; continue; }
+    const copy = deepClone(src);
+    copy.id = nextId(copy.type);
+    if (copy.from) { copy.from.x += 30; copy.from.y += 30; }
+    else { copy.x = (Number(copy.x) || 0) + 30; copy.y = (Number(copy.y) || 0) + 30; }
+    if (Array.isArray(copy.keyframes)) copy.keyframes = copy.keyframes.map((k) => ({ ...k }));
+    copies.push(copy);
+  }
+  if (!copies.length) {
+    toast(skipped ? "灵魂和线框不能重复粘贴。" : "剪贴板里没有可粘贴的组件。", "error");
+    return;
+  }
   apply(() => {
-    state.chart.components.push(copy);
-    state.multi = [copy.id];
-    state.selection = { type: "component", id: copy.id };
+    state.chart.components.push(...copies);
+    state.multi = copies.map((c) => c.id);
+    state.selection = { type: "component", id: copies[copies.length - 1].id };
+    state.selectedKeyframe = null;
   });
+  toast(`已粘贴 ${copies.length} 个组件${skipped ? `，跳过 ${skipped} 个灵魂/线框` : ""}。`, "ok");
 }
 
 function deleteSelected() {

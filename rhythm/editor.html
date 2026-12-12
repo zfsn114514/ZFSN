@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>谱面编辑器 · 节拍护盾</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="editor.css?v=20261213e">
+  <link rel="stylesheet" href="editor.css?v=20261213f">
 </head>
 <body class="rhythm-page editor-page">
   <div class="ambient" aria-hidden="true">
@@ -118,6 +118,10 @@
             <span>关键帧时间轴</span>
             <span class="dim">拖动菱形改时间 · 双击行定位</span>
           </div>
+          <div class="timeline-filter">
+            <input id="timeline-filter" type="search" placeholder="筛选组件 ID / 类型，按 / 聚焦" autocomplete="off">
+            <button id="timeline-filter-clear" class="mini-btn" type="button">清除</button>
+          </div>
           <div class="timeline-body">
             <div id="timeline-labels" class="timeline-labels"></div>
             <div id="timeline-scroll" class="timeline-scroll">
@@ -136,11 +140,12 @@
       </aside>
     </main>
     <div class="editor-shortcuts">
-      快捷键：空格 播放/暂停 · Ctrl+Z / Ctrl+Shift+Z 撤销/重做 · Ctrl+C / Ctrl+V 复制/粘贴组件 ·
+      快捷键：空格 播放/暂停 · Ctrl+Z / Ctrl+Shift+Z 撤销/重做 · Ctrl+C / Ctrl+V 复制/粘贴组件（支持多选） ·
       Delete 删除选中关键帧或组件（不弹确认，Ctrl+Z 撤销） · Ctrl+S 保存草稿 · Ctrl+D 就地复制 · ←/→ 前后 1 秒<br>
       新增：N 在播放头放普通矛 · Shift+N 放黄色反转矛 · B 放光束炮 · K 加关键帧 ·
       [ / ] 前后微调一个吸附步长（Shift 改为一拍） · Tab / Shift+Tab 切换组件 · G 开关节拍吸附 ·
-      Home / End 跳到开头/结尾 · Shift+←/→ 前后 5 秒 · Ctrl+↑/↓ 组件图层上移/下移<br>
+      Home / End 跳到开头/结尾 · Shift+←/→ 前后 5 秒 · Ctrl+↑/↓ 组件图层上移/下移 ·
+      Alt+方向键 微调选中组件位置（Shift 加快到 10px） · / 聚焦时间轴筛选<br>
       Shift / Ctrl + 点击舞台可多选，拖动整组移动 · Ctrl+A 全选 · Esc 取消选择。拖动时靠近舞台中心或其它组件会自动吸附并显示辅助线。<br>
       布局：拖动左右竖条调整组件库/属性栏宽度（预览宽度会随之缩放）；拖动舞台下方横条调整预览窗口高度，拖动波形下方横条调整波形高度，拖动时间轴上方横条调整时间轴高度；双击任意分隔条恢复默认。<br>
       波形上双击节拍点可快速放普通矛；Alt/Shift + 双击放黄色反转矛。单次点击波形用于定位。
@@ -150,7 +155,7 @@
   <input id="audio-file" type="file" accept="audio/*" hidden>
   <input id="act-import" type="file" accept="application/json,.json" hidden>
 
-  <script type="module" src="./js/editor/editor.js?v=20261213f"></script>
+  <script type="module" src="./js/editor/editor.js?v=20261213g"></script>
 </body>
 </html>
 
