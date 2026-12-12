@@ -3,12 +3,32 @@
   "title": "PHASE 1.5",
   "subtitle": "BLADE RAIN",
   "note": "红心阶段：刀雨 + 骨墙，节奏比 Phase 1 快一档。",
-  "player": { "hp": 92, "speed": 155, "level": 19 },
-  "soul": { "mode": "red" },
-  "damage": { "mode": "frame", "dps": 24, "karma": 9, "karmaMax": 18 },
-  "box": { "x": 37, "y": 246, "w": 566, "h": 132 },
+  "player": {
+    "hp": 92,
+    "speed": 155,
+    "level": 19
+  },
+  "soul": {
+    "mode": "red"
+  },
+  "damage": {
+    "mode": "frame",
+    "dps": 20,
+    "karma": 7,
+    "karmaMax": 18
+  },
+  "box": {
+    "x": 37,
+    "y": 246,
+    "w": 566,
+    "h": 132
+  },
   "script": [
-    { "type": "title", "text": "PHASE 1.5", "duration": 1.3 },
+    {
+      "type": "title",
+      "text": "PHASE 1.5",
+      "duration": 1.3
+    },
     {
       "type": "dialogue",
       "lines": [
@@ -23,17 +43,38 @@
       "events": [
         {
           "at": 0.3,
-          "repeat": { "every": 0.62, "times": 15 },
-          "spawn": { "pattern": "knife", "x": "random", "speed": 250, "accel": 250, "warn": 0.5 }
+          "repeat": {
+            "every": 0.62,
+            "times": 15
+          },
+          "spawn": {
+            "pattern": "knife",
+            "x": "random",
+            "speed": 250,
+            "accel": 250,
+            "warn": 0.5
+          }
         },
         {
           "at": 2.2,
-          "repeat": { "every": 3.0, "times": 3 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 160, "speed": 200, "from": "right" }
+          "repeat": {
+            "every": 3,
+            "times": 3
+          },
+          "spawn": {
+            "pattern": "boneH",
+            "y": "random",
+            "length": 160,
+            "speed": 200,
+            "from": "right"
+          }
         }
       ]
     },
-    { "type": "wait", "duration": 0.5 },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
     {
       "type": "wave",
       "name": "CROSSFIRE",
@@ -41,24 +82,55 @@
       "events": [
         {
           "at": 0.2,
-          "repeat": { "every": 1.5, "times": 6 },
-          "spawn": { "pattern": "knife", "x": "random", "count": 2, "spacing": 96, "speed": 270, "warn": 0.45 }
+          "repeat": {
+            "every": 1.5,
+            "times": 6
+          },
+          "spawn": {
+            "pattern": "knife",
+            "x": "random",
+            "count": 2,
+            "spacing": 96,
+            "speed": 270,
+            "warn": 0.45
+          }
         },
         {
           "at": 0.9,
-          "repeat": { "every": 2.4, "times": 4 },
-          "spawn": { "pattern": "boneWall", "from": "left", "gap": 66, "speed": 150, "thick": 22 }
+          "repeat": {
+            "every": 2.4,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "boneWall",
+            "from": "left",
+            "gap": 66,
+            "speed": 150,
+            "thick": 22
+          }
         },
         {
           "at": 1.9,
-          "repeat": { "every": 2.4, "times": 3 },
-          "spawn": { "pattern": "boneWall", "from": "right", "gap": 66, "speed": 150, "thick": 22 }
+          "repeat": {
+            "every": 2.4,
+            "times": 3
+          },
+          "spawn": {
+            "pattern": "boneWall",
+            "from": "right",
+            "gap": 66,
+            "speed": 150,
+            "thick": 22
+          }
         }
       ]
     },
     {
       "type": "dialogue",
-      "lines": ["* 刀还没停。", "* 别贪那个缺口。"]
+      "lines": [
+        "* 刀还没停。",
+        "* 别贪那个缺口。"
+      ]
     },
     {
       "type": "wave",
@@ -67,20 +139,46 @@
       "events": [
         {
           "at": 0.2,
-          "repeat": { "every": 0.45, "times": 22 },
-          "spawn": { "pattern": "knife", "x": "random", "speed": 290, "accel": 300, "warn": 0.4 }
+          "repeat": {
+            "every": 0.45,
+            "times": 22
+          },
+          "spawn": {
+            "pattern": "knife",
+            "x": "random",
+            "speed": 290,
+            "accel": 300,
+            "warn": 0.4
+          }
         },
         {
           "at": 1.5,
-          "repeat": { "every": 2.6, "times": 4 },
-          "spawn": { "pattern": "blaster", "side": "bottom", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 44 }
+          "repeat": {
+            "every": 2.6,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "blaster",
+            "side": "bottom",
+            "offset": "random",
+            "warn": 0.55,
+            "fire": 0.4,
+            "width": 44
+          }
         }
       ]
     },
     {
       "type": "dialogue",
-      "lines": ["* 他把刀收了回去。", "* 下一阶段，你会失去方向。" ]
+      "lines": [
+        "* 他把刀收了回去。",
+        "* 下一阶段，你会失去方向。"
+      ]
     },
-    { "type": "title", "text": "PHASE 1.5 CLEAR", "duration": 1.5 }
+    {
+      "type": "title",
+      "text": "PHASE 1.5 CLEAR",
+      "duration": 1.5
+    }
   ]
 }

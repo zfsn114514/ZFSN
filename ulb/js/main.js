@@ -301,7 +301,7 @@ class Game {
       if (!hitTest(soul, { ...bullet, rect }, b.player.moving)) continue;
       if (dmgCfg.mode === "frame") {
         // 帧伤害：同时压到几个东西就叠几份 dps，没有无敌时间
-        touchDps += bullet.dps ?? dmgCfg.dps ?? 24;
+        touchDps += bullet.dps ?? dmgCfg.dps ?? 20;
       } else if (b.player.hurt(bullet.damage)) {
         b.flash = 1;
         b.hurtText.push({ x: b.player.x, y: b.player.y - 14, t: 0, v: bullet.damage });

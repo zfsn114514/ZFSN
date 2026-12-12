@@ -10,8 +10,8 @@
   },
   "damage": {
     "mode": "frame",
-    "dps": 24,
-    "karma": 9,
+    "dps": 20,
+    "karma": 7,
     "karmaMax": 18
   },
   "box": {
@@ -40,18 +40,45 @@
       "events": [
         {
           "at": 0.2,
-          "repeat": { "every": 0.6, "times": 15 },
-          "spawn": { "pattern": "boneV", "x": "random", "length": 84, "speed": 165, "from": "bottom" }
+          "repeat": {
+            "every": 0.6,
+            "times": 15
+          },
+          "spawn": {
+            "pattern": "boneV",
+            "x": "random",
+            "length": 84,
+            "speed": 165,
+            "from": "bottom"
+          }
         },
         {
           "at": 1.2,
-          "repeat": { "every": 2.4, "times": 4 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 150, "speed": 180, "from": "left" }
+          "repeat": {
+            "every": 2.4,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "boneH",
+            "y": "random",
+            "length": 150,
+            "speed": 180,
+            "from": "left"
+          }
         },
         {
           "at": 2.4,
-          "repeat": { "every": 2.4, "times": 4 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 150, "speed": 180, "from": "right" }
+          "repeat": {
+            "every": 2.4,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "boneH",
+            "y": "random",
+            "length": 150,
+            "speed": 180,
+            "from": "right"
+          }
         }
       ]
     },
@@ -66,18 +93,47 @@
       "events": [
         {
           "at": 0.4,
-          "repeat": { "every": 1.1, "times": 9 },
-          "spawn": { "pattern": "knife", "x": "random", "speed": 270, "accel": 260, "warn": 0.5 }
+          "repeat": {
+            "every": 1.1,
+            "times": 9
+          },
+          "spawn": {
+            "pattern": "knife",
+            "x": "random",
+            "speed": 270,
+            "accel": 260,
+            "warn": 0.5
+          }
         },
         {
           "at": 1.6,
-          "repeat": { "every": 2.2, "times": 4 },
-          "spawn": { "pattern": "blaster", "side": "top", "offset": "random", "warn": 0.6, "fire": 0.42, "width": 44 }
+          "repeat": {
+            "every": 2.2,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "blaster",
+            "side": "top",
+            "offset": "random",
+            "warn": 0.6,
+            "fire": 0.42,
+            "width": 44
+          }
         },
         {
           "at": 2.7,
-          "repeat": { "every": 2.2, "times": 4 },
-          "spawn": { "pattern": "blaster", "side": "bottom", "offset": "random", "warn": 0.6, "fire": 0.42, "width": 44 }
+          "repeat": {
+            "every": 2.2,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "blaster",
+            "side": "bottom",
+            "offset": "random",
+            "warn": 0.6,
+            "fire": 0.42,
+            "width": 44
+          }
         }
       ]
     },
@@ -92,13 +148,31 @@
       "events": [
         {
           "at": 0.3,
-          "repeat": { "every": 2.1, "times": 4 },
-          "spawn": { "pattern": "boneWall", "from": "left", "gap": 66, "speed": 145, "thick": 22 }
+          "repeat": {
+            "every": 2.1,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "boneWall",
+            "from": "left",
+            "gap": 66,
+            "speed": 145,
+            "thick": 22
+          }
         },
         {
           "at": 1.35,
-          "repeat": { "every": 2.1, "times": 4 },
-          "spawn": { "pattern": "boneWall", "from": "right", "gap": 66, "speed": 145, "thick": 22 }
+          "repeat": {
+            "every": 2.1,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "boneWall",
+            "from": "right",
+            "gap": 66,
+            "speed": 145,
+            "thick": 22
+          }
         }
       ]
     },
@@ -113,23 +187,65 @@
       "events": [
         {
           "at": 0.4,
-          "repeat": { "every": 1.8, "times": 5 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 230, "speed": 190, "from": "left", "color": "blue", "life": 4.2 }
+          "repeat": {
+            "every": 2.2,
+            "times": 4
+          },
+          "spawn": {
+            "pattern": "boneH",
+            "y": "random",
+            "length": 230,
+            "speed": 190,
+            "from": "left",
+            "color": "blue",
+            "life": 4.2
+          }
         },
         {
           "at": 1.6,
-          "repeat": { "every": 2.4, "times": 3 },
-          "spawn": { "pattern": "boneH", "y": "random", "length": 230, "speed": 190, "from": "right", "color": "orange", "life": 4.2 }
+          "repeat": {
+            "every": 3,
+            "times": 2
+          },
+          "spawn": {
+            "pattern": "boneH",
+            "y": "random",
+            "length": 230,
+            "speed": 190,
+            "from": "right",
+            "color": "orange",
+            "life": 4.2
+          }
         },
         {
           "at": 2.2,
-          "repeat": { "every": 2.6, "times": 3 },
-          "spawn": { "pattern": "blaster", "side": "left", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 42 }
+          "repeat": {
+            "every": 3.2,
+            "times": 2
+          },
+          "spawn": {
+            "pattern": "blaster",
+            "side": "left",
+            "offset": "random",
+            "warn": 0.55,
+            "fire": 0.4,
+            "width": 42
+          }
         },
         {
           "at": 3.4,
-          "repeat": { "every": 2.6, "times": 3 },
-          "spawn": { "pattern": "blaster", "side": "right", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 42 }
+          "repeat": {
+            "every": 3.2,
+            "times": 2
+          },
+          "spawn": {
+            "pattern": "blaster",
+            "side": "right",
+            "offset": "random",
+            "warn": 0.55,
+            "fire": 0.4,
+            "width": 42
+          }
         }
       ]
     },
@@ -144,18 +260,46 @@
       "events": [
         {
           "at": 0.2,
-          "repeat": { "every": 0.55, "times": 20 },
-          "spawn": { "pattern": "boneV", "x": "random", "length": 78, "speed": 180, "from": "bottom" }
+          "repeat": {
+            "every": 0.65,
+            "times": 15
+          },
+          "spawn": {
+            "pattern": "boneV",
+            "x": "random",
+            "length": 78,
+            "speed": 180,
+            "from": "bottom"
+          }
         },
         {
           "at": 1.5,
-          "repeat": { "every": 3, "times": 3 },
-          "spawn": { "pattern": "boneWall", "from": "right", "gap": 72, "speed": 150, "thick": 22 }
+          "repeat": {
+            "every": 3.4,
+            "times": 3
+          },
+          "spawn": {
+            "pattern": "boneWall",
+            "from": "right",
+            "gap": 72,
+            "speed": 150,
+            "thick": 22
+          }
         },
         {
           "at": 2.4,
-          "repeat": { "every": 3, "times": 3 },
-          "spawn": { "pattern": "blaster", "side": "top", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 44 }
+          "repeat": {
+            "every": 3,
+            "times": 3
+          },
+          "spawn": {
+            "pattern": "blaster",
+            "side": "top",
+            "offset": "random",
+            "warn": 0.55,
+            "fire": 0.4,
+            "width": 44
+          }
         }
       ]
     },
