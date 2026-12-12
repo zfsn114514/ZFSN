@@ -65,21 +65,26 @@ rem "nothing to commit" message.
 "%GIT%" diff --cached --quiet
 if errorlevel 1 (
   echo [2/3] Committing ...
-  rem Read the message from tools/.commitmsg.txt to avoid CJK getting
-  rem garbled when piped through the console code page.
-  if not exist "%~dp0tools\.commitmsg.txt" (
-    echo [X] Commit message file not found: "%~dp0tools\.commitmsg.txt"
+  rem Generate a fresh commit message for THIS run. Never reuse the old
+  rem fixed tools/.commitmsg.txt again (that was why every upload showed
+  rem the same message). The message is built from the staged file list
+  rem and a timestamp, then written as UTF-8 outside the repo.
+  set "MSG_FILE=%TEMP%\zfsn-commitmsg.txt"
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\gen-commit-message.ps1" -Output "%MSG_FILE%" -Git "%GIT%"
+  if errorlevel 1 (
+    echo [X] Could not generate commit message. Commit was skipped.
     echo.
     pause
     exit /b 1
   )
-  "%GIT%" commit -F "%~dp0tools\.commitmsg.txt"
+  "%GIT%" commit -F "%MSG_FILE%"
   if errorlevel 1 (
     echo [X] Commit failed. Push was skipped.
     echo.
     pause
     exit /b 1
   )
+  del "%MSG_FILE%" >nul 2>&1
 ) else (
   echo [2/3] No new changes, skipping commit.
 )
