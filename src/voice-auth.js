@@ -17,7 +17,7 @@ import * as M from "./media.js";
 import * as C from "./voice-core.js";
 import {
   SocialError, socialProviderFlags, startSocialLogin, finishSocialLogin,
-  clearStateCookie, issuePending, takePending, clearPendingCookie,
+  clearStateCookie, takePending, clearPendingCookie,
   findIdentity, linkIdentity
 } from "./voice-social.js";
 
@@ -212,12 +212,12 @@ function socialLabel(provider) {
   return provider === "google" ? "Google" : "Steam";
 }
 
-/** 首次社交登录且带有效邀请码时创建 voice_user；密码写随机值，账号不能走密码登录。 */
+/** 首次社交登录时自动创建 voice_user；密码写随机值，账号不能走密码登录。
+ *  邀请码是可选的：带了就消耗并记录来源，不带也直接建号。 */
 async function createSocialUser(env, settings, identity, invite, request, ctx) {
   if (!settings.registrationOpen) throw new SocialError("当前未开放注册，请联系管理员", 403);
   let inv = { ok: true, id: null };
-  if (settings.inviteRequired !== false) {
-    if (!invite) throw new SocialError("首次使用社交登录需要填写邀请码", 403);
+  if (invite) {
     inv = await consumeInvite(env, invite);
     if (!inv.ok) throw new SocialError(inv.error, 403);
   }
@@ -539,8 +539,9 @@ export async function handleVoiceAPI(request, env, ctx, url) {
   }
 
   /* ── 公开：第三方登录（Google / Steam）──────────────────────
-     start 负责跳转平台；callback 回到 Worker 后校验 state，按「已有绑定」、
-     「带邀请码建号」或「pending 回登录页绑定已有账号」三条路径处理。 */
+     start 负责跳转平台；callback 回到 Worker 后校验 state。
+     首次登录直接自动建号并绑定；已有绑定直接登录。
+     邀请码可选，仅用于记录来源，不再作为首次登录的前置条件。 */
   const socialRoute = /^\/api\/voice\/social\/(google|steam)\/(start|callback)$/.exec(p);
   if (socialRoute && m === "GET") {
     const provider = socialRoute[1];
@@ -565,16 +566,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
       let user = await findIdentity(env, out.identity);
       const cookies = [out.stateCookie];
       if (!user) {
-        // 没有绑定、也没带邀请码：先回登录页。用户用已有账号密码登录/注册后，
-        // linkPendingOnAuth() 会把这次第三方身份绑到该账号。
-        if (settings.inviteRequired !== false && !out.invite) {
-          if (!settings.registrationOpen) throw new SocialError("当前未开放注册，请联系管理员", 403);
-          const pending = await issuePending(env, request, out.identity, out.invite);
-          return redirectWithCookies(
-            "/voice/login?oauth=link&provider=" + encodeURIComponent(provider),
-            cookies.concat(pending.cookie)
-          );
-        }
+        // 首次社交登录：直接自动建号并绑定，不再要求先回登录页绑定已有账号。
         user = await createSocialUser(env, settings, out.identity, out.invite, request, ctx);
       }
       if (!user || user.status !== "active") {

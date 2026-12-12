@@ -90,23 +90,6 @@ async function makeInvite() {
   ).run(id, await C.inviteHash(code), C.maskInvite(code), "social test", null, 10, "test", Date.now());
   return { id, code };
 }
-async function makeUser(username) {
-  const id = "su" + (++seq);
-  const rec = await C.hashPasswordRecord("ZfVoice2026");
-  db.prepare(
-    "INSERT INTO voice_users (id, username, display_name, avatar_ref, avatar_color, password_rec, role, status, created_at, last_login_at) " +
-    "VALUES (?,?,?,NULL,?,?,?,?,?,?)"
-  ).run(id, username, "已有用户", C.avatarColorFor(username), JSON.stringify(rec),
-    "user", "active", Date.now(), null);
-  return id;
-}
-async function captcha() {
-  const id = "scap" + (++seq);
-  const hash = await C.captchaHash(id, "12345", env.VOICE_CAPTCHA_SECRET);
-  db.prepare("INSERT INTO captcha_challenges (id, answer_hash, exp, consumed, ip, created_at) VALUES (?,?,?,0,?,?)")
-    .run(id, hash, Date.now() + 120000, "", Date.now());
-  return { captchaId: id, captcha: "12345" };
-}
 
 let pass = 0, fail = 0;
 async function test(name, fn) {
@@ -154,7 +137,27 @@ await test("Google start：生成 state Cookie + PKCE，不带 client secret", a
   assert.match(cookieValue(res, "zf_voice_oauth_state"), /.+/);
 });
 
-await test("Google callback + 邀请码：建号、绑定身份、消耗邀请码、发会话", async function () {
+await test("Google callback 无邀请码：自动建号、绑定身份、发会话", async function () {
+  googleSubject = "g-auto";
+  const start = await call("GET", "/api/voice/social/google/start");
+  const state = new URL(start.headers.get("location")).searchParams.get("state");
+  const sc = cookieValue(start, "zf_voice_oauth_state");
+  const res = await call("GET",
+    "/api/voice/social/google/callback?state=" + encodeURIComponent(state) + "&code=abc",
+    undefined, { cookie: "zf_voice_oauth_state=" + sc });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "/voice/");
+  assert.ok(cookieValue(res, "zf_voice_sid"), "应下发语音会话");
+  assert.equal(cookieValue(res, "zf_voice_oauth_pending"), "", "不应再进入 pending");
+  const idRow = db.prepare("SELECT * FROM voice_identities WHERE provider='google' AND subject='g-auto'").get();
+  assert.ok(idRow && idRow.user_id);
+  const user = db.prepare("SELECT * FROM voice_users WHERE id = ?").get(idRow.user_id);
+  assert.equal(user.username.startsWith("g_"), true);
+  assert.equal(user.display_name, "Alice");
+});
+
+await test("Google callback + 邀请码：建号时可选消耗邀请码", async function () {
+  googleSubject = "g-invite";
   const inv = await makeInvite();
   const start = await call("GET", "/api/voice/social/google/start?invite=" + encodeURIComponent(inv.code));
   const state = new URL(start.headers.get("location")).searchParams.get("state");
@@ -164,41 +167,29 @@ await test("Google callback + 邀请码：建号、绑定身份、消耗邀请�
     undefined, { cookie: "zf_voice_oauth_state=" + sc });
   assert.equal(res.status, 302);
   assert.equal(res.headers.get("location"), "/voice/");
-  assert.ok(cookieValue(res, "zf_voice_sid"), "应下发语音会话");
-  const idRow = db.prepare("SELECT * FROM voice_identities WHERE provider='google' AND subject='g-123'").get();
+  const idRow = db.prepare("SELECT * FROM voice_identities WHERE provider='google' AND subject='g-invite'").get();
   assert.ok(idRow && idRow.user_id);
-  const user = db.prepare("SELECT * FROM voice_users WHERE id = ?").get(idRow.user_id);
-  assert.equal(user.username.startsWith("g_"), true);
-  assert.equal(user.display_name, "Alice");
   assert.equal(db.prepare("SELECT use_count FROM invite_codes WHERE id = ?").get(inv.id).use_count, 1);
 });
 
-await test("无邀请码时进入 pending；用已有账号密码登录后自动绑定", async function () {
-  googleSubject = "g-pending";
-  const uid = await makeUser("existing");
+await test("Google 已绑定身份：再次登录复用原账号，不重复建号", async function () {
+  googleSubject = "g-auto";
+  const before = db.prepare("SELECT user_id FROM voice_identities WHERE provider='google' AND subject='g-auto'").get();
+  const usersBefore = db.prepare("SELECT COUNT(*) AS n FROM voice_users").get().n;
   const start = await call("GET", "/api/voice/social/google/start");
   const state = new URL(start.headers.get("location")).searchParams.get("state");
   const sc = cookieValue(start, "zf_voice_oauth_state");
-  const cb = await call("GET",
+  const res = await call("GET",
     "/api/voice/social/google/callback?state=" + encodeURIComponent(state) + "&code=abc",
     undefined, { cookie: "zf_voice_oauth_state=" + sc });
-  assert.equal(cb.status, 302);
-  assert.match(cb.headers.get("location"), /^\/voice\/login\?oauth=link/);
-  const pending = cookieValue(cb, "zf_voice_oauth_pending");
-  assert.ok(pending);
-
-  const cap = await captcha();
-  const login = await call("POST", "/api/voice/login", Object.assign({
-    username: "existing", password: "ZfVoice2026", remember: true
-  }, cap), { cookie: "zf_voice_oauth_pending=" + pending });
-  assert.equal(login.status, 200);
-  const linked = db.prepare("SELECT * FROM voice_identities WHERE provider='google' AND subject='g-pending'").get();
-  assert.equal(linked.user_id, uid);
-  assert.ok(cookieValue(login, "zf_voice_oauth_pending").indexOf("Max-Age=0") >= 0 ||
-    setCookies(login).some((c) => c.includes("zf_voice_oauth_pending=;") && c.includes("Max-Age=0")));
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "/voice/");
+  const after = db.prepare("SELECT user_id FROM voice_identities WHERE provider='google' AND subject='g-auto'").get();
+  assert.equal(after.user_id, before.user_id);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM voice_users").get().n, usersBefore);
 });
 
-await test("Steam start / callback：OpenID 校验成功并进入 pending", async function () {
+await test("Steam callback 无邀请码：自动建号并进入语音页", async function () {
   const start = await call("GET", "/api/voice/social/steam/start");
   const loc = new URL(start.headers.get("location"));
   assert.equal(loc.host, "steamcommunity.com");
@@ -207,12 +198,16 @@ await test("Steam start / callback：OpenID 校验成功并进入 pending", asyn
   const sc = cookieValue(start, "zf_voice_oauth_state");
   const cb = await call("GET",
     "/api/voice/social/steam/callback?openid.mode=id_res&openid.claimed_id=" +
-    encodeURIComponent("https://steamcommunity.com/openid/id/76561198000000000") +
+    encodeURIComponent("https://steamcommunity.com/openid/id/76561198000000001") +
     "&state=" + encodeURIComponent(state),
     undefined, { cookie: "zf_voice_oauth_state=" + sc });
   assert.equal(cb.status, 302);
-  assert.match(cb.headers.get("location"), /oauth=link/);
-  assert.ok(cookieValue(cb, "zf_voice_oauth_pending"));
+  assert.equal(cb.headers.get("location"), "/voice/");
+  assert.ok(cookieValue(cb, "zf_voice_sid"));
+  const idRow = db.prepare("SELECT * FROM voice_identities WHERE provider='steam' AND subject='76561198000000001'").get();
+  assert.ok(idRow && idRow.user_id);
+  const user = db.prepare("SELECT * FROM voice_users WHERE id = ?").get(idRow.user_id);
+  assert.equal(user.username.startsWith("st_"), true);
 });
 
 await test("state 不匹配 / 未配置平台都拒绝", async function () {

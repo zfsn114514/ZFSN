@@ -318,8 +318,8 @@
   }
 
   /* ── 当前登录态 ───────────────────────────────────────────── */
-  /* 第三方登录回跳后的提示：oauth=link 表示需要先绑定已有账号，
-     oauth_error 是服务端校验失败/平台取消后的中文原因。 */
+  /* 第三方登录回跳后的提示：新流程首次登录会自动建号，这里只处理
+     平台取消/校验失败，以及旧缓存页面留下的 oauth=link 参数。 */
   function handleOAuthQuery() {
     var qs = new URLSearchParams(location.search);
     var link = qs.get("oauth");
@@ -328,7 +328,7 @@
     if (link === "link") {
       var provider = qs.get("provider") || "第三方";
       var label = provider === "google" ? "Google" : provider === "steam" ? "Steam" : "第三方";
-      showNote("这个 " + label + " 账号还没有绑定 ZF 语音。请用已有账号密码登录完成绑定；没有账号请点「注册」用邀请码创建。");
+      showNote("请重新点击 " + label + " 登录；首次使用会自动创建 ZF 语音账号，不需要先绑定。");
     }
     if (err) showError(String(err));
     try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
@@ -415,11 +415,12 @@
     $$(".social-btn").forEach(function (btn) {
       btn.hidden = !social[btn.getAttribute("data-provider")];
     });
-    var inviteLabel = $(".auth-social-invite-label");
-    var inviteInput = $("#social-invite");
-    var showInvite = state.config.registrationOpen && state.config.inviteRequired !== false;
-    if (inviteLabel) inviteLabel.hidden = !showInvite;
-    if (inviteInput) inviteInput.hidden = !showInvite;
+    // 有第三方登录时，底部说明不能只说「注册需要邀请码」，
+    // 否则会和上面的「首次自动注册」互相矛盾。
+    if (hint && anySocial && state.config.registrationOpen) {
+      hint.textContent = "小圈子私有站点 · Google / Steam 首次登录自动建号；密码注册" +
+        (state.config.inviteRequired ? "需要邀请码" : "无需邀请码");
+    }
   }
 
   /* ── Tab / 表单 ───────────────────────────────────────────── */
@@ -472,16 +473,12 @@
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
     });
 
-    // 第三方登录：把当前邀请码一并带到 start，cb 会用 state 绑定它。
+    // 第三方登录：首次自动建号，不再收集邀请码，也不再走 pending 绑定。
     $$(".social-btn").forEach(function (a) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
         var provider = a.getAttribute("data-provider");
-        var inviteEl = $("#social-invite");
-        var invite = inviteEl && !inviteEl.hidden ? inviteEl.value.trim() : "";
-        var url = "/api/voice/social/" + encodeURIComponent(provider) + "/start";
-        if (invite) url += "?invite=" + encodeURIComponent(invite);
-        location.href = url;
+        location.href = "/api/voice/social/" + encodeURIComponent(provider) + "/start";
       });
     });
 

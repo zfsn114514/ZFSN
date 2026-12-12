@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>ZF语音 · ZFSN</title>
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/voice/voice.css?v=20261212c">
+<link rel="stylesheet" href="/voice/voice.css?v=20261212d">
 <!-- 自建频道走 wss://voice.zfsnnb.dpdns.org：提前完成 DNS + TLS 握手，
      点「加入」时不再把时间花在建连上。 -->
 <link rel="preconnect" href="https://voice.zfsnnb.dpdns.org" crossorigin>
@@ -115,14 +115,12 @@
       <!-- 登录 -->
       <form id="form-login" class="auth-form" novalidate>
         <div class="auth-social" id="auth-social" hidden>
-          <div class="auth-social-title">使用第三方账号</div>
+          <div class="auth-social-title">使用第三方账号 · 首次登录自动注册</div>
           <div class="auth-social-grid">
             <a class="social-btn" data-provider="google" href="#"><span class="social-mark social-google">G</span>Google</a>
             <a class="social-btn" data-provider="steam" href="#"><span class="social-mark social-steam">S</span>Steam</a>
           </div>
-          <label for="social-invite" class="auth-social-invite-label">邀请码 <span class="opt">首次使用社交登录需要</span></label>
-          <input id="social-invite" type="text" maxlength="64" autocomplete="off" placeholder="已有绑定账号可留空">
-          <p class="auth-social-hint">已有账号：点平台后回来用用户名密码登录一次，即可自动绑定。</p>
+          <p class="auth-social-hint">第一次使用会自动创建 ZF 语音账号，不需要邀请码；已绑定账号直接登录。</p>
         </div>
         <div class="auth-or" id="auth-or" hidden><span>或使用用户名密码</span></div>
         <label for="login-user">用户名</label>
@@ -196,7 +194,7 @@
       <p class="auth-hint" id="auth-hint">小圈子私有站点 · 注册需要管理员发放的邀请码</p>
     </div>
 
-    <p class="auth-foot">需要账号？请使用管理员发放的邀请码注册。忘记密码请联系管理员重置。</p>
+    <p class="auth-foot">需要账号？用 Google / Steam 首次登录会自动创建；也可使用邀请码注册。忘记密码请联系管理员重置。</p>
   </div>
 </section>
 
@@ -252,7 +250,7 @@
         <div class="welcome-cards">
           <div class="wcard"><strong>Cloudflare 频道</strong><span>开箱即用，鉴权、信令、成员状态与媒体转发全部在 Cloudflare Worker。</span></div>
           <div class="wcard"><strong>私有频道</strong><span>点频道列表里的「+」创建，配置只存在 Worker 数据库里；你的电脑不需要跑任何服务。</span></div>
-          <div class="wcard"><strong>小圈子</strong><span>注册需要邀请码，只有拿到码的人才能进来。</span></div>
+          <div class="wcard"><strong>小圈子</strong><span>密码注册需要邀请码；Google / Steam 首次登录会自动建号。</span></div>
         </div>
         <p class="welcome-tip">提示：手机端用左上角按钮展开频道列表；iOS Safari 只能观看他人共享屏幕。</p>
       </section>
@@ -553,7 +551,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <!-- 2026-12-06：取消全屏「正在恢复登录态」遮罩，频道列表改用本地缓存秒开 -->
 <!-- 2026-11-29a：升级缓存版本号，强制浏览器拉取全新脚本，避免新旧静态资源混用 -->
-<script defer src="/voice/auth.js?v=20261212c"></script>
+<script defer src="/voice/auth.js?v=20261212d"></script>
 <script defer src="/voice/transport.js?v=20261212c"></script>
 <script defer src="/voice/voice.js?v=20261212d"></script>
 </body>

@@ -1,11 +1,11 @@
 -- ══════════════════════════════════════════════════════════════
---  0012 —— ZF语音第三方登录（Google / Microsoft / Steam）
+--  0012 —— ZF语音第三方登录（Google / Steam）
 --
 --  只新增表，不改 voice_users / voice_sessions 的既有列：
 --    · voice_identities：第三方身份 → voice_users 的绑定关系；
 --    · voice_oauth_states：10 分钟有效的 state / PKCE verifier；
---    · voice_oauth_pending：首次社交登录但还没有邀请码时的短期票据，
---      用户用已有账号密码登录/注册后由服务端完成绑定。
+--    · voice_oauth_pending：旧版「先绑定已有账号」流程的短期票据；
+--      现在首次登录自动建号，本表保留用于平滑兼容旧票据。
 --
 --  执行：
 --    npm run voice:social:d1

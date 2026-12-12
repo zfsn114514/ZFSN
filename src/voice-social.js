@@ -4,9 +4,9 @@
  *  只负责 OAuth / OpenID 的协议细节与一次性 state / pending 票据；
  *  用户创建、会话签发仍留在 voice-auth.js，复用现有邀请码、Cookie、
  *  审计与封禁逻辑。社交账号第一次登录时：
- *    · 带邀请码（或站点已关闭邀请码）→ 自动创建 voice_user 并绑定；
- *    · 没带邀请码 → 写入 pending Cookie，回到登录页用已有账号密码登录，
- *      登录成功后把第三方身份绑定到该账号（不会覆盖已有绑定）。
+ *    · 自动创建 voice_user 并绑定，邀请码可选（带了就记录来源）；
+ *    · 不再要求先回登录页用已有账号密码绑定。
+ *    旧版 pending 票据仍保留接收能力，便于升级期间平滑过渡。
  *
  *  Google 使用 OIDC 授权码 + PKCE；Steam 使用 OpenID 2.0
  *  check_authentication，不依赖 Steam Web API Key（昵称只是可选的展示信息）。
