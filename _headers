@@ -401,3 +401,9 @@
 # 真要替换时改名 + 同步 tokens.css 里的 url 即可。
 /assets/fonts/*
   Cache-Control: public, max-age=2592000
+
+/assets/js/typing.c1443e55.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/css/typing.ff1a711d.css
+  Cache-Control: public, max-age=31536000, immutable
