@@ -20,10 +20,10 @@ const SPEAR_ANGULAR_RADIUS = 0.11; // 矛头宽度带来的额外判定宽容，
  * 贴得越正，特效和分数越高；擦着盾边挡住就是 BAD。
  * ratio 是相对盾弧半宽的比例，所以换 60°/120° 盾时手感一致。 */
 export const JUDGEMENTS = [
-  { id: "perfect", label: "PERFECT", color: "#7dffe1", score: 150, ratio: .22, size: 30, sparks: 24 },
-  { id: "great", label: "GREAT", color: "#8fe7ff", score: 120, ratio: .55, size: 26, sparks: 18 },
-  { id: "good", label: "GOOD", color: "#ffe27a", score: 95, ratio: .9, size: 23, sparks: 14 },
-  { id: "bad", label: "BAD", color: "#ff8a6a", score: 60, ratio: 1.2, size: 20, sparks: 9 }
+  { id: "perfect", label: "PERFECT", color: "#7dffe1", score: 150, ratio: .22, size: 10, sparks: 24 },
+  { id: "great", label: "GREAT", color: "#8fe7ff", score: 120, ratio: .55, size: 9, sparks: 18 },
+  { id: "good", label: "GOOD", color: "#ffe27a", score: 95, ratio: .9, size: 8, sparks: 14 },
+  { id: "bad", label: "BAD", color: "#ff8a6a", score: 60, ratio: 1.2, size: 7, sparks: 9 }
 ];
 
 export function judgeBlock(shieldWidth, deltaAngle) {

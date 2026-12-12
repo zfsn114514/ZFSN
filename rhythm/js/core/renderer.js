@@ -156,9 +156,9 @@ export class Renderer {
     if (engine.blockPulse > 0) {
       ctx.globalAlpha = clamp(engine.blockPulse, 0, 1);
       ctx.shadowColor = "rgba(210,255,250,.95)";
-      ctx.shadowBlur = 24;
+      ctx.shadowBlur = 8;
       ctx.strokeStyle = "#f2fffd";
-      ctx.lineWidth = 2 + engine.blockPulse * 6;
+      ctx.lineWidth = Math.max(1, .7 + engine.blockPulse * 2);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, angle - half, angle + half);
       ctx.stroke();
@@ -171,8 +171,8 @@ export class Renderer {
     for (const j of engine.judges) {
       const progress = clamp(j.age / j.life, 0, 1);
       const fade = progress < .62 ? 1 : 1 - (progress - .62) / .38;
-      const pop = progress < .16 ? 1.28 - (progress / .16) * .28 : 1;
-      const rise = 34 + 48 * (1 - (1 - progress) * (1 - progress));
+      const pop = progress < .16 ? 1.1 - (progress / .16) * .1 : 1;
+      const rise = 12 + 18 * (1 - (1 - progress) * (1 - progress));
       const alpha = Math.max(0, fade);
       const x = j.x;
       const y = j.y - rise;
@@ -181,9 +181,9 @@ export class Renderer {
       ctx.globalAlpha = alpha;
 
       // 命中点的扩散环：像素风的粗圆弧 + 内环，和护盾的弧线呼应。
-      const ring = 8 + 34 * progress;
+      const ring = 3 + 11 * progress;
       ctx.strokeStyle = j.color;
-      ctx.lineWidth = Math.max(1, 3 - progress * 2);
+      ctx.lineWidth = Math.max(.7, 1.2 - progress * .8);
       ctx.globalAlpha = alpha * (1 - progress) * .75;
       ctx.beginPath();
       ctx.arc(j.x, j.y, ring, 0, Math.PI * 2);
@@ -204,14 +204,14 @@ export class Renderer {
       ctx.fillText(j.label, 2, 2);
       if (j.id === "perfect") {
         ctx.shadowColor = j.color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 5;
       }
       ctx.fillStyle = j.color;
       ctx.fillText(j.label, 0, 0);
       ctx.shadowBlur = 0;
-      ctx.font = "12px MCBitmap, monospace";
-      ctx.fillStyle = "rgba(255,255,255,.78)";
-      ctx.fillText(`+${j.score}`, 0, j.size * .82);
+      ctx.font = "5px MCBitmap, monospace";
+      ctx.fillStyle = "rgba(255,255,255,.68)";
+      ctx.fillText(`+${j.score}`, 0, -j.size * 1.15);
       ctx.restore();
     }
   }
