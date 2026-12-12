@@ -3,6 +3,63 @@
 import { clamp, lerp } from "./keyframes.js";
 import { splitVisibleLines, TEXT_FONTS } from "./text.js";
 
+const ASSET_IMAGES = new Map();
+const CUSTOM_FONTS = new Map();
+
+function assetImage(src) {
+  if (!src) return null;
+  let rec = ASSET_IMAGES.get(src);
+  if (!rec) {
+    const img = new Image();
+    rec = { img, loaded: false, failed: false };
+    img.onload = () => { rec.loaded = true; };
+    img.onerror = () => { rec.failed = true; };
+    img.src = src;
+    ASSET_IMAGES.set(src, rec);
+  }
+  return rec;
+}
+
+function hashText(value) {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    h ^= value.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function customFontFamily(url) {
+  if (!url) return TEXT_FONTS.mc;
+  const family = `ZFSNCustom_${hashText(url)}`;
+  if (!CUSTOM_FONTS.has(family)) {
+    CUSTOM_FONTS.set(family, true);
+    if (typeof FontFace === "function" && document.fonts?.add) {
+      try {
+        const face = new FontFace(family, `url("${url}")`, { display: "swap" });
+        document.fonts.add(face);
+        face.load().catch(() => {});
+      } catch { /* 字体加载失败时回退到像素字体 */ }
+    }
+  }
+  return `"${family}", ${TEXT_FONTS.mc}`;
+}
+
+function fontFor(text) {
+  if (text.font === "custom") return customFontFamily(text.fontUrl);
+  return TEXT_FONTS[text.font] || TEXT_FONTS.mc;
+}
+
+function drawCover(ctx, img, x, y, w, h) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const scale = Math.max(w / iw, h / ih);
+  const sw = w / scale;
+  const sh = h / scale;
+  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+}
+
 const HEART = [
   "01100000110",
   "11110001111",
@@ -56,9 +113,41 @@ export class Renderer {
   drawBackground(engine) {
     const ctx = this.ctx;
     const { width, height } = this.stage;
-    const background = engine?.fx?.background || this.stage.background;
+    const fx = engine?.fx || {};
+    const background = fx.background || this.stage.background;
+    const image = fx.backgroundImage || this.stage.backgroundImage;
+    const gradient = fx.backgroundGradient || this.stage.backgroundGradient;
+
     ctx.fillStyle = background || "#07070b";
     ctx.fillRect(0, 0, width, height);
+
+    if (gradient?.from && gradient?.to) {
+      const angle = (Number(gradient.angle) || 0) * Math.PI / 180;
+      const reach = Math.abs(width * Math.cos(angle)) + Math.abs(height * Math.sin(angle));
+      const cx = width / 2;
+      const cy = height / 2;
+      const g = ctx.createLinearGradient(
+        cx - Math.cos(angle) * reach / 2, cy - Math.sin(angle) * reach / 2,
+        cx + Math.cos(angle) * reach / 2, cy + Math.sin(angle) * reach / 2
+      );
+      g.addColorStop(0, gradient.from);
+      g.addColorStop(1, gradient.to);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    const rec = image ? assetImage(image) : null;
+    if (rec?.loaded) {
+      ctx.save();
+      drawCover(ctx, rec.img, 0, 0, width, height);
+      ctx.fillStyle = "rgba(0,0,0,.28)";
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    } else if (rec && !rec.failed) {
+      // 图片还在加载时保留底色，避免第一帧黑屏闪一下。
+      ctx.fillStyle = "rgba(255,255,255,.02)";
+      ctx.fillRect(0, 0, width, height);
+    }
 
     // 很淡的像素网格，给黑色画面一点空间感。
     ctx.save();
@@ -94,33 +183,52 @@ export class Renderer {
     const y = lerp(f.py, f.y, a);
     const w = lerp(f.pw, f.w, a);
     const h = lerp(f.ph, f.h, a);
+    const shape = f.shape || "rect";
+
+    ctx.save();
+    ctx.beginPath();
+    if (shape === "ellipse") {
+      ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    } else if (shape === "polygon" && Array.isArray(f.points) && f.points.length >= 3) {
+      f.points.forEach((pt, i) => {
+        const px = x + pt.x * w;
+        const py = y + pt.y * h;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+    } else {
+      ctx.rect(x, y, w, h);
+    }
 
     ctx.fillStyle = "rgba(2,2,6,.82)";
-    ctx.fillRect(x, y, w, h);
+    ctx.fill();
 
     ctx.strokeStyle = "rgba(255,255,255,.12)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    ctx.stroke();
 
     ctx.strokeStyle = f.color;
     ctx.lineWidth = f.lineWidth;
-    ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    ctx.stroke();
 
-    // 四个角的短刻度，增强“战斗框”而不是普通矩形的感觉。
-    const tick = Math.min(22, w * .06);
-    ctx.strokeStyle = "rgba(255,255,255,.55)";
-    ctx.lineWidth = 2;
-    const corners = [
-      [x, y, 1, 1], [x + w, y, -1, 1],
-      [x, y + h, 1, -1], [x + w, y + h, -1, -1]
-    ];
-    for (const [cx, cy, sx, sy] of corners) {
-      ctx.beginPath();
-      ctx.moveTo(cx + sx * tick, cy);
-      ctx.lineTo(cx, cy);
-      ctx.lineTo(cx, cy + sy * tick);
-      ctx.stroke();
+    // 矩形战斗框保留四个角的短刻度；椭圆/多边形只保留干净描边。
+    if (shape === "rect") {
+      const tick = Math.min(22, w * .06);
+      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.lineWidth = 2;
+      const corners = [
+        [x, y, 1, 1], [x + w, y, -1, 1],
+        [x, y + h, 1, -1], [x + w, y + h, -1, -1]
+      ];
+      for (const [cx, cy, sx, sy] of corners) {
+        ctx.beginPath();
+        ctx.moveTo(cx + sx * tick, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy + sy * tick);
+        ctx.stroke();
+      }
     }
+    ctx.restore();
   }
 
   drawShield(engine, cx, cy) {
@@ -504,6 +612,39 @@ export class Renderer {
     ctx.restore();
   }
 
+  drawImages(engine) {
+    const ctx = this.ctx;
+    for (const im of engine.images || []) {
+      if (!im.active || !im.opacity) continue;
+      const rec = assetImage(im.src);
+      const w = Math.max(1, Number(im.w) || 1);
+      const h = Math.max(1, Number(im.h) || 1);
+      const scale = Number(im.scale) || 1;
+      ctx.save();
+      ctx.globalAlpha = clamp(im.opacity ?? 1, 0, 1);
+      ctx.translate(im.x, im.y);
+      ctx.rotate(im.rotation || 0);
+      ctx.scale(scale, scale);
+      if (rec?.loaded) {
+        ctx.drawImage(rec.img, -w / 2, -h / 2, w, h);
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,.035)";
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.strokeStyle = "rgba(140,255,235,.35)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(-w / 2 + .5, -h / 2 + .5, w - 1, h - 1);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(220,255,250,.62)";
+        ctx.font = "10px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(rec?.failed ? "图片加载失败" : (im.src ? "图片加载中" : "贴图占位"), 0, 0);
+      }
+      ctx.restore();
+    }
+  }
+
   drawTexts(engine) {
     const ctx = this.ctx;
     for (const t of engine.texts) {
@@ -513,7 +654,7 @@ export class Renderer {
       const size = t.size || 28;
       const lineHeight = size * 1.25;
       const totalHeight = Math.max(0, lines.length - 1) * lineHeight;
-      const font = TEXT_FONTS[t.font] || TEXT_FONTS.mc;
+      const font = fontFor(t);
       const scale = t.scale || 1;
 
       ctx.save();
@@ -566,6 +707,7 @@ export class Renderer {
     if (fx.hue) ctx.filter = `hue-rotate(${fx.hue}deg)`;
 
     this.drawFrame(engine);
+    this.drawImages(engine);
 
     const s = engine.soul;
     const a = engine.alpha;

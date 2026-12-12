@@ -10,11 +10,12 @@ import { SFX_IDS } from "./sfx-library.js";
 export const SCHEMA_NAME = "zfsn.rhythm.chart";
 export const SCHEMA_VERSION = 1;
 
-export const COMPONENT_TYPES = ["soul", "frame", "spear", "text", "beam"];
+export const COMPONENT_TYPES = ["soul", "frame", "spear", "text", "beam", "image"];
 export const SPEAR_KINDS = ["normal", "reversal"];
+export const FRAME_SHAPES = ["rect", "ellipse", "polygon"];
 export const EASINGS = ["linear", "easeIn", "easeOut", "step"];
 export const EVENT_TYPES = [
-  "shake", "flash", "background", "zoom", "hue", "particles", "vignette"
+  "shake", "flash", "background", "zoom", "hue", "particles", "vignette", "sound"
 ];
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -52,6 +53,36 @@ function checkColor(errors, value, path, { optional = false } = {}) {
     return false;
   }
   return true;
+}
+
+/* 图片/音频/字体只保存 URL，二进制走 /media 或站点静态目录。
+   禁止 data URL，避免谱面 JSON 被撑爆，也避免把素材绕过授权流程塞进谱面。 */
+function checkAssetUrl(errors, value, path, { optional = true } = {}) {
+  if (optional && (value === undefined || value === null || value === "")) return true;
+  if (!isStr(value)) {
+    add(errors, path, "必须是非空 URL");
+    return false;
+  }
+  if (/^data:/i.test(value)) {
+    add(errors, path, "不要使用 data URL，请先上传素材");
+    return false;
+  }
+  if (!/^(https?:\/\/|\/|\.{0,2}\/)/i.test(value)) {
+    add(errors, path, "必须是 / 开头的站内路径或 http(s) URL");
+    return false;
+  }
+  return true;
+}
+
+function checkGradient(errors, value, path) {
+  if (value === undefined) return;
+  if (!isObj(value)) {
+    add(errors, path, "必须是 {from,to,angle} 对象");
+    return;
+  }
+  checkColor(errors, value.from, `${path}.from`);
+  checkColor(errors, value.to, `${path}.to`);
+  checkNumber(errors, value.angle ?? 0, `${path}.angle`, -360, 360);
 }
 
 function checkKeyframes(errors, keys, path, duration) {
@@ -133,8 +164,12 @@ function checkText(errors, c, path, stage, duration) {
   if (c.align !== undefined && !TEXT_ALIGNS.includes(c.align)) {
     add(errors, `${path}.align`, `必须是 ${TEXT_ALIGNS.join(" / ")} 之一`);
   }
-  if (c.font !== undefined && !Object.hasOwn(TEXT_FONTS, c.font)) {
-    add(errors, `${path}.font`, `必须是 ${Object.keys(TEXT_FONTS).join(" / ")} 之一`);
+  if (c.font !== undefined && !Object.hasOwn(TEXT_FONTS, c.font) && c.font !== "custom") {
+    add(errors, `${path}.font`, `必须是 ${Object.keys(TEXT_FONTS).join(" / ")} 或 custom`);
+  }
+  if (c.fontUrl !== undefined) checkAssetUrl(errors, c.fontUrl, `${path}.fontUrl`);
+  if (c.font === "custom" && !isStr(c.fontUrl)) {
+    add(errors, `${path}.fontUrl`, "使用 custom 字体时必须填写字体 URL");
   }
   checkNumber(errors, c.start ?? 0, `${path}.start`, 0, duration);
   if (c.end !== undefined) {
@@ -162,8 +197,26 @@ function checkText(errors, c, path, stage, duration) {
 }
 
 
-function checkBeam(errors, c, path, stage, duration) {
+function checkImage(errors, c, path, stage, duration) {
+  checkAssetUrl(errors, c.src, `${path}.src`, { optional: true });
   checkNumber(errors, c.x, `${path}.x`, -400, stage.width + 400);
+  checkNumber(errors, c.y, `${path}.y`, -400, stage.height + 400);
+  checkNumber(errors, c.w ?? 240, `${path}.w`, 1, stage.width * 2);
+  checkNumber(errors, c.h ?? 135, `${path}.h`, 1, stage.height * 2);
+  if (c.rotation !== undefined) checkNumber(errors, c.rotation, `${path}.rotation`, -Math.PI * 2, Math.PI * 2);
+  if (c.scale !== undefined) checkNumber(errors, c.scale, `${path}.scale`, .01, 8);
+  if (c.opacity !== undefined) checkNumber(errors, c.opacity, `${path}.opacity`, 0, 1);
+  if (c.start !== undefined) checkNumber(errors, c.start, `${path}.start`, 0, duration);
+  if (c.end !== undefined) {
+    checkNumber(errors, c.end, `${path}.end`, 0, duration);
+    if (isNum(c.start) && isNum(c.end) && c.end <= c.start) {
+      add(errors, `${path}.end`, "必须大于 start");
+    }
+  }
+  checkKeyframes(errors, c.keyframes, `${path}.keyframes`, duration);
+}
+
+function checkBeam(errors, c, path, stage, duration) {  checkNumber(errors, c.x, `${path}.x`, -400, stage.width + 400);
   checkNumber(errors, c.y, `${path}.y`, -400, stage.height + 400);
   checkNumber(errors, c.rotation ?? 0, `${path}.rotation`, -Math.PI * 2, Math.PI * 2);
   checkNumber(errors, c.scale ?? 1, `${path}.scale`, .1, 4);
@@ -200,7 +253,12 @@ function checkEvent(errors, e, path, stage, duration) {
     checkNumber(errors, e.alpha ?? .5, `${path}.alpha`, 0, 1);
     checkColor(errors, e.color, `${path}.color`, { optional: true });
   } else if (e.type === "background") {
-    checkColor(errors, e.color, `${path}.color`);
+    if (e.color === undefined && !e.image && e.gradient === undefined) {
+      add(errors, path, "background 至少需要 color、image 或 gradient 之一");
+    }
+    checkColor(errors, e.color, `${path}.color`, { optional: true });
+    checkAssetUrl(errors, e.image, `${path}.image`);
+    checkGradient(errors, e.gradient, `${path}.gradient`);
   } else if (e.type === "zoom") {
     checkNumber(errors, e.duration ?? .3, `${path}.duration`, .01, 5);
     checkNumber(errors, e.scale ?? 1.08, `${path}.scale`, .2, 4);
@@ -215,6 +273,10 @@ function checkEvent(errors, e, path, stage, duration) {
   } else if (e.type === "vignette") {
     checkNumber(errors, e.duration ?? .4, `${path}.duration`, .01, 5);
     checkNumber(errors, e.intensity ?? .5, `${path}.intensity`, 0, 1);
+  } else if (e.type === "sound") {
+    if (!e.src && !e.sfx) add(errors, path, "sound 事件需要 src（上传音频）或 sfx（合成音效 ID）");
+    checkAssetUrl(errors, e.src, `${path}.src`);
+    checkNumber(errors, e.volume ?? .8, `${path}.volume`, 0, 1);
   }
 }
 
@@ -280,6 +342,8 @@ export function validateChart(raw, options = {}) {
     if (checkNumber(errors, raw.stage.width, "stage.width", 320, 1920)) stage.width = raw.stage.width;
     if (checkNumber(errors, raw.stage.height, "stage.height", 240, 1080)) stage.height = raw.stage.height;
     checkColor(errors, raw.stage.background, "stage.background", { optional: true });
+    checkAssetUrl(errors, raw.stage.backgroundImage, "stage.backgroundImage");
+    checkGradient(errors, raw.stage.backgroundGradient, "stage.backgroundGradient");
   }
 
   const seenIds = new Set();
@@ -324,6 +388,22 @@ export function validateChart(raw, options = {}) {
       } else if (c.type === "frame") {
         frameCount++;
         frameDef = c;
+        if (c.shape !== undefined && !FRAME_SHAPES.includes(c.shape)) {
+          add(errors, `${p}.shape`, `必须是 ${FRAME_SHAPES.join(" / ")} 之一`);
+        }
+        if (c.shape === "polygon") {
+          if (!Array.isArray(c.points) || c.points.length < 3) {
+            add(errors, `${p}.points`, "多边形至少需要 3 个点");
+          } else {
+            c.points.forEach((pt, pi) => {
+              if (!isObj(pt)) add(errors, `${p}.points[${pi}]`, "必须是 {x,y}");
+              else {
+                checkNumber(errors, pt.x, `${p}.points[${pi}].x`, 0, 1);
+                checkNumber(errors, pt.y, `${p}.points[${pi}].y`, 0, 1);
+              }
+            });
+          }
+        }
         checkNumber(errors, c.x, `${p}.x`, 0, stage.width);
         checkNumber(errors, c.y, `${p}.y`, 0, stage.height);
         checkNumber(errors, c.w, `${p}.w`, 20, stage.width);
@@ -336,7 +416,11 @@ export function validateChart(raw, options = {}) {
         }
         checkNumber(errors, c.lineWidth, `${p}.lineWidth`, 1, 16);
         checkColor(errors, c.color, `${p}.color`, { optional: true });
+        if (c.opacity !== undefined) checkNumber(errors, c.opacity, `${p}.opacity`, 0, 1);
         checkKeyframes(errors, c.keyframes, `${p}.keyframes`, duration);
+      } else if (c.type === "image") {
+        if (!c.src) warnings.push({ path: `${p}.src`, message: "图片地址为空，画面上只显示占位框" });
+        checkImage(errors, c, p, stage, duration);
       } else if (c.type === "spear") {
         checkSpear(errors, c, p, stage, duration);
       } else if (c.type === "text") {
@@ -428,6 +512,10 @@ export function normalizeChart(raw) {
     } else if (e.type === "particles") {
       e.count ??= 18;
       e.color ??= "#f5f5f5";
+    } else if (e.type === "background") {
+      e.color ??= "#07070b";
+    } else if (e.type === "sound") {
+      e.volume ??= .8;
     } else if (e.type === "vignette") {
       e.duration ??= .4;
       e.intensity ??= .5;
@@ -441,6 +529,23 @@ export function normalizeChart(raw) {
     if (c.type === "frame") {
       c.color ??= "#f5f5f5";
       c.lineWidth ??= 3;
+      c.shape ??= "rect";
+      c.opacity ??= 1;
+      if (c.shape === "polygon" && !c.points) {
+        c.points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+      }
+    }
+    if (c.type === "image") {
+      c.src ??= "";
+      c.x ??= chart.stage.width / 2;
+      c.y ??= chart.stage.height / 2;
+      c.w ??= 240;
+      c.h ??= 135;
+      c.rotation ??= 0;
+      c.scale ??= 1;
+      c.opacity ??= 1;
+      c.start ??= 0;
+      c.end ??= chart.meta.duration;
     }
     if (c.type === "spear") {
       c.color ??= c.kind === "reversal" ? "#ffd447" : "#f5f5f5";

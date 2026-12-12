@@ -38,6 +38,8 @@ const els = {
   resultScore: $("result-score"),
   resultJudges: $("result-judges"),
   retry: $("retry-btn"),
+  uploadScore: $("upload-score"),
+  uploadNote: $("upload-note"),
   errorOverlay: $("error-overlay"),
   errorText: $("error-text"),
   volume: $("volume"),
@@ -76,6 +78,44 @@ let pointerAngle = null;
 let touchDir = null;
 let currentDir = "up";
 let hintTimer = 0;
+let lastResult = null;
+const urlSfxCache = new Map();
+
+async function preloadUrlSfx() {
+  if (!audioCtx) return;
+  const urls = [...new Set((chart.events || [])
+    .filter((e) => e.type === "sound" && e.src)
+    .map((e) => e.src))];
+  await Promise.allSettled(urls.map(async (src) => {
+    if (urlSfxCache.has(src)) return;
+    const res = await fetch(src, { cache: "force-cache" });
+    if (!res.ok) throw new Error(`音效读取失败：HTTP ${res.status}`);
+    const bytes = await res.arrayBuffer();
+    urlSfxCache.set(src, await audioCtx.decodeAudioData(bytes));
+  }));
+}
+
+function playUrlSfx(src, volume = .8) {
+  if (!audioCtx) return;
+  const play = (buffer) => {
+    const node = audioCtx.createBufferSource();
+    const gain = audioCtx.createGain();
+    gain.gain.value = Math.max(0, Math.min(1, volume)) * Math.max(0, Math.min(1, settings.volume));
+    node.buffer = buffer;
+    node.connect(gain).connect(audioCtx.destination);
+    node.start();
+  };
+  const cached = urlSfxCache.get(src);
+  if (cached) { play(cached); return; }
+  fetch(src, { cache: "force-cache" })
+    .then((res) => res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`)))
+    .then((bytes) => audioCtx.decodeAudioData(bytes))
+    .then((buffer) => {
+      urlSfxCache.set(src, buffer);
+      play(buffer);
+    })
+    .catch(() => {});
+}
 
 const pressedDirs = [];
 const pressedKeys = new Set();
@@ -181,6 +221,8 @@ function handleEvents(events) {
       if (sfx && e.phase === "char") sfx.text();
     } else if (e.type === "fx-sound") {
       if (sfx) sfx.fx(e.id);
+    } else if (e.type === "fx-url") {
+      playUrlSfx(e.src, e.volume ?? .8);
     } else if (e.type === "beam") {
       if (sfx) {
         if (e.phase === "warning") sfx.warn();
@@ -235,6 +277,7 @@ function beginRun() {
   started = true;
   paused = false;
   finished = false;
+  lastResult = null;
   silentTime = 0;
   pointerAngle = null;
   pressedDirs.length = 0;
@@ -309,6 +352,7 @@ async function startWithAudio() {
       }
       music = new MusicPlayer(audioCtx, buffer, settings.volume * .62);
       sfx = new SynthSfx(audioCtx, settings.volume * .78);
+      await preloadUrlSfx().catch((err) => console.warn("[rhythm] 自定义音效预加载失败", err));
     }
     beginRun();
   } catch (e) {
@@ -351,9 +395,46 @@ function stopAudio() {
   if (music) music.stop();
 }
 
+async function uploadScore() {
+  if (!lastResult?.cleared || !lastResult.result) return;
+  const r = lastResult.result;
+  let name = "匿名护盾手";
+  try { name = localStorage.getItem("zfsn.rhythm.player") || name; } catch (_) {}
+  name = prompt("排行榜显示名（最多 24 字）", name);
+  if (name === null) return;
+  name = name.trim().slice(0, 24) || "匿名护盾手";
+  try { localStorage.setItem("zfsn.rhythm.player", name); } catch (_) {}
+  if (els.uploadScore) els.uploadScore.disabled = true;
+  if (els.uploadNote) els.uploadNote.textContent = "正在上传成绩…";
+  try {
+    const res = await fetch("/api/rhythm/scores", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chart: chart.meta.id,
+        name,
+        rating: r.rating,
+        score: r.score,
+        blocks: r.blocks,
+        hits: r.hits,
+        maxCombo: r.maxCombo,
+        duration: Number(chart.meta.duration) || 0
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (els.uploadNote) els.uploadNote.textContent = `已上传到排行榜：${name}`;
+  } catch (err) {
+    if (els.uploadNote) els.uploadNote.textContent = "上传失败：" + err.message;
+  } finally {
+    if (els.uploadScore) els.uploadScore.disabled = false;
+  }
+}
+
 function finishRun(result, cleared) {
   if (finished) return;
   finished = true;
+  lastResult = { result, cleared };
   if (raf) cancelAnimationFrame(raf);
   raf = 0;
   stopAudio();
@@ -378,6 +459,8 @@ function finishRun(result, cleared) {
       `PERFECT ${grades.perfect} · GREAT ${grades.great} · GOOD ${grades.good} · BAD ${grades.bad}`;
   }
   els.resultOverlay.hidden = false;
+  if (els.uploadScore) els.uploadScore.hidden = !cleared || EDITOR_PREVIEW || SILENT;
+  if (els.uploadNote) els.uploadNote.textContent = "";
 
   if (cleared) {
     const ranks = { S: 4, A: 3, B: 2, C: 1, F: 0 };
@@ -407,14 +490,27 @@ async function loadChart() {
     if (!raw) throw new Error("浏览器里没有找到编辑器试玩谱面。请回到编辑器点「试玩」。");
     return JSON.parse(raw);
   }
-  const res = await fetch("/rhythm/charts/index.json", { cache: "no-store" });
-  if (!res.ok) throw new Error(`读取谱面索引失败：HTTP ${res.status}`);
-  const index = await res.json();
-  const item = (index.charts || []).find((x) => x.id === CHART_ID);
-  if (!item) throw new Error(`谱面索引里没有 "${CHART_ID}"`);
-  const chartRes = await fetch(`/rhythm/charts/${encodeURIComponent(item.file)}`, { cache: "no-store" });
-  if (!chartRes.ok) throw new Error(`读取谱面失败：HTTP ${chartRes.status}`);
-  return await chartRes.json();
+  try {
+    const res = await fetch("/rhythm/charts/index.json", { cache: "no-store" });
+    if (res.ok) {
+      const index = await res.json();
+      const item = (index.charts || []).find((x) => x.id === CHART_ID);
+      if (item?.file) {
+        const chartRes = await fetch(`/rhythm/charts/${encodeURIComponent(item.file)}`, { cache: "no-store" });
+        if (!chartRes.ok) throw new Error(`读取谱面失败：HTTP ${chartRes.status}`);
+        return await chartRes.json();
+      }
+    }
+  } catch (err) {
+    // 静态索引暂时不可用时，继续尝试云端谱面；两者都失败再抛原始错误。
+    console.warn("[rhythm] 静态谱面索引不可用", err);
+  }
+  const cloudRes = await fetch(`/api/rhythm/chart?id=${encodeURIComponent(CHART_ID)}`, { cache: "no-store" });
+  if (cloudRes.ok) {
+    const data = await cloudRes.json().catch(() => ({}));
+    if (data.chart) return data.chart;
+  }
+  throw new Error(`静态索引和云端都没有找到谱面 "${CHART_ID}"`);
 }
 
 async function boot() {
@@ -465,6 +561,7 @@ function bindEvents() {
     restart();
   });
   els.retry.addEventListener("click", restart);
+  els.uploadScore?.addEventListener("click", uploadScore);
 
   els.volume.addEventListener("input", () => {
     settings.volume = Number(els.volume.value);

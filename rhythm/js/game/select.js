@@ -15,7 +15,9 @@ const els = {
   desc: $("song-desc"),
   preview: $("preview-btn"),
   start: $("start-btn"),
-  note: $("preview-note")
+  note: $("preview-note"),
+  scoreList: $("score-list"),
+  scoreNote: $("score-note")
 };
 
 const state = {
@@ -26,7 +28,9 @@ const state = {
   previewing: false,
   previewTimer: 0,
   wheelLock: 0,
-  loading: false
+  loading: false,
+  audioInfo: new Map(),
+  scoreSeq: 0
 };
 
 function formatTime(seconds) {
@@ -101,6 +105,41 @@ function updateDetail() {
   els.desc.textContent = chart.description || "这首曲子还没有介绍。";
   els.start.disabled = false;
   els.preview.disabled = false;
+  refreshScores(chart);
+}
+
+async function refreshScores(chart) {
+  if (!els.scoreList) return;
+  const seq = ++state.scoreSeq;
+  els.scoreList.innerHTML = '<li class="score-empty">正在读取排行榜…</li>';
+  if (els.scoreNote) els.scoreNote.textContent = "…";
+  try {
+    const res = await fetch(`/api/rhythm/scores?chart=${encodeURIComponent(chart.id)}&limit=5`, { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (seq !== state.scoreSeq) return;
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const scores = Array.isArray(data.scores) ? data.scores : [];
+    if (!scores.length) {
+      els.scoreList.innerHTML = '<li class="score-empty">还没有成绩，来打第一首。</li>';
+      if (els.scoreNote) els.scoreNote.textContent = "暂无记录";
+      return;
+    }
+    els.scoreList.replaceChildren();
+    scores.forEach((s, i) => {
+      const li = document.createElement("li");
+      const rank = document.createElement("span"); rank.className = "rank"; rank.textContent = String(i + 1);
+      const who = document.createElement("span"); who.className = "who"; who.textContent = s.name || "匿名护盾手";
+      const grade = document.createElement("span"); grade.className = "grade"; grade.textContent = s.rating || "—";
+      const pts = document.createElement("span"); pts.className = "pts"; pts.textContent = String(s.score ?? 0);
+      li.append(rank, who, grade, pts);
+      els.scoreList.append(li);
+    });
+    if (els.scoreNote) els.scoreNote.textContent = `${scores.length} 条`;
+  } catch (err) {
+    if (seq !== state.scoreSeq) return;
+    els.scoreList.innerHTML = '<li class="score-empty">排行榜暂不可用（可能还没执行 0013 迁移）。</li>';
+    if (els.scoreNote) els.scoreNote.textContent = "离线";
+  }
 }
 
 function select(index, { scroll = true } = {}) {
@@ -124,6 +163,36 @@ async function ensureAudio() {
   return state.ctx;
 }
 
+async function chartAudioInfo(chart) {
+  if (state.audioInfo.has(chart.id)) return state.audioInfo.get(chart.id);
+  let audio = chart.audio || null;
+  if (!audio && chart.file) {
+    try {
+      const res = await fetch(`/rhythm/charts/${encodeURIComponent(chart.file)}`, { cache: "no-store" });
+      if (res.ok) {
+        const raw = await res.json();
+        audio = raw?.meta?.audio || null;
+      }
+    } catch (_) { /* 索引里没写音频时回退到合成曲 */ }
+  }
+  state.audioInfo.set(chart.id, audio);
+  return audio;
+}
+
+async function previewBuffer(ctx, chart) {
+  const audio = await chartAudioInfo(chart);
+  if (audio?.kind === "url" && audio.src) {
+    const res = await fetch(audio.src, { cache: "force-cache" });
+    if (!res.ok) throw new Error(`音频读取失败：HTTP ${res.status}`);
+    const bytes = await res.arrayBuffer();
+    return { buffer: await ctx.decodeAudioData(bytes), custom: true };
+  }
+  return {
+    buffer: getSynthTrack(ctx, { bpm: chart.bpm, duration: chart.duration }),
+    custom: false
+  };
+}
+
 function stopPreview() {
   if (state.previewTimer) {
     clearTimeout(state.previewTimer);
@@ -135,7 +204,7 @@ function stopPreview() {
   }
   state.previewing = false;
   els.preview.textContent = "试听 15 秒";
-  if (state.charts.length) els.note.textContent = "原创合成曲，试听时会现场合成。";
+  if (state.charts.length) els.note.textContent = "按 P 或点击按钮试听；有上传音频的谱面会直接播放原曲。";
 }
 
 async function togglePreview() {
@@ -147,17 +216,19 @@ async function togglePreview() {
   }
   state.loading = true;
   els.preview.disabled = true;
-  els.preview.textContent = "合成中…";
-  els.note.textContent = "正在合成原创曲目…";
+  els.preview.textContent = "载入中…";
+  els.note.textContent = "正在载入音频…";
   try {
     const ctx = await ensureAudio();
-    const buffer = getSynthTrack(ctx, { bpm: chart.bpm, duration: chart.duration });
+    const loaded = await previewBuffer(ctx, chart);
     const start = Number.isFinite(chart.previewStart) ? chart.previewStart : Math.max(0, chart.duration * .25);
-    state.music = new MusicPlayer(ctx, buffer, .6);
+    state.music = new MusicPlayer(ctx, loaded.buffer, .6);
     state.music.play(start);
     state.previewing = true;
     els.preview.textContent = "停止试听";
-    els.note.textContent = "正在试听原创合成曲。再次点击或按 P 停止。";
+    els.note.textContent = loaded.custom
+      ? "正在试听谱面引用的上传音频。再次点击或按 P 停止。"
+      : "正在试听原创合成曲。再次点击或按 P 停止。";
     state.previewTimer = setTimeout(() => {
       if (state.previewing) stopPreview();
     }, 15000);
@@ -221,18 +292,33 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
+  let charts = [];
   try {
     const res = await fetch("/rhythm/charts/index.json", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    state.charts = Array.isArray(data.charts) ? data.charts : [];
-    renderList();
-    if (state.charts.length) {
-      state.index = 0;
-      select(0, { scroll: false });
-    } else {
-      updateDetail();
+    charts = Array.isArray(data.charts) ? data.charts.slice() : [];
+  } catch (e) {
+    console.warn("[rhythm] 静态谱面索引不可用", e);
+  }
+  try {
+    const res = await fetch("/api/rhythm/charts", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      const known = new Set(charts.map((c) => c.id));
+      for (const c of data.charts || []) {
+        if (c?.id && !known.has(c.id)) charts.push(c);
+      }
     }
+  } catch (e) {
+    console.warn("[rhythm] 云端谱面列表不可用", e);
+  }
+  state.charts = charts;
+  try {
+    if (!state.charts.length) throw new Error("没有可用谱面");
+    renderList();
+    state.index = 0;
+    select(0, { scroll: false });
   } catch (e) {
     console.error("[rhythm] 读取谱面列表失败", e);
     els.list.replaceChildren();

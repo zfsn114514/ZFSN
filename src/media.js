@@ -29,6 +29,7 @@ export const FILE_EXTS = [
   ".pdf", ".txt", ".md", ".csv", ".json",
   ".psd", ".ai", ".blend", ".stl", ".obj", ".fbx",
   ".mp3", ".wav", ".m4a", ".ogg", ".flac",
+  ".woff", ".woff2", ".ttf", ".otf",
   ".apk", ".exe", ".msi", ".dmg",
   ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"
 ];
@@ -54,6 +55,10 @@ const MIME = {
   ".m4a": "audio/mp4",
   ".ogg": "audio/ogg",
   ".flac": "audio/flac",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
   ".pdf": "application/pdf",
   ".zip": "application/zip",
   ".rar": "application/vnd.rar",

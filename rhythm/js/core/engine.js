@@ -85,11 +85,13 @@ export class RhythmEngine {
       pw: frameDef.w,
       ph: frameDef.h,
       lineWidth: frameDef.lineWidth || 3,
-      color: frameDef.color || "#f5f5f5"
+      color: frameDef.color || "#f5f5f5",
+      shape: frameDef.shape || "rect",
+      points: frameDef.points || null
     } : {
       x: 0, y: 0, px: 0, py: 0,
       w: stage.width, h: stage.height, pw: stage.width, ph: stage.height,
-      lineWidth: 3, color: "#f5f5f5"
+      lineWidth: 3, color: "#f5f5f5", shape: "rect", points: null
     };
 
     const shield = chart.settings.shield;
@@ -107,9 +109,14 @@ export class RhythmEngine {
     this.texts = chart.components
       .filter((c) => c.type === "text")
       .map((c) => ({ ...c, visibleCount: 0, active: false, revealed: false }));
+    this.images = chart.components
+      .filter((c) => c.type === "image")
+      .map((c) => ({ ...c, active: false }));
     this.skippedTexts = new Set();
     this.fx = {
       background: chart.stage.background,
+      backgroundImage: chart.stage.backgroundImage || "",
+      backgroundGradient: chart.stage.backgroundGradient || null,
       shakeX: 0,
       shakeY: 0,
       flash: 0,
@@ -133,6 +140,9 @@ export class RhythmEngine {
     };
     this.result = null;
     this.applyAnimations(0, true);
+    // 0 秒也可能有关键帧/背景事件/贴图；先跑一次可见性，编辑器首帧才不会空白。
+    this.updateTexts();
+    this.updateEffects();
   }
 
   setInput(input = {}) {
@@ -192,6 +202,24 @@ export class RhythmEngine {
       if (Number.isFinite(sample.rotation)) text.rotation = sample.rotation;
       if (sample.color) text.color = sample.color;
     }
+    for (const im of this.images) {
+      const sample = sampleKeyframes(im.keyframes, time, {
+        x: im.x,
+        y: im.y,
+        w: im.w,
+        h: im.h,
+        rotation: im.rotation ?? 0,
+        scale: im.scale ?? 1,
+        opacity: im.opacity ?? 1
+      });
+      if (Number.isFinite(sample.x)) im.x = sample.x;
+      if (Number.isFinite(sample.y)) im.y = sample.y;
+      if (Number.isFinite(sample.w)) im.w = sample.w;
+      if (Number.isFinite(sample.h)) im.h = sample.h;
+      if (Number.isFinite(sample.rotation)) im.rotation = sample.rotation;
+      if (Number.isFinite(sample.scale)) im.scale = sample.scale;
+      if (Number.isFinite(sample.opacity)) im.opacity = sample.opacity;
+    }
     for (const beam of this.beams) {
       const sample = sampleKeyframes(beam.keyframes, time, {
         x: beam.x,
@@ -241,6 +269,11 @@ export class RhythmEngine {
       }
       text.revealed = text.visibleCount;
     }
+    for (const im of this.images) {
+      const start = im.start ?? 0;
+      const end = im.end ?? this.chart.meta.duration;
+      im.active = this.time >= start && this.time <= end;
+    }
   }
 
   skipText() {
@@ -254,9 +287,15 @@ export class RhythmEngine {
 
   triggerEvent(e) {
     if (e.type === "background") {
-      this.fx.background = e.color;
+      if (e.color !== undefined) this.fx.background = e.color;
+      if (e.image !== undefined) this.fx.backgroundImage = e.image;
+      if (e.gradient !== undefined) this.fx.backgroundGradient = e.gradient;
     } else if (e.type === "particles") {
       this.spawnSparks(e.x, e.y, e.color || "#f5f5f5", e.count || 18);
+    } else if (e.type === "sound") {
+      if (e.src) this.events.push({ type: "fx-url", src: e.src, volume: e.volume ?? .8 });
+      else if (e.sfx) this.events.push({ type: "fx-sound", id: e.sfx, volume: e.volume ?? .8 });
+      return;
     } else {
       this.activeEffects.push({
         ...e,
@@ -264,7 +303,7 @@ export class RhythmEngine {
         end: this.time + Math.max(.01, e.duration || .2)
       });
     }
-    if (e.sfx) this.events.push({ type: "fx-sound", id: e.sfx });
+    if (e.sfx) this.events.push({ type: "fx-sound", id: e.sfx, volume: e.volume ?? .8 });
   }
 
   updateEffects() {

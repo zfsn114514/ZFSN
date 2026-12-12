@@ -1658,6 +1658,154 @@ export async function handleAPI(request, env, ctx, url) {
     });
   }
 
+  /* ── 节拍护盾：云端谱面（管理员保存 / 公开读取）────────────────────
+     谱面 JSON 存 D1，图片/音频仍走 /media 或站点静态文件。
+     这样编辑器不必把整首谱面塞进 localStorage，也能跨设备读取。 */
+  if (p === "/api/rhythm/charts" && method === "GET") {
+    if (!env.DB) return L.fail("D1 尚未绑定，云端谱面不可用", 503);
+    try {
+      const rows = await env.DB.prepare(
+        "SELECT id, title, artist, bpm, difficulty, duration, description, audio, updated_at FROM rhythm_charts ORDER BY updated_at DESC LIMIT 100"
+      ).all();
+      const charts = (rows.results || []).map((row) => ({
+        ...row,
+        cloud: true,
+        audio: (() => {
+          try { return JSON.parse(row.audio || "null"); } catch (_) { return null; }
+        })()
+      }));
+      return L.ok({ charts });
+    } catch (e) {
+      return L.fail("云端谱面表尚未迁移：" + ((e && e.message) || "请执行 schema/0013_rhythm.sql"), 503);
+    }
+  }
+
+  if (p === "/api/rhythm/chart" && method === "GET") {
+    if (!env.DB) return L.fail("D1 尚未绑定，云端谱面不可用", 503);
+    const id = String(url.searchParams.get("id") || "").trim();
+    if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(id)) return L.fail("谱面 ID 无效", 400);
+    try {
+      const row = await env.DB.prepare("SELECT data FROM rhythm_charts WHERE id = ?").bind(id).first();
+      if (!row) return L.fail("没有这个云端谱面", 404);
+      return L.ok({ chart: JSON.parse(row.data) });
+    } catch (e) {
+      return L.fail("读取云端谱面失败：" + ((e && e.message) || ""), 503);
+    }
+  }
+
+  if (p === "/api/admin/rhythm/charts" && method === "POST") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    if (!env.DB) return L.fail("D1 尚未绑定", 503);
+    let body;
+    try { body = await L.readJSON(request, 1100 * 1024); }
+    catch (_) { return L.fail("谱面请求体过大或格式错误", 413); }
+    const chart = body && body.chart;
+    if (!chart || typeof chart !== "object" || !chart.meta) return L.fail("缺少 chart 对象", 400);
+    const id = String(chart.meta.id || body.id || "").trim();
+    if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(id)) return L.fail("谱面 ID 必须是 1~64 位小写字母/数字/-/_", 400);
+    const meta = chart.meta;
+    if (!String(meta.title || "").trim()) return L.fail("谱面标题不能为空", 400);
+    if (!String(meta.artist || "").trim()) return L.fail("谱面作者不能为空", 400);
+    const bpm = Number(meta.bpm);
+    const difficulty = Number(meta.difficulty);
+    const duration = Number(meta.duration);
+    if (!Number.isFinite(bpm) || bpm < 20 || bpm > 400) return L.fail("BPM 必须在 20~400", 400);
+    if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 10) return L.fail("难度必须是 1~10 的整数", 400);
+    if (!Number.isFinite(duration) || duration < 1 || duration > 900) return L.fail("时长必须在 1~900 秒", 400);
+    const data = JSON.stringify(chart);
+    if (data.length > 1000 * 1024) return L.fail("谱面 JSON 超过 1MB，请把大素材上传到 /media 后引用 URL", 413);
+    const now = L.now();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO rhythm_charts (id,title,artist,bpm,difficulty,duration,description,audio,data,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET
+           title=excluded.title, artist=excluded.artist, bpm=excluded.bpm,
+           difficulty=excluded.difficulty, duration=excluded.duration,
+           description=excluded.description, audio=excluded.audio,
+           data=excluded.data, updated_at=excluded.updated_at`
+      ).bind(
+        id, L.clean(meta.title, 120), L.clean(meta.artist, 80), Math.round(bpm), Math.round(difficulty), duration,
+        L.clean(meta.description || "", 2000), JSON.stringify(meta.audio || null), data, now, now
+      ).run();
+      return L.ok({ id, updatedAt: now });
+    } catch (e) {
+      return L.fail("保存云端谱面失败：" + ((e && e.message) || ""), 503);
+    }
+  }
+
+  if (p === "/api/admin/rhythm/charts" && method === "DELETE") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    if (!env.DB) return L.fail("D1 尚未绑定", 503);
+    const id = String(url.searchParams.get("id") || "").trim();
+    if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(id)) return L.fail("谱面 ID 无效", 400);
+    await env.DB.prepare("DELETE FROM rhythm_charts WHERE id = ?").bind(id).run();
+    return L.ok({ deleted: id });
+  }
+
+  /* ── 节拍护盾：排行榜（公开读取 / 游客提交，基础限频）────────────
+     明确限制：这是纯客户端游戏，服务端只能挡明显异常值与高频提交，
+     无法证明成绩真实；不要把排行榜当作竞技排名。 */
+  if (p === "/api/rhythm/scores" && method === "GET") {
+    if (!env.DB) return L.fail("D1 尚未绑定", 503);
+    const chart = String(url.searchParams.get("chart") || "").trim();
+    if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(chart)) return L.fail("谱面 ID 无效", 400);
+    const limit = Math.max(1, Math.min(20, Number(url.searchParams.get("limit")) || 10));
+    try {
+      const rows = await env.DB.prepare(
+        `SELECT name, rating, score, blocks, hits, max_combo, created_at
+         FROM rhythm_scores WHERE chart_id = ?
+         ORDER BY score DESC, created_at ASC LIMIT ?`
+      ).bind(chart, limit).all();
+      return L.ok({ scores: rows.results || [] });
+    } catch (e) {
+      return L.fail("排行榜表尚未迁移：" + ((e && e.message) || "请执行 schema/0013_rhythm.sql"), 503);
+    }
+  }
+
+  if (p === "/api/rhythm/scores" && method === "POST") {
+    if (!env.DB) return L.fail("D1 尚未绑定", 503);
+    let body;
+    try { body = await L.readJSON(request, 4096); } catch (_) { return L.fail("成绩请求体格式错误", 400); }
+    const chart = String(body.chart || "").trim();
+    if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(chart)) return L.fail("谱面 ID 无效", 400);
+    const rating = String(body.rating || "").toUpperCase();
+    if (!/^[SABC]$/.test(rating)) return L.fail("评级必须是 S/A/B/C", 400);
+    const score = Math.round(Number(body.score));
+    const blocks = Math.round(Number(body.blocks));
+    const hits = Math.round(Number(body.hits));
+    const maxCombo = Math.round(Number(body.maxCombo));
+    const duration = Number(body.duration);
+    if (!Number.isFinite(score) || score < 0 || score > 10000000) return L.fail("分数无效", 400);
+    if (!Number.isInteger(blocks) || blocks < 0 || blocks > 100000) return L.fail("格挡数无效", 400);
+    if (!Number.isInteger(hits) || hits < 0 || hits > 100000) return L.fail("受击数无效", 400);
+    if (!Number.isInteger(maxCombo) || maxCombo < 0 || maxCombo > 100000) return L.fail("连击数无效", 400);
+    if (!Number.isFinite(duration) || duration < 1 || duration > 900) return L.fail("时长无效", 400);
+    const name = L.clean(body.name || "匿名护盾手", 24) || "匿名护盾手";
+    const rawIp = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "local";
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("zfsn-rhythm:" + rawIp));
+    const ipHash = [...new Uint8Array(digest)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const now = L.now();
+    try {
+      const recent = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM rhythm_scores WHERE ip_hash = ? AND created_at > ?"
+      ).bind(ipHash, now - 60).first();
+      if (Number(recent?.c || 0) >= 8) return L.fail("提交太频繁，请稍后再试", 429);
+      await env.DB.prepare(
+        `INSERT INTO rhythm_scores (chart_id,name,rating,score,blocks,hits,max_combo,duration,ip_hash,created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`
+      ).bind(chart, name, rating, score, blocks, hits, maxCombo, duration, ipHash, now).run();
+      return L.ok({ saved: true });
+    } catch (e) {
+      return L.fail("保存成绩失败：" + ((e && e.message) || ""), 503);
+    }
+  }
+
+
   /* 管理员删除作品媒体（转码替换旧文件后清理 KV，避免 8MB 分片长期占空间） */
   if (p === "/api/admin/media/delete" && method === "POST") {
     if (!(await L.checkToken(env, L.adminTokenOf(request)))) {

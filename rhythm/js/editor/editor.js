@@ -40,6 +40,7 @@ const PRESET_FIELDS = {
   frame: ["shape", "w", "h", "color", "lineWidth", "opacity"],
   spear: ["kind", "speed", "length", "width", "color", "damage", "blockable", "aim", "triggerDistance", "pause", "turnDuration", "turnDirection"],
   beam: ["aim", "rotation", "scale", "beamWidth", "beamLength", "color", "damage", "blockable", "enterDuration", "warningDuration", "chargeDuration", "fireDuration", "fadeDuration"],
+  image: ["w", "h", "opacity", "rotation", "scale"],
   text: ["size", "color", "font", "align", "opacity", "typewriter"]
 };
 let presets = {};
@@ -335,12 +336,18 @@ function componentBounds(comp, t) {
       const kf = sampleKeyframes(comp.keyframes, t, comp);
       return { x: kf.x - 70, y: kf.y - 55, w: 130, h: 110 };
     }
+    case "image": {
+      const kf = sampleKeyframes(comp.keyframes, t, { x: comp.x, y: comp.y, w: comp.w, h: comp.h, scale: comp.scale ?? 1 });
+      const w = Math.abs(Number(kf.w) || 240) * Math.abs(Number(kf.scale) || 1);
+      const h = Math.abs(Number(kf.h) || 135) * Math.abs(Number(kf.scale) || 1);
+      return { x: kf.x - w / 2, y: kf.y - h / 2, w, h };
+    }
     default: return { x: 0, y: 0, w: 0, h: 0 };
   }
 }
 
 function hitStage(x, y, t) {
-  const rank = { text: 0, spear: 1, soul: 1, beam: 2, frame: 3 };
+  const rank = { text: 0, spear: 1, soul: 1, image: 2, beam: 2, frame: 3 };
   const hits = [];
   for (const c of state.chart.components) {
     const b = componentBounds(c, t);
@@ -406,6 +413,8 @@ function addComponent(type, at = null) {
       comp = { id: uid("beam"), type: "beam", x: pt.x, y: pt.y, aim: "soul", rotation: 0, scale: 1, beamWidth: 36, beamLength: 900, color: "#dff3ff", damage: 8, blockable: true, start: t, enterDuration: .45, warningDuration: .45, chargeDuration: .65, fireDuration: .5, fadeDuration: .35, keyframes: [] }; break;
     case "text":
       comp = { id: uid("text"), type: "text", text: "文字", x: pt.x, y: pt.y, size: 22, color: "#f4f4f4", font: "mc", align: "center", start: t, end: Math.min(Number(state.chart.meta.duration) || 16, t + 2.6), opacity: 1, typewriter: { enabled: false, charsPerSecond: 24, punctuationPause: .18, sound: false }, keyframes: [] }; break;
+    case "image":
+      comp = { id: uid("image"), type: "image", src: "", x: pt.x, y: pt.y, w: 240, h: 135, rotation: 0, scale: 1, opacity: 1, start: t, end: Number(state.chart.meta.duration) || 16, keyframes: [] }; break;
     default: return;
   }
   applyPreset(comp);
@@ -426,6 +435,7 @@ function addEvent(type) {
   if (type === "vignette") { event.duration = .6; event.intensity = .5; }
   if (type === "zoom") { event.duration = .35; event.scale = 1.04; }
   if (type === "background") { event.color = "#07070b"; }
+  if (type === "sound") { event.volume = .8; event.sfx = "ding"; }
   apply(() => {
     state.chart.events.push(event);
     state.chart.events.sort((a, b) => a.t - b.t);
@@ -491,7 +501,7 @@ els.stage.addEventListener("pointermove", (e) => {
   apply(() => {
     if (comp.type === "spear") {
       comp.from.x += dx; comp.from.y += dy;
-    } else if (comp.type === "text" || comp.type === "beam" || comp.type === "soul" || comp.type === "frame") {
+    } else if (comp.type === "text" || comp.type === "beam" || comp.type === "soul" || comp.type === "frame" || comp.type === "image") {
       if (comp.keyframes?.length) {
         if (!state.draggingStage.keyframe) {
           state.draggingStage.keyframe = makeKeyframeAt(comp, state.draggingStage.t);
@@ -761,8 +771,64 @@ async function uploadAudioToSite() {
   }
 }
 
-function useSynthAudio() {
-  state.audioBuffer = null;
+async function uploadAsset(file, kind = "image") {
+  const token = localStorage.getItem("zfsn_admin_token") || "";
+  if (!token) throw new Error("请先从管理员后台登录，浏览器里没有管理员令牌。");
+  const fd = new FormData();
+  fd.append("file", file, file.name);
+  const endpoint = kind === "audio"
+    ? "../api/admin/rhythm/audio"
+    : `../api/upload?kind=${encodeURIComponent(kind)}`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "X-Admin-Token": token },
+    body: fd
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  const url = data.url || data.path;
+  if (!url) throw new Error("服务器没有返回素材 URL");
+  return { ...data, url };
+}
+
+function pickAssetFile(accept, onPick) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = accept;
+  input.style.display = "none";
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (file) onPick(file);
+    input.remove();
+  });
+  document.body.appendChild(input);
+  input.click();
+}
+
+function assetUploadRow(label, accept, kind, applyUrl) {
+  const row = el("div", "kf-bar");
+  const btn = el("button", "mini-btn accent", label);
+  btn.type = "button";
+  btn.addEventListener("click", () => pickAssetFile(accept, async (file) => {
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "上传中…";
+    try {
+      const asset = await uploadAsset(file, kind);
+      apply(() => applyUrl(asset.url));
+      toast(`已上传：${asset.url}`, "ok");
+    } catch (err) {
+      toast("上传失败：" + err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }));
+  row.appendChild(btn);
+  return row;
+}
+
+function useSynthAudio() {  state.audioBuffer = null;
   state.audioFile = null;
   state.peaks = null;
   state.audioName = "";
@@ -1118,7 +1184,7 @@ function renderComponentInspector(comp) {
   idRow.appendChild(el("code", "", comp.id));
   els.inspector.appendChild(idRow);
 
-  if ((comp.type === "soul" || comp.type === "frame" || comp.type === "text" || comp.type === "beam") && !hasKeys) {
+  if ((comp.type === "soul" || comp.type === "frame" || comp.type === "text" || comp.type === "beam" || comp.type === "image") && !hasKeys) {
     section(els.inspector, "位置");
     field(els.inspector, "X", comp.x, (v) => apply(() => { comp.x = v; }));
     field(els.inspector, "Y", comp.y, (v) => apply(() => { comp.y = v; }));
@@ -1135,7 +1201,12 @@ function renderComponentInspector(comp) {
 
   if (comp.type === "frame") {
     section(els.inspector, "线框");
-    field(els.inspector, "形状", comp.shape, (v) => apply(() => { comp.shape = v; }), "select", { options: [["rect", "矩形"], ["ellipse", "圆形 / 椭圆"], ["polygon", "多边形"]] });
+    field(els.inspector, "形状", comp.shape, (v) => apply(() => {
+      comp.shape = v;
+      if (v === "polygon" && !Array.isArray(comp.points)) {
+        comp.points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+      }
+    }), "select", { options: [["rect", "矩形"], ["ellipse", "圆形 / 椭圆"], ["polygon", "多边形"]] });
     if (!hasKeys) {
       field(els.inspector, "宽", comp.w, (v) => apply(() => { comp.w = v; }), "number", { min: 1 });
       field(els.inspector, "高", comp.h, (v) => apply(() => { comp.h = v; }), "number", { min: 1 });
@@ -1150,6 +1221,22 @@ function renderComponentInspector(comp) {
         });
       }, "text");
     }
+  }
+
+  if (comp.type === "image") {
+    section(els.inspector, "贴图");
+    field(els.inspector, "图片 URL", comp.src || "", (v) => apply(() => { comp.src = v.trim(); }), "text");
+    els.inspector.appendChild(assetUploadRow("上传图片到站点", "image/png,image/jpeg,image/webp,image/gif,image/avif", "image", (url) => { comp.src = url; }));
+    els.inspector.appendChild(el("div", "hint", "先上传再导出谱面；只引用站内 /media 或 https 图片，不要把图片转成 data URL。"));
+    if (!hasKeys) {
+      field(els.inspector, "宽", comp.w ?? 240, (v) => apply(() => { comp.w = Math.max(1, v); }), "number", { min: 1 });
+      field(els.inspector, "高", comp.h ?? 135, (v) => apply(() => { comp.h = Math.max(1, v); }), "number", { min: 1 });
+      field(els.inspector, "旋转（弧度）", comp.rotation ?? 0, (v) => apply(() => { comp.rotation = v; }), "number", { step: .01 });
+      field(els.inspector, "缩放", comp.scale ?? 1, (v) => apply(() => { comp.scale = v; }), "number", { min: .01, max: 8, step: .05 });
+      field(els.inspector, "透明度", comp.opacity ?? 1, (v) => apply(() => { comp.opacity = v; }), "number", { min: 0, max: 1, step: .05 });
+    }
+    field(els.inspector, "开始时间", comp.start ?? 0, (v) => apply(() => { comp.start = clamp(v, 0, Number(state.chart.meta.duration) || 16); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
+    field(els.inspector, "结束时间", comp.end ?? (Number(state.chart.meta.duration) || 16), (v) => apply(() => { comp.end = Math.max((comp.start || 0) + .1, clamp(v, 0, Number(state.chart.meta.duration) || 16)); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
   }
 
   if (comp.type === "spear") {
@@ -1214,7 +1301,12 @@ function renderComponentInspector(comp) {
       field(els.inspector, "颜色", comp.color ?? "#f4f4f4", (v) => apply(() => { comp.color = v; }), "color");
       field(els.inspector, "透明度", comp.opacity ?? 1, (v) => apply(() => { comp.opacity = v; }), "number", { min: 0, max: 1, step: .05 });
     }
-    field(els.inspector, "字体", comp.font ?? "mc", (v) => apply(() => { comp.font = v; }), "select", { options: [["mc", "站点默认（Minecraft 像素）"], ["mono", "等宽字体"], ["sans", "无衬线"]] });
+    field(els.inspector, "字体", comp.font ?? "mc", (v) => apply(() => { comp.font = v; }), "select", { options: [["mc", "站点默认（Minecraft 像素）"], ["mono", "等宽字体"], ["sans", "无衬线"], ["custom", "自定义字体（上传）"]] });
+    if (comp.font === "custom") {
+      field(els.inspector, "字体 URL", comp.fontUrl || "", (v) => apply(() => { comp.fontUrl = v.trim(); }), "text");
+      els.inspector.appendChild(assetUploadRow("上传字体文件（自担授权）", ".woff,.woff2,.ttf,.otf", "file", (url) => { comp.fontUrl = url; comp.font = "custom"; }));
+      els.inspector.appendChild(el("div", "hint", "字体文件由上传者自行确认授权；没有授权请不要上传。"));
+    }
     field(els.inspector, "对齐", comp.align ?? "center", (v) => apply(() => { comp.align = v; }), "select", { options: [["center", "居中"], ["left", "左对齐"], ["right", "右对齐"]] });
     field(els.inspector, "开始时间", comp.start ?? 0, (v) => apply(() => { comp.start = clamp(v, 0, Number(state.chart.meta.duration) || 16); if (comp.end <= comp.start) comp.end = Math.min(Number(state.chart.meta.duration) || 16, comp.start + .5); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
     field(els.inspector, "结束时间", comp.end ?? Math.min(Number(state.chart.meta.duration) || 16, (comp.start || 0) + 2.6), (v) => apply(() => { comp.end = Math.max((comp.start || 0) + .1, clamp(v, 0, Number(state.chart.meta.duration) || 16)); }), "number", { min: 0, max: Number(state.chart.meta.duration) || 16, step: .01 });
@@ -1255,7 +1347,7 @@ function renderComponentInspector(comp) {
       field(els.inspector, "时间", k.t, (v) => apply(() => { k.t = clamp(v, 0, Number(state.chart.meta.duration) || 16); comp.keyframes.sort((a, b) => a.t - b.t); }));
       field(els.inspector, "X", k.x ?? comp.x ?? 0, (v) => apply(() => { k.x = v; }));
       field(els.inspector, "Y", k.y ?? comp.y ?? 0, (v) => apply(() => { k.y = v; }));
-      if (comp.type === "frame") {
+      if (comp.type === "frame" || comp.type === "image") {
         field(els.inspector, "宽", k.w ?? comp.w ?? 0, (v) => apply(() => { k.w = v; }));
         field(els.inspector, "高", k.h ?? comp.h ?? 0, (v) => apply(() => { k.h = v; }));
       }
@@ -1330,7 +1422,7 @@ function makeKeyframeAt(comp, t) {
     color: sampled.color || comp.color || "#f4f4f4",
     ease: "linear"
   };
-  if (comp.type === "frame") { k.w = sampled.w; k.h = sampled.h; }
+  if (comp.type === "frame" || comp.type === "image") { k.w = sampled.w; k.h = sampled.h; }
   comp.keyframes = comp.keyframes || [];
   comp.keyframes.push(k);
   comp.keyframes.sort((a, b) => a.t - b.t);
@@ -1354,8 +1446,12 @@ function addKeyframe(comp) {
 function renderEventInspector(event) {
   els.inspector.appendChild(el("div", "inspector-title", `事件 · ${event.type}`));
   field(els.inspector, "时间", event.t, (v) => apply(() => { event.t = clamp(v, 0, Number(state.chart.meta.duration) || 16); state.chart.events.sort((a, b) => a.t - b.t); state.selection = { type: "event", index: state.chart.events.indexOf(event) }; }));
-  field(els.inspector, "类型", event.type, (v) => apply(() => { event.type = v; }), "select", { options: [["shake", "屏幕震动"], ["flash", "闪白"], ["background", "背景切换"], ["zoom", "缩放"], ["hue", "色相变化"], ["particles", "粒子"], ["vignette", "暗角"]] });
-  if (event.type !== "background" && event.type !== "particles") {
+  field(els.inspector, "类型", event.type, (v) => apply(() => {
+    event.type = v;
+    if (v === "background") { event.color = event.color || "#07070b"; }
+    if (v === "sound") { event.volume = event.volume ?? .8; event.sfx = event.sfx || "ding"; }
+  }), "select", { options: [["shake", "屏幕震动"], ["flash", "闪白"], ["background", "背景切换"], ["zoom", "缩放"], ["hue", "色相变化"], ["particles", "粒子"], ["vignette", "暗角"], ["sound", "音效"]] });
+  if (event.type !== "background" && event.type !== "particles" && event.type !== "sound") {
     field(els.inspector, "持续时长", event.duration ?? .3, (v) => apply(() => { event.duration = v; }), "number", { min: .01, step: .01 });
   }
   if (event.type === "shake") field(els.inspector, "强度", event.intensity ?? 6, (v) => apply(() => { event.intensity = v; }), "number", { min: 0, max: 40, step: .5 });
@@ -1363,7 +1459,28 @@ function renderEventInspector(event) {
     field(els.inspector, "颜色", event.color ?? "#f4f4f4", (v) => apply(() => { event.color = v; }), "color");
     field(els.inspector, "透明度", event.alpha ?? .5, (v) => apply(() => { event.alpha = v; }), "number", { min: 0, max: 1, step: .05 });
   }
-  if (event.type === "background") field(els.inspector, "颜色", event.color ?? "#07070b", (v) => apply(() => { event.color = v; }), "color");
+  if (event.type === "background") {
+    field(els.inspector, "颜色", event.color ?? "#07070b", (v) => apply(() => { event.color = v; }), "color");
+    field(els.inspector, "背景图 URL", event.image || "", (v) => apply(() => { if (v.trim()) event.image = v.trim(); else delete event.image; }), "text");
+    els.inspector.appendChild(assetUploadRow("上传背景图", "image/png,image/jpeg,image/webp,image/gif,image/avif", "image", (url) => { event.image = url; }));
+    const gradRow = el("div", "kf-bar");
+    if (event.gradient) {
+      field(els.inspector, "渐变起始色", event.gradient.from ?? "#07070b", (v) => apply(() => { event.gradient.from = v; }), "color");
+      field(els.inspector, "渐变结束色", event.gradient.to ?? "#173a35", (v) => apply(() => { event.gradient.to = v; }), "color");
+      field(els.inspector, "渐变角度（度）", event.gradient.angle ?? 0, (v) => apply(() => { event.gradient.angle = v; }), "number", { min: -360, max: 360, step: 1 });
+      const clearGrad = el("button", "mini-btn", "清除渐变");
+      clearGrad.type = "button";
+      clearGrad.addEventListener("click", () => apply(() => { delete event.gradient; }));
+      gradRow.appendChild(clearGrad);
+    } else {
+      const addGrad = el("button", "mini-btn accent", "添加双色渐变");
+      addGrad.type = "button";
+      addGrad.addEventListener("click", () => apply(() => { event.gradient = { from: event.color || "#07070b", to: "#173a35", angle: 90 }; }));
+      gradRow.appendChild(addGrad);
+    }
+    els.inspector.appendChild(gradRow);
+    els.inspector.appendChild(el("div", "hint", "同时存在背景图和渐变时，背景图优先；两者都没有时使用颜色。"));
+  }
   if (event.type === "zoom") field(els.inspector, "缩放", event.scale ?? 1.08, (v) => apply(() => { event.scale = v; }), "number", { min: .2, max: 4, step: .01 });
   if (event.type === "hue") field(els.inspector, "色相偏移（度）", event.degrees ?? 40, (v) => apply(() => { event.degrees = v; }), "number", { min: -360, max: 360, step: 1 });
   if (event.type === "particles") {
@@ -1373,8 +1490,17 @@ function renderEventInspector(event) {
     field(els.inspector, "Y", event.y ?? 300, (v) => apply(() => { event.y = v; }));
   }
   if (event.type === "vignette") field(els.inspector, "强度", event.intensity ?? .5, (v) => apply(() => { event.intensity = v; }), "number", { min: 0, max: 1, step: .05 });
-  field(els.inspector, "附带音效", event.sfx ?? "", (v) => apply(() => { if (v) event.sfx = v; else delete event.sfx; }), "select", { options: [["", "无"], ["ding", "叮"], ["hit", "受伤"], ["warn", "预警"], ["charge", "蓄力"], ["beam", "光束"], ["whoosh", "呼啸"], ["thunder", "雷鸣"], ["text", "文字提示"]] });
-  const note = el("div", "hint", "“文字”请用组件库里的文字组件；全局事件负责镜头、颜色、粒子和暗角。");
+  if (event.type === "sound") {
+    els.inspector.appendChild(el("div", "hint", "合成音效无需上传；上传音频后优先播放上传文件。上传前请确认你有该音效的使用授权。"));
+    field(els.inspector, "合成音效", event.sfx ?? "", (v) => apply(() => { if (v) event.sfx = v; else delete event.sfx; }), "select", { options: [["", "不使用合成音效"], ["ding", "叮"], ["hit", "受伤"], ["warn", "预警"], ["charge", "蓄力"], ["beam", "光束"], ["whoosh", "呼啸"], ["thunder", "雷鸣"], ["text", "文字提示"], ["ui", "界面"]] });
+    field(els.inspector, "上传音效 URL", event.src || "", (v) => apply(() => { if (v.trim()) event.src = v.trim(); else delete event.src; }), "text");
+    els.inspector.appendChild(assetUploadRow("上传音效文件", "audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/flac", "audio", (url) => { event.src = url; }));
+    field(els.inspector, "音量", event.volume ?? .8, (v) => apply(() => { event.volume = v; }), "number", { min: 0, max: 1, step: .05 });
+  }
+  if (event.type !== "sound") {
+    field(els.inspector, "附带音效", event.sfx ?? "", (v) => apply(() => { if (v) event.sfx = v; else delete event.sfx; }), "select", { options: [["", "无"], ["ding", "叮"], ["hit", "受伤"], ["warn", "预警"], ["charge", "蓄力"], ["beam", "光束"], ["whoosh", "呼啸"], ["thunder", "雷鸣"], ["text", "文字提示"]] });
+  }
+  const note = el("div", "hint", "“文字”请用组件库里的文字组件；全局事件负责镜头、颜色、粒子、暗角和音效。");
   els.inspector.appendChild(note);
   const del = el("button", "mini-btn danger", "删除事件");
   del.type = "button";
@@ -1431,6 +1557,38 @@ function renderMeta() {
       : `当前：在线音频 ${m.audio?.src || ""}`);
   els.meta.appendChild(el("div", "audio-note", audioText));
   els.meta.appendChild(el("div", "audio-note", "请确认你拥有该音乐的使用授权；上传按钮只会把音频写入你的站点 KV，不会写进谱面 JSON。"));
+
+  const cloudRow = el("div", "meta-audio");
+  const saveCloud = el("button", "pixel-btn tiny accent", "保存到云端 D1");
+  saveCloud.type = "button";
+  saveCloud.addEventListener("click", saveChartToCloud);
+  const loadCloud = el("button", "pixel-btn tiny", "载入云端谱面");
+  loadCloud.type = "button";
+  loadCloud.addEventListener("click", loadChartFromCloud);
+  cloudRow.appendChild(saveCloud);
+  cloudRow.appendChild(loadCloud);
+  els.meta.appendChild(cloudRow);
+  els.meta.appendChild(el("div", "audio-note", "云端谱面写入 D1，需管理员令牌；素材（音频/图片/字体）仍放 /media，谱面只保存 URL。"));
+
+  const stage = state.chart.stage;
+  const stageRow = el("div", "meta-audio");
+  field(els.meta, "舞台背景图 URL", stage.backgroundImage || "", (v) => apply(() => { if (v.trim()) stage.backgroundImage = v.trim(); else delete stage.backgroundImage; }), "text");
+  stageRow.appendChild(assetUploadRow("上传舞台背景图", "image/png,image/jpeg,image/webp,image/gif,image/avif", "image", (url) => { stage.backgroundImage = url; }));
+  if (stage.backgroundGradient) {
+    field(els.meta, "渐变起始色", stage.backgroundGradient.from ?? "#07070b", (v) => apply(() => { stage.backgroundGradient.from = v; }), "color");
+    field(els.meta, "渐变结束色", stage.backgroundGradient.to ?? "#173a35", (v) => apply(() => { stage.backgroundGradient.to = v; }), "color");
+    field(els.meta, "渐变角度", stage.backgroundGradient.angle ?? 0, (v) => apply(() => { stage.backgroundGradient.angle = v; }), "number", { min: -360, max: 360 });
+    const clear = el("button", "pixel-btn tiny", "清除渐变");
+    clear.type = "button";
+    clear.addEventListener("click", () => apply(() => { delete stage.backgroundGradient; }));
+    stageRow.appendChild(clear);
+  } else {
+    const add = el("button", "pixel-btn tiny accent", "添加舞台渐变");
+    add.type = "button";
+    add.addEventListener("click", () => apply(() => { stage.backgroundGradient = { from: stage.background || "#07070b", to: "#173a35", angle: 90 }; }));
+    stageRow.appendChild(add);
+  }
+  els.meta.appendChild(stageRow);
 }
 
 /* ---------- header / actions ---------- */
@@ -1582,6 +1740,77 @@ function exportChart() {
     toast("已导出 " + filename, "ok");
   } catch (err) {
     toast("导出失败：" + err.message, "error");
+  }
+}
+
+function adoptChart(data, label = "云端谱面") {
+  const errors = chartErrors(data);
+  if (errors.length) throw new Error(errors.slice(0, 5).join("\n"));
+  state.chart = normalizeChart(data);
+  state.selection = null;
+  state.selectedKeyframe = null;
+  state.history = new History();
+  state.history.push(JSON.stringify(state.chart));
+  state.transport = null;
+  state.transportSignature = "";
+  state.audioBuffer = null;
+  state.peaks = null;
+  state.playing = false;
+  renderAll();
+  scheduleSave();
+  toast(`${label}已载入。`, "ok");
+}
+
+async function saveChartToCloud() {
+  const token = localStorage.getItem("zfsn_admin_token") || "";
+  if (!token) { toast("请先从管理员后台登录，浏览器里没有管理员令牌。", "error"); return; }
+  const errors = chartErrors(state.chart);
+  if (errors.length) { toast("保存前校验失败：\n" + errors.slice(0, 4).join("\n"), "error"); return; }
+  const m = state.chart.meta;
+  const id = prompt("云端谱面 ID（小写字母/数字/-/_，会覆盖同 ID）", m.id);
+  if (id === null) return;
+  const cleanId = id.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(cleanId)) { toast("谱面 ID 格式不正确。", "error"); return; }
+  m.id = cleanId;
+  setStatus("正在保存到云端 D1…");
+  try {
+    const res = await fetch("../api/admin/rhythm/charts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+      body: JSON.stringify({ chart: state.chart })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    setStatus(`已保存到云端：${cleanId}`);
+    toast(`云端已保存：${cleanId}`, "ok");
+    renderMeta();
+  } catch (err) {
+    toast("云端保存失败：" + err.message, "error");
+    setStatus("云端保存失败，本地草稿仍在。");
+  }
+}
+
+async function loadChartFromCloud() {
+  setStatus("正在读取云端谱面列表…");
+  try {
+    const res = await fetch("../api/rhythm/charts", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const charts = data.charts || [];
+    if (!charts.length) { toast("云端还没有谱面。", "error"); return; }
+    const menu = charts.map((c) => `${c.id}  —  ${c.title}`).join("\n");
+    const id = prompt("输入要载入的云端谱面 ID：\n\n" + menu, charts[0].id);
+    if (id === null) return;
+    const target = id.trim().toLowerCase();
+    const item = charts.find((c) => c.id === target);
+    if (!item) { toast("列表里没有这个 ID。", "error"); return; }
+    const chartRes = await fetch(`../api/rhythm/chart?id=${encodeURIComponent(target)}`, { cache: "no-store" });
+    const chartData = await chartRes.json().catch(() => ({}));
+    if (!chartRes.ok || !chartData.ok) throw new Error(chartData.error || `HTTP ${chartRes.status}`);
+    adoptChart(chartData.chart, `云端谱面 ${target} `);
+  } catch (err) {
+    toast("云端载入失败：" + err.message, "error");
+    setStatus("云端载入失败。");
   }
 }
 
