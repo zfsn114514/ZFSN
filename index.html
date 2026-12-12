@@ -122,8 +122,8 @@
 <link rel="stylesheet" href="assets/css/site-experience.70ccfd78.css">
 <link rel="stylesheet" href="assets/css/guestbook-themes.04e7e5d0.css">
 <link rel="stylesheet" href="assets/css/visitor-theme.e257e98f.css">
-<script src="assets/js/site-settings-browser.acb2af01.js"></script>
-<script src="assets/js/appearance.79b643de.js"></script>
+<script src="assets/js/site-settings-browser.4d770fee.js"></script>
+<script src="assets/js/appearance.1160e1c0.js"></script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
 <link rel="stylesheet" href="assets/css/gallery.css?v=20261212a">
 </head>
@@ -607,7 +607,7 @@
         <a class="card gamehub" data-icon="gamepad" href="https://games.zfsnnb.dpdns.org/" target="_blank" rel="noopener" data-tone="gold">
           <span class="c3d" aria-hidden="true"></span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 7h8.8a4.6 4.6 0 0 1 4.5 3.7l.9 5.1a2.9 2.9 0 0 1-5 2.6l-1.5-1.6H8.7l-1.5 1.6a2.9 2.9 0 0 1-5-2.6l.9-5.1A4.6 4.6 0 0 1 7.6 7Z"/><path d="M7 11v3M5.5 12.5h3M16.2 11.4h.01M18 13.2h.01"/></svg>
-          <span class="txt"><span class="t">网页小游戏合集</span><span class="s">143 款 · 即点即玩</span></span>
+          <span class="txt"><span class="t">网页小游戏合集</span><span class="s">142 款 · 即点即玩</span></span>
           <span class="arrow">↗</span>
         </a>
       </div>
@@ -692,13 +692,13 @@
         <span class="txt"><span class="t">植物大战老马</span><span class="s">浏览器直接玩</span></span>
         <span class="arrow">▶</span>
       </a>
-      <!-- 网页小游戏合集：第三方开源项目 sausi-7/games（MIT，143 款）。
+      <!-- 网页小游戏合集：第三方开源项目 sausi-7/games（MIT，142 款）。
            不走主站部署包（553MB/3780 文件），单独部署成 Worker `zfsn-games`，
            见仓库根目录 wrangler.games.toml、本地目录 gamehub/（已 git 忽略）。 -->
       <a class="card gamehub" data-icon="gamepad" data-tone="violet" href="https://games.zfsnnb.dpdns.org/" target="_blank" rel="noopener">
         <span class="c3d" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 7h8.8a4.6 4.6 0 0 1 4.5 3.7l.9 5.1a2.9 2.9 0 0 1-5 2.6l-1.5-1.6H8.7l-1.5 1.6a2.9 2.9 0 0 1-5-2.6l.9-5.1A4.6 4.6 0 0 1 7.6 7Z"/><path d="M7 11v3M5.5 12.5h3M16.2 11.4h.01M18 13.2h.01"/></svg>
-        <span class="txt"><span class="t">网页小游戏合集</span><span class="s">143 款 · 即点即玩</span></span>
+        <span class="txt"><span class="t">网页小游戏合集</span><span class="s">142 款 · 即点即玩</span></span>
         <span class="arrow">↗</span>
       </a>
     </div>
@@ -891,7 +891,7 @@
   <script defer src="assets/vendor/marked-17.0.1.js"></script>
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
-  <script defer src="assets/js/app.615751fe.js"></script>
+  <script defer src="assets/js/app.3afbbc5e.js"></script>
   <script defer src="assets/js/gallery.js?v=20261212a"></script>
   <script defer src="assets/js/visitor-theme.ead9079c.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
@@ -952,6 +952,29 @@
       </div>
     </div>
   </div>
+
+  <!-- 兼容旧缓存 / 旧收藏：历史版本曾把扫雷卡片指向 GameHub。
+       若浏览器仍保留旧节点，点击时就地改到主站根目录，避免再跳 404。 -->
+  <script>
+  (function(){
+    function fixMinesweeperLinks(){
+      var old = 'games.zfsnnb.dpdns.org/games/puzzle/minesweeper';
+      var links = document.querySelectorAll('a[href]');
+      for (var i = 0; i < links.length; i++) {
+        var a = links[i];
+        if (a.href && a.href.indexOf(old) !== -1) {
+          a.setAttribute('href', '/minesweeper/');
+          a.removeAttribute('target');
+          a.removeAttribute('rel');
+        }
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fixMinesweeperLinks);
+    else fixMinesweeperLinks();
+    document.addEventListener('zfsn:appearance', fixMinesweeperLinks);
+    window.setTimeout(fixMinesweeperLinks, 1200);
+  })();
+  </script>
 </body>
 </html>
 
