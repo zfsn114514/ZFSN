@@ -19,7 +19,7 @@ const AUDIO_BASE = "./assets/audio/";
 
 const $ = (id) => document.getElementById(id);
 const screens = {
-  title: $("scTitle"), credits: $("scCredits"), pause: $("scPause"),
+  title: $("scTitle"), select: $("scSelect"), credits: $("scCredits"), pause: $("scPause"),
   result: $("scResult"), err: $("scErr"),
 };
 
@@ -67,21 +67,28 @@ class Game {
 
   async boot() {
     try {
-      const [images, data] = await Promise.all([
+      const [images, manifest] = await Promise.all([
         loadImages(),
-        fetch("./data/phase1.json", { cache: "no-cache" }).then((r) => {
-          if (!r.ok) throw new Error("phase1.json 载入失败: HTTP " + r.status);
+        fetch("./data/manifest.json", { cache: "no-cache" }).then((r) => {
+          if (!r.ok) throw new Error("manifest.json 载入失败: HTTP " + r.status);
           return r.json();
         }),
       ]);
       this.images = images;
-      this.data = data;
+      this.manifest = manifest;
       this.renderer = new Renderer(this.canvas, images);
       this.hud = new Hud(images);
       this._wireUi();
+      this._buildPhaseList();
       this.state = "title";
       showScreen("title");
       $("creditsBox").textContent = CREDITS_TEXT;
+      // 支持 ?phase=p15 直达某个阶段，方便分享
+      const want = new URLSearchParams(location.search).get("phase");
+      if (want) {
+        const hit = manifest.phases.find((p) => p.id === want && p.status !== "soon");
+        if (hit) setTimeout(() => this.startBattle(hit.id), 60);
+      }
       this._raf();
     } catch (err) {
       console.error(err);
@@ -90,8 +97,28 @@ class Game {
     }
   }
 
+  /** 选阶段列表：数据来自 manifest.json，加一个阶段只要加一行配置 */
+  _buildPhaseList() {
+    const box = $("phaseList");
+    if (!box) return;
+    box.innerHTML = "";
+    for (const p of this.manifest.phases) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.phase = p.id;
+      btn.innerHTML = `<span class="t">${p.label}</span><span class="s">${p.note || ""}</span>`;
+      if (p.status === "soon") {
+        btn.disabled = true;
+      } else {
+        btn.onclick = () => this.startBattle(p.id);
+      }
+      box.appendChild(btn);
+    }
+  }
+
   _wireUi() {
-    $("btnStart").onclick = () => this.startBattle();
+    $("btnStart").onclick = () => { this.state = "select"; showScreen("select"); };
+    $("btnSelectBack").onclick = () => { this.state = "title"; showScreen("title"); };
     $("btnCredits").onclick = () => { this.state = "credits"; showScreen("credits"); };
     $("btnBack").onclick = () => { this.state = "title"; showScreen("title"); };
     $("btnResume").onclick = () => this.togglePause();
@@ -155,14 +182,29 @@ class Game {
     document.getElementById("touch")?.classList.toggle("on", on);
   }
 
-  async startBattle() {
+  async startBattle(phaseId) {
+    const id = phaseId || this.currentPhaseId || this.manifest.phases[0].id;
+    const entry = this.manifest.phases.find((p) => p.id === id);
+    let d;
+    try {
+      d = await fetch(`./data/${entry.file}`, { cache: "no-store" }).then((r) => {
+        if (!r.ok) throw new Error(`${entry.file} 载入失败: HTTP ${r.status}`);
+        return r.json();
+      });
+    } catch (err) {
+      console.error(err);
+      $("errBox").textContent = String(err.message || err);
+      showScreen("err");
+      return;
+    }
+    this.currentPhaseId = id;
+    this.phaseEntry = entry;
     showScreen(null);
     this.paused = false;
     this._setTouch(true);
-    const d = this.data;
     this.battle = {
       box: new BattleBox(d.box),
-      player: new Player(d.player),
+      player: new Player(d.player, d.soul || {}),
       field: new BulletField(),
       runner: new PhaseRunner(d),
       time: 0,
@@ -280,11 +322,21 @@ class Game {
     this.state = "result";
     this._setTouch(false);
     this.audio.stopMusic();
-    $("resTitle").textContent = win ? "PHASE 1 CLEAR" : "GAME OVER";
+    const label = this.phaseEntry?.label || "PHASE 1";
+    $("resTitle").textContent = win ? `${label} CLEAR` : "GAME OVER";
     $("resTitle").style.color = win ? "#ffe100" : "#ff2b2b";
     $("resText").textContent = win
-      ? "撑过了第一阶段。后面还有 Phase 1.5 / 2 / 3，正在移植。"
+      ? (this.phaseEntry?.clearText || "撑过了这一段。")
       : "灵魂破碎了。按 RETRY 立即重来。";
+    // 有下一阶段就显示 NEXT
+    const phases = this.manifest?.phases || [];
+    const idx = phases.findIndex((p) => p.id === this.currentPhaseId);
+    const next = phases.slice(idx + 1).find((p) => p.status !== "soon");
+    const nextBtn = $("btnNext");
+    if (nextBtn) {
+      nextBtn.hidden = !(win && next);
+      nextBtn.onclick = next ? () => this.startBattle(next.id) : null;
+    }
     showScreen("result");
     this.lastResult = { win, hp: this.battle?.player.hp, time: this.battle?.time };
   }
@@ -313,12 +365,14 @@ class Game {
       r.drawSoul(b.player, b.time);
     }
 
-    // 受击红闪
+    // 受击红闪：只压暗四周，不动中间和 UI，避免整屏发红看不清
     if (b.flash > 0) {
       const ctx = r.ctx;
       ctx.save();
-      ctx.globalAlpha = b.flash * 0.35;
-      ctx.fillStyle = "#ff2b2b";
+      const g = ctx.createRadialGradient(320, 300, 200, 320, 300, 470);
+      g.addColorStop(0, "rgba(255,43,43,0)");
+      g.addColorStop(1, `rgba(255,43,43,${(b.flash * 0.5).toFixed(3)})`);
+      ctx.fillStyle = g;
       ctx.fillRect(0, 0, 640, 480);
       ctx.restore();
     }
@@ -336,7 +390,7 @@ class Game {
 
     this.hud.drawButtons(r.ctx);
     this.hud.drawStatus(r.ctx, b.player);
-    this.hud.drawWaveLabel(r.ctx, b.runner.waveName, b.runner.phase === "wave" ? b.runner.waveTime : 9);
+    this.hud.drawWaveLabel(r.ctx, b.runner.waveName, b.runner.phase === "wave" ? b.runner.waveTime : 9, Math.max(60, b.box.cur.y - 46));
 
     if (this.debug) this.drawDebug(b);
   }

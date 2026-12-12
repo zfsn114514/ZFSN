@@ -106,6 +106,22 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** 刀：警告期画一条闪烁的落点线，落下后画刀身 */
+  _knife(b) {
+    const { ctx, img } = this;
+    if (b.t < b.warn) {
+      const blink = Math.floor(b.t * 20) % 2 === 0;
+      if (!blink) return;
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(Math.round(b.x + b.w / 2 - 1), 0, 2, 480);
+      ctx.restore();
+      return;
+    }
+    ctx.drawImage(img.knife, Math.round(b.x), Math.round(b.y), b.w, b.h);
+  }
+
   drawBullets(field, box) {
     const { ctx } = this;
     const b0 = box.cur;
@@ -115,6 +131,7 @@ export class Renderer {
     ctx.clip();
     for (const b of field.items) {
       if (b.kind === "beam") this._beamLight(b);
+      else if (b.kind === "knife") this._knife(b);
       else this._bone(b);
     }
     ctx.restore();
@@ -131,6 +148,16 @@ export class Renderer {
     const blink = player.invuln > 0 && Math.floor(t * 14) % 2 === 0;
     if (blink) return;
     const sprite = player.invuln > 0 ? this.soulHitRed : this.soulRed;
+    if (player.mode === "blue") {
+      // 蓝心：侧过来，并随跳跃方向轻微倾斜
+      const tilt = Math.max(-0.25, Math.min(0.25, player.vy / 3000));
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(-Math.PI / 2 + tilt);
+      ctx.drawImage(sprite, -8, -8);
+      ctx.restore();
+      return;
+    }
     ctx.drawImage(sprite, Math.round(player.x - 8), Math.round(player.y - 8));
   }
 

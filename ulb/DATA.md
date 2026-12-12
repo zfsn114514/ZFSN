@@ -1,11 +1,30 @@
 # ULB 网页版 · 数据格式说明
 
-网页版第一阶段的全部战斗内容都在 `ulb/data/phase1.json` 里。
-改数值 → 刷新页面即生效（`?v=2` 或强刷可绕过缓存）；改动后建议先跑一次校验：
+网页版的所有战斗内容都在 `ulb/data/` 下：`manifest.json` 是关卡目录，每个阶段一个 JSON 文件
+（`phase1.json` / `phase15.json` / `phase2.json`）。改数值 → 刷新页面即生效（`?v=2` 或强刷可绕过缓存）；
+改动后建议先跑一次校验：
 
 ```bash
 node --no-warnings ulb/tools/validate-data.mjs
 ```
+
+---
+
+## 0. 关卡目录 manifest.json
+
+选阶段界面完全由这个文件生成，加一个阶段不必改引擎代码。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `version` | number | 数据结构版本，当前为 `2` |
+| `phases` | array | 阶段列表，顺序即界面顺序 |
+| `phases[].id` | string | 唯一 id，也用于 `?phase=xxx` 直达 |
+| `phases[].label` | string | 按钮上的名字，如 `PHASE 1.5` |
+| `phases[].desc` | string | 按钮下的一行小字 |
+| `phases[].file` | string | 相对 `ulb/data/` 的文件名 |
+| `phases[].status` | `open` \| `soon` | `soon` 显示为「制作中」且不可点 |
+
+新增一个阶段：把新 JSON 放进 `ulb/data/`，在 `phases` 里加一条 `status: "open"` 的记录即可。
 
 ---
 
@@ -16,7 +35,7 @@ node --no-warnings ulb/tools/validate-data.mjs
 | `id` | string | 关卡标识，仅用于标识 |
 | `title` / `subtitle` | string | 标题文字（结算页 / 画面顶部会用） |
 | `box` | object | 战斗框：`x, y, w, h`，逻辑坐标基于 640×480 画布 |
-| `player` | object | `hp` 初始血量、`speed` 移动速度（像素/秒）、`level` 等级（仅显示） |
+| `player` | object | `hp` 初始血量、`speed` 移动速度（像素/秒）、`level` 等级（仅显示）、`soul` 灵魂模式（见第 8 节） |
 | `script` | array | 剧本步骤列表，按顺序执行 |
 
 ## 2. 剧本步骤（script 数组元素）
@@ -43,7 +62,7 @@ node --no-warnings ulb/tools/validate-data.mjs
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `pattern` | string | `boneV` / `boneH` / `boneWall` / `blaster` |
+| `pattern` | string | `boneV` / `boneH` / `boneWall` / `blaster` / `knife` |
 | `color` | `white` \| `blue` \| `orange` | 蓝：移动才受伤（静止安全）；橙：静止才受伤（必须一直动）；白：碰到就掉血 |
 | `damage` | number | 单次伤害，默认 3（冲击波 4） |
 | `life` | number | 存活秒数，超时自动回收 |
@@ -159,3 +178,31 @@ node --no-warnings ulb/tools/validate-data.mjs
 `ulb/js/bullets.js` 里的 `PATTERNS` 对象增加一个函数即可，签名 `(spec, ctx) => Bullet[]`；
 `MOTIONS` 里可增加新的运动函数（`linear` / `accel` / `sine` / `static` 已内置）。
 新增后记得把图案名加进 `ulb/tools/validate-data.mjs` 的 `PATTERNS` 白名单。
+
+### `knife` 落刀
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `x` | 框中心 | 落点 x，数字或 `"random"` |
+| `warn` | 0.7 | 预警秒数，此时只画闪烁的落点竖线，无伤害 |
+| `accel` | 1400 | 下落加速度（像素/秒²），越大越突然 |
+| `speed` | 180 | 初速 |
+| `count` | 1 | 一次落几把，落点横向散开 `spacing` |
+
+---
+
+## 8. 灵魂模式（player.soul）
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `mode` | `red` | `red` 自由移动；`blue` 重力模式，只能左右走 + 跳跃 |
+| `gravity` | 1500 | 仅 `blue`：重力加速度（像素/秒²） |
+| `jump` | 460 | 仅 `blue`：起跳初速度。跳跃高度 ≈ `jump² / (2·gravity)`，默认约 70px |
+
+`blue` 模式下方向键 ↑ / W 起跳，落地自动吸附框底；空中仍可左右修正。
+
+## 9. 自定义脚本：现状说明
+
+**没有** eval / Function 型脚本钩子，这是刻意的：模组 JSON 可能来自他人，字符串执行等于把站点交给对方。
+纯数据能表达的（速度、数量、角度、间隔、生命周期、图案、运动）都已经参数化；
+确实需要新玩法时，按第 7 节在 `ulb/js/bullets.js` 里加一个图案或运动函数，再在数据里引用它的名字。

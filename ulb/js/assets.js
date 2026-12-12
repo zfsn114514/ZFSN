@@ -30,6 +30,7 @@ const FILES = {
   dialog: "dialog.png",
   charbox: "charbox.png",
   meter: "meter.png",
+  knife: "knife.png",
 };
 
 function loadOne(url) {

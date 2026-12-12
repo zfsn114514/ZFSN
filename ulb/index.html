@@ -89,6 +89,24 @@ kbd{
 .credits b{color:#fff;font-weight:400}
 .err{color:#ff6b6b;font-size:12px;white-space:pre-wrap;text-align:left;max-width:80%}
 
+/* 选阶段：仿原作三选框，横向排列，窄屏自动换行 */
+.phaselist{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:4px 0 10px}
+.phaselist button{
+  background:none;border:2px solid #3a3a3a;color:#ddd;font:inherit;cursor:pointer;
+  padding:.7em 1.2em;min-width:min(30vw,160px);display:flex;flex-direction:column;gap:.35em;
+  align-items:center;transition:border-color .15s,color .15s,background .15s;
+}
+.phaselist button .t{font-size:clamp(13px,2.2vmin,18px);letter-spacing:.14em}
+.phaselist button .s{font-size:clamp(9px,1.4vmin,11px);color:#7d7d7d;letter-spacing:.06em}
+.phaselist button:not(:disabled):hover,.phaselist button:not(:disabled):focus-visible{
+  border-color:#fff;color:#fff;background:rgba(255,255,255,.04);outline:none;
+}
+.phaselist button:disabled{opacity:.45;cursor:default}
+@media (max-height:520px){
+  .phaselist{gap:6px}
+  .phaselist button{padding:.45em .9em;min-width:auto}
+}
+
 /* ── 触屏摇杆 / 冲刺 ─────────────────────────────────────── */
 #touch{position:absolute;inset:0;display:none;pointer-events:none;z-index:4}
 #touch.on{display:block}
@@ -154,6 +172,12 @@ kbd{
     <div class="badge">Fan port · 素材与剧情版权归原作者</div>
   </div>
 
+  <div class="screen" id="scSelect">
+    <h1 style="font-size:clamp(16px,3.4vmin,30px)">- SELECT THE PHASE -</h1>
+    <div class="phaselist" id="phaseList"></div>
+    <div class="menu"><button id="btnSelectBack" type="button">BACK</button></div>
+  </div>
+
   <div class="screen" id="scCredits">
     <h1 style="font-size:clamp(16px,3vmin,26px)">CREDITS</h1>
     <div class="credits" id="creditsBox"></div>
@@ -173,6 +197,7 @@ kbd{
     <h1 id="resTitle">—</h1>
     <p id="resText">—</p>
     <div class="menu">
+      <button id="btnNext" type="button" hidden>NEXT PHASE</button>
       <button id="btnRetry" type="button">RETRY</button>
       <button id="btnHome" type="button">MENU</button>
     </div>

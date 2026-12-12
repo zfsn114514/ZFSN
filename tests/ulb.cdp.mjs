@@ -1,7 +1,7 @@
 /**
- * tests/ulb.cdp.mjs — 用真实 Chrome（CDP）跑一遍网页版第一阶段
+ * tests/ulb.cdp.mjs — 用真实 Chrome（CDP）跑一遍网页版三个阶段
  * 用法：node --no-warnings tests/ulb.cdp.mjs [baseUrl]
- * 会输出截图到 tools/dev/_shots/ulb-*.png，并在控制台报告每步状态。
+ * 截图输出到 tools/dev/_shots/ulb-*.png
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -28,20 +28,13 @@ const chrome = spawn(CHROME, [
   "about:blank",
 ], { stdio: "ignore" });
 
-async function waitVersion() {
-  for (let i = 0; i < 60; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/version`);
-      if (r.ok) return await r.json();
-    } catch {}
-    await sleep(200);
-  }
-  throw new Error("Chrome 调试端口未就绪");
+for (let i = 0; i < 60; i++) {
+  try { if ((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok) break; } catch {}
+  await sleep(200);
 }
 
-const version = await waitVersion();
-const list = await (await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(BASE + "/ulb/")}`, { method: "PUT" })).json();
-const ws = new WebSocket(list.webSocketDebuggerUrl);
+const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(BASE + "/ulb/")}`, { method: "PUT" })).json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
 
 let id = 0;
 const pending = new Map();
@@ -74,7 +67,7 @@ function send(method, params = {}) {
 
 async function evalJs(expression) {
   const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails));
+  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails));
   return r.result?.result?.value;
 }
 
@@ -85,70 +78,95 @@ async function shot(name) {
   return p;
 }
 
+async function waitFor(expr, tries = 60, gap = 200) {
+  for (let i = 0; i < tries; i++) {
+    if (await evalJs(expr)) return true;
+    await sleep(gap);
+  }
+  return false;
+}
+
 await new Promise((res) => ws.addEventListener("open", res));
 await send("Runtime.enable");
 await send("Log.enable");
 await send("Page.enable");
 
-await sleep(800);
-// 线上首屏可能更慢，等到标题界面真正就绪
-for (let i = 0; i < 60; i++) {
-  if (await evalJs("window.__ulb && window.__ulb.state === 'title'")) break;
-  await sleep(250);
-}
-const ready = await evalJs("!!(window.__ulb && window.__ulb.state === 'title')");
-console.log("title ready:", ready);
+const ready = await waitFor("!!(window.__ulb && window.__ulb.state === 'title')");
+console.log("标题就绪:", ready);
 console.log("shot:", await shot("ulb-01-title"));
 
+// 标题 → 选阶段
 await evalJs("document.getElementById('btnStart').click()");
-for (let i = 0; i < 40; i++) {
-  if (await evalJs("!!(window.__ulb && window.__ulb.battle)")) break;
-  await sleep(150);
-}
-await sleep(900);
-console.log("state:", await evalJs("window.__ulb.state"));
-console.log("phase:", await evalJs("window.__ulb.battle?.runner.phase"));
-console.log("shot:", await shot("ulb-02-dialogue"));
+await waitFor("window.__ulb.state === 'select'");
+console.log("阶段数:", await evalJs("document.querySelectorAll('#phaseList button').length"));
+console.log("shot:", await shot("ulb-02-select"));
 
-// 点掉对话直到进入 wave
+// 进 Phase 1
+await evalJs("document.querySelector('#phaseList button[data-phase=\"p1\"]').click()");
+await waitFor("!!(window.__ulb.battle)");
+await sleep(600);
+console.log("phase1 state:", await evalJs("window.__ulb.state"), "runner:", await evalJs("window.__ulb.battle.runner.phase"));
+
 for (let i = 0; i < 12; i++) {
-  const phase = await evalJs("window.__ulb.battle?.runner.phase");
-  if (phase === "wave") break;
+  if ((await evalJs("window.__ulb.battle?.runner.phase")) === "wave") break;
   await evalJs("document.getElementById('cv').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");
-  await sleep(450);
+  await sleep(400);
 }
-console.log("phase now:", await evalJs("window.__ulb.battle?.runner.phase"));
-
-// 移动一下，让灵魂不在正中
 await evalJs("window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowRight'}))");
-await sleep(1600);
+await sleep(1500);
 await evalJs("window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowRight'}))");
-console.log("bullets:", await evalJs("window.__ulb.battle.field.count"));
+console.log("phase1 bullets:", await evalJs("window.__ulb.battle.field.count"));
 console.log("shot:", await shot("ulb-03-battle"));
 
-// 调试面板
 await evalJs("window.__ulb.debug = true");
-await sleep(500);
+await sleep(400);
 console.log("shot:", await shot("ulb-04-debug"));
+await evalJs("window.__ulb.debug = false");
 
-// 触发暂停
+// 暂停
 await evalJs("window.__ulb.togglePause()");
-await sleep(300);
+await sleep(250);
 console.log("paused:", await evalJs("window.__ulb.paused"));
 console.log("shot:", await shot("ulb-05-pause"));
 await evalJs("window.__ulb.togglePause()");
 
-// 跳过到结尾 → 结算
+// 结算
 await evalJs("window.__ulb.skipToEnd()");
-await sleep(600);
-console.log("state:", await evalJs("window.__ulb.state"));
+await sleep(500);
+console.log("result state:", await evalJs("window.__ulb.state"), "next hidden:", await evalJs("document.getElementById('btnNext').hidden"));
 console.log("shot:", await shot("ulb-06-result"));
+
+// 回菜单，从选阶段界面直接进 Phase 2（蓝心）
+await evalJs("document.getElementById('btnHome').click()");
+await waitFor("window.__ulb.state === 'title'");
+await evalJs("document.getElementById('btnStart').click()");
+await waitFor("window.__ulb.state === 'select'");
+await evalJs("document.querySelector('#phaseList button[data-phase=\"p2\"]').click()");
+await waitFor("window.__ulb.currentPhaseId === 'p2' && !!window.__ulb.battle");
+await sleep(600);
+for (let i = 0; i < 12; i++) {
+  if ((await evalJs("window.__ulb.battle?.runner.phase")) === "wave") break;
+  await evalJs("document.getElementById('cv').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");
+  await sleep(400);
+}
+await sleep(1400);
+console.log("p2 soul:", await evalJs("window.__ulb.battle.player.mode"),
+  "onGround:", await evalJs("window.__ulb.battle.player.onGround"),
+  "y:", await evalJs("Math.round(window.__ulb.battle.player.y)"));
+// 起跳
+await evalJs("window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp'}))");
+await sleep(120);
+console.log("jump vy:", await evalJs("Math.round(window.__ulb.battle.player.vy)"));
+await evalJs("window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp'}))");
+await sleep(500);
+console.log("shot:", await shot("ulb-08-phase2"));
 
 // 手机横屏
 await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
 await send("Emulation.setTouchEmulationEnabled", { enabled: true });
 await send("Page.reload");
-await sleep(1500);
+await waitFor("!!(window.__ulb && window.__ulb.state === 'title')");
+await sleep(300);
 console.log("shot:", await shot("ulb-07-mobile"));
 
 console.log("\nERRORS:", errors.length ? errors : "none");

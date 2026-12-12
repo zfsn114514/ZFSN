@@ -167,6 +167,37 @@ const PATTERNS = {
    * 加斯特冲击波：side 决定从哪条边射入，warn 为蓄力时间。
    * 蓄力期间只显示头骨，随后出现贯穿框的白色光柱。
    */
+  /**
+   * 刀：从上方落下，先出现「警告线」再实体坠落（Phase 1.5 的招牌）。
+   */
+  knife(spec, ctx) {
+    const box = ctx.box.cur;
+    const x = spec.x === "random" || spec.x === undefined
+      ? box.x + 20 + Math.random() * (box.w - 40)
+      : spec.x;
+    const speed = spec.speed ?? 260;
+    const count = Math.max(1, spec.count || 1);
+    const spacing = spec.spacing ?? 70;
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      out.push(new Bullet({
+        kind: "knife",
+        color: spec.color || "white",
+        x: x - 13 + (i - (count - 1) / 2) * spacing,
+        y: box.y - 110,
+        w: 26,
+        h: 110,
+        vy: speed,
+        ay: spec.accel ?? 220,
+        motion: "accel",
+        warn: spec.warn ?? 0.45,
+        life: spec.life ?? 3,
+        damage: spec.damage ?? 5,
+      }));
+    }
+    return out;
+  },
+
   blaster(spec, ctx) {
     const box = ctx.box.cur;
     const side = spec.side || "top";

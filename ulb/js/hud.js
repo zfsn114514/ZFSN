@@ -85,9 +85,9 @@ export class Hud {
     ctx.restore();
   }
 
-  drawWaveLabel(ctx, name, t) {
+  drawWaveLabel(ctx, name, t, y = 198) {
     if (t > 1.6) return;
     const a = t < 0.25 ? t / 0.25 : t > 1.2 ? (1.6 - t) / 0.4 : 1;
-    this.drawCenterText(ctx, name, 198, 20, Math.max(0, a) * 0.85, "#cfcfcf");
+    this.drawCenterText(ctx, name, y, 20, Math.max(0, a) * 0.85, "#cfcfcf");
   }
 }

@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "phases": [
+    {
+      "id": "p1",
+      "file": "phase1.json",
+      "label": "PHASE 1",
+      "note": "标准骨阵 · 冲击波",
+      "status": "open",
+      "clearText": "撑过了第一阶段。后面还有 1.5 / 2。"
+    },
+    {
+      "id": "p15",
+      "file": "phase15.json",
+      "label": "PHASE 1.5",
+      "note": "刀雨 · 高压骨墙",
+      "status": "open",
+      "clearText": "刀雨停了，他后退了一步。"
+    },
+    {
+      "id": "p2",
+      "file": "phase2.json",
+      "label": "PHASE 2",
+      "note": "蓝心 · 重力与跳跃",
+      "status": "open",
+      "clearText": "第二阶段扛过去了。"
+    },
+    {
+      "id": "p3",
+      "file": "phase3.json",
+      "label": "PHASE 3",
+      "note": "制作中",
+      "status": "soon"
+    }
+  ]
+}

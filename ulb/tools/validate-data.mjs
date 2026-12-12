@@ -10,9 +10,10 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = resolve(HERE, "..", "data");
 
-const PATTERNS = ["boneV", "boneH", "boneWall", "blaster"];
+const PATTERNS = ["boneV", "boneH", "boneWall", "blaster", "knife"];
 const COLORS = ["white", "blue", "orange"];
 const STEPS = ["dialogue", "wave", "wait", "title"];
+const SOUL_MODES = ["red", "blue"];
 
 const errors = [];
 const warnings = [];
@@ -59,6 +60,7 @@ function checkSpawn(spawn, path) {
     ["length", 10, 640], ["speed", 10, 600], ["spacing", 4, 400],
     ["count", 1, 30], ["life", 0.2, 15], ["damage", 0, 20],
     ["gap", 24, 300], ["thick", 6, 60], ["warn", 0.1, 3], ["fire", 0.05, 3], ["width", 8, 200],
+    ["accel", 0, 1200],
   ]) {
     if (spawn[key] !== undefined) needNum(spawn, key, path, { min, max, required: false });
   }
@@ -128,6 +130,20 @@ function validate(file) {
     needNum(data.player, "hp", `${p}.player`, { min: 1, max: 999 });
     needNum(data.player, "speed", `${p}.player`, { min: 20, max: 400 });
   }
+  if (data.soul !== undefined) {
+    if (!SOUL_MODES.includes(data.soul.mode)) {
+      err(`${p}.soul.mode`, `只能填 ${SOUL_MODES.join(" / ")}`);
+    }
+    if (data.soul.mode === "blue") {
+      needNum(data.soul, "gravity", `${p}.soul`, { min: 200, max: 4000 });
+      needNum(data.soul, "jump", `${p}.soul`, { min: 100, max: 900 });
+      if (isNum(data.soul.jump) && isNum(data.soul.gravity)) {
+        const h = (data.soul.jump * data.soul.jump) / (2 * data.soul.gravity);
+        console.log(`  跳跃高度约 ${h.toFixed(0)}px（要能越过 10px 骨、40px 光柱）`);
+        if (h < 60) warn(`${p}.soul`, `跳跃高度只有 ${h.toFixed(0)}px，可能跳不过贴地光柱`);
+      }
+    }
+  }
   if (!Array.isArray(data.script) || !data.script.length) {
     err(`${p}.script`, "script 必须是非空数组");
   } else {
@@ -144,7 +160,7 @@ const args = process.argv.slice(2);
 const files = args.length
   ? args.map((f) => resolve(process.cwd(), f))
   : readdirSync(DATA_DIR)
-      .filter((f) => f.endsWith(".json"))
+      .filter((f) => f.endsWith(".json") && f !== "manifest.json")
       .map((f) => resolve(DATA_DIR, f));
 
 if (!files.length) {
@@ -153,6 +169,31 @@ if (!files.length) {
 }
 console.log("校验 ULB 数据：");
 files.forEach(validate);
+
+// manifest：阶段列表与对应文件是否都在
+const manifestPath = resolve(DATA_DIR, "manifest.json");
+try {
+  const m = JSON.parse(readFileSync(manifestPath, "utf8"));
+  if (!Array.isArray(m.phases) || !m.phases.length) err("manifest.phases", "必须是非空数组");
+  else {
+    const ids = new Set();
+    m.phases.forEach((ph, i) => {
+      const pp = `manifest.phases[${i}]`;
+      if (!ph.id) err(`${pp}.id`, "缺少 id");
+      if (ids.has(ph.id)) err(`${pp}.id`, `id 重复：${ph.id}`);
+      ids.add(ph.id);
+      if (!ph.label) err(`${pp}.label`, "缺少 label");
+      if (!["open", "soon"].includes(ph.status)) err(`${pp}.status`, "只能是 open / soon");
+      if (ph.status === "open") {
+        if (!ph.file) err(`${pp}.file`, "开放阶段必须有 file");
+        else if (!readdirSync(DATA_DIR).includes(ph.file)) err(`${pp}.file`, `找不到数据文件 ${ph.file}`);
+      }
+    });
+    console.log(`  manifest.json: ${m.phases.length} 个阶段`);
+  }
+} catch (e) {
+  err("manifest.json", `无法读取或解析：${e.message}`);
+}
 
 if (warnings.length) {
   console.log("\n警告：");
