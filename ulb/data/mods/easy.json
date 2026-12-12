@@ -1,0 +1,20 @@
+{
+  "name": "练习模式",
+  "description": "血量 200、帧伤害 10/s、KR 减半，用来熟悉弹幕路线。只改数值，不动引擎。",
+  "phases": {
+    "p1": { "player": { "hp": 200 }, "damage": { "dps": 10, "karma": 4 } },
+    "p15": { "player": { "hp": 200 }, "damage": { "dps": 10, "karma": 4 } },
+    "p2": { "player": { "hp": 200 }, "damage": { "dps": 10, "karma": 4 } },
+    "p3": { "player": { "hp": 200 }, "damage": { "dps": 10, "karma": 4 } }
+  },
+  "templates": {
+    "blasterWide": {
+      "pattern": "blaster",
+      "side": "top",
+      "offset": "random",
+      "warn": 0.9,
+      "fire": 0.4,
+      "width": 60
+    }
+  }
+}

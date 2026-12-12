@@ -37,8 +37,26 @@ function needNum(obj, key, path, { min = -Infinity, max = Infinity, required = t
   if (v < min || v > max) err(`${path}.${key}`, `超出范围 [${min}, ${max}]，当前 ${v}`);
 }
 
+// 模板表：攻击里写 { "template": "名字" } 时先展开再校验
+const TEMPLATES = {};
+const TEMPLATES_PATH = resolve(DATA_DIR, "templates.json");
+if (existsSync(TEMPLATES_PATH)) {
+  try {
+    const t = JSON.parse(readFileSync(TEMPLATES_PATH, "utf8"));
+    Object.assign(TEMPLATES, t.templates || {});
+  } catch (e) {
+    err("templates.json", `解析失败：${e.message}`);
+  }
+}
+
 function checkSpawn(spawn, path) {
   if (!spawn || typeof spawn !== "object") return err(path, "spawn 必须是对象");
+  if (spawn.template) {
+    const base = TEMPLATES[spawn.template];
+    if (!base) return err(`${path}.template`, `未定义的模板「${spawn.template}」`);
+    const { template, ...rest } = spawn;
+    return checkSpawn({ ...base, ...rest }, `${path}(模板:${template})`);
+  }
   if (!PATTERNS.includes(spawn.pattern)) {
     return err(`${path}.pattern`, `未知弹幕图案「${spawn.pattern}」，可用：${PATTERNS.join(", ")}`);
   }
@@ -192,11 +210,13 @@ function validate(file) {
   }
 }
 
-const args = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+const withMods = rawArgs.includes("--mods");
+const args = rawArgs.filter((a) => !a.startsWith("--"));
 const files = args.length
   ? args.map((f) => resolve(process.cwd(), f))
   : readdirSync(DATA_DIR)
-      .filter((f) => f.endsWith(".json") && f !== "manifest.json")
+      .filter((f) => f.endsWith(".json") && f !== "manifest.json" && f !== "templates.json")
       .map((f) => resolve(DATA_DIR, f));
 
 if (!files.length) {
@@ -229,6 +249,89 @@ try {
   }
 } catch (e) {
   err("manifest.json", `无法读取或解析：${e.message}`);
+}
+
+// 模板表本身：每个模板都要能当作一条 spawn 通过检查
+if (existsSync(TEMPLATES_PATH)) {
+  try {
+    const t = JSON.parse(readFileSync(TEMPLATES_PATH, "utf8"));
+    const map = t.templates || {};
+    if (typeof map !== "object" || Array.isArray(map)) err("templates.templates", "必须是对象");
+    for (const [name, spec] of Object.entries(map)) {
+      if (!/^[A-Za-z0-9_-]+$/.test(name)) err(`templates.${name}`, "模板名只能用字母/数字/下划线/短横");
+      if (!spec || typeof spec !== "object") { err(`templates.${name}`, "模板必须是对象"); continue; }
+      if (spec.template) err(`templates.${name}`, "模板里不能再引用别的模板");
+      else checkSpawn(spec, `templates.${name}`);
+    }
+    console.log(`  templates.json: ${Object.keys(map).length} 个模板`);
+  } catch (e) {
+    err("templates.json", `解析失败：${e.message}`);
+  }
+}
+
+// 模组：--mods 时顺带检查 data/mods 下每个包
+if (withMods) {
+  const modsDir = resolve(DATA_DIR, "mods");
+  if (existsSync(modsDir)) {
+    const manifestIds = (() => {
+      try {
+        const m = JSON.parse(readFileSync(manifestPath, "utf8"));
+        return new Set((m.phases || []).map((p) => p.id));
+      } catch { return new Set(); }
+    })();
+    const mods = readdirSync(modsDir).filter((f) => f.endsWith(".json") && f !== "index.json");
+    for (const f of mods) {
+      const mp = `mods/${f}`;
+      let mod;
+      try {
+        mod = JSON.parse(readFileSync(resolve(modsDir, f), "utf8"));
+      } catch (e) {
+        err(mp, `JSON 语法错误 — ${e.message}`);
+        continue;
+      }
+      if (typeof mod.name !== "string" || !mod.name.trim()) err(`${mp}.name`, "需要模组显示名");
+      for (const key of Object.keys(mod)) {
+        if (!["name", "description", "phases", "templates"].includes(key)) {
+          warn(`${mp}.${key}`, "未识别的字段，引擎会忽略");
+        }
+      }
+      for (const [pid, patch] of Object.entries(mod.phases || {})) {
+        if (!manifestIds.has(pid)) err(`${mp}.phases.${pid}`, "manifest 里没有这个阶段 id");
+        if (patch.player?.hp !== undefined) {
+          const hp = patch.player.hp;
+          if (!isNum(hp) || hp < 1 || hp > 999) err(`${mp}.phases.${pid}.player.hp`, `血量越界 [1, 999]：${hp}`);
+        }
+        const dm = patch.damage;
+        if (dm) {
+          if (dm.mode !== undefined && !["frame", "iframes"].includes(dm.mode)) {
+            err(`${mp}.phases.${pid}.damage.mode`, '只能是 "frame" 或 "iframes"');
+          }
+          if (dm.dps !== undefined && (!isNum(dm.dps) || dm.dps < 1 || dm.dps > 120)) {
+            err(`${mp}.phases.${pid}.damage.dps`, `dps 越界 [1, 120]：${dm.dps}`);
+          }
+          if (dm.karma !== undefined && (!isNum(dm.karma) || dm.karma < 0 || dm.karma > 60)) {
+            err(`${mp}.phases.${pid}.damage.karma`, `karma 越界 [0, 60]：${dm.karma}`);
+          }
+        }
+        // 补丁里自带的 script 片段也要能过步骤检查（模板按当前表展开）
+        (patch.script || []).forEach((st, i) => checkStep(st, `${mp}.phases.${pid}.script[${i}]`));
+      }
+      for (const [name, spec] of Object.entries(mod.templates || {})) {
+        checkSpawn(spec, `${mp}.templates.${name}`);
+      }
+      console.log(`  ${mp}: ${mod.name}（${Object.keys(mod.phases || {}).length} 段补丁）`);
+    }
+    // index.json 里列的包必须存在
+    try {
+      const idx = JSON.parse(readFileSync(resolve(modsDir, "index.json"), "utf8"));
+      for (const it of idx.mods || []) {
+        if (!it.file) err("mods/index.json", "条目缺少 file");
+        else if (!readdirSync(modsDir).includes(it.file)) err("mods/index.json", `找不到 ${it.file}`);
+      }
+    } catch (e) {
+      if (existsSync(resolve(modsDir, "index.json"))) err("mods/index.json", `解析失败：${e.message}`);
+    }
+  }
 }
 
 if (warnings.length) {

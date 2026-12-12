@@ -252,6 +252,37 @@ console.log("run auto next:", runNext, "carried hp:", runHp);
 if (runNext !== "p15") errors.push("连战没有自动进入下一段");
 if (!(runHp > 70)) errors.push("连战没有继承血量（应带补给后的血量）");
 
+// 模板展开 / 模组补丁 / debug 热重载
+await evalJs("document.getElementById('btnHome').click()");
+await waitFor("window.__ulb.state === 'title'");
+await evalJs("window.__ulb.setMod('easy.json')");
+await sleep(500);
+console.log("mod chip:", await evalJs("document.querySelector('.modbar .modchip.on')?.textContent"));
+await evalJs("window.__ulb.startBattle('p3')");
+await waitFor("window.__ulb.currentPhaseId === 'p3' && window.__ulb.state === 'battle'");
+await sleep(500);
+const modHp = await evalJs("window.__ulb.battle.player.maxHp");
+const modDps = await evalJs("window.__ulb.battle.damage.dps");
+const tplOk = await evalJs("window.__ulb.battle.runner.steps.some(s => (s.events || []).some(e => (e.spawn || (e.spawns || [])[0] || {}).pattern === 'knife'))");
+const tplLeft = await evalJs("window.__ulb.battle.runner.steps.some(s => (s.events || []).some(e => JSON.stringify(e).includes('\\\"template\\\"')))");
+console.log("mod hp/dps:", modHp, modDps, "模板展开:", tplOk, "残留template:", tplLeft);
+if (modHp !== 200) errors.push("模组没有改到血量");
+if (modDps !== 10) errors.push("模组没有改到帧伤害");
+if (!tplOk) errors.push("模板没有被展开成具体弹幕");
+if (tplLeft) errors.push("阶段数据里还残留 template 引用");
+console.log("shot:", await shot("ulb-13-mod"));
+// debug 下按 R 热重载：从头再开这一段，模组仍然生效
+await evalJs("window.__ulb.debug = true");
+await evalJs("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyR'}))");
+await sleep(800);
+const reHp = await evalJs("window.__ulb.battle ? window.__ulb.battle.player.maxHp : -1");
+const reTime = await evalJs("window.__ulb.battle ? +window.__ulb.battle.time.toFixed(2) : -1");
+console.log("hot reload hp/time:", reHp, reTime);
+if (reHp !== 200) errors.push("热重载后模组丢失");
+if (!(reTime >= 0 && reTime < 1.5)) errors.push("热重载没有重开这一段");
+await evalJs("window.__ulb.debug = false; window.__ulb.setMod(null)");
+await sleep(400);
+
 // 手机横屏
 await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
 await send("Emulation.setTouchEmulationEnabled", { enabled: true });

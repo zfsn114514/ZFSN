@@ -13,6 +13,7 @@ import { hitTest } from "./collision.js";
 import { Renderer } from "./render.js";
 import { Hud } from "./hud.js";
 import { PhaseRunner } from "./phases.js";
+import { loadJson, deepMerge, expandTemplates } from "./data.js";
 
 const STEP = 1 / 60;
 const AUDIO_BASE = "./assets/audio/";
@@ -88,8 +89,13 @@ class Game {
       this.state = "title";
       showScreen("title");
       $("creditsBox").textContent = CREDITS_TEXT;
+      // 模组：?mod=名字 或 ?mod=路径；页面上的 MOD 栏也能切
+      const params = new URLSearchParams(location.search);
+      const wantMod = params.get("mod");
+      await this._buildModBar();
+      if (wantMod) await this.setMod(wantMod, { silent: true });
       // 支持 ?phase=p15 直达某个阶段，方便分享
-      const want = new URLSearchParams(location.search).get("phase");
+      const want = params.get("phase");
       if (want) {
         const hit = manifest.phases.find((p) => p.id === want && p.status !== "soon");
         if (hit) setTimeout(() => this.startBattle(hit.id), 60);
@@ -100,6 +106,72 @@ class Game {
       $("errBox").textContent = String(err.message || err);
       showScreen("err");
     }
+  }
+
+  /** MOD 栏：列出 data/mods/index.json 里的包，点一下切换（写进 ?mod=，可直接分享） */
+  async _buildModBar() {
+    const bar = $("modBar");
+    if (!bar) return;
+    bar.innerHTML = "";
+    const tag = document.createElement("span");
+    tag.className = "modtag";
+    tag.textContent = "MOD";
+    bar.appendChild(tag);
+    const chip = (text, file) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "modchip";
+      b.textContent = text;
+      if ((file || null) === (this.mod?.file || null)) b.classList.add("on");
+      b.onclick = () => this.setMod(file);
+      return b;
+    };
+    bar.appendChild(chip("默认", null));
+    let list = [];
+    try {
+      list = (await loadJson("./data/mods/index.json")).mods || [];
+    } catch (e) {
+      console.warn("[ulb] 模组列表载入失败", e);
+    }
+    for (const m of list) bar.appendChild(chip(m.name || m.file, m.file));
+  }
+
+  /** file 为 null 表示回到默认数据；也接受完整路径/URL */
+  async setMod(file, { silent = false } = {}) {
+    if (!file) {
+      this.mod = null;
+    } else {
+      const url = /^(https?:|\/|\.)/.test(file)
+        ? file
+        : `./data/mods/${file.endsWith(".json") ? file : file + ".json"}`;
+      try {
+        const m = await loadJson(url);
+        this.mod = { ...m, file: file.endsWith(".json") ? file : file + ".json", url };
+      } catch (e) {
+        console.error("[ulb] 模组载入失败", e);
+        this.mod = null;
+        if (!silent) $("errBox").textContent = String(e.message || e) + "（已回到默认数据）";
+        if (!silent) {
+          showScreen("err");
+          setTimeout(() => { if (this.state === "title") showScreen("title"); }, 1600);
+        }
+      }
+    }
+    const sp = new URLSearchParams(location.search);
+    if (this.mod) sp.set("mod", this.mod.file.replace(/\.json$/, ""));
+    else sp.delete("mod");
+    const qs = sp.toString();
+    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
+    await this._buildModBar();
+    console.log("[ulb] 当前模组:", this.mod ? this.mod.name || this.mod.file : "默认");
+  }
+
+  /** debug 模式下的热重载：重读模板 + 阶段数据 + 模组，然后从头再开这一段 */
+  async reloadPhase() {
+    if (this.state !== "battle" || !this.currentPhaseId) return;
+    const id = this.currentPhaseId;
+    await this.startBattle(id);
+    console.log("[ulb] 热重载:", id);
   }
 
   /** 选阶段列表：数据来自 manifest.json，加一个阶段只要加一行配置 */
@@ -149,6 +221,7 @@ class Game {
     });
     this.input.on("mute", () => this.toggleMute());
     this.input.on("debug", () => { this.debug = !this.debug; });
+    this.input.on("reload", () => { if (this.debug) this.reloadPhase(); });
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.state === "battle" && !this.paused) this.togglePause();
@@ -200,10 +273,17 @@ class Game {
     const entry = this.manifest.phases.find((p) => p.id === id);
     let d;
     try {
-      d = await fetch(`./data/${entry.file}`, { cache: "no-store" }).then((r) => {
-        if (!r.ok) throw new Error(`${entry.file} 载入失败: HTTP ${r.status}`);
-        return r.json();
+      // 每次开战都重新读数据（no-store），debug 下按 R 就是靠这个热重载
+      d = await loadJson(`./data/${entry.file}`);
+      const tpl = await loadJson("./data/templates.json").then((j) => j.templates || {}).catch((e) => {
+        console.warn("[ulb] 模板表载入失败", e);
+        return {};
       });
+      this.templates = { ...tpl, ...(this.mod?.templates || {}) };
+      // 模组先合并补丁，再展开模板：补丁里也能引用模板
+      const patch = this.mod?.phases?.[id];
+      if (patch) d = deepMerge(d, patch);
+      d = expandTemplates(d, this.templates, entry.file);
     } catch (err) {
       console.error(err);
       $("errBox").textContent = String(err.message || err);

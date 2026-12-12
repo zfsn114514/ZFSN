@@ -101,11 +101,7 @@
             "times": 9
           },
           "spawn": {
-            "pattern": "knife",
-            "x": "random",
-            "speed": 270,
-            "accel": 260,
-            "warn": 0.5
+            "template": "knifeRain"
           }
         },
         {
@@ -115,12 +111,7 @@
             "times": 4
           },
           "spawn": {
-            "pattern": "blaster",
-            "side": "top",
-            "offset": "random",
-            "warn": 0.6,
-            "fire": 0.42,
-            "width": 44
+            "template": "blasterTop"
           }
         },
         {
@@ -130,12 +121,7 @@
             "times": 4
           },
           "spawn": {
-            "pattern": "blaster",
-            "side": "bottom",
-            "offset": "random",
-            "warn": 0.6,
-            "fire": 0.42,
-            "width": 44
+            "template": "blasterBottom"
           }
         }
       ]
@@ -156,11 +142,8 @@
             "times": 4
           },
           "spawn": {
-            "pattern": "boneWall",
-            "from": "left",
-            "gap": 66,
-            "speed": 145,
-            "thick": 22
+            "template": "boneWallGap",
+            "from": "left"
           }
         },
         {
@@ -170,11 +153,8 @@
             "times": 4
           },
           "spawn": {
-            "pattern": "boneWall",
-            "from": "right",
-            "gap": 66,
-            "speed": 145,
-            "thick": 22
+            "template": "boneWallGap",
+            "from": "right"
           }
         }
       ]

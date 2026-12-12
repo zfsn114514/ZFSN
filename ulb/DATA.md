@@ -312,3 +312,59 @@ npm run ulb:bot -- http://127.0.0.1:18791 2
   `Unable to decode audio data`，等于一直是哑的，现在都转成 OGG。
 - 最后一段（`p3`）通关时会有 1.2 秒白闪停顿再进结算，标题显示 `THE END`；
   结算画面不再透出战斗框与 FIGHT/ACT 按钮（只剩淡淡的 Sans 骨影）。
+
+## 16. 弹幕模板（`ulb/data/templates.json`）
+
+模板是「一条命名好的 spawn」，攻击里引用它，自己写的字段覆盖模板里的同名字段：
+
+```json
+{
+  "templates": {
+    "knifeRain": { "pattern": "knife", "x": "random", "speed": 270, "accel": 260, "warn": 0.5 },
+    "boneWallGap": { "pattern": "boneWall", "from": "left", "gap": 66, "speed": 145, "thick": 22 }
+  }
+}
+```
+
+```json
+{ "at": 0.3, "repeat": { "every": 1.1, "times": 9 }, "spawn": { "template": "knifeRain" } },
+{ "at": 0.3, "spawn": { "template": "boneWallGap", "from": "right" } }
+```
+
+规则：
+- 合并顺序「模板 → 攻击里写的字段」，所以 `from: "right"` 能覆盖模板里的 `left`。
+- 模板必须自带 `pattern`，且不能再引用别的模板（不做链式展开，避免循环引用）。
+- 模板名只能字母/数字/下划线/短横；不存在的模板名会直接报错（引擎抛出、页面显示载入失败）。
+- 现在 Phase 3 的 `RAIN AND LIGHT`、`SQUEEZE` 就是用上面两个模板写的，数值与之前完全一致。
+
+## 17. 模组（`ulb/data/mods/*.json` + `?mod=`）
+
+模组 = 一份补丁，按阶段 id 深合并到原数据上：
+
+```json
+{
+  "name": "练习模式",
+  "description": "血量 200、帧伤害 10/s、KR 减半。",
+  "phases": {
+    "p1": { "player": { "hp": 200 }, "damage": { "dps": 10, "karma": 4 } }
+  },
+  "templates": { "blasterWide": { "pattern": "blaster", "side": "top", "width": 60 } }
+}
+```
+
+- 合并规则：对象递归合并，数组整体替换（`script` / `events` 写多少就是多少）。
+- `templates` 会并入全局模板表，模组里可以定义自己的模板再在 `phases.*.script` 里引用。
+- 切换方式三种：
+  1. 选关界面的 `MOD` 栏点一下（列表来自 `data/mods/index.json`）；
+  2. `?mod=easy`（等价于 `data/mods/easy.json`）；
+  3. `?mod=./some/where.json` 或 `?mod=https://…`（完整路径/外链，注意跨域）。
+- 限制：目前只能**改已有阶段**。要加全新阶段，还是「新建一个 phase JSON + manifest 里加一行」，同样不需要改引擎代码。
+- 校验：`npm run ulb:check -- --mods` 会顺带检查模组（阶段 id 是否存在、血量/dps 越界、模板是否合法、index.json 列的文件是否都在）。
+
+## 18. debug 热重载
+
+`?debug=1`（或 F1）打开调试后，战斗中按 **R** 会重新读模板表、当前阶段 JSON 和模组，然后从这一段开头重开。
+
+- 数据请求都带 `cache: "no-store"`，所以本地改完 JSON 按 R 就能看到效果，不用刷新页面。
+- 改 `manifest.json`（阶段增删/改名）仍然需要刷新，因为它只在启动时读一次。
+- 线上走 Cloudflare 缓存时，`/ulb/data/*` 是 `max-age=0, must-revalidate`，按 R 也能拿到新版本。

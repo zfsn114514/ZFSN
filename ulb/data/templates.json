@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "note": "命名的弹幕模板。攻击里写 { \"template\": \"名字\" } 引用，自己写的字段会覆盖模板里的同名字段。",
+  "templates": {
+    "knifeRain": {
+      "pattern": "knife",
+      "x": "random",
+      "speed": 270,
+      "accel": 260,
+      "warn": 0.5
+    },
+    "blasterTop": {
+      "pattern": "blaster",
+      "side": "top",
+      "offset": "random",
+      "warn": 0.6,
+      "fire": 0.42,
+      "width": 44
+    },
+    "blasterBottom": {
+      "pattern": "blaster",
+      "side": "bottom",
+      "offset": "random",
+      "warn": 0.6,
+      "fire": 0.42,
+      "width": 44
+    },
+    "boneWallGap": {
+      "pattern": "boneWall",
+      "from": "left",
+      "gap": 66,
+      "speed": 145,
+      "thick": 22
+    }
+  }
+}

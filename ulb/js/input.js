@@ -13,7 +13,7 @@ export class Input {
     this.keys = new Set();
     this.axis = { x: 0, y: 0 };
     this.touchVec = { x: 0, y: 0 };
-    this.listeners = { pause: [], debug: [], mute: [] };
+    this.listeners = { pause: [], debug: [], mute: [], reload: [] };
     this._bindKeys();
     this._bindStick();
   }
@@ -34,6 +34,7 @@ export class Input {
       else if (e.code === "KeyM") this._emit("mute");
       else if (e.code === "F1" || e.code === "Backquote") { this._emit("debug"); e.preventDefault(); }
       else if (e.code === "Space") { this._emit("pause"); e.preventDefault(); }
+      else if (e.code === "KeyR") this._emit("reload");
     });
     window.addEventListener("keyup", (e) => {
       const dir = KEYMAP[e.code];
