@@ -266,6 +266,28 @@ try {
     const errs = mTab.errors.filter((e) => !/favicon|net::ERR/i.test(e));
     assert.equal(errs.length, 0, errs.join("\n"));
   });
+
+  await step("手机横屏（844×390）：画面保持 16:9、不溢出", async () => {
+    await mTab.call("Emulation.setDeviceMetricsOverride", {
+      width: 844, height: 390, deviceScaleFactor: 2, mobile: true
+    });
+    await mTab.call("Page.reload", { ignoreCache: false });
+    await wait(2200);
+    const m = await mTab.evaluate(`(function(){
+      var f = document.getElementById('frame').getBoundingClientRect();
+      return {
+        w: Math.round(f.width), h: Math.round(f.height),
+        ratio: +(f.width / f.height).toFixed(2),
+        scrollW: document.documentElement.scrollWidth,
+        clientW: document.documentElement.clientWidth,
+        touchOn: document.getElementById('touch').classList.contains('on')
+      };
+    })()`);
+    assert.ok(Math.abs(m.ratio - 16 / 9) < 0.06, "横屏画面比例异常：" + m.ratio);
+    assert.ok(m.scrollW <= m.clientW + 1, `横向溢出 ${m.scrollW} > ${m.clientW}`);
+    assert.equal(m.touchOn, true);
+    await mTab.screenshot(path.join(SHOTS, "resonance-08-landscape.png"));
+  });
   await mTab.close();
 } finally {
   await browser.close();

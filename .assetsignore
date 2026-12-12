@@ -88,3 +88,6 @@ cyberpunk-newtab/
 # 网页小游戏合集：553MB / 3780 文件，单独部署成独立 Worker（wrangler.games.toml），
 # 若被主站 assets.directory='.' 打包，每次 deploy 都会重传半 GB。
 gamehub/
+
+# 残响协议的校验脚本（Node 用，不需要公开）
+resonance/tools/
