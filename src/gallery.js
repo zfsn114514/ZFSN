@@ -200,25 +200,26 @@ async function galleryStats(env, rows, map, hidePrivate) {
   const visible = (rows || []).filter(function (f) {
     return !hidePrivate || !effectivePrivate(f, map);
   });
-  const hidden = new Set((rows || []).filter(function (f) {
-    return hidePrivate && effectivePrivate(f, map);
-  }).map(function (f) { return f.id; }));
 
   const rs = await env.DB.prepare(
-    "SELECT folder_id, category_id, COUNT(*) AS c, SUM(size) AS bytes, MAX(ts) AS upd " +
-    "FROM gallery_photos GROUP BY folder_id, category_id"
+    "SELECT folder_id, COUNT(*) AS c, SUM(size) AS bytes, MAX(ts) AS upd " +
+    "FROM gallery_photos GROUP BY folder_id"
   ).all();
+  const perFolder = new Map();
+  (rs.results || []).forEach(function (r) { perFolder.set(r.folder_id, r); });
 
+  /* 照片归到「它所在文件夹的分类」：照片行自己的 category_id 常常是空的，
+     按它汇总会让分类计数全是 0、总数全挂在未分类上。 */
   let photos = 0, bytes = 0, lastTs = 0;
   const byCat = new Map();
-  (rs.results || []).forEach(function (r) {
-    if (hidden.has(r.folder_id)) return;
-    const c = Number(r.c) || 0;
-    photos += c;
-    bytes += Number(r.bytes) || 0;
-    lastTs = Math.max(lastTs, Number(r.upd) || 0);
-    const key = r.category_id || "";
-    byCat.set(key, (byCat.get(key) || 0) + c);
+  visible.forEach(function (f) {
+    const key = f.category_id || "";
+    const c = perFolder.get(f.id);
+    const n = c ? (Number(c.c) || 0) : 0;
+    photos += n;
+    bytes += c ? (Number(c.bytes) || 0) : 0;
+    if (c) lastTs = Math.max(lastTs, Number(c.upd) || 0);
+    byCat.set(key, (byCat.get(key) || 0) + n);
   });
 
   const foldersByCat = new Map();
