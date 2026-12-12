@@ -27,7 +27,11 @@
        没解锁时私密文件夹整个不会下发，所以前端得自己留一个上锁的入口卡片，
        否则访客根本不知道有私密相册，更没地方输 PIN。 */
     hasPrivate: false,
-    unlocked: false
+    unlocked: false,
+    /* 顶部统计 + 工具条的本地筛选状态（都在前端算，不额外发请求） */
+    stats: null,
+    search: "",
+    sort: "default"
   };
 
   function api(path, opts) {
@@ -120,8 +124,62 @@
     state.breadcrumb = (d && d.breadcrumb) || [{ id: "", name: "相册" }];
     state.hasPrivate = !!(d && d.hasPrivate);
     state.unlocked = !!(d && d.unlocked);
+    /* 统计只从服务端拿，拿不到就沿用上一次，避免第二次切换分类时整条闪掉 */
+    if (d && d.stats) state.stats = d.stats;
+    renderStats();
+    /* chips 的数字和「私密作品」入口都依赖统计，拉到统计后补一次渲染 */
+    renderCategoryFilter();
     renderBrowse();
     return d;
+  }
+
+  /** 顶部那排统计：总相册 / 照片数 / 最后更新 / 已用存储 */
+  function renderStats() {
+    var box = $("#gallery-stats");
+    if (!box) return;
+    var s = state.stats;
+    if (!s) { box.hidden = true; return; }
+    var parts = [];
+    if (s.albums != null) parts.push('<span class="gal-stat">总相册 <b>' + fmtNum(s.albums) + '</b> 个</span>');
+    if (s.photos != null) parts.push('<span class="gal-stat">照片统计 <b>' + fmtNum(s.photos) + '</b> 张</span>');
+    if (s.lastTs) parts.push('<span class="gal-stat">最后更新 <b>' + esc(timeAgo(s.lastTs)) + '</b></span>');
+    if (s.bytes != null) parts.push('<span class="gal-stat">存储空间 <b>' + esc(fmtBytes(s.bytes)) + '</b></span>');
+    box.innerHTML = parts.join('<i class="gal-stat-dot" aria-hidden="true"></i>');
+    box.hidden = parts.length === 0;
+  }
+
+  function fmtNum(n) {
+    return String(Number(n) || 0);
+  }
+
+  function fmtBytes(n) {
+    var b = Number(n) || 0;
+    if (b < 1024) return b + " B";
+    if (b < 1024 * 1024) return (b / 1024).toFixed(0) + " KB";
+    if (b < 1024 * 1024 * 1024) return (b / 1024 / 1024).toFixed(1) + " MB";
+    return (b / 1024 / 1024 / 1024).toFixed(2) + " GB";
+  }
+
+  /** 相对时间：2 分钟前 / 3 小时前 / 昨天 / 5 天前 / 2 个月前 */
+  function timeAgo(ts) {
+    var t = Number(ts) || 0;
+    if (!t) return "";
+    var diff = Date.now() - t;
+    if (diff < 0) diff = 0;
+    var min = 60 * 1000, hour = 60 * min, day = 24 * hour;
+    if (diff < min) return "刚刚";
+    if (diff < hour) return Math.floor(diff / min) + " 分钟前";
+    if (diff < day) return Math.floor(diff / hour) + " 小时前";
+    if (diff < 2 * day) return "昨天";
+    if (diff < 30 * day) return Math.floor(diff / day) + " 天前";
+    if (diff < 365 * day) return Math.floor(diff / (30 * day)) + " 个月前";
+    return Math.floor(diff / (365 * day)) + " 年前";
+  }
+
+  function categoryName(id) {
+    if (!id) return "";
+    var c = state.categories.find(function (x) { return x.id === id; });
+    return (c && c.name) || "";
   }
 
   /** 锁着的私密相册卡片：点了就拉 PIN 键盘，输对了刷新当前层级。 */
@@ -149,10 +207,29 @@
   function renderCategoryFilter() {
     var box = $("#gallery-categories");
     if (!box) return;
-    var all = [{ id: "", name: "全部" }].concat(state.categories);
-    box.innerHTML = all.map(function (c) {
-      return '<button type="button" class="gtag' + (state.activeCategory === c.id ? " on" : "") + '" data-cat="' + esc(c.id) + '">' + esc(c.name) + "</button>";
-    }).join("");
+    var counts = {};
+    var total = 0;
+    var catStats = (state.stats && state.stats.categories) || [];
+    catStats.forEach(function (c) { counts[c.id] = Number(c.photos) || 0; });
+    if (state.stats && state.stats.photos != null) {
+      total = Number(state.stats.photos) || 0;
+    } else {
+      catStats.forEach(function (c) { total += Number(c.photos) || 0; });
+    }
+    function chip(id, name, n, cls) {
+      return '<button type="button" class="gtag' + (cls || "") + (state.activeCategory === id && !cls ? " on" : "") +
+        '" data-cat="' + esc(id) + '">' + esc(name) +
+        (n != null ? '<span class="n">' + esc(String(n)) + "</span>" : "") + "</button>";
+    }
+    var html = [chip("", "全部", total)];
+    state.categories.forEach(function (c) {
+      html.push(chip(c.id, c.name, counts[c.id] != null ? counts[c.id] : 0));
+    });
+    /* 未解锁时给一个明显的入口，不然只在卡片网格里出现一张锁卡容易看漏 */
+    if (state.hasPrivate && !state.unlocked) {
+      html.push('<button type="button" class="gtag gtag-lock" data-private-chip="1">🔒 私密作品</button>');
+    }
+    box.innerHTML = html.join("");
     $$("#gallery-categories [data-cat]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var cat = btn.dataset.cat;
@@ -166,6 +243,8 @@
         loadBrowse(state.activeFolder, cat).catch(function (e) { toast(e.message || "相册加载失败", true); });
       });
     });
+    var pchip = $("#gallery-categories [data-private-chip]");
+    if (pchip) pchip.addEventListener("click", openPrivate);
   }
 
   function renderCategoryOptions() {
@@ -199,7 +278,10 @@
     if (photosBox) photosBox.hidden = true;
 
     if (crumb) {
-      crumb.innerHTML = (state.breadcrumb || [{ id: "", name: "相册" }]).map(function (c, i, arr) {
+      var trail = state.breadcrumb || [{ id: "", name: "相册" }];
+      /* 根层级只有「相册」一节，标题已经是相册了，再挂一行面包屑纯属重复 */
+      crumb.hidden = trail.length <= 1;
+      crumb.innerHTML = trail.map(function (c, i, arr) {
         var last = i === arr.length - 1;
         return '<button type="button" class="gallery-crumb' + (last ? " current" : "") + '" data-crumb="' + esc(c.id) + '"' +
           (last ? ' aria-current="page"' : "") + ">" + esc(c.name || "相册") + "</button>" +
@@ -214,51 +296,113 @@
     }
 
     var locked = state.hasPrivate && !state.unlocked;
-    var count = (state.items || []).length;
-    empty.hidden = count > 0 || locked;
-    if (!count && !locked) {
-      empty.textContent = state.activeCategory ? "这个分类下还没有内容。" : (state.activeFolder ? "这个文件夹还是空的。" : "相册还没有内容。");
+    var items = visibleItems();
+    var showNew = !!state.admin && !state.activeFolder;
+    empty.hidden = items.length > 0 || locked || showNew;
+    if (!items.length && !locked && !showNew) {
+      empty.textContent = state.search
+        ? "没有匹配“" + state.search + "”的相册。"
+        : (state.activeCategory ? "这个分类下还没有内容。" : (state.activeFolder ? "这个文件夹还是空的。" : "相册还没有内容。"));
       box.innerHTML = "";
       return;
     }
 
-    box.innerHTML = (state.items || []).map(function (item) {
-      if (item.kind === "folder") {
-        var cover = item.cover
-          ? '<img src="' + esc(mediaUrl(item.cover)) + '" alt="' + esc(item.name) + '" loading="lazy" decoding="async">'
-          : '<span class="folder-empty-cover">' + (Number(item.children) ? "空文件夹" : "还没有照片") + "</span>";
-        var lock = Number(item.effectivePrivate) ? '<span class="folder-lock">🔒</span>' : "";
-        return '<article class="gallery-folder" data-folder="' + esc(item.id) + '">' +
-          '<div class="gallery-folder-cover">' + cover + lock + "</div>" +
-          '<div class="gallery-folder-body"><b>' + esc(item.name) + "</b>" +
-          "<small>" + esc(folderTitle(item)) + "</small>" +
-          (item.descr ? '<div class="gallery-folder-desc">' + esc(item.descr) + "</div>" : "") +
-          "</div></article>";
-      }
-      var src = item.thumb || item.url;
-      return '<figure class="gallery-photo" data-photo="' + esc(item.id) + '" title="' + esc(item.title || item.originName || "照片") + '">' +
-        '<img src="' + esc(mediaUrl(src)) + '" alt="' + esc(item.title || item.originName || "照片") + '" loading="lazy" decoding="async">' +
-        "</figure>";
-    }).join("") + (locked
-      ? '<article class="gallery-folder is-locked" data-private="1">' +
-          '<div class="gallery-folder-cover"><span class="folder-lock-big">🔒</span></div>' +
-          '<div class="gallery-folder-body"><b>私密相册</b>' +
-          "<small>需要私密作品 PIN 解锁</small>" +
-          '<div class="gallery-folder-desc">输入 4 位 PIN 后显示，解锁一次 2 小时内不用重复输入。</div>' +
-          "</div></article>"
-      : "");
+    box.innerHTML = items.map(function (item) {
+      return item.kind === "folder" ? folderCard(item) : photoCard(item);
+    }).join("") + lockedCard(locked) + newFolderCard(showNew);
 
     $$(".gallery-folder[data-folder]", box).forEach(function (card) {
       card.addEventListener("click", function () { openFolder(card.dataset.folder); });
     });
     var pcard = $(".gallery-folder[data-private]", box);
     if (pcard) pcard.addEventListener("click", openPrivate);
+    var ncard = $(".gallery-folder[data-new-folder]", box);
+    if (ncard) ncard.addEventListener("click", function () {
+      var open = $("#gallery-admin-open");
+      if (open) open.click();
+    });
     $$(".gallery-photo", box).forEach(function (fig) {
       fig.addEventListener("click", function () {
         var p = (state.photos || []).find(function (x) { return x.id === fig.dataset.photo; });
         if (p) openLightbox(p);
       });
     });
+  }
+
+  /** 当前层级的条目：先按搜索词过滤，再按排序方式重排（照片不参与排序） */
+  function visibleItems() {
+    var list = state.items || [];
+    var q = (state.search || "").trim().toLowerCase();
+    if (q) {
+      list = list.filter(function (it) {
+        if (it.kind !== "folder") return true;
+        return String(it.name || "").toLowerCase().indexOf(q) >= 0 ||
+          String(it.descr || "").toLowerCase().indexOf(q) >= 0 ||
+          String(categoryName(it.categoryId)).toLowerCase().indexOf(q) >= 0;
+      });
+    }
+    var sort = state.sort;
+    if (sort && sort !== "default") {
+      list = list.slice().sort(function (a, b) {
+        if (a.kind !== "folder" || b.kind !== "folder") return 0;
+        if (sort === "name") return String(a.name || "").localeCompare(String(b.name || ""), "zh");
+        if (sort === "photos") return (Number(b.photos) || 0) - (Number(a.photos) || 0);
+        return (Number(b.updated) || Number(b.ts) || 0) - (Number(a.updated) || Number(a.ts) || 0);
+      });
+    }
+    return list;
+  }
+
+  function folderCard(item) {
+    var cat = categoryName(item.categoryId);
+    var priv = Number(item.effectivePrivate);
+    var cover = item.cover
+      ? '<img src="' + esc(mediaUrl(item.cover)) + '" alt="' + esc(item.name) + '" loading="lazy" decoding="async">'
+      : '<span class="folder-empty-cover">' + (Number(item.children) ? "子相册文件夹" : "还没有照片") + "</span>";
+    var meta = [];
+    if (Number(item.children)) meta.push(item.children + " 个子相册");
+    meta.push((Number(item.photos) || 0) + " 张照片");
+    if (cat) meta.push(cat);
+    var upd = Number(item.updated) || Number(item.ts) || 0;
+    return '<article class="gallery-folder" data-folder="' + esc(item.id) + '">' +
+      '<div class="gallery-folder-cover">' + cover +
+        (cat ? '<span class="gf-badge">' + esc(cat) + "</span>" : "") +
+        (priv ? '<span class="folder-lock">🔒</span>' : "") +
+      "</div>" +
+      '<div class="gallery-folder-body">' +
+        '<div class="gf-head"><span class="gf-name">' + esc(item.name) + "</span>" +
+          (priv ? '<span class="gf-tag">PIN 保护</span>' : "") +
+        "</div>" +
+        '<div class="gf-meta"><span class="gf-count">' + esc(meta.join(" · ")) + "</span>" +
+          (upd ? '<span class="gf-time">' + esc(timeAgo(upd)) + "更新</span>" : "") +
+        "</div>" +
+      "</div></article>";
+  }
+
+  function photoCard(item) {
+    var src = item.thumb || item.url;
+    var label = item.title || item.originName || "照片";
+    return '<figure class="gallery-photo" data-photo="' + esc(item.id) + '" title="' + esc(label) + '">' +
+      '<img src="' + esc(mediaUrl(src)) + '" alt="' + esc(label) + '" loading="lazy" decoding="async">' +
+      "</figure>";
+  }
+
+  function lockedCard(locked) {
+    if (!locked) return "";
+    return '<article class="gallery-folder is-locked" data-private="1">' +
+      '<div class="gallery-folder-cover"><span class="gf-blur" aria-hidden="true"></span>' +
+        '<span class="folder-lock-big">🔒</span>' +
+        '<span class="gf-lock-hint">需输入 PIN 码</span></div>' +
+      '<div class="gallery-folder-body">' +
+        '<div class="gf-head"><span class="gf-name">私密作品</span><span class="gf-tag">PIN 保护</span></div>' +
+        '<div class="gf-meta"><span class="gf-count">解锁后查看照片</span></div>' +
+      "</div></article>";
+  }
+
+  function newFolderCard(show) {
+    if (!show) return "";
+    return '<button type="button" class="gallery-folder gf-new" data-new-folder="1">' +
+      '<span class="gf-new-plus" aria-hidden="true">+</span><span>创建新相册</span></button>';
   }
 
   async function openFolder(id) {
@@ -1240,6 +1384,24 @@
     }
     var folderSelect = $("#gphoto-folder");
     if (folderSelect) folderSelect.addEventListener("change", function () { state.uploadFolder = folderSelect.value; });
+
+    /* 工具条的搜索与排序都只在前端重排，不重新请求 */
+    var search = $("#gallery-search");
+    if (search) {
+      var timer = 0;
+      search.addEventListener("input", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          state.search = search.value || "";
+          renderBrowse();
+        }, 120);
+      });
+    }
+    var sort = $("#gallery-sort");
+    if (sort) sort.addEventListener("change", function () {
+      state.sort = sort.value || "default";
+      renderBrowse();
+    });
   }
 
   /* ═══ 照片显示尺寸 ═══

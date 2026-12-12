@@ -43,7 +43,9 @@ function rowToFolder(r, counts) {
     children: c ? Number(c.children) || 0 : 0,
     order: Number(r.ord) || 0,
     ts: Number(r.ts),
-    time: r.time || ""
+    time: r.time || "",
+    /* 最近一次更新（取子文件夹里最新照片的时间，没有照片就用创建时间） */
+    updated: (c && Number(c.updated)) || Number(r.ts) || 0
   };
 }
 
@@ -169,19 +171,20 @@ function breadcrumbFor(folder, map) {
 }
 
 function folderCounts(env, rows) {
-  /* 一次 GROUP BY 取直接照片数和封面，避免逐文件夹 N+1。 */
+  /* 一次 GROUP BY 取直接照片数、封面和最近一张的时间，避免逐文件夹 N+1。 */
   return env.DB.prepare(
-    "SELECT folder_id, COUNT(*) AS c, MIN(path) AS cover FROM gallery_photos GROUP BY folder_id"
+    "SELECT folder_id, COUNT(*) AS c, MIN(path) AS cover, MAX(ts) AS upd FROM gallery_photos GROUP BY folder_id"
   ).all().then(function (rs) {
     const counts = new Map();
     (rows || []).forEach(function (r) {
-      counts.set(r.id, { photos: 0, children: 0, cover: "" });
+      counts.set(r.id, { photos: 0, children: 0, cover: "", updated: 0 });
     });
     (rs.results || []).forEach(function (r) {
       const c = counts.get(r.folder_id);
       if (!c) return;
       c.photos = Number(r.c) || 0;
       c.cover = r.cover || "";
+      c.updated = Number(r.upd) || 0;
     });
     (rows || []).forEach(function (r) {
       const c = counts.get(r.parent_id || "");
@@ -189,6 +192,52 @@ function folderCounts(env, rows) {
     });
     return counts;
   });
+}
+
+/* 相册总览：给页面顶部那排统计用（总相册 / 照片数 / 存储 / 最后更新 / 各分类计数）。
+   未解锁时把私密子树整个排除，不然「照片数」会变成泄漏私密内容的侧信道。 */
+async function galleryStats(env, rows, map, hidePrivate) {
+  const visible = (rows || []).filter(function (f) {
+    return !hidePrivate || !effectivePrivate(f, map);
+  });
+  const hidden = new Set((rows || []).filter(function (f) {
+    return hidePrivate && effectivePrivate(f, map);
+  }).map(function (f) { return f.id; }));
+
+  const rs = await env.DB.prepare(
+    "SELECT folder_id, category_id, COUNT(*) AS c, SUM(size) AS bytes, MAX(ts) AS upd " +
+    "FROM gallery_photos GROUP BY folder_id, category_id"
+  ).all();
+
+  let photos = 0, bytes = 0, lastTs = 0;
+  const byCat = new Map();
+  (rs.results || []).forEach(function (r) {
+    if (hidden.has(r.folder_id)) return;
+    const c = Number(r.c) || 0;
+    photos += c;
+    bytes += Number(r.bytes) || 0;
+    lastTs = Math.max(lastTs, Number(r.upd) || 0);
+    const key = r.category_id || "";
+    byCat.set(key, (byCat.get(key) || 0) + c);
+  });
+
+  const foldersByCat = new Map();
+  visible.forEach(function (f) {
+    const key = f.category_id || "";
+    foldersByCat.set(key, (foldersByCat.get(key) || 0) + 1);
+    lastTs = Math.max(lastTs, Number(f.ts) || 0);
+  });
+
+  const ids = Array.from(new Set(Array.from(byCat.keys()).concat(Array.from(foldersByCat.keys()))));
+  return {
+    albums: visible.length,
+    photos: photos,
+    bytes: bytes,
+    lastTs: lastTs,
+    categories: ids.map(function (id) {
+      return { id: id, folders: foldersByCat.get(id) || 0, photos: byCat.get(id) || 0 };
+    })
+  };
 }
 
 async function buildBrowseLevel(env, parentId, categoryId, hidePrivate) {
@@ -253,6 +302,8 @@ async function publicBrowse(env, request, parentId, categoryId, canSeePrivate) {
   const data = await buildBrowseLevel(env, parentId, categoryId, !unlocked);
   if (data.status) return data;
   data.unlocked = unlocked;
+  /* 顶部统计是整站口径（不受当前分类筛选影响），但同样遵守私密锁。 */
+  data.stats = await galleryStats(env, rows, map, !unlocked);
   return data;
 }
 
