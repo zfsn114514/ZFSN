@@ -1977,29 +1977,40 @@ export async function handleAPI(request, env, ctx, url) {
     if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
       return L.fail("未登录或会话已过期", 401);
     }
-    const ws = await env.DB.prepare("SELECT id, title FROM works ORDER BY ord ASC, ts DESC").all();
-    const items = [];
-    for (const w of ws.results || []) {
-      const lk = await env.DB.prepare(
-        "SELECT ip, geo, ua, ts, time FROM likes WHERE work_id = ? ORDER BY ts DESC"
-      ).bind(w.id).all();
-      const cm = await env.DB.prepare(
-        "SELECT id, name, text, avatar, ip, geo, ts, time FROM comments WHERE work_id = ? ORDER BY ts DESC"
-      ).bind(w.id).all();
-      items.push({
-        id: w.id,
-        title: w.title,
-        likes: (lk.results || []).length,
-        comments: (cm.results || []).length,
-        likeList: (lk.results || []).map((r) => ({
-          ip: r.ip, geo: parseJSON(r.geo, {}), ua: r.ua, ts: Number(r.ts), time: r.time
-        })),
-        commentList: (cm.results || []).map((r) => ({
-          id: r.id, name: r.name, text: r.text, avatar: r.avatar || "", ip: r.ip,
-          geo: parseJSON(r.geo, {}), ts: Number(r.ts), time: r.time
-        }))
+    /* 以前每作品 2 条查询，20 个作品就是 40+ 次 D1 往返，管理页会明显卡。
+       现在一次 batch 取回全部作品 / 点赞 / 评论，再在内存里按 work_id 分组。 */
+    const [wsR, lkR, cmR] = await env.DB.batch([
+      env.DB.prepare("SELECT id, title FROM works ORDER BY ord ASC, ts DESC"),
+      env.DB.prepare("SELECT work_id, ip, geo, ua, ts, time FROM likes ORDER BY work_id, ts DESC"),
+      env.DB.prepare("SELECT work_id, id, name, text, avatar, ip, geo, ts, time FROM comments ORDER BY work_id, ts DESC")
+    ]);
+    const likesBy = new Map();
+    const commentsBy = new Map();
+    for (const r of (lkR.results || [])) {
+      if (!likesBy.has(r.work_id)) likesBy.set(r.work_id, []);
+      likesBy.get(r.work_id).push({
+        ip: r.ip, geo: parseJSON(r.geo, {}), ua: r.ua, ts: Number(r.ts), time: r.time
       });
     }
+    for (const r of (cmR.results || [])) {
+      if (!commentsBy.has(r.work_id)) commentsBy.set(r.work_id, []);
+      commentsBy.get(r.work_id).push({
+        id: r.id, name: r.name, text: r.text, avatar: r.avatar || "", ip: r.ip,
+        geo: parseJSON(r.geo, {}), ts: Number(r.ts), time: r.time
+      });
+    }
+    const items = (wsR.results || []).map((w) => {
+      const likeList = likesBy.get(w.id) || [];
+      const commentList = commentsBy.get(w.id) || [];
+      return {
+        id: w.id,
+        title: w.title,
+        likes: likeList.length,
+        comments: commentList.length,
+        likeList,
+        commentList
+      };
+    });
     return L.ok({ items, updated: L.stamp(L.now(), tz) });
   }
 
