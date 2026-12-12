@@ -182,6 +182,25 @@ await evalJs("window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp'}))"
 await sleep(500);
 console.log("shot:", await shot("ulb-08-phase2"));
 
+// 最终阶段：确认可选、能进战斗、弹幕真的在生成
+await evalJs("document.getElementById('btnHome')?.click()");
+await waitFor("window.__ulb.state === 'title'");
+await evalJs("document.getElementById('btnStart').click()");
+await waitFor("window.__ulb.state === 'select'");
+await evalJs("document.querySelector('#phaseList button[data-phase=\"p3\"]').click()");
+await waitFor("window.__ulb.currentPhaseId === 'p3' && !!window.__ulb.battle");
+for (let i = 0; i < 14; i++) {
+  if ((await evalJs("window.__ulb.battle?.runner.phase")) === "wave") break;
+  await evalJs("document.getElementById('cv').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");
+  await sleep(400);
+}
+await sleep(2200);
+await evalJs("window.__ulb.battle.player.hp = 92; window.__ulb.battle.player.karma = 0;");
+const p3bullets = await evalJs("window.__ulb.battle.field.count");
+console.log("p3 wave:", await evalJs("window.__ulb.battle.runner.waveName"), "bullets:", p3bullets);
+if (!(p3bullets > 0)) errors.push("Phase 3 没有生成弹幕");
+console.log("shot:", await shot("ulb-10-phase3"));
+
 // 手机横屏
 await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
 await send("Emulation.setTouchEmulationEnabled", { enabled: true });

@@ -140,14 +140,14 @@ node --no-warnings ulb/tools/validate-data.mjs
   "at": 2.0,
   "repeat": { "every": 2.5, "times": 3 },
   "spawns": [
-    { "pattern": "boneH", "y": "random", "length": 566, "speed": 190, "from": "left", "color": "blue", "life": 4.2 },
+    { "pattern": "boneH", "y": "random", "length": 230, "speed": 190, "from": "left", "color": "blue", "life": 4.2 },
     { "pattern": "blaster", "side": "right", "offset": "random", "warn": 0.6, "fire": 0.4, "width": 42 },
     { "pattern": "boneWall", "from": "left", "gap": 64, "speed": 140 }
   ]
 }
 ```
 
-把这段放进任意 `wave.events` 即可同时出现「蓝骨横扫 + 右侧冲击波 + 骨墙」，不需要改引擎。
+把这段放进任意 `wave.events` 即可同时出现「蓝骨横扫 + 右侧冲击波 + 骨墙」，不需要改引擎。`length` 建议 200–260，别写满框宽：帧伤害下全宽横骨等于无处可躲。
 
 ### 示例 C：加一个新波次（不改代码）
 

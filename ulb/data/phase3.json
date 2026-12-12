@@ -1,0 +1,170 @@
+{
+  "id": "ulb-phase-3",
+  "title": "PHASE 3",
+  "subtitle": "NO MORE TURNS",
+  "note": "最终阶段：所有手段一起上。注意 KR 会在脱手后继续抽血，别贪。",
+  "player": {
+    "hp": 92,
+    "speed": 150,
+    "level": 19
+  },
+  "damage": {
+    "mode": "frame",
+    "dps": 24,
+    "karma": 9,
+    "karmaMax": 18
+  },
+  "box": {
+    "x": 37,
+    "y": 246,
+    "w": 566,
+    "h": 132
+  },
+  "script": [
+    {
+      "type": "title",
+      "text": "PHASE 3",
+      "duration": 1.4
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        "* 回合到此为止。剩下的，你自己看着办。",
+        "* No more turns. Only you, me, and the floor you keep missing."
+      ]
+    },
+    {
+      "type": "wave",
+      "name": "NO MORE TURNS",
+      "duration": 10,
+      "events": [
+        {
+          "at": 0.2,
+          "repeat": { "every": 0.6, "times": 15 },
+          "spawn": { "pattern": "boneV", "x": "random", "length": 84, "speed": 165, "from": "bottom" }
+        },
+        {
+          "at": 1.2,
+          "repeat": { "every": 2.4, "times": 4 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 150, "speed": 180, "from": "left" }
+        },
+        {
+          "at": 2.4,
+          "repeat": { "every": 2.4, "times": 4 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 150, "speed": 180, "from": "right" }
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "wave",
+      "name": "RAIN AND LIGHT",
+      "duration": 9.5,
+      "events": [
+        {
+          "at": 0.4,
+          "repeat": { "every": 1.1, "times": 9 },
+          "spawn": { "pattern": "knife", "x": "random", "speed": 270, "accel": 260, "warn": 0.5 }
+        },
+        {
+          "at": 1.6,
+          "repeat": { "every": 2.2, "times": 4 },
+          "spawn": { "pattern": "blaster", "side": "top", "offset": "random", "warn": 0.6, "fire": 0.42, "width": 44 }
+        },
+        {
+          "at": 2.7,
+          "repeat": { "every": 2.2, "times": 4 },
+          "spawn": { "pattern": "blaster", "side": "bottom", "offset": "random", "warn": 0.6, "fire": 0.42, "width": 44 }
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "wave",
+      "name": "SQUEEZE",
+      "duration": 9.5,
+      "events": [
+        {
+          "at": 0.3,
+          "repeat": { "every": 2.1, "times": 4 },
+          "spawn": { "pattern": "boneWall", "from": "left", "gap": 66, "speed": 145, "thick": 22 }
+        },
+        {
+          "at": 1.35,
+          "repeat": { "every": 2.1, "times": 4 },
+          "spawn": { "pattern": "boneWall", "from": "right", "gap": 66, "speed": 145, "thick": 22 }
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "wave",
+      "name": "BLUE / ORANGE",
+      "duration": 10,
+      "events": [
+        {
+          "at": 0.4,
+          "repeat": { "every": 1.8, "times": 5 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 230, "speed": 190, "from": "left", "color": "blue", "life": 4.2 }
+        },
+        {
+          "at": 1.6,
+          "repeat": { "every": 2.4, "times": 3 },
+          "spawn": { "pattern": "boneH", "y": "random", "length": 230, "speed": 190, "from": "right", "color": "orange", "life": 4.2 }
+        },
+        {
+          "at": 2.2,
+          "repeat": { "every": 2.6, "times": 3 },
+          "spawn": { "pattern": "blaster", "side": "left", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 42 }
+        },
+        {
+          "at": 3.4,
+          "repeat": { "every": 2.6, "times": 3 },
+          "spawn": { "pattern": "blaster", "side": "right", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 42 }
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "wave",
+      "name": "LAST BREATH",
+      "duration": 12,
+      "events": [
+        {
+          "at": 0.2,
+          "repeat": { "every": 0.55, "times": 20 },
+          "spawn": { "pattern": "boneV", "x": "random", "length": 78, "speed": 180, "from": "bottom" }
+        },
+        {
+          "at": 1.5,
+          "repeat": { "every": 3, "times": 3 },
+          "spawn": { "pattern": "boneWall", "from": "right", "gap": 72, "speed": 150, "thick": 22 }
+        },
+        {
+          "at": 2.4,
+          "repeat": { "every": 3, "times": 3 },
+          "spawn": { "pattern": "blaster", "side": "top", "offset": "random", "warn": 0.55, "fire": 0.4, "width": 44 }
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        "* 呼吸。你已经没有下一回合了。",
+        "* ...and yet here you are, still standing."
+      ]
+    }
+  ]
+}

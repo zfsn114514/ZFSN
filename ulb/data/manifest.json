@@ -29,8 +29,9 @@
       "id": "p3",
       "file": "phase3.json",
       "label": "PHASE 3",
-      "note": "制作中",
-      "status": "soon"
+      "note": "最终阶段 · 全弹幕叠加",
+      "status": "open",
+      "clearText": "你撑过了最后一段。他放下了手。"
     }
   ]
 }
