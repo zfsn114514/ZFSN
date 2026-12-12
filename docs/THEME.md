@@ -96,7 +96,7 @@ window.ZFSNSfx.attach();             // 全局委托（theme.js 已调用，勿�
 | 主站 / typing | 监听 `zfsn:appearance` 事件，由 appearance.js 决定主题；本文件只负责纹理、音效、HUD、页脚声明 |
 | 独立页面 | 读 `zfsn_visitor_theme_v1` → `zfsn_site_appearance_v1` 缓存 → `/api/appearance`，决定是否启用 |
 | 切走主题 | 移除 `data-block-theme`、HUD、页脚声明、注入的 `<link>` |
-| 昼夜 | `zfsn_block_mode=day|night`，无记录时跟随系统；切换时播放太阳/月亮滑过动画 |
+| 昼夜 | `zfsn_block_mode=day|night`，无记录时**默认白天**；切换时播放太阳/月亮滑过动画 |
 | 减少动态 | `prefers-reduced-motion: reduce` 时动画归零，天空滑过动画直接跳过 |
 
 ## 8. 构建与部署
@@ -114,6 +114,21 @@ git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 pus
 推送后由 Cloudflare 自动构建。本地预览：仓库根目录起静态服务器（`python -m http.server 8899`），在控制台执行 `ZFSNAppearance.chooseTheme('blockcraft')`；独立页面可先 `localStorage.setItem('zfsn_visitor_theme_v1','blockcraft')` 再刷新。
 
 > `assets/css/block/*.css` 与 `assets/js/block/*.js` 目前**不接哈希管线**，靠 `?v=版本号` 手动失效；改这些文件时记得同步 `theme.js` / `appearance.js` / 各页 `<script>` 里的版本号。
+
+## 8.1 世界层（world.css，2026-12-13）
+
+样张 v3 定稿后新增的第三份样式，加载在 tokens / components 之后，只覆盖视觉：
+
+- **壁纸**：`assets/backgrounds/block-world.jpg`（1920×1080，站长提供），由 `theme.js` 在 `body` 首位插入 `.mc-world` 固定层；上暗角 + 下暗角，夜间整层 `brightness(.44)` 并叠冷色。原站的 `#bg` 粒子、glow、grain、vignette 在方块主题下隐藏。
+- **顶栏**：深橡木三色横向板缝 + 竖向拼板，纯 CSS 渐变，不依赖 16px 木纹瓦片。
+- **卡片**：`.card / .vcard / .hs-card / .sgame / .panel` 统一半透明深石板 + 外亮内暗斜面，悬停金边；白天也不切成浅灰。
+- **关于我**：米色羊皮纸面板（#f3ead4）+ 深褐字。
+- **站名**：`theme.js` 用 canvas 按 5×7 像素字逐格画石纹积木 `ZFSN`（2 倍分辨率、苔藓/垂藤/裂纹），画完才给 `.name` 加 `mc-logo-on`；脚本失败时仍显示原来的文字，不会空白。
+- **HUD**：仅首页、在数据卡上方注入心 / 饥饿 / `39` 级 / 经验条；切走主题时连同 Logo canvas、`.mc-world` 一起移除。
+- **首页顶部留白**：`#page-home.active` 增加 `padding-top`，避免内容高于一屏时 flex 居中把头像顶到固定顶栏下面。
+- **强调色**：方块主题下把站点 `--red` 覆盖为金 `#d8a63c`，红色信号条不会跳戏。
+
+**壁纸版权**：图片由站长提供，公开站点使用前需自行确认授权来源；页脚声明已改为"壁纸由站长提供"。
 
 ## 9. 后续批次
 

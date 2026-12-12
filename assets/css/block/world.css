@@ -1,0 +1,390 @@
+/* ═══════════════════════════════════════════════════════════════════
+   方块世界主题 · 世界层（world.css）
+   ───────────────────────────────────────────────────────────────────
+   这一层把站点从"深灰石室"推进到样张 v3 的"方块世界户外"：
+     · 全屏壁纸 + 上下暗角，夜间整体压暗
+     · 深橡木顶栏（程序化木纹）
+     · 半透明石板卡片、米色纸面板
+     · 首页 HUD（心 / 饥饿 / 经验条）与石纹积木 Logo
+   只覆盖视觉，不动布局；加载顺序在 tokens.css、components.css 之后。
+   ═══════════════════════════════════════════════════════════════════ */
+
+html[data-block-theme=on]{
+  /* 站点强调色统一换成金 / 草绿，避免原站红黑信号色在方块世界里跳出来 */
+  --red:#d8a63c;
+  --red-soft:#ffd75e;
+  --signal:#ffd75e;
+}
+
+/* ── 1. 世界背景 ────────────────────────────────────────────────
+   站点原有 #bg 粒子画布 / 光晕 / 噪点 / 暗角全部让位给壁纸。
+   壁纸用 fixed 层而不是 body 背景：body 背景在移动端滚动时会被
+   地址栏收起拉出白边，固定层不会。 */
+html[data-block-theme=on] #bg,
+html[data-block-theme=on] #trail,
+html[data-block-theme=on] .glow,
+html[data-block-theme=on] .grain,
+html[data-block-theme=on] .vignette,
+html[data-block-theme=on] .terminal-rail{display:none !important}
+
+html[data-block-theme=on] body{background:#0b0906 !important}
+/* 首页内容比一屏高时，flex 居中会把头像顶到固定顶栏底下；
+   方块主题下改成从顶栏下方开始排，滚动时顶部内容不再被裁掉。 */
+html[data-block-theme=on] #page-home.active{padding-top:92px;padding-bottom:72px}
+
+.mc-world{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:#0b0906 url('/assets/backgrounds/block-world.jpg') center center / cover no-repeat;
+  transform:translateZ(0);
+}
+.mc-world::before{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(10,7,4,.62) 0%,rgba(10,7,4,0) 20%,rgba(10,7,4,0) 56%,rgba(10,7,4,.74) 100%);
+}
+.mc-world::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 42%,transparent 38%,rgba(0,0,0,.42) 100%);
+}
+html[data-block-theme=on][data-block-mode=night] .mc-world{
+  filter:brightness(.44) saturate(.72) hue-rotate(-10deg);
+}
+html[data-block-theme=on][data-block-mode=night] .mc-world::after{
+  background:
+    radial-gradient(ellipse at 50% 42%,transparent 30%,rgba(2,6,20,.55) 100%),
+    linear-gradient(180deg,rgba(5,9,26,.34),rgba(5,9,26,.48));
+}
+html[data-block-theme=on][data-block-mode=night] .topbar{
+  background-color:#2c1d0e !important;
+  background-image:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2px,transparent 2px 118px),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.32) 0 2px,transparent 2px 21px),
+    linear-gradient(180deg,#3a2815 0%,#2c1d0e 60%,#20140a 100%);
+}
+/* 切到作品 / 相册等页面时把壁纸再压暗一档，卡片和正文更好读 */
+html[data-block-theme=on] body:not([data-page=home]) .mc-world::before{
+  background:linear-gradient(180deg,rgba(10,7,4,.84),rgba(10,7,4,.62));
+}
+
+/* ── 2. 顶栏：深橡木横梁 ───────────────────────────────────── */
+html[data-block-theme=on] .topbar{
+  background-color:#46301d !important;
+  /* 程序化木纹：横向板缝 + 竖向拼板 + 上下明暗，比 16px 噪点瓦片更像木板 */
+  background-image:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.20) 0 2px,transparent 2px 118px),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.26) 0 2px,transparent 2px 21px),
+    repeating-linear-gradient(180deg,rgba(255,255,255,.045) 0 1px,transparent 1px 7px),
+    linear-gradient(180deg,#4f3620 0%,#402b19 42%,#31200f 100%);
+  background-size:auto;
+  border-bottom:2px solid #1a1007;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 3px 0 rgba(0,0,0,.38);
+}
+html[data-block-theme=on] .topbar.scrolled{
+  background-color:#3a2716 !important;
+  background-image:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 118px),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.28) 0 2px,transparent 2px 21px),
+    repeating-linear-gradient(180deg,rgba(255,255,255,.04) 0 1px,transparent 1px 7px),
+    linear-gradient(180deg,#4a3320 0%,#3a2716 50%,#2e1e10 100%);
+  border-bottom-color:#150d06;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 0 rgba(0,0,0,.45);
+}
+html[data-block-theme=on] .topbar .mark{
+  color:#f4e9cf;
+  text-shadow:2px 2px 0 rgba(24,14,6,.9);
+}
+html[data-block-theme=on] .topbar .mark .dot{
+  background:#7fc95a;
+  box-shadow:0 0 0 2px #1a1007, 0 0 10px rgba(127,201,90,.55);
+}
+/* 站名右侧的小胶囊（ZF语音）在木头上用深色凹槽 */
+html[data-block-theme=on] .topbar .terminal-tag,
+html[data-block-theme=on] .topbar .zf-voice-entry.in-topbar{
+  color:#ffe9b8;
+  background:rgba(0,0,0,.30);
+  border:2px solid #1a1007;
+  border-radius:0;
+  box-shadow:inset 1px 1px 0 rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.28);
+  text-shadow:1px 1px 0 rgba(0,0,0,.7);
+}
+html[data-block-theme=on] .topbar .zf-voice-entry.in-topbar:hover{
+  background:rgba(0,0,0,.42);
+  color:#fff3d6;
+}
+
+html[data-block-theme=on] body > .nav button{
+  color:#eadfc6;
+  font-size:12px;
+  letter-spacing:.10em;
+  border:2px solid transparent;
+  padding:6px 10px;
+  text-shadow:1px 1px 0 rgba(20,12,5,.8);
+}
+html[data-block-theme=on] body > .nav button:hover{
+  color:#fff6e2;
+  background:rgba(0,0,0,.24);
+}
+html[data-block-theme=on] body > .nav button.active{
+  color:#ffd75e;
+  background:rgba(0,0,0,.4);
+  border-color:#160e07;
+  box-shadow:inset 1px 1px 0 rgba(0,0,0,.55), 0 0 0 1px rgba(255,215,94,.35);
+}
+html[data-block-theme=on] body > .nav button.active::after{display:none}
+
+/* ── 3. 首屏：石纹积木 Logo、氛围文字 ─────────────────────── */
+html[data-block-theme=on] .name.mc-logo-on{
+  position:relative;display:inline-block;
+  width:min(460px,80vw);height:auto;aspect-ratio:3 / 1;
+  font-size:0;line-height:0;letter-spacing:0;
+  background:none;
+  -webkit-text-fill-color:currentColor;
+  color:transparent;
+}
+html[data-block-theme=on] .name.mc-logo-on:hover{letter-spacing:0}
+html[data-block-theme=on] .name.mc-logo-on::after{display:none}
+html[data-block-theme=on] .name.mc-logo-on .name-text{display:none}
+html[data-block-theme=on] .name .mc-logo{display:none}
+html[data-block-theme=on] .name.mc-logo-on .mc-logo{
+  display:block;
+  position:absolute;left:0;top:0;width:100%;height:100%;
+  filter:drop-shadow(0 7px 0 rgba(0,0,0,.22));
+}
+/* 黄色手写 splash：只在 Logo 立住之后出现，避免字体没就绪时闪一下 */
+html[data-block-theme=on] .name.mc-logo-on::before{
+  content:"The more we k!";
+  position:absolute;right:-104px;top:-8px;z-index:2;
+  font-family:var(--mc-font);font-size:13px;line-height:1.2;letter-spacing:.02em;
+  color:#ffe14d;white-space:nowrap;
+  text-shadow:2px 2px 0 #3a2a00, -1px -1px 0 #3a2a00;
+  transform:rotate(-9deg);
+  animation:mc-splash 1.6s ease-in-out infinite alternate;
+}
+@keyframes mc-splash{
+  from{transform:rotate(-9deg) scale(1)}
+  to{transform:rotate(-9deg) scale(1.06)}
+}
+
+html[data-block-theme=on] .flip-hint{
+  color:#e6dcc4;
+  text-shadow:1px 1px 0 rgba(0,0,0,.8);
+  letter-spacing:.2em;
+}
+html[data-block-theme=on] .tagline{
+  color:#f6efdd;
+  text-shadow:2px 2px 0 rgba(0,0,0,.65);
+}
+html[data-block-theme=on] .caret{background:#ffd75e;box-shadow:0 0 8px rgba(255,215,94,.5)}
+
+/* 头像做成"玩家头颅"：切圆角、上厚木框 */
+html[data-block-theme=on] .rings{display:none}
+html[data-block-theme=on] .face{border-radius:0}
+html[data-block-theme=on] .face.front img{
+  border-radius:0;
+  border:4px solid #150e08;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.22), 0 10px 0 rgba(0,0,0,.38), 0 0 0 2px rgba(255,255,255,.10);
+}
+html[data-block-theme=on] .face.back{
+  border-radius:0;
+  background:linear-gradient(180deg,#3a3a3a,#262626);
+  border:4px solid #150e08;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.12), 0 10px 0 rgba(0,0,0,.38);
+}
+html[data-block-theme=on] .face.back .big{color:#ffd75e;text-shadow:2px 2px 0 #2a1c00}
+html[data-block-theme=on] .face.back .sm{color:#efe6cf}
+
+/* ── 4. 卡片：半透明石板 ───────────────────────────────────── */
+html[data-block-theme=on] .card{
+  background-color:rgba(52,52,54,.82);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.10));
+  border:2px solid #0b0b0b;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.13),
+    inset -2px -2px 0 rgba(0,0,0,.52),
+    0 4px 0 rgba(0,0,0,.38);
+}
+html[data-block-theme=on] .card::before{display:none}
+/* 作品墙 / 游戏库 / 通用面板跟首页卡片同一块石板，白天也不切成浅灰 */
+html[data-block-theme=on] .vcard,
+html[data-block-theme=on] .sgame,
+html[data-block-theme=on] .panel{
+  background-color:rgba(52,52,54,.82);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.10));
+  border:2px solid #0b0b0b;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.13),
+    inset -2px -2px 0 rgba(0,0,0,.52),
+    0 4px 0 rgba(0,0,0,.38);
+  color:#f7f3e8;
+}
+html[data-block-theme=on] .vcard:hover,
+html[data-block-theme=on] .sgame:hover,
+html[data-block-theme=on] .panel:hover{
+  border-color:#e0b24a;
+}
+html[data-block-theme=on] .card:hover{
+  border-color:#e0b24a;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.16),
+    inset -2px -2px 0 rgba(0,0,0,.52),
+    0 4px 0 rgba(0,0,0,.38),
+    0 0 0 2px rgba(224,178,74,.22);
+}
+html[data-block-theme=on] .card .t{color:#f7f3e8;text-shadow:2px 2px 0 rgba(0,0,0,.5)}
+html[data-block-theme=on] .card .s{color:#c9c3b3}
+html[data-block-theme=on] .card .arrow{color:#cfc7b2}
+html[data-block-theme=on] .card:hover .arrow{color:#ffd75e}
+html[data-block-theme=on] .card:hover svg{transform:scale(1.08)}
+
+/* 三平台数据卡 */
+html[data-block-theme=on] .hs-card{
+  background-color:rgba(46,46,48,.80);
+  background-image:none;
+  border:2px solid #0b0b0b;
+  border-radius:0;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.11),
+    inset -2px -2px 0 rgba(0,0,0,.5),
+    0 4px 0 rgba(0,0,0,.34);
+}
+html[data-block-theme=on] .hs-card:hover{
+  transform:none;
+  background-color:rgba(58,58,60,.88);
+  border-color:#e0b24a;
+}
+html[data-block-theme=on] .hs-ic{
+  border-radius:0;
+  border:2px solid rgba(0,0,0,.55);
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.42);
+}
+html[data-block-theme=on] .hs-k{color:#cfc8b6}
+html[data-block-theme=on] .hs-v{color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
+html[data-block-theme=on] .hs-s{color:#b7b0a0}
+
+/* ── 5. 关于我：米色羊皮纸面板 ─────────────────────────────── */
+html[data-block-theme=on] .home-about{
+  background:#f3ead4;
+  border:2px solid #17120b;
+  border-radius:0;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.6),
+    inset -2px -2px 0 rgba(120,96,60,.22),
+    0 6px 0 rgba(0,0,0,.30);
+  color:#3b3222;
+}
+html[data-block-theme=on] .home-about::before{display:none}
+html[data-block-theme=on] .ha-k{
+  display:inline-block;
+  font-size:10px;letter-spacing:.14em;
+  color:#6a5636;
+  background:#efe3c6;
+  border:2px solid #c9b689;
+  padding:2px 8px;margin-bottom:12px;
+  text-shadow:none;
+}
+html[data-block-theme=on] .ha-b{color:#3b3222;opacity:1;line-height:1.9}
+html[data-block-theme=on] .ha-b a{color:#7a5a18}
+
+/* ── 6. 页脚 / HUD / 状态条 ────────────────────────────────── */
+html[data-block-theme=on] footer{
+  background:rgba(10,8,5,.55);
+  background-image:none;
+  border-top:2px solid rgba(0,0,0,.55);
+  color:#d9cdb2;
+  text-shadow:1px 1px 0 rgba(0,0,0,.6);
+}
+html[data-block-theme=on] footer .rss{color:#e8d9b4}
+html[data-block-theme=on] .mc-legal{color:#b9ad94}
+
+html[data-block-theme=on] .mc-hud button{
+  background-color:#3a2a19;
+  background-image:linear-gradient(180deg,#4a3620,#33230f);
+  background-size:auto;
+  border:2px solid #140d06;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.5), 2px 2px 0 rgba(0,0,0,.4);
+  color:#f4e9cf;
+}
+html[data-block-theme=on] .mc-hud button:hover{background-color:#4a3620}
+
+/* 访客主题切换按钮（页面左下角）也换成木牌按钮 */
+html[data-block-theme=on] #visitor-theme-toggle{
+  background:#3a2a19;
+  color:#f4e9cf;
+  border:2px solid #140d06;
+  border-radius:0;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.5), 2px 2px 0 rgba(0,0,0,.35);
+  font-family:var(--mc-font);
+  letter-spacing:.05em;
+  text-shadow:1px 1px 0 rgba(0,0,0,.7);
+}
+html[data-block-theme=on] #visitor-theme-toggle:hover{
+  background:#4a3620;
+  color:#fff3d6;
+}
+
+/* 心 / 饥饿 / 等级 / 经验条（theme.js 注入，仅首页） */
+.mc-status{
+  width:100%;max-width:760px;margin:26px auto 0;
+  display:flex;flex-direction:column;gap:7px;
+  pointer-events:none;
+}
+.mc-status-row{display:flex;align-items:center;justify-content:center;gap:16px}
+.mc-status canvas{display:block;height:18px;width:auto;image-rendering:pixelated;
+  filter:drop-shadow(1px 2px 0 rgba(0,0,0,.55))}
+.mc-level{
+  font-family:var(--mc-font);font-size:17px;line-height:1;letter-spacing:.04em;
+  color:#8fe05a;text-shadow:2px 2px 0 #123300, 0 0 10px rgba(120,255,90,.22);
+}
+.mc-xp{
+  width:100%;height:7px;
+  background:#0f0f0f;
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.7), inset -2px -2px 0 rgba(255,255,255,.10);
+}
+html[data-block-theme=on] .mc-status .mc-xp{height:8px;background:#0f0f0f}
+html[data-block-theme=on] .mc-status .mc-xp > i{
+  display:block;height:100%;width:86%;
+  background:linear-gradient(180deg,#b6f57c 0%,#6fce3f 45%,#3f9223 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.45);
+}
+
+/* 弹幕：暗色木牌 + 米字，避免红黑弹幕在壁纸上抢视线 */
+html[data-block-theme=on] .danmaku-item{
+  background:rgba(22,17,11,.74);
+  border:2px solid #0c0906;
+  border-radius:0;
+  color:#f6efdd;
+  text-shadow:1px 1px 0 rgba(0,0,0,.85);
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.12);
+}
+html[data-block-theme=on] .danmaku-item .dm-name{color:#ffd75e}
+html[data-block-theme=on] #danmaku-toggle{
+  background:#3a2a19;
+  border:2px solid #140d06;
+  border-radius:0;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), 2px 2px 0 rgba(0,0,0,.4);
+}
+html[data-block-theme=on] #danmaku-toggle:hover{background:#4a3620;box-shadow:inset 2px 2px 0 rgba(255,255,255,.18), 2px 2px 0 rgba(0,0,0,.4)}
+
+@media (max-width:760px){
+  html[data-block-theme=on] #page-home.active{padding-top:78px}
+  html[data-block-theme=on] .name.mc-logo-on{width:min(260px,72vw)}
+  html[data-block-theme=on] .name.mc-logo-on::before{display:none}
+  html[data-block-theme=on] body > .nav{
+    background:#2f2011 !important;
+    border-top:2px solid #140d06;
+    box-shadow:0 -3px 0 rgba(0,0,0,.35);
+  }
+  html[data-block-theme=on] body > .nav button{color:#e8dcc2}
+  html[data-block-theme=on] body > .nav button.active{
+    color:#ffd75e;
+    background:rgba(0,0,0,.34);
+  }
+  .mc-status{margin-top:20px}
+  .mc-status canvas{height:14px}
+  .mc-status-row{gap:10px}
+  .mc-level{font-size:14px}
+}
+
+/* 减少动态：splash 不再呼吸 */
+@media (prefers-reduced-motion:reduce){
+  html[data-block-theme=on] .name.mc-logo-on::before{animation:none}
+}

@@ -17,7 +17,7 @@
     nightcity: 'assets/css/nightcity.css',
     deepdive: 'assets/css/deepdive.css',
     eldenring: 'assets/css/eldenring.css',
-    blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css']
+    blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css']
   };
 
   var hashPattern = /^(.*\/)([^/]+)\.([0-9a-f]{8})\.([^.]+)$/;
