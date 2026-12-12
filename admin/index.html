@@ -1796,7 +1796,7 @@ function doLogin(){
   })
     .then(function(d){
       localStorage.setItem(TOKEN_KEY, d.token);
-      if (rememberInput.checked || autoInput.checked){
+      if (d.remembered){
         localStorage.setItem(ADMIN_USER_KEY, username);
         localStorage.setItem(ADMIN_REMEMBER_KEY, "1");
         localStorage.setItem(ADMIN_AUTO_KEY, autoInput.checked ? "1" : "0");
@@ -1804,6 +1804,7 @@ function doLogin(){
         localStorage.removeItem(ADMIN_USER_KEY);
         localStorage.removeItem(ADMIN_REMEMBER_KEY);
         localStorage.removeItem(ADMIN_AUTO_KEY);
+        if (rememberInput.checked || autoInput.checked) toast("记住登录未生效，请检查 D1 配置", "bad");
       }
       enterApp();
     })
