@@ -288,7 +288,7 @@ function scheduleSave() {
       if (els.saveState) els.saveState.textContent = "自动保存失败";
       console.warn(err);
     }
-  }, 550);
+  }, 250);
 }
 
 function updateMetaHeader() {
