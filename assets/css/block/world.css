@@ -14,6 +14,18 @@ html[data-block-theme=on]{
   --red:#d8a63c;
   --red-soft:#ffd75e;
   --signal:#ffd75e;
+  /* 原版贴图（来自站长提供的 minecraft/textures），统一 16px 像素放大使用 */
+  --mc-stone:url('/assets/mc/textures/stone.png');
+  --mc-stone-bricks:url('/assets/mc/textures/stone_bricks.png');
+  --mc-mossy-bricks:url('/assets/mc/textures/mossy_stone_bricks.png');
+  --mc-spruce:url('/assets/mc/textures/spruce_planks.png');
+  --mc-dark-oak:url('/assets/mc/textures/dark_oak_planks.png');
+  --mc-oak:url('/assets/mc/textures/oak_planks.png');
+  --mc-birch:url('/assets/mc/textures/birch_planks.png');
+  --mc-dirt:url('/assets/mc/textures/dirt.png');
+  --mc-grass:url('/assets/mc/textures/grass_block_side.png');
+  --mc-button:url('/assets/mc/textures/gui_button.png');
+  --mc-button-hover:url('/assets/mc/textures/gui_button_hover.png');
 }
 
 /* ── 1. 世界背景 ────────────────────────────────────────────────
@@ -54,11 +66,35 @@ html[data-block-theme=on][data-block-mode=night] .mc-world::after{
     linear-gradient(180deg,rgba(5,9,26,.34),rgba(5,9,26,.48));
 }
 html[data-block-theme=on][data-block-mode=night] .topbar{
-  background-color:#2c1d0e !important;
+  background-color:#241708 !important;
   background-image:
-    repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2px,transparent 2px 118px),
-    repeating-linear-gradient(180deg,rgba(0,0,0,.32) 0 2px,transparent 2px 21px),
-    linear-gradient(180deg,#3a2815 0%,#2c1d0e 60%,#20140a 100%);
+    linear-gradient(180deg,rgba(4,3,2,.52),rgba(4,3,2,.66)),
+    var(--mc-dark-oak);
+  background-size:auto,32px 32px;
+}
+/* 夜里石墙 / 纸面板 / 积木字都退到月光下，不要让原版贴图白得发光 */
+html[data-block-theme=on][data-block-mode=night] .card,
+html[data-block-theme=on][data-block-mode=night] .vcard,
+html[data-block-theme=on][data-block-mode=night] .sgame,
+html[data-block-theme=on][data-block-mode=night] .panel,
+html[data-block-theme=on][data-block-mode=night] .hs-card{
+  background-image:
+    linear-gradient(180deg,rgba(6,8,14,.56),rgba(3,5,10,.66)),
+    var(--mc-stone);
+}
+html[data-block-theme=on][data-block-mode=night] .home-about{
+  filter:brightness(.78) saturate(.86);
+}
+html[data-block-theme=on][data-block-mode=night] .name.mc-logo-on .mc-logo{
+  filter:drop-shadow(0 7px 0 rgba(0,0,0,.4)) brightness(.55) saturate(.55);
+}
+html[data-block-theme=on][data-block-mode=night] .topbar .mark .dot{
+  filter:brightness(.68) saturate(.78);
+}
+html[data-block-theme=on][data-block-mode=night] .mc-hud button,
+html[data-block-theme=on][data-block-mode=night] #visitor-theme-toggle,
+html[data-block-theme=on][data-block-mode=night] #danmaku-toggle{
+  filter:brightness(.82);
 }
 /* 切到作品 / 相册等页面时把壁纸再压暗一档，卡片和正文更好读 */
 html[data-block-theme=on] body:not([data-page=home]) .mc-world::before{
@@ -67,34 +103,36 @@ html[data-block-theme=on] body:not([data-page=home]) .mc-world::before{
 
 /* ── 2. 顶栏：深橡木横梁 ───────────────────────────────────── */
 html[data-block-theme=on] .topbar{
-  background-color:#46301d !important;
-  /* 程序化木纹：横向板缝 + 竖向拼板 + 上下明暗，比 16px 噪点瓦片更像木板 */
+  background-color:#3b2916 !important;
+  /* 原版云杉木板 16px 贴图，2 倍放大后保持像素边缘 */
   background-image:
-    repeating-linear-gradient(90deg,rgba(0,0,0,.20) 0 2px,transparent 2px 118px),
-    repeating-linear-gradient(180deg,rgba(0,0,0,.26) 0 2px,transparent 2px 21px),
-    repeating-linear-gradient(180deg,rgba(255,255,255,.045) 0 1px,transparent 1px 7px),
-    linear-gradient(180deg,#4f3620 0%,#402b19 42%,#31200f 100%);
-  background-size:auto;
-  border-bottom:2px solid #1a1007;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 3px 0 rgba(0,0,0,.38);
+    linear-gradient(180deg,rgba(18,10,4,.14),rgba(18,10,4,.38)),
+    var(--mc-spruce);
+  background-size:auto,32px 32px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  border-bottom:4px solid #180f06;
+  box-shadow:inset 0 2px 0 rgba(255,240,210,.10), 0 4px 0 rgba(0,0,0,.42);
 }
 html[data-block-theme=on] .topbar.scrolled{
-  background-color:#3a2716 !important;
+  background-color:#33220f !important;
   background-image:
-    repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 118px),
-    repeating-linear-gradient(180deg,rgba(0,0,0,.28) 0 2px,transparent 2px 21px),
-    repeating-linear-gradient(180deg,rgba(255,255,255,.04) 0 1px,transparent 1px 7px),
-    linear-gradient(180deg,#4a3320 0%,#3a2716 50%,#2e1e10 100%);
-  border-bottom-color:#150d06;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 0 rgba(0,0,0,.45);
+    linear-gradient(180deg,rgba(18,10,4,.32),rgba(12,7,3,.52)),
+    var(--mc-spruce);
+  background-size:auto,32px 32px;
+  border-bottom-color:#120b05;
+  box-shadow:inset 0 2px 0 rgba(255,240,210,.08), 0 5px 0 rgba(0,0,0,.48);
 }
 html[data-block-theme=on] .topbar .mark{
-  color:#f4e9cf;
-  text-shadow:2px 2px 0 rgba(24,14,6,.9);
+  color:#f7ecd2;
+  text-shadow:2px 2px 0 rgba(20,11,4,.95);
 }
 html[data-block-theme=on] .topbar .mark .dot{
-  background:#7fc95a;
-  box-shadow:0 0 0 2px #1a1007, 0 0 10px rgba(127,201,90,.55);
+  width:24px;height:24px;border-radius:0;
+  background:var(--mc-grass) center/100% 100% no-repeat !important;
+  image-rendering:pixelated;
+  box-shadow:0 0 0 2px #171006, 0 3px 0 rgba(0,0,0,.35) !important;
+  vertical-align:-5px;margin-right:3px;
 }
 /* 站名右侧的小胶囊（ZF语音）在木头上用深色凹槽 */
 html[data-block-theme=on] .topbar .terminal-tag,
@@ -147,12 +185,12 @@ html[data-block-theme=on] .name .mc-logo{display:none}
 html[data-block-theme=on] .name.mc-logo-on .mc-logo{
   display:block;
   position:absolute;left:0;top:0;width:100%;height:100%;
-  filter:drop-shadow(0 7px 0 rgba(0,0,0,.22));
+  filter:drop-shadow(0 7px 0 rgba(0,0,0,.22)) brightness(1.16) saturate(.92);
 }
 /* 黄色手写 splash：只在 Logo 立住之后出现，避免字体没就绪时闪一下 */
 html[data-block-theme=on] .name.mc-logo-on::before{
   content:"The more we k!";
-  position:absolute;right:-104px;top:-8px;z-index:2;
+  position:absolute;right:-118px;top:-18px;z-index:2;
   font-family:var(--mc-font);font-size:13px;line-height:1.2;letter-spacing:.02em;
   color:#ffe14d;white-space:nowrap;
   text-shadow:2px 2px 0 #3a2a00, -1px -1px 0 #3a2a00;
@@ -194,26 +232,37 @@ html[data-block-theme=on] .face.back .sm{color:#efe6cf}
 
 /* ── 4. 卡片：半透明石板 ───────────────────────────────────── */
 html[data-block-theme=on] .card{
-  background-color:rgba(52,52,54,.82);
-  background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.10));
-  border:2px solid #0b0b0b;
+  background-color:rgba(28,28,30,.55);
+  /* 原版石头贴图 + 暗色玻璃叠层：保留像素颗粒，又保证白字可读 */
+  background-image:
+    linear-gradient(180deg,rgba(18,18,20,.32),rgba(8,8,10,.44)),
+    var(--mc-stone);
+  background-size:auto,48px 48px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  border:2px solid #0a0a0a;
   box-shadow:
-    inset 2px 2px 0 rgba(255,255,255,.13),
-    inset -2px -2px 0 rgba(0,0,0,.52),
-    0 4px 0 rgba(0,0,0,.38);
+    inset 2px 2px 0 rgba(255,255,255,.17),
+    inset -3px -3px 0 rgba(0,0,0,.55),
+    0 4px 0 rgba(0,0,0,.42);
 }
 html[data-block-theme=on] .card::before{display:none}
-/* 作品墙 / 游戏库 / 通用面板跟首页卡片同一块石板，白天也不切成浅灰 */
+/* 作品墙 / 游戏库 / 通用面板跟首页卡片同一块石头，白天也不切成浅灰 */
 html[data-block-theme=on] .vcard,
 html[data-block-theme=on] .sgame,
 html[data-block-theme=on] .panel{
-  background-color:rgba(52,52,54,.82);
-  background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.10));
-  border:2px solid #0b0b0b;
+  background-color:rgba(28,28,30,.55);
+  background-image:
+    linear-gradient(180deg,rgba(18,18,20,.32),rgba(8,8,10,.44)),
+    var(--mc-stone);
+  background-size:auto,48px 48px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  border:2px solid #0a0a0a;
   box-shadow:
-    inset 2px 2px 0 rgba(255,255,255,.13),
-    inset -2px -2px 0 rgba(0,0,0,.52),
-    0 4px 0 rgba(0,0,0,.38);
+    inset 2px 2px 0 rgba(255,255,255,.17),
+    inset -3px -3px 0 rgba(0,0,0,.55),
+    0 4px 0 rgba(0,0,0,.42);
   color:#f7f3e8;
 }
 html[data-block-theme=on] .vcard:hover,
@@ -222,11 +271,14 @@ html[data-block-theme=on] .panel:hover{
   border-color:#e0b24a;
 }
 html[data-block-theme=on] .card:hover{
+  background-image:
+    linear-gradient(180deg,rgba(22,22,24,.26),rgba(10,10,12,.36)),
+    var(--mc-stone);
   border-color:#e0b24a;
   box-shadow:
-    inset 2px 2px 0 rgba(255,255,255,.16),
-    inset -2px -2px 0 rgba(0,0,0,.52),
-    0 4px 0 rgba(0,0,0,.38),
+    inset 2px 2px 0 rgba(255,255,255,.2),
+    inset -3px -3px 0 rgba(0,0,0,.55),
+    0 4px 0 rgba(0,0,0,.42),
     0 0 0 2px rgba(224,178,74,.22);
 }
 html[data-block-theme=on] .card .t{color:#f7f3e8;text-shadow:2px 2px 0 rgba(0,0,0,.5)}
@@ -237,18 +289,25 @@ html[data-block-theme=on] .card:hover svg{transform:scale(1.08)}
 
 /* 三平台数据卡 */
 html[data-block-theme=on] .hs-card{
-  background-color:rgba(46,46,48,.80);
-  background-image:none;
-  border:2px solid #0b0b0b;
+  background-color:rgba(26,26,28,.58);
+  background-image:
+    linear-gradient(180deg,rgba(20,20,22,.32),rgba(10,10,12,.44)),
+    var(--mc-stone);
+  background-size:auto,48px 48px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  border:2px solid #0a0a0a;
   border-radius:0;
   box-shadow:
-    inset 2px 2px 0 rgba(255,255,255,.11),
-    inset -2px -2px 0 rgba(0,0,0,.5),
-    0 4px 0 rgba(0,0,0,.34);
+    inset 2px 2px 0 rgba(255,255,255,.15),
+    inset -3px -3px 0 rgba(0,0,0,.52),
+    0 4px 0 rgba(0,0,0,.36);
 }
 html[data-block-theme=on] .hs-card:hover{
   transform:none;
-  background-color:rgba(58,58,60,.88);
+  background-image:
+    linear-gradient(180deg,rgba(26,26,28,.26),rgba(12,12,14,.36)),
+    var(--mc-stone);
   border-color:#e0b24a;
 }
 html[data-block-theme=on] .hs-ic{
@@ -262,63 +321,108 @@ html[data-block-theme=on] .hs-s{color:#b7b0a0}
 
 /* ── 5. 关于我：米色羊皮纸面板 ─────────────────────────────── */
 html[data-block-theme=on] .home-about{
-  background:#f3ead4;
-  border:2px solid #17120b;
+  background-color:#f3ead4;
+  /* 白桦木板透出很淡的木纹，像一张摊开的羊皮纸 */
+  background-image:
+    linear-gradient(180deg,rgba(248,241,224,.84),rgba(240,230,206,.88)),
+    var(--mc-birch);
+  background-size:auto,32px 32px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  border:3px solid #17120b;
   border-radius:0;
   box-shadow:
-    inset 2px 2px 0 rgba(255,255,255,.6),
-    inset -2px -2px 0 rgba(120,96,60,.22),
-    0 6px 0 rgba(0,0,0,.30);
+    inset 2px 2px 0 rgba(255,255,255,.7),
+    inset -3px -3px 0 rgba(120,96,60,.24),
+    0 6px 0 rgba(0,0,0,.32);
   color:#3b3222;
 }
 html[data-block-theme=on] .home-about::before{display:none}
 html[data-block-theme=on] .ha-k{
-  display:inline-block;
-  font-size:10px;letter-spacing:.14em;
-  color:#6a5636;
-  background:#efe3c6;
-  border:2px solid #c9b689;
-  padding:2px 8px;margin-bottom:12px;
-  text-shadow:none;
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:10.5px;line-height:1;letter-spacing:.13em;
+  color:#f7f7f7;
+  background-color:#9a9a9a;background:var(--mc-button) center/100% 100% no-repeat;
+  image-rendering:pixelated;
+  border:2px solid #101010;
+  padding:5px 10px;margin-bottom:12px;
+  text-shadow:1px 1px 0 #3a3a3a, 2px 2px 0 rgba(0,0,0,.35);
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.5), 1px 1px 0 rgba(0,0,0,.25);
+}
+html[data-block-theme=on] .ha-k::before{
+  content:"";display:block;width:15px;height:15px;flex:0 0 auto;
+  background:url('/assets/mc/textures/torch.png') center/100% 100% no-repeat;
+  image-rendering:pixelated;
+  filter:drop-shadow(0 0 1px rgba(0,0,0,.6));
 }
 html[data-block-theme=on] .ha-b{color:#3b3222;opacity:1;line-height:1.9}
 html[data-block-theme=on] .ha-b a{color:#7a5a18}
 
 /* ── 6. 页脚 / HUD / 状态条 ────────────────────────────────── */
 html[data-block-theme=on] footer{
-  background:rgba(10,8,5,.55);
-  background-image:none;
-  border-top:2px solid rgba(0,0,0,.55);
-  color:#d9cdb2;
-  text-shadow:1px 1px 0 rgba(0,0,0,.6);
+  position:relative;
+  background-color:#1c130a;
+  background-image:
+    linear-gradient(180deg,rgba(16,11,6,.82),rgba(10,7,4,.92)),
+    var(--mc-dirt);
+  background-size:auto,32px 32px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  border-top:0;
+  color:#e2d6bb;
+  text-shadow:1px 1px 0 rgba(0,0,0,.7);
+}
+/* 页脚顶部长出一条草方块边，像走到世界底部的地面 */
+html[data-block-theme=on] footer::before{
+  content:"";position:absolute;left:0;right:0;top:-16px;height:16px;
+  background:var(--mc-grass) repeat-x 0 0/32px 32px;
+  image-rendering:pixelated;pointer-events:none;
+  filter:brightness(.86) saturate(.9);
+}
+/* 草沿上点几朵原版小花，别让页脚只剩一条绿线 */
+html[data-block-theme=on] footer::after{
+  content:"";position:absolute;left:0;right:0;top:-27px;height:16px;
+  pointer-events:none;
+  background:
+    url('/assets/mc/textures/poppy.png') 9% 100%/14px 14px no-repeat,
+    url('/assets/mc/textures/oxeye_daisy.png') 46% 100%/15px 15px no-repeat,
+    url('/assets/mc/textures/dandelion.png') 84% 100%/14px 14px no-repeat;
+  image-rendering:pixelated;
+  filter:drop-shadow(1px 2px 0 rgba(0,0,0,.45));
 }
 html[data-block-theme=on] footer .rss{color:#e8d9b4}
 html[data-block-theme=on] .mc-legal{color:#b9ad94}
 
 html[data-block-theme=on] .mc-hud button{
-  background-color:#3a2a19;
-  background-image:linear-gradient(180deg,#4a3620,#33230f);
-  background-size:auto;
-  border:2px solid #140d06;
-  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.5), 2px 2px 0 rgba(0,0,0,.4);
-  color:#f4e9cf;
-}
-html[data-block-theme=on] .mc-hud button:hover{background-color:#4a3620}
-
-/* 访客主题切换按钮（页面左下角）也换成木牌按钮 */
-html[data-block-theme=on] #visitor-theme-toggle{
-  background:#3a2a19;
-  color:#f4e9cf;
-  border:2px solid #140d06;
+  background-color:#9a9a9a;background:var(--mc-button) center/100% 100% no-repeat !important;
+  image-rendering:pixelated;
+  border:2px solid #0d0d0d;
   border-radius:0;
-  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.5), 2px 2px 0 rgba(0,0,0,.35);
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.55), inset -2px -2px 0 rgba(0,0,0,.18), 2px 2px 0 rgba(0,0,0,.42);
+  color:#343434;
+  text-shadow:1px 1px 0 rgba(255,255,255,.65);
+}
+html[data-block-theme=on] .mc-hud button:hover{
+  background:var(--mc-button-hover) center/100% 100% no-repeat !important;
+  color:#1f1f1f;
+}
+html[data-block-theme=on] .mc-hud button:active{transform:translateY(1px)}
+
+/* 访客主题切换按钮（页面左下角）也换成原版 GUI 按钮 */
+html[data-block-theme=on] #visitor-theme-toggle{
+  background-color:#9a9a9a;background:var(--mc-button) center/100% 100% no-repeat;
+  image-rendering:pixelated;
+  color:#343434;
+  border:2px solid #0d0d0d;
+  border-radius:0;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.55), inset -2px -2px 0 rgba(0,0,0,.18), 2px 2px 0 rgba(0,0,0,.38);
   font-family:var(--mc-font);
   letter-spacing:.05em;
-  text-shadow:1px 1px 0 rgba(0,0,0,.7);
+  text-shadow:1px 1px 0 rgba(255,255,255,.65);
 }
 html[data-block-theme=on] #visitor-theme-toggle:hover{
-  background:#4a3620;
-  color:#fff3d6;
+  background-image:var(--mc-button-hover);
+  color:#1f1f1f;
 }
 
 /* 心 / 饥饿 / 等级 / 经验条（theme.js 注入，仅首页） */
@@ -327,23 +431,32 @@ html[data-block-theme=on] #visitor-theme-toggle:hover{
   display:flex;flex-direction:column;gap:7px;
   pointer-events:none;
 }
-.mc-status-row{display:flex;align-items:center;justify-content:center;gap:16px}
-.mc-status canvas{display:block;height:18px;width:auto;image-rendering:pixelated;
-  filter:drop-shadow(1px 2px 0 rgba(0,0,0,.55))}
+.mc-status-row{display:flex;align-items:center;justify-content:center;gap:14px}
+/* 生命 / 饥饿直接用原版 9×9 HUD 图标，整数倍放大保持像素边 */
+.mc-hearts,.mc-food{display:flex;align-items:center;gap:1px}
+.mc-hearts i,.mc-food i{
+  display:block;width:18px;height:18px;
+  background-position:center;background-size:100% 100%;background-repeat:no-repeat;
+  image-rendering:pixelated;
+  filter:drop-shadow(1px 2px 0 rgba(0,0,0,.55));
+}
+.mc-hearts i{background-image:url('/assets/mc/textures/heart_full.png')}
+.mc-food i{background-image:url('/assets/mc/textures/food_full.png')}
 .mc-level{
   font-family:var(--mc-font);font-size:17px;line-height:1;letter-spacing:.04em;
   color:#8fe05a;text-shadow:2px 2px 0 #123300, 0 0 10px rgba(120,255,90,.22);
 }
 .mc-xp{
-  width:100%;height:7px;
+  width:100%;height:8px;
   background:#0f0f0f;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.7), inset -2px -2px 0 rgba(255,255,255,.10);
+  border:1px solid #000;
 }
-html[data-block-theme=on] .mc-status .mc-xp{height:8px;background:#0f0f0f}
+html[data-block-theme=on] .mc-status .mc-xp{height:9px;background:#0d0d0d}
 html[data-block-theme=on] .mc-status .mc-xp > i{
   display:block;height:100%;width:86%;
-  background:linear-gradient(180deg,#b6f57c 0%,#6fce3f 45%,#3f9223 100%);
-  box-shadow:inset 0 2px 0 rgba(255,255,255,.45);
+  background:linear-gradient(180deg,#c6ff7a 0%,#7ee23f 42%,#3f9a1f 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.4);
 }
 
 /* 弹幕：暗色木牌 + 米字，避免红黑弹幕在壁纸上抢视线 */
@@ -357,21 +470,33 @@ html[data-block-theme=on] .danmaku-item{
 }
 html[data-block-theme=on] .danmaku-item .dm-name{color:#ffd75e}
 html[data-block-theme=on] #danmaku-toggle{
-  background:#3a2a19;
-  border:2px solid #140d06;
+  background-color:#9a9a9a;background:var(--mc-button) center/100% 100% no-repeat;
+  image-rendering:pixelated;
+  border:2px solid #0d0d0d;
   border-radius:0;
-  box-shadow:inset 2px 2px 0 rgba(255,255,255,.14), 2px 2px 0 rgba(0,0,0,.4);
+  color:#343434;
+  text-shadow:1px 1px 0 rgba(255,255,255,.6);
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.55), 2px 2px 0 rgba(0,0,0,.42);
 }
-html[data-block-theme=on] #danmaku-toggle:hover{background:#4a3620;box-shadow:inset 2px 2px 0 rgba(255,255,255,.18), 2px 2px 0 rgba(0,0,0,.4)}
+html[data-block-theme=on] #danmaku-toggle:hover{
+  background-image:var(--mc-button-hover);
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.62), 2px 2px 0 rgba(0,0,0,.42);
+}
 
 @media (max-width:760px){
   html[data-block-theme=on] #page-home.active{padding-top:78px}
   html[data-block-theme=on] .name.mc-logo-on{width:min(260px,72vw)}
   html[data-block-theme=on] .name.mc-logo-on::before{display:none}
   html[data-block-theme=on] body > .nav{
-    background:#2f2011 !important;
-    border-top:2px solid #140d06;
-    box-shadow:0 -3px 0 rgba(0,0,0,.35);
+    background-color:#2f2011 !important;
+    background-image:
+      linear-gradient(180deg,rgba(12,8,4,.28),rgba(10,6,3,.48)),
+      var(--mc-spruce);
+    background-size:auto,32px 32px;
+    background-repeat:repeat;
+    image-rendering:pixelated;
+    border-top:3px solid #120b05;
+    box-shadow:0 -4px 0 rgba(0,0,0,.38);
   }
   html[data-block-theme=on] body > .nav button{color:#e8dcc2}
   html[data-block-theme=on] body > .nav button.active{
@@ -379,7 +504,7 @@ html[data-block-theme=on] #danmaku-toggle:hover{background:#4a3620;box-shadow:in
     background:rgba(0,0,0,.34);
   }
   .mc-status{margin-top:20px}
-  .mc-status canvas{height:14px}
+  .mc-hearts i,.mc-food i{width:15px;height:15px}
   .mc-status-row{gap:10px}
   .mc-level{font-size:14px}
 }
