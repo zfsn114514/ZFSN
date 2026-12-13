@@ -211,12 +211,19 @@ html[data-theme=galaxy] .terminal-secondary{
 /* ── 页脚与切页动画 ─────────────────────────────────────────────── */
 html[data-theme=galaxy] .foot,
 html[data-theme=galaxy] .site-foot{color:#6f779b}
+/* 切页时整屏泛蓝的就是这一层：wipe 直接透明化，
+   只留页面自己的轻微淡入，不再有深蓝闪屏。 */
 html[data-theme=galaxy] #wipe{
-  background:linear-gradient(120deg,#05060f 0%,#0d1030 45%,#05060f 100%);
+  background:transparent;
+  opacity:0!important;
+  pointer-events:none!important;
+  transition:none;
 }
-html[data-theme=galaxy] #wipe .sweep{
-  background:linear-gradient(90deg,transparent,#8b7cff,transparent);
-  box-shadow:0 0 30px 6px rgba(124,108,245,.45);
+html[data-theme=galaxy] #wipe .sweep{display:none}
+html[data-theme=galaxy] .page.active{animation:gx-page-in .4s cubic-bezier(.2,.8,.3,1) both}
+@keyframes gx-page-in{
+  from{opacity:0;transform:translateY(14px)}
+  to{opacity:1;transform:none}
 }
 
 /* ── 站长自定义背景优先 ───────────────────────────────────────────
@@ -257,4 +264,155 @@ html[data-theme=galaxy] .hero::before{
   width:min(860px,96vw);height:640px;transform:translateX(-50%);
   pointer-events:none;
   background:radial-gradient(ellipse at 50% 32%,rgba(122,102,244,.2),rgba(68,92,180,.07) 46%,transparent 72%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   细节打磨（第二轮）
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 滚动条：细、冷、不抢眼 ─────────────────────────────────────── */
+html[data-theme=galaxy] ::-webkit-scrollbar{width:10px;height:10px}
+html[data-theme=galaxy] ::-webkit-scrollbar-track{background:#05060f}
+html[data-theme=galaxy] ::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,#343a63,#20243f);
+  border-radius:8px;border:2px solid #05060f;
+}
+html[data-theme=galaxy] ::-webkit-scrollbar-thumb:hover{background:#454c7a}
+html[data-theme=galaxy]{scrollbar-color:#2a2f52 #05060f;scrollbar-width:thin}
+
+/* ── 头像外圈：虚线环极慢自转，像一道轨道 ───────────────────────── */
+html[data-theme=galaxy] .avatar-stage::after{
+  animation:gx-orbit 46s linear infinite;
+}
+@keyframes gx-orbit{to{transform:rotate(360deg)}}
+
+/* ── 卡片：图标托盘点亮 + 标题提亮 ──────────────────────────────── */
+html[data-theme=galaxy] #page-home .links .card:hover svg{
+  background:linear-gradient(150deg,rgba(139,124,255,.26),rgba(79,209,197,.1));
+  border-color:rgba(190,200,255,.42);
+  box-shadow:0 0 20px rgba(124,108,245,.34);
+  color:#fff;
+  transform:scale(1.05);
+}
+html[data-theme=galaxy] #page-home .links .card:hover .t{color:#fff}
+html[data-theme=galaxy] .card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  opacity:0;transition:opacity .4s;
+  background:linear-gradient(120deg,transparent 30%,rgba(178,192,255,.07) 50%,transparent 70%);
+}
+html[data-theme=galaxy] .card:hover::after{opacity:1}
+
+/* ── 导航 / 顶栏：悬浮微光 ──────────────────────────────────────── */
+html[data-theme=galaxy] .nav button{transition:color .3s,text-shadow .3s}
+html[data-theme=galaxy] .nav button:hover{text-shadow:0 0 16px rgba(139,124,255,.5)}
+html[data-theme=galaxy] .topbar .mark:hover{color:#fff}
+html[data-theme=galaxy] .terminal-tag,
+html[data-theme=galaxy] .dd-top-avatar{border-color:rgba(158,172,255,.24)}
+
+/* ── 「切换风格」按钮：玻璃胶囊 ─────────────────────────────────── */
+html[data-theme=galaxy] #visitor-theme-toggle{
+  background:rgba(10,13,26,.72);
+  border:1px solid rgba(158,172,255,.22);
+  color:#c3cae6;
+  border-radius:999px;
+  box-shadow:0 10px 28px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+html[data-theme=galaxy] #visitor-theme-toggle:hover{
+  border-color:rgba(190,200,255,.45);
+  color:#fff;
+  box-shadow:0 12px 32px rgba(0,0,0,.5),0 0 24px rgba(124,108,245,.3);
+}
+
+/* ── 页脚：一条渐变细线替掉硬边框 ───────────────────────────────── */
+html[data-theme=galaxy] .site-foot,
+html[data-theme=galaxy] footer{
+  border-top:1px solid rgba(158,172,255,.12);
+  color:#6f779b;
+}
+
+/* ── 打字光标与选中文字：统一紫色 ───────────────────────────────── */
+html[data-theme=galaxy] ::selection{background:rgba(139,124,255,.35);color:#fff}
+html[data-theme=galaxy] .caret{background:linear-gradient(180deg,#8b7cff,#4fd1c5)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   子页面强调色：app.css 里还有一批写死的 rgba(255,45,74) 红，
+   在星空主题下会跳成红点，这里统一换成冷紫。
+   ═══════════════════════════════════════════════════════════════════ */
+html[data-theme=galaxy] :focus-visible{
+  outline-color:#b3a4ff;
+  box-shadow:0 0 0 4px rgba(139,124,255,.24);
+}
+
+/* 作品页：搜索 / 视图切换 / 标签 / 卡片 */
+html[data-theme=galaxy] .gsearch input:focus{
+  border-color:rgba(139,124,255,.55);
+  background:rgba(255,255,255,.06);
+  box-shadow:0 0 0 3px rgba(139,124,255,.14);
+}
+html[data-theme=galaxy] .gsearch input:focus ~ svg{color:#b3a4ff}
+html[data-theme=galaxy] .gclear{
+  color:#c3cae6;background:rgba(139,124,255,.18);
+  border-color:rgba(139,124,255,.45);
+}
+html[data-theme=galaxy] .gclear:hover{
+  color:#fff;background:rgba(139,124,255,.3);
+  box-shadow:0 0 16px -4px rgba(139,124,255,.55);
+}
+html[data-theme=galaxy] .gview{
+  background:rgba(255,255,255,.04);
+  border-color:rgba(158,172,255,.16);
+}
+html[data-theme=galaxy] .gviewbtn.on{
+  color:#fff;
+  background:linear-gradient(120deg,rgba(79,209,197,.16),rgba(139,124,255,.26));
+  box-shadow:inset 0 0 0 1px rgba(160,175,255,.42);
+}
+html[data-theme=galaxy] .gtag{
+  background:rgba(255,255,255,.04);
+  border-color:rgba(158,172,255,.16);
+  color:#9aa2c4;
+}
+html[data-theme=galaxy] .gtag:hover,
+html[data-theme=galaxy] .gtag.on{
+  color:#fff;border-color:rgba(178,192,255,.45);
+  background:rgba(139,124,255,.18);
+}
+html[data-theme=galaxy] .gitem{
+  background:linear-gradient(160deg,rgba(26,31,54,.62),rgba(12,15,30,.6));
+  border-color:rgba(158,172,255,.15);
+}
+html[data-theme=galaxy] .gitem:hover{
+  border-color:rgba(178,192,255,.42);
+  box-shadow:0 22px 54px rgba(0,0,0,.55),0 0 32px rgba(124,108,245,.22);
+}
+html[data-theme=galaxy] .gact:hover{
+  border-color:rgba(178,192,255,.5);color:#fff;
+}
+html[data-theme=galaxy] .gtl-item:hover{
+  border-color:rgba(178,192,255,.35);
+  background:rgba(139,124,255,.06);
+}
+html[data-theme=galaxy] .gtl-item:hover::before{
+  background:#8b7cff;box-shadow:0 0 0 3px rgba(139,124,255,.22);
+}
+html[data-theme=galaxy] .vault-card{
+  background:linear-gradient(160deg,rgba(26,31,54,.62),rgba(12,15,30,.6));
+  border-color:rgba(158,172,255,.18);
+}
+html[data-theme=galaxy] .vault-card:hover{
+  border-color:rgba(178,192,255,.45);
+  box-shadow:0 16px 40px rgba(0,0,0,.5),0 0 30px rgba(124,108,245,.22);
+}
+
+/* 首页打字练习卡与通用卡片的聚光色 */
+html[data-theme=galaxy] .card.typing{--c:rgba(139,124,255,.24);--c2:rgba(139,124,255,.3)}
+
+/* 留言页 / 通用输入控件 */
+html[data-theme=galaxy] input:focus,
+html[data-theme=galaxy] textarea:focus,
+html[data-theme=galaxy] select:focus{
+  border-color:rgba(139,124,255,.5);
+  box-shadow:0 0 0 3px rgba(139,124,255,.12);
 }

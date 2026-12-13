@@ -282,7 +282,7 @@
 # `public, max-age=0, must-revalidate`，也就是每次回源协商。
 # 新加脚本/样式后请填进 hash_assets.py 顶部的 ASSETS 列表再跑一次。
 
-/assets/css/galaxy.85d24555.css
+/assets/css/galaxy.6f4ee162.css
   Cache-Control: public, max-age=31536000, immutable
 
 /minecraft/game.649979b3.js
