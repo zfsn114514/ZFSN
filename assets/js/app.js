@@ -960,7 +960,7 @@
     var s = String(rel || "").trim().replace(/\\/g, "/");
     if (!s) return "";
     if (/^(https?:|data:|blob:|\/\/)/i.test(s)) return s;
-    var base = typeof API_BASE === "string" ? API_BASE : "";
+    var base = MEDIA_BASE || (typeof API_BASE === "string" ? API_BASE : "");
     return base + "/" + s.replace(/^\/+/, "");
   }
 
@@ -2895,6 +2895,12 @@
           （旧版本的提示文案就是踩了这个坑，已改）。
      ──────────────────────────────────────────────────── */
   var API_BASE = "";          // 探测完成前为空
+  /* 媒体（背景图/GIF、头像）在 8443 镜像上必须直连 443：
+     同源 /media 走 IIS ARR 反代，5.8MB 的 GIF 实测几十秒都拉不完；
+     直连主站边缘只要一两秒。媒体是公开资源，不依赖 Cookie。
+     普通线上访问保持空字符串，继续走同源。 */
+  var MEDIA_BASE = (location.hostname === "zfsnnb.dpdns.org" &&
+    location.port && location.port !== "443") ? "https://www.zfsnnb.dpdns.org" : "";
   var API_READY = null;       // Promise
   var API_CACHE_KEY = "zfsn_api_base";
 
@@ -3873,10 +3879,47 @@
   window.ZFSN.api = api;
   window.ZFSN.openPrivatePin = function(msg, onDone){ pinOpen(msg, onDone); };
   window.ZFSN.getBase = function(){ return API_BASE; };
+  window.ZFSN.getMediaBase = function(){ return MEDIA_BASE || API_BASE || ""; };
+
+  /* 8443 是 IIS ARR 镜像：同源 /api/appearance 实测会被代理侧卡住 12s+，
+     而直连主站 443 只要 0.6s。外观配置是公开接口，不需要 Cookie，
+     所以本地镜像端口直接走 443，失败再回退同源 api()。
+     否则访客会先看到好几秒的纯色背景，误以为上传的背景/GIF 没同步。 */
+  function appearanceDirectBase(){
+    var host = location.hostname || "";
+    if (host !== "zfsnnb.dpdns.org") return "";
+    if (!location.port || location.port === "443") return "";
+    return "https://www.zfsnnb.dpdns.org";
+  }
+
+  function applyAppearance(data){
+    if (data && data.settings && window.ZFSNAppearance) window.ZFSNAppearance.setSite(data.settings);
+  }
 
   function loadAppearance(){
     if (!window.ZFSNAppearance || window.ZFSNAppearance.isPreview) return;
-    api("/api/appearance").then(function(data){ window.ZFSNAppearance.setSite(data.settings); }).catch(function(){ /* Keep the original theme if settings are unavailable. */ });
+    var directBase = appearanceDirectBase();
+    if (directBase){
+      var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 8000);
+      fetch(directBase + "/api/appearance?direct=" + Date.now(), {
+        cache: "no-store",
+        credentials: "omit",
+        signal: ctl ? ctl.signal : undefined
+      }).then(function(r){
+        clearTimeout(timer);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }).then(function(data){
+        if (!data || !data.settings) throw new Error("empty appearance");
+        applyAppearance(data);
+      }).catch(function(){
+        clearTimeout(timer);
+        api("/api/appearance").then(applyAppearance).catch(function(){ /* Keep the original theme if settings are unavailable. */ });
+      });
+      return;
+    }
+    api("/api/appearance").then(applyAppearance).catch(function(){ /* Keep the original theme if settings are unavailable. */ });
   }
   loadAppearance();
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) loadAppearance(); });

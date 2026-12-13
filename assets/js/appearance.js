@@ -8,6 +8,14 @@
   var isPreview = new URLSearchParams(location.search).get('appearance-preview') === '1';
   var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft','galaxy','sakura'];
 
+  /* 8443 镜像的 /media 走 IIS ARR 反代，大 GIF 会卡几十秒；
+     app.js 会暴露主站媒体基地址，这里统一优先使用它。 */
+  function mediaBase() {
+    if (window.ZFSN && typeof window.ZFSN.getMediaBase === 'function') return window.ZFSN.getMediaBase() || '';
+    if (window.ZFSN && typeof window.ZFSN.getBase === 'function') return window.ZFSN.getBase() || '';
+    return '';
+  }
+
   // 主题包：classic 由 app.css 兜底，无需额外加载；其余各对应一份独立 CSS。
   // blockcraft（方块世界）拆成令牌 + 组件两份，按顺序并行加载。
   // 哈希清单由 hash_assets.py 写入 <meta name="theme-assets">，保持 immutable 长缓存；
@@ -278,7 +286,7 @@
     root.style.setProperty('--site-logo-size', settings.logoSize + 'px');
     root.style.setProperty('--site-avatar-size', settings.avatarSize + 'px');
     var backgroundImage = perTheme.image || settings.backgroundImage;
-    if (/^\/?(?:api\/)?media\//.test(backgroundImage) && window.ZFSN) backgroundImage = (window.ZFSN.getBase() || '') + '/' + backgroundImage.replace(/^\/+/, '');
+    if (/^\/?(?:api\/)?media\//.test(backgroundImage) && window.ZFSN) backgroundImage = (mediaBase() || '') + '/' + backgroundImage.replace(/^\/+/, '');
     /* 兼容老主题里对 --site-background-image 的引用，但真正的图层由 JS 管理 */
     root.style.setProperty('--site-background-image', backgroundImage ? 'url("' + backgroundImage + '")' : 'none');
     var perVideo = String(perTheme.video || '').trim();
@@ -290,10 +298,10 @@
       : (typeof settings.backgroundBrightness === 'number' ? settings.backgroundBrightness : 100);
     applyBackgroundImage(backgroundImage, scrim, brightness);
     var siteAvatar = settings.siteAvatar;
-    if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (window.ZFSN.getBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
+    if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (mediaBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
     root.dataset.siteAvatar = siteAvatar ? 'on' : 'off';
     var backgroundVideo = perVideo || String(settings.backgroundVideo || '').trim();
-    if (/^\/?(?:api\/)?media\//.test(backgroundVideo) && window.ZFSN) backgroundVideo = (window.ZFSN.getBase() || '') + '/' + backgroundVideo.replace(/^\/+/, '');
+    if (/^\/?(?:api\/)?media\//.test(backgroundVideo) && window.ZFSN) backgroundVideo = (mediaBase() || '') + '/' + backgroundVideo.replace(/^\/+/, '');
     applyBackgroundVideo(backgroundVideo, {
       videoOpacity: perVideo ? perTheme.opacity : settings.videoOpacity,
       videoBlur: perVideo ? perTheme.blur : settings.videoBlur,
