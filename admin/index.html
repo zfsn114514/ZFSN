@@ -813,8 +813,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.ad061549.js"></script>
-<script src="../assets/js/appearance.5ff1b28c.js"></script>
+<script src="../assets/js/site-settings-browser.909f40ad.js"></script>
+<script src="../assets/js/appearance.5ec75889.js"></script>
 <script src="../assets/js/block/textures.js?v=20261213c"></script>
 <script src="../assets/js/block/sfx.js?v=20261213c"></script>
 <script src="../assets/js/block/theme.js?v=20261213d"></script>
@@ -1150,6 +1150,17 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
         font-size:12px;letter-spacing:0;text-transform:none;color:var(--text);margin:0}
       .themebg-check input{accent-color:var(--red)}
       .themebg-color-row input[type=color]{width:52px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent}
+      /* 背景库：上传过的图 / 视频留档，点一下套到当前范围，右上角 × 单独删除 */
+      .bg-lib{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+      .bg-lib:empty{display:none}
+      .bg-lib-item{position:relative;width:108px;height:64px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#0b0b10;padding:0;cursor:pointer;transition:border-color .2s,transform .2s,box-shadow .2s}
+      .bg-lib-item:hover{border-color:var(--line2);transform:translateY(-1px)}
+      .bg-lib-item.is-active{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+      .bg-lib-item img,.bg-lib-item video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+      .bg-lib-item .bg-lib-kind{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;letter-spacing:.02em;pointer-events:none}
+      .bg-lib-item>button{position:absolute;top:3px;right:3px;width:18px;height:18px;line-height:16px;padding:0;border:1px solid var(--line2);border-radius:50%;background:rgba(8,8,12,.78);color:var(--muted);font-size:12px;cursor:pointer;opacity:0;transition:opacity .18s,background .18s,color .18s}
+      .bg-lib-item:hover>button,.bg-lib-item.is-active>button{opacity:1}
+      .bg-lib-item>button:hover{background:var(--red);color:#fff;border-color:var(--red)}
     </style>
     <div class="pane" id="pane-appearance">
       <div class="ph"><div><h2>站点设置</h2><div class="desc">经典红黑样式为默认；在这里选择主题、颜色和动效，无需改代码。</div></div><a class="btn" href="../" target="_blank" rel="noopener">打开前台 ↗</a></div>
@@ -1180,29 +1191,15 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
               </div>
             </div>
           </div>
-          <div class="fld"><label for="site-background-image">背景图片</label><input id="site-background-image" maxlength="800" placeholder="assets/… 或 https://…"><div class="hint">留空使用主题默认背景。</div><label class="btn sm">上传背景图片<input type="file" id="site-background-upload" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label></div>
-          <div class="settings-divider">首页动态背景（视频 / GIF）</div>
+          <!-- 背景：通用默认 + 每个主题一份，共用一套表单和同一个上传库。
+               以前「通用背景」和「按主题背景」是两块互相重复的表单，现在合成一块。 -->
+          <div class="settings-divider">网站背景（底色 / 背景图 / 动态背景）</div>
           <div class="fld">
-            <label for="site-bgvideo-src">动态背景地址</label>
-            <input id="site-bgvideo-src" maxlength="800" placeholder="留空则不启用，例如 media/2026/bg.mp4">
-            <div class="hint">只在首页铺满整屏循环播放（静音），其它页面不受影响。支持 mp4 / webm / gif；建议压到 5MB 以内、10 秒左右的循环片段。</div>
-            <div class="site-avatar-row" style="margin-top:8px">
-              <label class="btn sm">上传视频 / GIF<input type="file" id="site-bgvideo-upload" accept="video/mp4,video/webm,image/gif" hidden></label>
-              <button class="btn sm" type="button" id="site-bgvideo-clear">清除动态背景</button>
-              <span class="hint" id="site-bgvideo-msg"></span>
-            </div>
-          </div>
-          <div class="grid2 site-menu-fields">
-            <div class="fld"><label for="site-bgvideo-opacity">不透明度 <output id="site-bgvideo-opacity-value"></output></label><input type="range" id="site-bgvideo-opacity" min="0" max="100" value="45"></div>
-            <div class="fld"><label for="site-bgvideo-blur">模糊 <output id="site-bgvideo-blur-value"></output></label><input type="range" id="site-bgvideo-blur" min="0" max="24" value="0"></div>
-          </div>
-          <div class="settings-divider">按主题背景（可选，覆盖上面的通用设置）</div>
-          <div class="fld">
-            <label>要配置的主题</label>
+            <label>配置范围</label>
             <div class="themebg-tabs" id="themebg-tabs"></div>
-            <div class="hint">每个主题可以有独立的底色、背景图、动态背景；任意一项留空就回落到上面的通用设置。红点表示该主题已有独立背景。</div>
+            <div class="hint">「通用默认」对所有主题生效；某个主题单独设置后会覆盖默认。红点表示该主题有独立设置。</div>
           </div>
-          <div class="fld">
+          <div class="fld" id="themebg-color-field">
             <label>自定义底色</label>
             <div class="themebg-color-row">
               <input type="color" id="themebg-color" value="#07070b">
@@ -1213,20 +1210,24 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           </div>
           <div class="fld">
             <label for="themebg-image">背景图</label>
-            <input id="themebg-image" maxlength="800" placeholder="留空 = 用上面的通用背景图">
+            <div class="bg-lib" id="bg-image-library"></div>
+            <input id="themebg-image" maxlength="800" placeholder="留空 = 用通用默认背景图；也可以直接填 assets/… 或 https://…">
             <div class="themebg-row">
               <label class="btn sm">上传图片<input type="file" id="themebg-image-upload" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label>
-              <button class="btn sm" type="button" id="themebg-image-clear">清除该主题背景图</button>
+              <button class="btn sm" type="button" id="themebg-image-clear">清除背景图</button>
+              <span class="hint" id="themebg-image-msg"></span>
             </div>
           </div>
           <div class="fld">
             <label for="themebg-video">动态背景（视频 / GIF）</label>
-            <input id="themebg-video" maxlength="800" placeholder="留空 = 用上面的通用动态背景">
+            <div class="bg-lib" id="bg-video-library"></div>
+            <input id="themebg-video" maxlength="800" placeholder="留空 = 用通用默认动态背景；也可以直接填 media/… 或 https://…">
             <div class="themebg-row">
               <label class="btn sm">上传视频 / GIF<input type="file" id="themebg-video-upload" accept="video/mp4,video/webm,image/gif" hidden></label>
-              <button class="btn sm" type="button" id="themebg-video-clear">清除该主题动态背景</button>
+              <button class="btn sm" type="button" id="themebg-video-clear">清除动态背景</button>
+              <span class="hint" id="themebg-video-msg"></span>
             </div>
-            <div class="hint">支持 mp4 / webm / gif；建议 5MB 内、10 秒左右的循环片段。</div>
+            <div class="hint">支持 mp4 / webm / gif；建议 5MB 内、10 秒左右的循环片段。上传过的会留在上面的列表里，随时点选切换。</div>
           </div>
           <div class="grid2 site-menu-fields">
             <div class="fld"><label for="themebg-opacity">动态背景不透明度 <output id="themebg-opacity-value"></output></label><input type="range" id="themebg-opacity" min="0" max="100" value="45"></div>
@@ -1235,8 +1236,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             <div class="fld"><label for="themebg-scope">动态背景范围</label><select id="themebg-scope"><option value="home">仅首页</option><option value="all">全站铺满</option></select></div>
           </div>
           <div class="themebg-row">
-            <button class="btn sm" type="button" id="themebg-copy">把通用设置复制到当前主题</button>
-            <button class="btn sm" type="button" id="themebg-clear-all">清空当前主题独立背景</button>
+            <button class="btn sm" type="button" id="themebg-copy">把通用默认复制到当前主题</button>
+            <button class="btn sm" type="button" id="themebg-clear-all">清空该范围设置</button>
             <span class="hint" id="themebg-msg"></span>
           </div>
           <label class="appearance-motion"><input type="checkbox" id="site-danmaku" checked> 允许首页弹幕（访客仍可自行关闭）</label>          <label class="appearance-motion"><input type="checkbox" id="site-visitor-theme-switcher" checked> 在主页显示访客风格切换按钮</label>
@@ -3796,13 +3797,18 @@ $("#board-reset").addEventListener("click", function(){
 
 function appearanceValues(){
   var bgInput = document.querySelector('input[name="typing-bg"]:checked');
+  var bgAll = themeBgFullSnapshot();
+  var bgDefault = bgAll["default"];
+  var themeOnly = {};
+  Object.keys(bgAll).forEach(function(theme){ if(theme !== "default") themeOnly[theme] = bgAll[theme]; });
   return { theme: document.querySelector('input[name="appearance-theme"]:checked').value,
     accent: $("#appearance-accent").value, background: $("#appearance-background").value,
     motion: $("#appearance-motion").checked,
     logoSize: Number($("#site-logo-size").value), avatarSize: Number($("#site-avatar-size").value),
-    backgroundImage: $("#site-background-image").value.trim(), siteAvatar: $("#site-avatar-preview").dataset.path || "", danmaku: $("#site-danmaku").checked,
-    backgroundVideo: $("#site-bgvideo-src").value.trim(),
-    videoOpacity: Number($("#site-bgvideo-opacity").value), videoBlur: Number($("#site-bgvideo-blur").value),
+    backgroundImage: bgDefault.image, siteAvatar: $("#site-avatar-preview").dataset.path || "", danmaku: $("#site-danmaku").checked,
+    backgroundVideo: bgDefault.video,
+    videoOpacity: bgDefault.opacity, videoBlur: bgDefault.blur,
+    backgroundScrim: bgDefault.scrim, backgroundScope: bgDefault.scope,
     visitorThemeSwitcher: $("#site-visitor-theme-switcher").checked,
     effects: { particles: $("#site-effect-particles").checked, trail: $("#site-effect-trail").checked, glow: $("#site-effect-glow").checked },
     typing: { background: bgInput ? bgInput.value : "aurora",
@@ -3814,7 +3820,8 @@ function appearanceValues(){
       kickerSub: $("#site-hero-kicker-sub").value.trim(),
       taglines: $("#site-hero-taglines").value.split("\n").map(function(s){return s.trim();}).filter(Boolean).slice(0,12) },
     menu: Object.fromEntries(["home","works","apps","bili","steam","guest"].map(function(key){return [key,$("#site-menu-"+key).value];})),
-    themeBackgrounds: themeBgSnapshot() };
+    themeBackgrounds: themeOnly,
+    backgroundLibrary: bgLibrary.map(function(item){ return { path: item.path, kind: item.kind, name: item.name, ts: item.ts }; }) };
 }
 function previewAppearance(){
   var settings = appearanceValues();
@@ -3823,8 +3830,6 @@ function previewAppearance(){
   $("#appearance-background-value").textContent = settings.background;
   $("#typing-glow-value").textContent = settings.typing.glow + "%";
   $("#typing-font-value").textContent = settings.typing.fontSize + "px";
-  $("#site-bgvideo-opacity-value").textContent = settings.videoOpacity + "%";
-  $("#site-bgvideo-blur-value").textContent = settings.videoBlur + "px";
   if (appearanceFrame.dataset.ready === "true") {
     var previewSettings=Object.assign({},settings);
     if(/^\/?(?:api\/)?media\//.test(settings.backgroundImage)) previewSettings.backgroundImage=mUrl(settings.backgroundImage);
@@ -3849,9 +3854,7 @@ function fillAppearance(value){
   $("#appearance-background").value = settings.background;
   $("#appearance-motion").checked = settings.motion;
   $("#site-logo-size").value=settings.logoSize; $("#site-avatar-size").value=settings.avatarSize;
-  $("#site-background-image").value=settings.backgroundImage;setSiteAvatarPreview(settings.siteAvatar || "");$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
-  $("#site-bgvideo-src").value=settings.backgroundVideo || "";
-  $("#site-bgvideo-opacity").value=settings.videoOpacity;$("#site-bgvideo-blur").value=settings.videoBlur;
+  setSiteAvatarPreview(settings.siteAvatar || "");$("#site-danmaku").checked=settings.danmaku;$("#site-visitor-theme-switcher").checked=settings.visitorThemeSwitcher;
   $("#site-effect-particles").checked=settings.effects.particles;$("#site-effect-trail").checked=settings.effects.trail;$("#site-effect-glow").checked=settings.effects.glow;
   Object.keys(settings.menu).forEach(function(key){$("#site-menu-"+key).value=settings.menu[key];});
   var hero = settings.hero || ZFSNSiteSettings.siteDefaults.hero;
@@ -3866,7 +3869,10 @@ function fillAppearance(value){
   $("#typing-allow-articles").checked = t.allowArticles;
   $("#typing-allow-fontsize").checked = t.allowFontSize;
   renderNodeEditor(settings.nodes);
-  themeBgLoad(settings.themeBackgrounds, settings.theme);
+  bgLibrary = (Array.isArray(value && value.backgroundLibrary) ? value.backgroundLibrary : bgLibrary).map(function(item){
+    return { path: item.path, kind: item.kind === "video" ? "video" : "image", name: item.name || "", ts: item.ts || 0 };
+  });
+  themeBgLoad(settings.themeBackgrounds, settings.theme, settings);
   previewAppearance();
 }
 function loadAppearanceSettings(){
@@ -3893,18 +3899,36 @@ $$("input[name=appearance-theme]").forEach(function(radio){ radio.addEventListen
   appearanceDirty = true; fillAppearance(Object.assign(appearanceValues(), ZFSNAppearance.defaults(radio.value), ZFSNSiteSettings.normalizeSite(appearanceValues())));
   $("#appearance-status").textContent = "预览已更新；点击保存后才会应用到网站。";
 }); });
-["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-background-image", "#site-bgvideo-src", "#site-bgvideo-opacity", "#site-bgvideo-blur", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-apps", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
+["#appearance-accent", "#appearance-background", "#appearance-motion", "#site-logo-size", "#site-avatar-size", "#site-danmaku", "#site-visitor-theme-switcher", "#site-effect-particles", "#site-effect-trail", "#site-effect-glow", "#typing-glow", "#typing-font", "#typing-lock-ime", "#typing-allow-articles", "#typing-allow-fontsize", "#site-menu-home", "#site-menu-works", "#site-menu-apps", "#site-menu-bili", "#site-menu-steam", "#site-menu-guest"].forEach(function(selector){ $(selector).addEventListener("input", function(){ appearanceDirty = true; previewAppearance(); }); });
 $$("input[name=typing-bg]").forEach(function(radio){ radio.addEventListener("change", function(){ appearanceDirty = true; previewAppearance(); }); });
-/* ══ 按主题背景 ══════════════════════════════════════════════════════
- * 七套主题各存一份 { color,image,video,opacity,blur,scrim,scope }。
- * 表单只编辑「当前选中主题」那一份：切换胶囊前先把输入读回 state，
- * 保存时整份提交，后端 normalizeSite 会再逐项校验一遍。 */
-var THEME_BG_LABELS = { classic: "经典红黑", cyberpunk: "赛博朋克", nightcity: "2077 主菜单", deepdive: "深潜协议",
+/* ══ 网站背景：通用默认 + 七个主题覆盖 ═══════════════════════════════
+ * 每个范围一份 { color,image,video,opacity,blur,scrim,scope }。
+ * "default" 就是原来页面顶部的「背景图片 + 首页动态背景」，其余是各主题的覆盖；
+ * 表单只编辑当前选中的范围，切换胶囊前先把输入读回 state，保存时整份提交，
+ * 后端 normalizeSite 会再逐项校验一遍。 */
+var THEME_BG_LABELS = { default: "通用默认", classic: "经典红黑", cyberpunk: "赛博朋克", nightcity: "2077 主菜单", deepdive: "深潜协议",
   eldenring: "黄金律法", blockcraft: "方块世界", galaxy: "星空银河" };
-var themeBgState = ZFSNSiteSettings.themeBackgroundDefaults();
-var themeBgTheme = "classic";
+var themeBgState = null;
+var themeBgTheme = "default";
 var themeBgReady = false;
+/* 上传归档：{ path, kind:'image'|'video', name, ts }，随 appearance 一起存 */
+var bgLibrary = [];
 
+function bgKindOf(path){ return /\.(?:mp4|webm|ogv|m4v|gif)(?:[?#].*)?$/i.test(String(path || "")) ? "video" : "image"; }
+function bgDefaultEntry(settings){
+  settings = settings || {};
+  return { color: "", image: settings.backgroundImage || "", video: settings.backgroundVideo || "",
+    opacity: Number.isInteger(settings.videoOpacity) ? settings.videoOpacity : 45,
+    blur: Number.isInteger(settings.videoBlur) ? settings.videoBlur : 0,
+    scrim: Number.isInteger(settings.backgroundScrim) ? settings.backgroundScrim : 78,
+    scope: settings.backgroundScope === "all" ? "all" : "home" };
+}
+function bgEmptyState(settings){
+  var state = { default: bgDefaultEntry(settings) };
+  var themes = ZFSNSiteSettings.themeBackgroundDefaults();
+  Object.keys(themes).forEach(function(theme){ state[theme] = Object.assign({}, themes[theme]); });
+  return state;
+}
 function themeBgHasBg(entry){ return !!(entry && (entry.color || entry.image || entry.video)); }
 function renderThemeBgTabs(){
   var box = $("#themebg-tabs"); if(!box) return;
@@ -3921,9 +3945,9 @@ function renderThemeBgTabs(){
   });
 }
 function themeBgReadForm(){
-  if(!themeBgReady) return;
+  if(!themeBgReady || !themeBgState) return;
   var entry = themeBgState[themeBgTheme]; if(!entry) return;
-  entry.color = $("#themebg-color-on").checked ? $("#themebg-color").value : "";
+  entry.color = themeBgTheme !== "default" && $("#themebg-color-on").checked ? $("#themebg-color").value : "";
   entry.image = $("#themebg-image").value.trim();
   entry.video = $("#themebg-video").value.trim();
   entry.opacity = Number($("#themebg-opacity").value);
@@ -3931,9 +3955,18 @@ function themeBgReadForm(){
   entry.scrim = Number($("#themebg-scrim").value);
   entry.scope = $("#themebg-scope").value === "all" ? "all" : "home";
 }
+function bgSetRange(theme){
+  var isDefault = theme === "default";
+  $("#themebg-color-field").style.display = isDefault ? "none" : "";
+  $("#themebg-copy").style.display = isDefault ? "none" : "";
+  $("#themebg-clear-all").textContent = isDefault ? "清空通用背景" : "清空该主题独立背景";
+  $("#themebg-image-msg").textContent = "";
+  $("#themebg-video-msg").textContent = "";
+}
 function themeBgFillForm(){
-  var fallback = ZFSNSiteSettings.themeBackgroundDefaults()[themeBgTheme];
+  var fallback = themeBgTheme === "default" ? bgDefaultEntry({}) : ZFSNSiteSettings.themeBackgroundDefaults()[themeBgTheme];
   var entry = themeBgState[themeBgTheme] || fallback;
+  bgSetRange(themeBgTheme);
   $("#themebg-color-on").checked = !!entry.color;
   $("#themebg-color").value = entry.color || "#07070b";
   $("#themebg-color-value").textContent = entry.color || "跟随主题";
@@ -3943,6 +3976,7 @@ function themeBgFillForm(){
   $("#themebg-blur").value = entry.blur; $("#themebg-blur-value").textContent = entry.blur + "px";
   $("#themebg-scrim").value = entry.scrim; $("#themebg-scrim-value").textContent = entry.scrim + "%";
   $("#themebg-scope").value = entry.scope || "home";
+  renderBgLibraries();
 }
 function themeBgSelect(theme){
   themeBgReadForm();
@@ -3950,24 +3984,120 @@ function themeBgSelect(theme){
   themeBgReady = true;
   themeBgFillForm(); renderThemeBgTabs();
 }
-function themeBgLoad(value, theme){
-  var defaults = ZFSNSiteSettings.themeBackgroundDefaults();
-  themeBgState = defaults;
-  Object.keys(defaults).forEach(function(key){
-    if(value && value[key]) themeBgState[key] = Object.assign({}, defaults[key], value[key]);
+function themeBgLoad(value, theme, settings){
+  settings = settings || {};
+  themeBgState = bgEmptyState(settings);
+  Object.keys(ZFSNSiteSettings.themeBackgroundDefaults()).forEach(function(key){
+    if(value && value[key]) themeBgState[key] = Object.assign({}, themeBgState[key], value[key]);
   });
   themeBgTheme = THEME_BG_LABELS[theme] ? theme : "classic";
   themeBgReady = true;
+  bgRememberCurrentUses();
   themeBgFillForm(); renderThemeBgTabs();
 }
-function themeBgSnapshot(){
+function themeBgFullSnapshot(){
   themeBgReadForm();
   var out = {};
+  if(!themeBgState) return out;
   Object.keys(themeBgState).forEach(function(theme){ out[theme] = Object.assign({}, themeBgState[theme]); });
   return out;
 }
+function themeBgSnapshot(){
+  var all = themeBgFullSnapshot(), out = {};
+  Object.keys(all).forEach(function(theme){ if(theme !== "default") out[theme] = all[theme]; });
+  return out;
+}
 function themeBgTouch(){
-  themeBgReadForm(); appearanceDirty = true; renderThemeBgTabs(); previewAppearance();
+  themeBgReadForm(); appearanceDirty = true; renderThemeBgTabs(); renderBgLibraries(); previewAppearance();
+}
+
+/* ── 背景库：上传留档、点选切换、单独删除 ────────────────────────── */
+function bgLibFind(kind, path){
+  for(var i = 0; i < bgLibrary.length; i++){
+    if(bgLibrary[i].kind === kind && bgLibrary[i].path === path) return i;
+  }
+  return -1;
+}
+function bgRemember(path, kind, name, ts){
+  path = String(path || "").trim(); if(!path) return;
+  kind = kind || bgKindOf(path);
+  var i = bgLibFind(kind, path);
+  if(i >= 0) bgLibrary.splice(i, 1);
+  bgLibrary.unshift({ path: path, kind: kind, name: String(name || "").slice(0, 80), ts: Number(ts) || Date.now() });
+  if(bgLibrary.length > 60) bgLibrary.length = 60;
+}
+/* 旧设置里已经在用的图 / 视频也补进库，方便直接切换 */
+function bgRememberCurrentUses(){
+  if(!themeBgState) return;
+  Object.keys(themeBgState).forEach(function(theme){
+    var entry = themeBgState[theme]; if(!entry) return;
+    if(entry.image) bgRemember(entry.image, "image", "", 0);
+    if(entry.video) bgRemember(entry.video, "video", "", 0);
+  });
+}
+function renderBgLibraries(){
+  if(!themeBgState) return;
+  var entry = themeBgState[themeBgTheme] || {};
+  [["image", "#bg-image-library", entry.image], ["video", "#bg-video-library", entry.video]].forEach(function(pack){
+    var kind = pack[0], box = $(pack[1]), current = pack[2] || "";
+    if(!box) return;
+    box.replaceChildren();
+    bgLibrary.filter(function(item){ return item.kind === kind; }).forEach(function(item){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bg-lib-item" + (item.path === current ? " is-active" : "");
+      btn.title = (item.name ? item.name + " · " : "") + item.path;
+      var thumb;
+      if(kind === "video" && !/\.gif(?:[?#].*)?$/i.test(item.path)){
+        thumb = document.createElement("video");
+        thumb.muted = true; thumb.playsInline = true; thumb.preload = "metadata";
+        thumb.src = mUrl(item.path) + "#t=0.2";
+      } else {
+        thumb = document.createElement("img");
+        thumb.src = mUrl(item.path); thumb.alt = kind === "video" ? "已上传动态背景" : "已上传背景图"; thumb.loading = "lazy";
+      }
+      btn.appendChild(thumb);
+      var tag = document.createElement("span"); tag.className = "bg-lib-kind";
+      tag.textContent = kind === "video" ? (/\.gif(?:[?#].*)?$/i.test(item.path) ? "GIF" : "视频") : "图片";
+      btn.appendChild(tag);
+      var del = document.createElement("button");
+      del.type = "button"; del.title = "从背景库删除"; del.textContent = "×";
+      del.addEventListener("click", function(e){
+        e.stopPropagation();
+        askConfirm("删除背景", "从背景库删掉这一项？用到它的范围会一起清空，保存后前台生效，源文件仍留在媒体库里。", function(){
+          bgForget(item.kind, item.path);
+          toast("已从背景库删除");
+        });
+      });
+      btn.appendChild(del);
+      btn.addEventListener("click", function(){
+        $("#themebg-image").value = kind === "image" ? item.path : $("#themebg-image").value.trim();
+        $("#themebg-video").value = kind === "video" ? item.path : $("#themebg-video").value.trim();
+        themeBgTouch();
+        $("#themebg-msg").textContent = "已选用这个背景，记得保存并应用。";
+      });
+      box.appendChild(btn);
+    });
+  });
+}
+function bgForget(kind, path){
+  var i = bgLibFind(kind, path);
+  if(i >= 0) bgLibrary.splice(i, 1);
+  if(themeBgState){
+    Object.keys(themeBgState).forEach(function(theme){
+      var entry = themeBgState[theme]; if(!entry) return;
+      if(kind === "image" && entry.image === path) entry.image = "";
+      if(kind === "video" && entry.video === path) entry.video = "";
+    });
+  }
+  themeBgTouch();
+}
+function bgUseUploaded(path, kind, name){
+  if(!path) return;
+  bgRemember(path, kind, name);
+  if(kind === "video") $("#themebg-video").value = path;
+  else $("#themebg-image").value = path;
+  themeBgTouch();
 }
 ["#themebg-color-on", "#themebg-color", "#themebg-image", "#themebg-video", "#themebg-opacity",
   "#themebg-blur", "#themebg-scrim", "#themebg-scope"].forEach(function(selector){
@@ -3975,41 +4105,55 @@ function themeBgTouch(){
   if(el){ el.addEventListener("input", themeBgTouch); el.addEventListener("change", themeBgTouch); }
 });
 $("#themebg-image-clear").addEventListener("click", function(){
-  $("#themebg-image").value = ""; themeBgTouch(); $("#themebg-msg").textContent = "已清除该主题背景图，记得保存。";
+  $("#themebg-image").value = ""; themeBgTouch();
+  $("#themebg-image-msg").textContent = "已清除，记得保存。";
 });
 $("#themebg-video-clear").addEventListener("click", function(){
-  $("#themebg-video").value = ""; themeBgTouch(); $("#themebg-msg").textContent = "已清除该主题动态背景，记得保存。";
+  $("#themebg-video").value = ""; themeBgTouch();
+  $("#themebg-video-msg").textContent = "已清除，记得保存。";
 });
 $("#themebg-image-upload").addEventListener("change", function(){
   var file = this.files[0]; if(!file) return; this.value = "";
-  var msg = $("#themebg-msg"); msg.textContent = "图片上传中…";
+  var msg = $("#themebg-image-msg"); msg.textContent = "图片上传中…";
   uploadFiles("image", [file], {}).then(function(data){
     if(!data.files || !data.files.length) throw new Error("背景图上传失败");
-    $("#themebg-image").value = data.files[0].path;
-    themeBgTouch(); msg.textContent = "已上传，记得保存并应用。";
+    bgUseUploaded(data.files[0].path, "image", file.name);
+    msg.textContent = "已上传并放进背景库，记得保存并应用。";
   }).catch(function(error){ msg.textContent = error.message; });
 });
 $("#themebg-video-upload").addEventListener("change", function(){
   var file = this.files[0]; if(!file) return; this.value = "";
-  var msg = $("#themebg-msg"); msg.textContent = "视频上传中…（大文件需要一会儿）";
+  var msg = $("#themebg-video-msg"); msg.textContent = "视频上传中…（大文件需要一会儿）";
+  var kind = "video";
   uploadFiles(/\.gif$/i.test(file.name) ? "image" : "video", [file], {}).then(function(data){
     if(!data.files || !data.files.length) throw new Error("动态背景上传失败");
-    $("#themebg-video").value = data.files[0].path;
-    themeBgTouch(); msg.textContent = "已上传，记得保存并应用。";
+    bgUseUploaded(data.files[0].path, kind, file.name);
+    msg.textContent = "已上传并放进背景库，记得保存并应用。";
   }).catch(function(error){ msg.textContent = error.message; });
 });
 $("#themebg-copy").addEventListener("click", function(){
-  $("#themebg-image").value = $("#site-background-image").value.trim();
-  $("#themebg-video").value = $("#site-bgvideo-src").value.trim();
-  $("#themebg-opacity").value = $("#site-bgvideo-opacity").value;
-  $("#themebg-blur").value = $("#site-bgvideo-blur").value;
-  themeBgTouch(); $("#themebg-msg").textContent = "已把通用背景复制到当前主题，记得保存。";
+  var def = bgDefaultEntry({ backgroundImage: themeBgState["default"].image, backgroundVideo: themeBgState["default"].video,
+    videoOpacity: themeBgState["default"].opacity, videoBlur: themeBgState["default"].blur,
+    backgroundScrim: themeBgState["default"].scrim, backgroundScope: themeBgState["default"].scope });
+  $("#themebg-image").value = def.image;
+  $("#themebg-video").value = def.video;
+  $("#themebg-opacity").value = def.opacity;
+  $("#themebg-blur").value = def.blur;
+  $("#themebg-scrim").value = def.scrim;
+  $("#themebg-scope").value = def.scope;
+  themeBgTouch(); $("#themebg-msg").textContent = "已把通用默认复制到当前主题，记得保存。";
 });
 $("#themebg-clear-all").addEventListener("click", function(){
-  themeBgState[themeBgTheme] = ZFSNSiteSettings.themeBackgroundDefaults()[themeBgTheme];
-  themeBgFillForm(); themeBgTouch(); $("#themebg-msg").textContent = "已清空该主题的独立背景，记得保存。";
+  if(themeBgTheme === "default"){
+    themeBgState["default"] = bgDefaultEntry({});
+  } else {
+    themeBgState[themeBgTheme] = Object.assign({}, ZFSNSiteSettings.themeBackgroundDefaults()[themeBgTheme]);
+  }
+  themeBgFillForm(); themeBgTouch();
+  $("#themebg-msg").textContent = themeBgTheme === "default" ? "已清空通用背景，记得保存。" : "已清空该主题的独立背景，记得保存。";
 });
 /* 先按默认值渲染一次，避免设置还没拉回来时这块是空白的 */
+themeBgState = bgEmptyState({});
 themeBgReady = true; themeBgFillForm(); renderThemeBgTabs();
 
 $("#appearance-reset").addEventListener("click", function(){
@@ -4018,6 +4162,8 @@ $("#appearance-reset").addEventListener("click", function(){
 });
 $("#appearance-save").addEventListener("click", function(){
   var button = this; button.disabled = true;
+  /* 手填地址的背景也补进背景库，保存后就能在列表里点选切换 */
+  themeBgReadForm(); bgRememberCurrentUses();
   api("/api/admin/appearance", { method: "POST", body: JSON.stringify(appearanceValues()) }).then(function(data){
     appearanceDirty = false; appearanceLoaded = true; fillAppearance(data.settings);
     $("#appearance-status").textContent = "已保存。刷新前台或切回前台标签页即可生效。";
@@ -4025,27 +4171,6 @@ $("#appearance-save").addEventListener("click", function(){
     .finally(function(){ button.disabled = false; });
 });
 window.addEventListener("beforeunload", function(event){ if (appearanceDirty) { event.preventDefault(); event.returnValue = ""; } });
-
-$("#site-background-upload").addEventListener("change",function(){
-  var file=this.files[0];if(!file)return;this.value="";
-  $("#appearance-status").textContent="背景正在上传…";
-  uploadFiles("image",[file],{}).then(function(data){if(!data.files||!data.files.length)throw new Error("背景上传失败");$("#site-background-image").value=data.files[0].path;appearanceDirty=true;previewAppearance();$("#appearance-status").textContent="背景已上传，请保存并应用。";}).catch(function(error){$("#appearance-status").textContent=error.message;});
-});
-
-$("#site-bgvideo-upload").addEventListener("change",function(){
-  var file=this.files[0];if(!file)return;this.value="";
-  var msg=$("#site-bgvideo-msg"),src=$("#site-bgvideo-src");
-  msg.textContent="动态背景正在上传…";
-  uploadFiles(/\.gif$/i.test(file.name)?"image":"video",[file],{}).then(function(data){
-    if(!data.files||!data.files.length)throw new Error("动态背景上传失败");
-    src.value=data.files[0].path;appearanceDirty=true;previewAppearance();
-    msg.textContent="已上传，记得点保存并应用。";
-  }).catch(function(error){msg.textContent=error.message;});
-});
-$("#site-bgvideo-clear").addEventListener("click",function(){
-  $("#site-bgvideo-src").value="";appearanceDirty=true;previewAppearance();
-  $("#site-bgvideo-msg").textContent="已清除，记得点保存并应用。";
-});
 
 /* ── 首页头像库：历史头像留存、点击切换、单独删除 ── */
 var siteAvatars = [];

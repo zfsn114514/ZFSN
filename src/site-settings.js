@@ -36,6 +36,12 @@ export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '
   themeBackgrounds: themeBackgroundDefaults(),
   // 首页动态背景：视频 / GIF 铺满首屏，透明度与模糊可调；只在首页生效（见 appearance.js）
   backgroundVideo: '', videoOpacity: 45, videoBlur: 0,
+  /* 通用背景的遮罩强度与铺放范围。以前这两项写死成 78 与 home，
+     现在并进统一表单：主题没单独设 scrim/scope 时就用这里的。 */
+  backgroundScrim: 78, backgroundScope: 'home',
+  /* 后台上传过的背景图 / 动态背景归档：上传后留在这里，随时点选切换，
+     和首页头像库同一套用法（当前使用中的路径仍存在 backgroundImage / themeBackgrounds 里）。 */
+  backgroundLibrary: [],
   // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
   hero: { kicker: '01 / IDENTITY', kickerSub: '个人终端',
     taglines: ['Silver hair. Red oni. Zero limits.', '二次元 / 游戏 / 创作', 'Welcome to my corner of the internet.'] },
@@ -65,7 +71,7 @@ const assetUrlRe = /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/
 const videoExtRe = /\.(?:mp4|webm|ogv|m4v|gif)(?:[?#].*)?$/i;
 
 export function normalizeSite(value = {}, strict = false) {
-  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })), themeBackgrounds: themeBackgroundDefaults() };
+  const result = { ...siteDefaults, menu: { ...siteDefaults.menu }, typing: { ...siteDefaults.typing }, hero: { ...siteDefaults.hero, taglines: siteDefaults.hero.taglines.slice() }, nodes: nodeDefaults.map(n => ({ ...n })), themeBackgrounds: themeBackgroundDefaults(), backgroundLibrary: [] };
   const bad = () => { throw new Error('站点设置格式错误'); };
   for (const [key, min, max] of [['logoSize',80,720],['avatarSize',64,320]]) {
     if (value[key] === undefined) continue;
@@ -98,10 +104,36 @@ export function normalizeSite(value = {}, strict = false) {
       else if(strict)bad();
     }
   }
-  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24]]) {
+  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24],['backgroundScrim',0,100]]) {
     if(value[key]===undefined)continue;
     if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
     else if(strict)bad();
+  }
+  if (value.backgroundScope !== undefined) {
+    if (value.backgroundScope === 'all' || value.backgroundScope === 'home') result.backgroundScope = value.backgroundScope;
+    else if (strict) bad();
+  }
+  /* 背景库：只存「能通过资源白名单」的图/视频路径，按路径去重，最多 60 条。 */
+  if (value.backgroundLibrary !== undefined) {
+    const raw = value.backgroundLibrary;
+    if (!Array.isArray(raw)) { if (strict) bad(); }
+    else {
+      const seen = new Set();
+      for (const item of raw.slice(0, 120)) {
+        if (result.backgroundLibrary.length >= 60) break;
+        if (!item || typeof item !== 'object' || Array.isArray(item)) { if (strict) bad(); continue; }
+        const path = typeof item.path === 'string' ? item.path.trim() : '';
+        if (!path || path.length > 800 || path.includes('..') || !assetUrlRe.test(path)) { if (strict) bad(); continue; }
+        const kind = item.kind === 'video' ? 'video' : 'image';
+        if (kind === 'video' ? !videoExtRe.test(path) : videoExtRe.test(path)) { if (strict) bad(); continue; }
+        const key = kind + ":" + path;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const name = typeof item.name === 'string' ? item.name.replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 80) : '';
+        const ts = Number(item.ts);
+        result.backgroundLibrary.push({ path, kind, name, ts: Number.isFinite(ts) ? ts : 0 });
+      }
+    }
   }
   /* 按主题背景：只认 themeIds 里的键，未知键直接忽略（不报错，方便回滚旧配置）。
    * 每个字段都按「越界即 invalid」处理，strict 时整份设置拒收。 */

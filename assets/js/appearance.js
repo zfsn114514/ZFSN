@@ -269,7 +269,8 @@
     if (/^\/?(?:api\/)?media\//.test(backgroundImage) && window.ZFSN) backgroundImage = (window.ZFSN.getBase() || '') + '/' + backgroundImage.replace(/^\/+/, '');
     /* 兼容老主题里对 --site-background-image 的引用，但真正的图层由 JS 管理 */
     root.style.setProperty('--site-background-image', backgroundImage ? 'url("' + backgroundImage + '")' : 'none');
-    var scrim = typeof perTheme.scrim === 'number' ? perTheme.scrim : 78;
+    var scrim = typeof perTheme.scrim === 'number' ? perTheme.scrim
+      : (typeof settings.backgroundScrim === 'number' ? settings.backgroundScrim : 78);
     applyBackgroundImage(backgroundImage, scrim);
     var siteAvatar = settings.siteAvatar;
     if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (window.ZFSN.getBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
@@ -280,7 +281,7 @@
     applyBackgroundVideo(backgroundVideo, {
       videoOpacity: perVideo ? perTheme.opacity : settings.videoOpacity,
       videoBlur: perVideo ? perTheme.blur : settings.videoBlur,
-      scope: perVideo ? perTheme.scope : 'home'
+      scope: perVideo ? perTheme.scope : (settings.backgroundScope === 'all' ? 'all' : 'home')
     });
     root.dataset.danmaku = settings.danmaku ? 'on' : 'off';
     // PWA：手机状态栏/标题栏颜色跟随主题底色
@@ -317,6 +318,7 @@
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
       a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
       a.backgroundVideo === b.backgroundVideo && a.videoOpacity === b.videoOpacity && a.videoBlur === b.videoBlur &&
+      a.backgroundScrim === b.backgroundScrim && a.backgroundScope === b.backgroundScope &&
       JSON.stringify(a.themeBackgrounds) === JSON.stringify(b.themeBackgrounds) &&
       JSON.stringify(a.typing) === JSON.stringify(b.typing) &&
       JSON.stringify(a.nodes) === JSON.stringify(b.nodes) &&
