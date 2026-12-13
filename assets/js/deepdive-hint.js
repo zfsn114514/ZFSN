@@ -85,10 +85,18 @@
     var on = document.documentElement.getAttribute('data-theme') === 'deepdive';
     if (on && !active) {
       clearTimeout(pending);
+      if (reduce) {
+        type();
+        return;
+      }
+      // 先清空并亮起光标，避免「完整文案闪一下再从头打字」。
+      build();
+      hint.classList.add('dd-hint-typing');
+      textEl.textContent = '';
       pending = setTimeout(function () {
         pending = 0;
         if (!active && document.documentElement.getAttribute('data-theme') === 'deepdive') type();
-      }, 420);
+      }, 320);
     } else if (!on) {
       clearTimeout(pending);
       pending = 0;
