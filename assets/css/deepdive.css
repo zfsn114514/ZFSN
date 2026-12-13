@@ -694,8 +694,11 @@ html[data-theme=deepdive] #page-home .profile-visual .face.front{
   background:url("../avatar.jpg") center/cover no-repeat;
 }
 html[data-theme=deepdive] #page-home .profile-visual .flip-hint{
-  display:block;width:128px;margin-top:7px;text-align:center;color:#6d949b;
-  font:6.5px/1.4 Consolas,monospace;letter-spacing:.02em;
+  display:block;width:max-content;max-width:190px;margin:8px 0 0;
+  position:relative;left:50%;transform:translateX(-50%);
+  text-align:center;color:#9cc4c9;
+  font:500 9.5px/1.55 Consolas,"Microsoft YaHei","Microsoft YaHei UI","PingFang SC",sans-serif;
+  letter-spacing:.045em;white-space:nowrap;
 }
 html[data-theme=deepdive] #page-home .profile-visual .rings{display:none}
 
@@ -852,7 +855,9 @@ html[data-theme=deepdive] #visitor-theme-toggle:hover{border-color:var(--dd-sign
     position:relative;right:auto;top:auto;width:100%;max-width:none;margin-top:16px;
   }
   html[data-theme=deepdive] #page-home .avatar-stage{width:92px;height:110px}
-  html[data-theme=deepdive] #page-home .profile-visual .flip-hint{width:92px;text-align:left}
+  html[data-theme=deepdive] #page-home .profile-visual .flip-hint{
+    width:max-content;max-width:170px;left:0;transform:none;text-align:left;font-size:8.5px;
+  }
   html[data-theme=deepdive] .hero .deepdive-logo{width:min(330px,100%)}
   html[data-theme=deepdive] #page-home .hero>.links{grid-template-columns:1fr;gap:8px;margin-top:14px}
   html[data-theme=deepdive] .nav,
