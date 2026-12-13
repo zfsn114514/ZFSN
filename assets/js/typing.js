@@ -124,7 +124,7 @@
   /* ── DOM ──────────────────────────────────────────────────── */
   var $ = function (sel) { return document.querySelector(sel); };
   var els = {
-    lines: $('#ty-lines'), caret: $('#ty-caret'), stage: $('#ty-stage'), hint: $('#ty-hint'),
+    lines: $('#ty-lines'), caret: $('#ty-caret'), stage: $('#ty-stage'),
     input: $('#ty-input'), linesWrap: $('#ty-lines'),
     wpm: $('#ty-wpm'), acc: $('#ty-acc'), combo: $('#ty-combo'), comboBest: $('#ty-combo-best'),
     time: $('#ty-time'), progress: $('#ty-progress'),
