@@ -1,0 +1,210 @@
+#visitor-theme-toggle{position:fixed;left:24px;bottom:24px;z-index:40;display:flex;align-items:center;gap:8px;padding:11px 15px;border:1px solid #526477;border-radius:10px;background:#111a26f5;color:#e5eff6;font:12px system-ui,'Microsoft YaHei',sans-serif;cursor:pointer;box-shadow:0 6px 24px #0005;transition:border-color .15s,background .15s}
+#visitor-theme-toggle>span{color:#75eeec;font-size:17px}#visitor-theme-toggle:hover{border-color:#75eeec;background:#192738}#visitor-theme-toggle:focus-visible,#visitor-theme-panel button:focus-visible{outline:2px solid #75eeec;outline-offset:3px}
+#visitor-theme-panel{position:fixed;inset:auto auto 86px 24px;margin:0;width:370px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 120px);overflow:auto;padding:23px;background:#101823;color:#e5eff6;border:1px solid #34465b;border-radius:17px;box-shadow:0 24px 90px #0009;font:13px/1.6 system-ui,'Microsoft YaHei',sans-serif;box-sizing:border-box}
+#visitor-theme-panel::backdrop{background:rgba(0,5,12,.36);backdrop-filter:blur(2px)}
+.vt-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.vt-heading small{font:9px Consolas,monospace;letter-spacing:.15em;color:#75eeec}.vt-heading h2{font-size:19px;letter-spacing:0;margin:5px 0 0;color:#e5eff6;font-weight:650}.vt-close{width:30px;height:30px;border:1px solid #34465b;border-radius:7px;background:#192334;color:#b3c5d7;font:20px/1 system-ui;cursor:pointer}
+#visitor-theme-panel>p{font-size:11px;color:#99acc2;margin:14px 0 18px}.vt-options{display:grid;gap:9px}.vt-option{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid #2b3c50;border-radius:10px;background:#0b121d;color:#e5eff6;text-align:left;cursor:pointer;font:inherit;transition:background .15s,border-color .15s}.vt-option:hover{background:#19283b;border-color:#66809c}.vt-option[aria-pressed=true]{background:#142c35;border-color:#75eeec}.vt-option strong{display:block;font-size:12px;font-weight:600}.vt-option small{display:block;font-size:10px;color:#99acc2;margin-top:4px}.vt-swatch{width:34px;height:34px;flex:0 0 34px;border-radius:7px;background:linear-gradient(135deg,#b3c5d7 30%,#283e55 30%)}[data-theme=classic]>.vt-swatch{background:linear-gradient(135deg,#ff2d4a 35%,#1d1020 35%)}[data-theme=cyberpunk]>.vt-swatch{background:linear-gradient(135deg,#f3e600 30%,#080c12 30%,#080c12 70%,#75eeec 70%);border-radius:0}[data-theme=nightcity]>.vt-swatch{background:linear-gradient(90deg,#852c3b 50%,#081726 50%);border-top:2px solid #f3e600;border-radius:0}.vt-check{margin-left:auto;color:#75eeec;visibility:hidden}.vt-option[aria-pressed=true] .vt-check{visibility:visible}.vt-foot{padding-top:15px;font-size:10px;color:#99acc2}
+@media(max-width:900px){#visitor-theme-toggle{left:auto;right:16px;top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;z-index:70;width:42px;height:42px;padding:0;border-radius:50%;justify-content:center;font-size:0;gap:0}#visitor-theme-toggle>span{font-size:18px}#visitor-theme-panel{left:16px;right:16px;bottom:calc(140px + env(safe-area-inset-bottom,0px));width:auto;max-height:calc(100dvh - 175px);padding:20px}}
+/* 761–900：顶栏还有 7 个页签，右上角会压住「留言」；移到页头下方的右侧留白。 */
+@media (min-width: 761px) and (max-width: 900px){#visitor-theme-toggle{top:calc(70px + env(safe-area-inset-top));right:8px}}@media(prefers-reduced-motion:reduce){#visitor-theme-toggle,.vt-option{transition:none}}
+[data-theme=deepdive]>.vt-swatch{background:linear-gradient(135deg,#39e6c8 22%,#08131f 22%,#08131f 68%,#7fe9ff 68%);border:1px solid #39e6c8;border-radius:2px}
+[data-theme=eldenring]>.vt-swatch{background:radial-gradient(circle at 50% 45%,transparent 27%,#e6c68b 28% 34%,transparent 35%),radial-gradient(circle at 50% 45%,transparent 42%,#8a6630 43% 46%,transparent 47%),linear-gradient(160deg,#1a130a,#0a0704);border:1px solid #8a6630;border-radius:0;box-shadow:inset 0 0 12px rgba(216,180,106,.18)}
+[data-theme=blockcraft]>.vt-swatch{background:linear-gradient(180deg,#7fc95a 0 28%,#8b5a2b 28% 100%);border:2px solid #2b2b33;border-radius:0;box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.4)}
+
+/* 多页版把风格选项做成 <a>（跳转而不是就地换肤），补掉链接默认下划线。 */
+.vt-option{text-decoration:none}
+
+/* ── 风格缩略图：每枚都是一幅 46px 的微缩场景 ─────────────────────
+   统一的外框、玻璃高光与内阴影让七枚图标保持同一套材质；
+   主题专属的渐变/伪元素负责各自的辨识度。 */
+.vt-option{gap:13px;padding:11px 12px}
+.vt-swatch{
+  --sw-glow:rgba(164,209,255,.34);
+  position:relative;isolation:isolate;overflow:hidden;
+  width:46px;height:46px;flex:0 0 46px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.16);
+  background:
+    radial-gradient(circle at 27% 22%,rgba(255,255,255,.9) 0 1px,transparent 1.9px),
+    radial-gradient(circle at 74% 76%,rgba(117,238,236,.65) 0 1px,transparent 1.9px),
+    linear-gradient(135deg,#e7f2fc 0 33%,#aac1d5 33% 48%,#425d74 48% 68%,#152534 68% 100%);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.38),
+    inset 0 1px 0 rgba(255,255,255,.2),
+    inset 0 -10px 18px rgba(0,0,0,.28);
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.vt-swatch::before{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
+  background:
+    linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.08) 23%,transparent 48%),
+    linear-gradient(0deg,rgba(0,0,0,.24),transparent 42%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+}
+.vt-swatch::after{content:"";position:absolute;z-index:3;pointer-events:none}
+.vt-option:hover .vt-swatch{transform:translateY(-1px) scale(1.025);border-color:rgba(255,255,255,.26)}
+.vt-option[aria-pressed=true] .vt-swatch{
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.2),
+    0 6px 18px rgba(0,0,0,.42),
+    0 0 20px var(--sw-glow);
+}
+[data-theme=default]>.vt-swatch::after{
+  inset:12px;border:1px solid rgba(255,255,255,.62);border-radius:1px;
+  transform:rotate(45deg);
+  box-shadow:0 0 7px rgba(255,255,255,.28);
+}
+
+/* 经典红黑：一枚被打磨过的暗红宝石，中心留一点高光。 */
+[data-theme=classic]>.vt-swatch{
+  --sw-glow:rgba(255,63,92,.42);
+  border-color:rgba(255,112,131,.3);
+  background:
+    radial-gradient(circle at 50% 50%,#fff0f3 0 1px,#ff5a72 1.6px 2.6px,transparent 4px),
+    linear-gradient(135deg,transparent 0 45%,rgba(255,255,255,.16) 45% 49%,transparent 49%),
+    radial-gradient(circle at 28% 24%,#ff7185 0,#d51c3d 22%,#721024 49%,#260810 74%,#0b0306 100%);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.42),
+    inset 0 0 18px rgba(255,38,82,.24),
+    inset 0 1px 0 rgba(255,200,208,.25);
+}
+[data-theme=classic]>.vt-swatch::after{
+  inset:5px;border:1px solid rgba(255,158,172,.24);border-radius:8px;
+  background:linear-gradient(150deg,rgba(255,255,255,.12),transparent 38%);
+}
+
+/* 赛博朋克：黑色底片上的黄/青双斜切，右上角留一个切角标记。 */
+[data-theme=cyberpunk]>.vt-swatch{
+  --sw-glow:rgba(244,230,0,.38);
+  border-radius:3px;border-color:rgba(244,230,0,.32);
+  background:
+    linear-gradient(90deg,transparent 0 7%,rgba(117,238,236,.9) 7% 9%,transparent 9%),
+    linear-gradient(135deg,transparent 0 35%,#f4e600 35% 49%,#101014 49% 55%,#75eeec 55% 60%,transparent 60%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 4px),
+    radial-gradient(circle at 76% 78%,rgba(117,238,236,.28),transparent 30%),
+    linear-gradient(145deg,#151820,#05070a);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.45),
+    inset 0 0 0 1px rgba(244,230,0,.16),
+    inset 0 -8px 16px rgba(0,0,0,.42);
+}
+[data-theme=cyberpunk]>.vt-swatch::after{
+  top:0;right:0;width:0;height:0;
+  border-top:10px solid #05070a;
+  border-left:10px solid transparent;
+  filter:drop-shadow(-1px 1px 0 rgba(244,230,0,.65));
+}
+
+/* 2077：暗蓝天幕、左侧暗红立柱、顶部黄线与底部霓虹窗格。 */
+[data-theme=nightcity]>.vt-swatch{
+  --sw-glow:rgba(243,230,0,.3);
+  border-radius:4px;border-color:rgba(243,230,0,.24);
+  background:
+    radial-gradient(circle at 82% 26%,#f3e600 0 1px,transparent 1.8px),
+    radial-gradient(circle at 40% 72%,rgba(117,238,236,.8) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 58% 72%,rgba(117,238,236,.6) 0 1px,transparent 1.6px),
+    linear-gradient(180deg,transparent 0 63%,rgba(243,230,0,.9) 63% 65%,transparent 65%),
+    repeating-linear-gradient(90deg,transparent 0 4px,rgba(117,238,236,.24) 4px 5px,transparent 5px 9px) bottom/100% 25% no-repeat,
+    linear-gradient(90deg,#922b40 0 23%,rgba(146,43,64,.34) 23% 26%,transparent 26%),
+    radial-gradient(ellipse at 72% 0%,rgba(52,100,150,.8),transparent 54%),
+    linear-gradient(180deg,#122235,#060c13 76%);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.44),
+    inset 0 0 0 1px rgba(243,230,0,.1),
+    inset 0 -10px 18px rgba(0,0,0,.46);
+}
+[data-theme=nightcity]>.vt-swatch::after{
+  left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,#f3e600 0 38%,rgba(243,230,0,.14) 38% 100%);
+}
+
+/* 深潜协议：深海声呐环 + 中心信号点，青色玻璃内发光。 */
+[data-theme=deepdive]>.vt-swatch{
+  --sw-glow:rgba(57,230,200,.46);
+  border-radius:10px;border-color:rgba(104,255,229,.55);
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 8px,rgba(104,255,229,.9) 9px 10px,transparent 11px 16px,rgba(104,255,229,.5) 17px 18px,transparent 19px),
+    radial-gradient(circle at 50% 50%,rgba(57,230,200,.35),transparent 58%),
+    linear-gradient(150deg,rgba(127,233,255,.26),transparent 38%),
+    repeating-linear-gradient(90deg,rgba(127,233,255,.06) 0 1px,transparent 1px 4px),
+    radial-gradient(circle at 30% 20%,#155b68,#082430 52%,#030b12 100%);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.44),
+    inset 0 0 20px rgba(57,230,200,.26),
+    0 0 14px rgba(57,230,200,.12);
+}
+[data-theme=deepdive]>.vt-swatch::after{
+  left:50%;top:50%;width:4px;height:4px;border-radius:50%;
+  background:#dcfffa;box-shadow:0 0 8px #7fe9ff;
+  transform:translate(-50%,-50%);
+}
+
+/* 黄金律法：黑金底上的破碎法环、金色裂纹与两点余烬。 */
+[data-theme=eldenring]>.vt-swatch{
+  --sw-glow:rgba(216,180,106,.42);
+  border-radius:2px;border-color:rgba(216,180,106,.55);
+  background:
+    radial-gradient(circle at 50% 45%,transparent 0 8px,#e6c68b 9px 10px,transparent 11px 15px,rgba(138,102,48,.72) 16px 17px,transparent 18px),
+    radial-gradient(circle at 24% 70%,rgba(255,196,92,.9) 0 1px,transparent 2px),
+    radial-gradient(circle at 76% 28%,rgba(255,196,92,.62) 0 1px,transparent 2px),
+    radial-gradient(ellipse at 50% 48%,rgba(216,180,106,.28),transparent 62%),
+    linear-gradient(160deg,#21180d,#080604 74%);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.46),
+    inset 0 0 18px rgba(216,180,106,.2),
+    inset 0 1px 0 rgba(255,230,170,.22);
+}
+[data-theme=eldenring]>.vt-swatch::after{
+  inset:5px;border:1px solid rgba(216,180,106,.18);border-radius:0;
+  background:linear-gradient(125deg,transparent 46%,rgba(230,198,139,.6) 47% 49%,transparent 50%);
+}
+
+/* 方块世界：像素草皮 + 泥土剖面，保留硬边高光与右下阴影。 */
+[data-theme=blockcraft]>.vt-swatch{
+  --sw-glow:rgba(127,201,90,.34);
+  border-radius:2px;border:2px solid #202028;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.26) 0 2px,transparent 2px),
+    linear-gradient(180deg,#8ed65f 0 30%,#66a63c 30% 34%,#8b5a2b 34% 100%);
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.32),
+    inset -3px -3px 0 rgba(0,0,0,.42),
+    0 5px 12px rgba(0,0,0,.36);
+  image-rendering:pixelated;
+}
+[data-theme=blockcraft]>.vt-swatch::before{
+  background:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.09) 0 2px,transparent 2px 4px),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 2px,transparent 2px 4px);
+  mix-blend-mode:overlay;
+}
+[data-theme=blockcraft]>.vt-swatch::after{
+  right:5px;bottom:5px;width:8px;height:4px;background:#6b4522;
+  box-shadow:-12px 0 0 #7a4d26,-24px 0 0 #5d3b1e;
+  opacity:.92;
+}
+
+/* 星空银河：冷紫星云、散落星点与一道倾斜轨道。 */
+[data-theme=galaxy]>.vt-swatch{
+  --sw-glow:rgba(139,124,255,.46);
+  border-radius:12px;border-color:rgba(180,160,255,.35);
+  background:
+    radial-gradient(circle at 22% 24%,#fff 0 1px,transparent 1.7px),
+    radial-gradient(circle at 72% 18%,#e8e3ff 0 .8px,transparent 1.5px),
+    radial-gradient(circle at 68% 72%,#fff 0 1px,transparent 1.7px),
+    radial-gradient(circle at 38% 66%,#bda8ff 0 1px,transparent 1.8px),
+    radial-gradient(circle at 80% 48%,#8ce8ff 0 .8px,transparent 1.5px),
+    radial-gradient(ellipse at 32% 38%,rgba(139,124,255,.82),transparent 56%),
+    radial-gradient(ellipse at 72% 70%,rgba(58,210,255,.36),transparent 56%),
+    linear-gradient(160deg,#191331,#070510 72%);
+  box-shadow:
+    0 5px 14px rgba(0,0,0,.44),
+    inset 0 0 18px rgba(139,124,255,.28),
+    inset 0 1px 0 rgba(220,210,255,.18);
+}
+[data-theme=galaxy]>.vt-swatch::after{
+  left:6px;top:16px;width:34px;height:14px;
+  border:1px solid rgba(190,174,255,.58);border-radius:50%;
+  transform:rotate(-24deg);
+  box-shadow:0 0 8px rgba(139,124,255,.38);
+}
+
