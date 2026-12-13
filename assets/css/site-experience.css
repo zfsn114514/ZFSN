@@ -25,11 +25,14 @@ html[data-theme=nightcity] .profile-visual{width:max(220px,var(--site-avatar-siz
 .site-bg-video-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.5));pointer-events:none}
 html[data-motion=off] .site-bg-video{opacity:0}
 @media(prefers-reduced-motion:reduce){.site-bg-video{opacity:0}}
-/* 背景图 + 压暗遮罩：遮罩强度由后台「按主题背景」的 scrim 控制
- * （--site-bg-scrim-strong / -soft 由 appearance.js 下发，0-1）。
- * 不用固定 opacity，是为了让不同主题能各自调「图看清」还是「字看清」。 */
-html[data-custom-background=on] body::before{background-image:linear-gradient(90deg,rgba(0,0,0,var(--site-bg-scrim-strong,.78)),rgba(0,0,0,var(--site-bg-scrim-soft,.35))),var(--site-background-image);background-size:cover;background-position:center;opacity:1}
-html[data-custom-background=on][data-theme=blockcraft] body::before{background-blend-mode:normal}
+/* 自定义背景（背景图 / 动态视频）接管整屏后，主题自带的那层「整屏画」必须让位，
+   否则就会和新背景叠在一起（方块世界的 mc-world 场景、2077 的城市剪影、星云、
+   黄金光晕、水下网格都算）。主题装饰性的细纹理也一并关掉，保证背景只由后台决定。
+   注意：两个 data 属性由 appearance.js 在应用/移除背景时切换。 */
+html[data-custom-background=on] body::before,
+html[data-custom-video=on] body::before{background-image:none!important}
+html[data-custom-background=on] .mc-world,
+html[data-custom-video=on] .mc-world{display:none!important}
 html .page.active{animation:none}
 html #wipe{background:transparent;opacity:0;pointer-events:none!important;transition:opacity .12s ease;overflow:hidden}
 html #wipe.on{opacity:1}
