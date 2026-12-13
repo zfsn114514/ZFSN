@@ -20,7 +20,7 @@ const nodeMax = 12;
 const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy'];
 function themeBackgroundDefaults() {
   const out = {};
-  for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, scope: 'home' };
+  for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, brightness: 100, scope: 'home' };
   return out;
 }
 const assetUrlRe = /^(?:https:\/\/[^\s"'()\\<>]+|\/?assets\/[a-zA-Z0-9_./%-]+|\/?(?:api\/)?media\/[a-zA-Z0-9_./%-]+)$/;
@@ -32,6 +32,8 @@ const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '', site
   backgroundVideo: '', videoOpacity: 45, videoBlur: 0,
   /* 通用背景的遮罩强度与铺放范围；主题没单独设就用这里的 */
   backgroundScrim: 78, backgroundScope: 'home',
+  /* 背景亮度（%）：20 很暗 → 180 很亮，100 保持原图 */
+  backgroundBrightness: 100,
   /* 后台上传过的背景图 / 动态背景归档，点选即可切换 */
   backgroundLibrary: [],
   // 首页身份舱文案：左上角小标签 + 打字机轮播的几句自我介绍，后台可增删改
@@ -90,7 +92,7 @@ function normalizeSite(value = {}, strict = false) {
       else if(strict)bad();
     }
   }
-  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24],['backgroundScrim',0,100]]) {
+  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24],['backgroundScrim',0,100],['backgroundBrightness',20,180]]) {
     if(value[key]===undefined)continue;
     if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
     else if(strict)bad();
@@ -142,7 +144,7 @@ function normalizeSite(value = {}, strict = false) {
         if (ok) dst[key] = url;
         else if (strict) bad();
       }
-      for (const [key, min, max] of [['opacity', 0, 100], ['blur', 0, 24], ['scrim', 0, 100]]) {
+      for (const [key, min, max] of [['opacity', 0, 100], ['blur', 0, 24], ['scrim', 0, 100], ['brightness', 20, 180]]) {
         if (entry[key] === undefined) continue;
         if (Number.isInteger(entry[key]) && entry[key] >= min && entry[key] <= max) dst[key] = entry[key];
         else if (strict) bad();

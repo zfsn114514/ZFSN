@@ -28,7 +28,7 @@ export const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'elden
  * 每项留空都回落到「站点通用」的那套设置，所以老配置行为完全不变。 */
 export function themeBackgroundDefaults() {
   const out = {};
-  for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, scope: 'home' };
+  for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, brightness: 100, scope: 'home' };
   return out;
 }
 
@@ -39,6 +39,9 @@ export const siteDefaults = { logoSize: 470, avatarSize: 200, backgroundImage: '
   /* 通用背景的遮罩强度与铺放范围。以前这两项写死成 78 与 home，
      现在并进统一表单：主题没单独设 scrim/scope 时就用这里的。 */
   backgroundScrim: 78, backgroundScope: 'home',
+  /* 背景亮度（%）：20 很暗 → 180 很亮，100 保持原图。和遮罩叠加使用，
+     遮罩负责压暗、亮度负责提亮，两个方向都能调。 */
+  backgroundBrightness: 100,
   /* 后台上传过的背景图 / 动态背景归档：上传后留在这里，随时点选切换，
      和首页头像库同一套用法（当前使用中的路径仍存在 backgroundImage / themeBackgrounds 里）。 */
   backgroundLibrary: [],
@@ -104,7 +107,7 @@ export function normalizeSite(value = {}, strict = false) {
       else if(strict)bad();
     }
   }
-  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24],['backgroundScrim',0,100]]) {
+  for(const [key,min,max] of [['videoOpacity',0,100],['videoBlur',0,24],['backgroundScrim',0,100],['backgroundBrightness',20,180]]) {
     if(value[key]===undefined)continue;
     if(Number.isInteger(value[key]) && value[key]>=min && value[key]<=max) result[key]=value[key];
     else if(strict)bad();
@@ -158,7 +161,7 @@ export function normalizeSite(value = {}, strict = false) {
         if (ok) dst[key] = url;
         else if (strict) bad();
       }
-      for (const [key, min, max] of [['opacity', 0, 100], ['blur', 0, 24], ['scrim', 0, 100]]) {
+      for (const [key, min, max] of [['opacity', 0, 100], ['blur', 0, 24], ['scrim', 0, 100], ['brightness', 20, 180]]) {
         if (entry[key] === undefined) continue;
         if (Number.isInteger(entry[key]) && entry[key] >= min && entry[key] <= max) dst[key] = entry[key];
         else if (strict) bad();

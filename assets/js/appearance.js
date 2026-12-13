@@ -148,17 +148,23 @@
     if (bgImage && bgImage.parentNode) bgImage.parentNode.removeChild(bgImage);
     bgImage = null; bgImageSrc = '';
   }
-  function applyBackgroundImage(src, scrim){
+  function applyBackgroundImage(src, scrim, brightness){
     var root = document.documentElement;
     var url = String(src || '').trim();
     if (!url) { removeBgImage(); root.dataset.customBackground = 'off'; return; }
     root.dataset.customBackground = 'on';
     root.style.setProperty('--site-bg-scrim-strong', (Math.max(0, Math.min(100, scrim)) / 100).toFixed(2));
     root.style.setProperty('--site-bg-scrim-soft', (Math.max(0, Math.min(100, scrim)) * 0.45 / 100).toFixed(2));
+    var bright = typeof brightness === 'number' && isFinite(brightness) ? brightness : 100;
+    root.style.setProperty('--site-bg-brightness', (Math.max(20, Math.min(180, bright)) / 100).toFixed(2));
     if (!bgImage) {
       bgImage = document.createElement('div');
       bgImage.className = 'site-bg-image';
       bgImage.setAttribute('aria-hidden', 'true');
+      /* 图片单独一层：亮度 filter 只作用在照片上，不会顺带把压暗遮罩提亮 */
+      var photo = document.createElement('span');
+      photo.className = 'site-bg-image-photo';
+      bgImage.appendChild(photo);
       var scrimEl = document.createElement('span');
       scrimEl.className = 'site-bg-image-scrim';
       bgImage.appendChild(scrimEl);
@@ -166,7 +172,8 @@
     }
     if (bgImageSrc !== url) {
       bgImageSrc = url;
-      bgImage.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+      var layer = bgImage.querySelector('.site-bg-image-photo') || bgImage;
+      layer.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
     }
   }
 
@@ -195,8 +202,10 @@
     root.dataset.customVideo = 'on';
     var opacity = settings && settings.videoOpacity != null ? settings.videoOpacity : 45;
     var blur = settings && settings.videoBlur != null ? settings.videoBlur : 0;
+    var bright = settings && settings.brightness != null ? settings.brightness : 100;
     root.style.setProperty('--site-video-opacity', (Math.max(0, Math.min(100, opacity)) / 100).toFixed(2));
     root.style.setProperty('--site-video-blur', Math.max(0, Math.min(24, blur)) + 'px');
+    root.style.setProperty('--site-video-brightness', (Math.max(20, Math.min(180, bright)) / 100).toFixed(2));
 
     var kind = /\.gif(?:[?#].*)?$/i.test(src) ? 'img' : 'video';
     if (bgVideo && bgVideoKind !== kind) removeBgVideo();
@@ -269,18 +278,24 @@
     if (/^\/?(?:api\/)?media\//.test(backgroundImage) && window.ZFSN) backgroundImage = (window.ZFSN.getBase() || '') + '/' + backgroundImage.replace(/^\/+/, '');
     /* 兼容老主题里对 --site-background-image 的引用，但真正的图层由 JS 管理 */
     root.style.setProperty('--site-background-image', backgroundImage ? 'url("' + backgroundImage + '")' : 'none');
-    var scrim = typeof perTheme.scrim === 'number' ? perTheme.scrim
+    var perVideo = String(perTheme.video || '').trim();
+    /* 遮罩 / 亮度跟着各自的图层走：主题有自己那张图才用主题的数值，
+       否则回落到通用默认；动态背景单独判断，避免主题只配了图时把通用视频的亮度卡死。 */
+    var scrim = perTheme.image && typeof perTheme.scrim === 'number' ? perTheme.scrim
       : (typeof settings.backgroundScrim === 'number' ? settings.backgroundScrim : 78);
-    applyBackgroundImage(backgroundImage, scrim);
+    var brightness = perTheme.image && typeof perTheme.brightness === 'number' ? perTheme.brightness
+      : (typeof settings.backgroundBrightness === 'number' ? settings.backgroundBrightness : 100);
+    applyBackgroundImage(backgroundImage, scrim, brightness);
     var siteAvatar = settings.siteAvatar;
     if (/^\/?(?:api\/)?media\//.test(siteAvatar) && window.ZFSN) siteAvatar = (window.ZFSN.getBase() || '') + '/' + siteAvatar.replace(/^\/+/, '');
     root.dataset.siteAvatar = siteAvatar ? 'on' : 'off';
-    var perVideo = String(perTheme.video || '').trim();
     var backgroundVideo = perVideo || String(settings.backgroundVideo || '').trim();
     if (/^\/?(?:api\/)?media\//.test(backgroundVideo) && window.ZFSN) backgroundVideo = (window.ZFSN.getBase() || '') + '/' + backgroundVideo.replace(/^\/+/, '');
     applyBackgroundVideo(backgroundVideo, {
       videoOpacity: perVideo ? perTheme.opacity : settings.videoOpacity,
       videoBlur: perVideo ? perTheme.blur : settings.videoBlur,
+      brightness: perVideo && typeof perTheme.brightness === 'number' ? perTheme.brightness
+        : (typeof settings.backgroundBrightness === 'number' ? settings.backgroundBrightness : 100),
       scope: perVideo ? perTheme.scope : (settings.backgroundScope === 'all' ? 'all' : 'home')
     });
     root.dataset.danmaku = settings.danmaku ? 'on' : 'off';
@@ -318,7 +333,7 @@
       a.logoSize === b.logoSize && a.avatarSize === b.avatarSize &&
       a.backgroundImage === b.backgroundImage && a.siteAvatar === b.siteAvatar && a.danmaku === b.danmaku &&
       a.backgroundVideo === b.backgroundVideo && a.videoOpacity === b.videoOpacity && a.videoBlur === b.videoBlur &&
-      a.backgroundScrim === b.backgroundScrim && a.backgroundScope === b.backgroundScope &&
+      a.backgroundScrim === b.backgroundScrim && a.backgroundScope === b.backgroundScope && a.backgroundBrightness === b.backgroundBrightness &&
       JSON.stringify(a.themeBackgrounds) === JSON.stringify(b.themeBackgrounds) &&
       JSON.stringify(a.typing) === JSON.stringify(b.typing) &&
       JSON.stringify(a.nodes) === JSON.stringify(b.nodes) &&

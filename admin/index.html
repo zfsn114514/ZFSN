@@ -813,8 +813,8 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.909f40ad.js"></script>
-<script src="../assets/js/appearance.5ec75889.js"></script>
+<script src="../assets/js/site-settings-browser.485d921a.js"></script>
+<script src="../assets/js/appearance.65d398cf.js"></script>
 <script src="../assets/js/block/textures.js?v=20261213c"></script>
 <script src="../assets/js/block/sfx.js?v=20261213c"></script>
 <script src="../assets/js/block/theme.js?v=20261213d"></script>
@@ -1233,6 +1233,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             <div class="fld"><label for="themebg-opacity">动态背景不透明度 <output id="themebg-opacity-value"></output></label><input type="range" id="themebg-opacity" min="0" max="100" value="45"></div>
             <div class="fld"><label for="themebg-blur">动态背景模糊 <output id="themebg-blur-value"></output></label><input type="range" id="themebg-blur" min="0" max="24" value="0"></div>
             <div class="fld"><label for="themebg-scrim">背景图遮罩 <output id="themebg-scrim-value"></output></label><input type="range" id="themebg-scrim" min="0" max="100" value="78"><div class="hint">越高图越暗、文字越清楚；0 = 原图直出。</div></div>
+            <div class="fld"><label for="themebg-brightness">背景亮度 <output id="themebg-brightness-value"></output></label><input type="range" id="themebg-brightness" min="20" max="180" step="1" value="100"><div class="hint">100% = 原图；往右提亮、往左压暗，和遮罩一正一反配合着调。</div></div>
             <div class="fld"><label for="themebg-scope">动态背景范围</label><select id="themebg-scope"><option value="home">仅首页</option><option value="all">全站铺满</option></select></div>
           </div>
           <div class="themebg-row">
@@ -3809,6 +3810,7 @@ function appearanceValues(){
     backgroundVideo: bgDefault.video,
     videoOpacity: bgDefault.opacity, videoBlur: bgDefault.blur,
     backgroundScrim: bgDefault.scrim, backgroundScope: bgDefault.scope,
+    backgroundBrightness: bgDefault.brightness,
     visitorThemeSwitcher: $("#site-visitor-theme-switcher").checked,
     effects: { particles: $("#site-effect-particles").checked, trail: $("#site-effect-trail").checked, glow: $("#site-effect-glow").checked },
     typing: { background: bgInput ? bgInput.value : "aurora",
@@ -3921,6 +3923,7 @@ function bgDefaultEntry(settings){
     opacity: Number.isInteger(settings.videoOpacity) ? settings.videoOpacity : 45,
     blur: Number.isInteger(settings.videoBlur) ? settings.videoBlur : 0,
     scrim: Number.isInteger(settings.backgroundScrim) ? settings.backgroundScrim : 78,
+    brightness: Number.isInteger(settings.backgroundBrightness) ? settings.backgroundBrightness : 100,
     scope: settings.backgroundScope === "all" ? "all" : "home" };
 }
 function bgEmptyState(settings){
@@ -3953,6 +3956,7 @@ function themeBgReadForm(){
   entry.opacity = Number($("#themebg-opacity").value);
   entry.blur = Number($("#themebg-blur").value);
   entry.scrim = Number($("#themebg-scrim").value);
+  entry.brightness = Number($("#themebg-brightness").value);
   entry.scope = $("#themebg-scope").value === "all" ? "all" : "home";
 }
 function bgSetRange(theme){
@@ -3975,6 +3979,8 @@ function themeBgFillForm(){
   $("#themebg-opacity").value = entry.opacity; $("#themebg-opacity-value").textContent = entry.opacity + "%";
   $("#themebg-blur").value = entry.blur; $("#themebg-blur-value").textContent = entry.blur + "px";
   $("#themebg-scrim").value = entry.scrim; $("#themebg-scrim-value").textContent = entry.scrim + "%";
+  var bright = typeof entry.brightness === "number" ? entry.brightness : 100;
+  $("#themebg-brightness").value = bright; $("#themebg-brightness-value").textContent = bright + "%";
   $("#themebg-scope").value = entry.scope || "home";
   renderBgLibraries();
 }
@@ -4101,7 +4107,7 @@ function bgUseUploaded(path, kind, name){
   themeBgTouch();
 }
 ["#themebg-color-on", "#themebg-color", "#themebg-image", "#themebg-video", "#themebg-opacity",
-  "#themebg-blur", "#themebg-scrim", "#themebg-scope"].forEach(function(selector){
+  "#themebg-blur", "#themebg-scrim", "#themebg-brightness", "#themebg-scope"].forEach(function(selector){
   var el = $(selector);
   if(el){ el.addEventListener("input", themeBgTouch); el.addEventListener("change", themeBgTouch); }
 });
@@ -4135,12 +4141,14 @@ $("#themebg-video-upload").addEventListener("change", function(){
 $("#themebg-copy").addEventListener("click", function(){
   var def = bgDefaultEntry({ backgroundImage: themeBgState["default"].image, backgroundVideo: themeBgState["default"].video,
     videoOpacity: themeBgState["default"].opacity, videoBlur: themeBgState["default"].blur,
-    backgroundScrim: themeBgState["default"].scrim, backgroundScope: themeBgState["default"].scope });
+    backgroundScrim: themeBgState["default"].scrim, backgroundScope: themeBgState["default"].scope,
+    backgroundBrightness: themeBgState["default"].brightness });
   $("#themebg-image").value = def.image;
   $("#themebg-video").value = def.video;
   $("#themebg-opacity").value = def.opacity;
   $("#themebg-blur").value = def.blur;
   $("#themebg-scrim").value = def.scrim;
+  $("#themebg-brightness").value = def.brightness;
   $("#themebg-scope").value = def.scope;
   themeBgTouch(); $("#themebg-msg").textContent = "已把通用默认复制到当前主题，记得保存。";
 });
