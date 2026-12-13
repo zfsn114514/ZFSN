@@ -18,6 +18,8 @@ P8 让编辑器布局可拖动：左右侧栏之间有竖向分隔条，拖动�
 
 P9 补了多选编辑效率：Ctrl+C / Ctrl+V / Ctrl+D 支持一次复制粘贴多个选中组件（灵魂和线框不会重复）；多选属性栏提供左/中/右、顶/中/底对齐和水平/垂直均匀分布；`Alt+方向键` 像素级移动选中组件（按住 Shift 为 10px）；时间轴新增 ID / 类型筛选，按 `/` 可聚焦筛选框，多选列表中的组件标签也可以点击单独选中。对齐和分布只作用于可移动组件，不会移动灵魂或线框。
 
+P10 把“精准格挡”接进判定：默认开启时，单纯举着盾最高只能拿 GREAT；命中前 160ms 内再按一次同方向键，判定升一级，PERFECT 需要这次精准输入。连击加成改为封顶 2.0x，新增 ACC，评级改为“零受击且 ACC ≥ 90% 才是 S”。排行榜只接受标准模式（90° 盾、非自由旋转、精准格挡开启），自定义模式仍可本地游玩和保存战绩卡。选曲页显示本地最佳分数，结算页可导出 PNG 战绩卡；画外方向预警、随 BPM 呼吸的战斗框、连击里程碑、低血量暗角和“减少闪烁/震动”开关也一起加入。新增 64 秒三段教学谱 `tutorial`。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -29,7 +31,17 @@ P9 补了多选编辑效率：Ctrl+C / Ctrl+V / Ctrl+D 支持一次复制粘贴�
 | GOOD | ≤ 0.90 | 95 | 黄色，较小文字，标准叮声 |
 | BAD | ≤ 1.20 | 60 | 橙红色，文字更小，低沉双音 |
 
-最终分数为 `基础分 + 当前连击 × 5`；结算页会统计四种判定的次数。判定参数在 `js/core/engine.js` 的 `JUDGEMENTS` 中集中定义，后续做难度选项时只改这一处。
+最终分数改为 `round(基础分 × (1 + min(当前连击, 100) × 0.01)) + 精准格挡 40`，连击倍率最高 2.0x，避免 350 连击时 PERFECT 与 GOOD 的差距被完全淹没。
+
+| 评级 | 条件 |
+| --- | --- |
+| S | 零受击且 ACC ≥ 90% |
+| A | ACC ≥ 75% 且受击 ≤ 2 |
+| B | ACC ≥ 55% 且受击 ≤ 5 |
+| C | 存活但未达到 A/B |
+| F | HP 归零 |
+
+开启精准格挡时，角度判定最高 GREAT；命中前 160ms 内再按一次同方向键，判定升一级（BAD → GOOD → GREAT → PERFECT）。关掉后恢复纯角度判定，方便休闲玩家。ACC 按 PERFECT 1.0 / GREAT 0.75 / GOOD 0.5 / BAD 0.25 加权，光束吸收按 1.0 计，受击按 0 计。判定参数仍在 `js/core/engine.js` 的 `JUDGEMENTS` 与顶部常量中集中定义。
 
 ## 本地预览
 
@@ -43,6 +55,7 @@ node tools/dev/serve.cjs 8801 D:/ZFSNwebsite
 
 - `http://127.0.0.1:8801/rhythm/` 选曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=battle-true-hero` 直接进入 Lv.10 曲目（需要 `rhythm/audio/battle-against-a-true-hero.mp3`）
+- `http://127.0.0.1:8801/rhythm/play.html?chart=tutorial` 直接进入三段教学
 - `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入普通矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=reversal-demo` 直接进入黄矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=beam-demo` 直接进入龙骨炮示例曲
@@ -63,7 +76,7 @@ npx wrangler d1 execute zfsn-db --remote --file=./schema/0013_rhythm.sql
 ## 测试
 
 ```powershell
-node --test tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
+node --test tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
 ```
 
 回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染。
@@ -90,6 +103,7 @@ rhythm/
   js/editor/store.js         撤销重做、IndexedDB 自动保存、下载 JSON
   js/editor/waveform.js      解码音频、波形、BPM 网格、音频时钟
   charts/index.json          曲目索引
+  charts/tutorial.json       64 秒三段教学（普通矛 / 黄矛 / 龙骨炮）
   charts/battle-true-hero.json  Lv.10 高难度曲（353 次攻击 / 8 黄矛 / 8 光束）
   charts/first-beat.json     41 根普通矛的示例谱
   charts/reversal-demo.json  普通矛 + 4 根黄色反转矛的示例谱
@@ -97,6 +111,8 @@ rhythm/
   audio/battle-against-a-true-hero.mp3  用户提供的曲目音频
   DATA.md                    谱面格式说明和三个完整示例
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
+tools/dev/generate_rhythm_tutorial.mjs  教学谱生成器
+tests/rhythm-parry.test.mjs
 tests/rhythm-schema.test.mjs
 tests/rhythm-replay.test.mjs
 tests/rhythm-docs.test.mjs
@@ -120,7 +136,7 @@ npx wrangler d1 execute zfsn-db --remote --file=./schema/0013_rhythm.sql
 npx wrangler deploy
 ```
 
-需要在 `_headers` 里保留 `/rhythm` 和 `/rhythm/` 的 charset 规则（已加入）。音频二进制不要放 D1；上传音频继续走现有 MEDIA KV 分片接口，谱面 JSON 只保存 URL。
+需要在 `_headers` 里保留 `/rhythm` 和 `/rhythm/` 的 charset 规则（已加入）。游戏页用 `force-cache` 读取原曲；如果要在 CDN 侧再加长缓存，可给 `/rhythm/audio/*` 配 `Cache-Control: public, max-age=604800`。音频二进制不要放 D1；上传音频继续走现有 MEDIA KV 分片接口，谱面 JSON 只保存 URL。
 
 ## 边界与下一批
 

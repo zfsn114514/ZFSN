@@ -32,13 +32,16 @@
       </div>
       <div class="hud-stat">SCORE <b id="score">0</b></div>
       <div class="hud-stat">COMBO <b id="combo">0</b></div>
+      <div class="hud-stat">ACC <b id="accuracy">100%</b></div>
+      <button id="fullscreen-btn" class="pause-btn" type="button" aria-label="全屏" title="全屏">全屏</button>
       <button id="pause-btn" class="pause-btn" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
     </div>
   </header>
 
   <div class="stage-frame" id="stage-frame">
     <canvas id="stage" width="960" height="600" aria-label="节拍护盾战斗区域"></canvas>
-    <div id="game-hint" class="game-hint">方向键 / WASD 举盾 · 空格暂停 · T 跳过文字</div>
+    <div id="game-hint" class="game-hint">方向键 / WASD 举盾 · 命中前再按一次同方向精准格挡 · 空格暂停</div>
+    <div class="rotate-hint" aria-hidden="true">横屏 + 全屏体验更好</div>
 
     <div id="start-overlay" class="overlay">
       <div class="overlay-card">
@@ -80,6 +83,14 @@
             <input id="free-rotate" type="checkbox">
             <span>自由旋转（鼠标/触摸瞄准，A/D 微调）</span>
           </label>
+          <label class="setting-check">
+            <input id="parry-mode" type="checkbox" checked>
+            <span>精准格挡（命中前再按一次同方向键，才能拿到 PERFECT）</span>
+          </label>
+          <label class="setting-check">
+            <input id="reduce-motion" type="checkbox">
+            <span>减少闪烁 / 震动（光敏感或晕动症）</span>
+          </label>
         </div>
         <div class="overlay-actions">
           <button id="resume-btn" class="btn primary">继续</button>
@@ -100,11 +111,14 @@
           <div><span>受击</span><strong id="result-hits">0</strong></div>
           <div><span>最大连击</span><strong id="result-combo">0</strong></div>
           <div><span>分数</span><strong id="result-score">0</strong></div>
+          <div><span>ACC</span><strong id="result-accuracy">100%</strong></div>
+          <div><span>精准格挡</span><strong id="result-parries">0</strong></div>
         </div>
         <p id="result-judges" class="result-judges">PERFECT 0 · GREAT 0 · GOOD 0 · BAD 0</p>
         <p id="upload-note" class="result-judges" role="status"></p>
         <div class="overlay-actions">
           <button id="upload-score" class="btn">上传成绩</button>
+          <button id="share-btn" class="btn">保存战绩卡</button>
           <button id="retry-btn" class="btn primary">再来一次</button>
           <a class="btn" href="/rhythm/">返回选曲</a>
         </div>

@@ -427,6 +427,12 @@ export class SynthSfx {
     this.tone(520, .025, "square", .05);
   }
 
+  /* 连击里程碑：三音上挑，和普通格挡音区分开。 */
+  combo() {
+    [660, 880, 1174].forEach((f, i) => this.tone(f, .1, "triangle", .075, i * .045));
+    this.tone(1568, .12, "sine", .04, .12);
+  }
+
   start() {
     this.tone(220, .08, "triangle", .12);
     this.tone(440, .12, "triangle", .08, .06);

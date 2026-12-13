@@ -1946,6 +1946,22 @@ export async function handleAPI(request, env, ctx, url) {
     if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(chart)) return L.fail("谱面 ID 无效", 400);
     const rating = String(body.rating || "").toUpperCase();
     if (!/^[SABC]$/.test(rating)) return L.fail("评级必须是 S/A/B/C", 400);
+    const mode = String(body.mode || "").trim();
+    if (mode !== "standard") {
+      return L.fail("只有标准模式（90° 盾、非自由旋转、精准格挡开启）可以上榜，请刷新页面后重试", 400);
+    }
+    const shieldWidth = Number(body.shieldWidth);
+    if (shieldWidth !== 90 || body.free === true || body.parry === false) {
+      return L.fail("自定义模式不计入排行榜，请切回标准模式再提交", 400);
+    }
+    const accuracy = Number(body.accuracy);
+    if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1) {
+      return L.fail("ACC 无效", 400);
+    }
+    const parries = Math.round(Number(body.parries) || 0);
+    if (!Number.isInteger(parries) || parries < 0 || parries > 100000) {
+      return L.fail("精准格挡数无效", 400);
+    }
     const score = Math.round(Number(body.score));
     const blocks = Math.round(Number(body.blocks));
     const hits = Math.round(Number(body.hits));
@@ -1956,6 +1972,10 @@ export async function handleAPI(request, env, ctx, url) {
     if (!Number.isInteger(hits) || hits < 0 || hits > 100000) return L.fail("受击数无效", 400);
     if (!Number.isInteger(maxCombo) || maxCombo < 0 || maxCombo > 100000) return L.fail("连击数无效", 400);
     if (!Number.isFinite(duration) || duration < 1 || duration > 900) return L.fail("时长无效", 400);
+    // 评级和 ACC/受击数至少要对得上，挡住最粗糙的改包。
+    if (rating === "S" && (hits !== 0 || accuracy < .9)) return L.fail("S 评级与成绩不一致", 400);
+    if (rating === "A" && (hits > 2 || accuracy < .75)) return L.fail("A 评级与成绩不一致", 400);
+    if (rating === "B" && (hits > 5 || accuracy < .55)) return L.fail("B 评级与成绩不一致", 400);
     const name = L.clean(body.name || "匿名护盾手", 24) || "匿名护盾手";
     const rawIp = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "local";
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("zfsn-rhythm:" + rawIp));

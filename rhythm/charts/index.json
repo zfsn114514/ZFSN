@@ -2,6 +2,18 @@
   "version": 1,
   "charts": [
     {
+      "id": "tutorial",
+      "title": "护盾入门：三段教学",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 100,
+      "difficulty": 1,
+      "duration": 64,
+      "description": "从普通矛、黄矛到龙骨炮的三段教学。每段开始前会停一拍说明，适合第一次玩的人。",
+      "file": "tutorial.json",
+      "previewStart": 6,
+      "tag": "教学"
+    },
+    {
       "id": "battle-true-hero",
       "title": "Battle Against a True Hero",
       "artist": "Toby Fox / UNDERTALE OST",
@@ -11,6 +23,8 @@
       "description": "Lv.10 真英雄之战。150 BPM 高速四向读谱，350+ 次攻击、8 根黄矛和 8 门龙骨炮；前 96 秒是 4/4，之后进入 6/8 的安静段落再爆发。",
       "file": "battle-true-hero.json",
       "previewStart": 36,
+      "tag": "非商业同人",
+      "license": "版权归 Toby Fox / UNDERTALE；仅作非商业同人演示",
       "audio": {
         "kind": "url",
         "src": "/rhythm/audio/battle-against-a-true-hero.mp3"
@@ -25,7 +39,8 @@
       "duration": 43.64,
       "description": "四方向护盾入门谱。先听两小节前奏，再把护盾举向矛来的方向。全曲 41 根普通矛，绿色心形不移动。",
       "file": "first-beat.json",
-      "previewStart": 8.2
+      "previewStart": 8.2,
+      "tag": "入门"
     },
     {
       "id": "reversal-demo",
@@ -36,7 +51,8 @@
       "duration": 16,
       "description": "黄矛会先停住，绕到心的对侧再冲回来。听到提示音后，把盾转向它最终冲来的方向；普通矛用来找拍子。",
       "file": "reversal-demo.json",
-      "previewStart": 3.8
+      "previewStart": 3.8,
+      "tag": "机制演示"
     },
     {
       "id": "beam-demo",
@@ -47,7 +63,8 @@
       "duration": 14,
       "description": "三座原创龙骨炮从不同方向蓄力。预警线亮起时把盾转向炮口，发射阶段就能吸收光束；蓄力越久，炮口越亮。",
       "file": "beam-demo.json",
-      "previewStart": 3.2
+      "previewStart": 3.2,
+      "tag": "机制演示"
     }
   ]
 }

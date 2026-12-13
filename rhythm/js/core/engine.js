@@ -16,6 +16,11 @@ export const DIRECTION_ANGLES = {
 };
 
 const SPEAR_ANGULAR_RADIUS = 0.11; // 矛头宽度带来的额外判定宽容，约 6.3°
+const PARRY_WINDOW = 0.16;        // 命中前多久内再按一次方向键算“精准格挡”
+const PARRY_GRACE = 0.03;         // 允许极短的输入延迟
+const COMBO_CAP = 100;            // 连击倍率上限：100 连击时 2.0x
+const PARRY_BONUS = 40;           // 精准格挡的固定加分
+const ACCURACY_WEIGHT = { perfect: 1, great: .75, good: .5, bad: .25 };
 
 /* 格挡判定只由“盾心与矛来向的夹角”决定，不额外引入时间窗：
  * 贴得越正，特效和分数越高；擦着盾边挡住就是 BAD。
@@ -33,6 +38,23 @@ export function judgeBlock(shieldWidth, deltaAngle) {
   return JUDGEMENTS.find((g) => ratio <= g.ratio) || JUDGEMENTS[JUDGEMENTS.length - 1];
 }
 
+/* 把任意来向映射到最近的四方向，用于给“再按一次同方向键”匹配精准格挡。 */
+export function nearestDirection(angle) {
+  let best = "up";
+  let bestDiff = Infinity;
+  for (const [dir, a] of Object.entries(DIRECTION_ANGLES)) {
+    const d = Math.abs(angleDiff(angle, a));
+    if (d < bestDiff) { bestDiff = d; best = dir; }
+  }
+  return best;
+}
+
+/* 精准格挡只升一级：BAD → GOOD → GREAT → PERFECT，角度仍然决定基础判定。 */
+function upgradeJudgement(grade) {
+  const i = JUDGEMENTS.findIndex((g) => g.id === grade.id);
+  return JUDGEMENTS[Math.max(0, i - 1)] || grade;
+}
+
 export class RhythmEngine {
   constructor(chart) {
     this.chart = chart;
@@ -40,6 +62,10 @@ export class RhythmEngine {
     this.alpha = 0;
     this.status = "playing";
     this.input = { dir: "up", free: false, pointerAngle: null, turn: 0 };
+    this.parryEnabled = false;
+    this.pressTimes = Object.create(null);
+    this.comboFlash = 0;
+    this.reducedMotion = false;
     this.particles = [];
     this.spears = [];
     this.judges = [];
@@ -136,6 +162,9 @@ export class RhythmEngine {
       score: 0,
       beamBlocks: 0,
       beamHits: 0,
+      parries: 0,
+      accuracySum: 0,
+      accuracyCount: 0,
       grades: { perfect: 0, great: 0, good: 0, bad: 0 }
     };
     this.result = null;
@@ -152,6 +181,35 @@ export class RhythmEngine {
       pointerAngle: Number.isFinite(input.pointerAngle) ? input.pointerAngle : null,
       turn: Number.isFinite(input.turn) ? input.turn : 0
     };
+  }
+
+  /* 精准格挡是运行时规则，不写进谱面：同一份谱面可以开/关这个模式。 */
+  setParryEnabled(on) {
+    this.parryEnabled = !!on;
+  }
+
+  /* 记录一次“新按下”的方向键；按住不放不会重复记录。 */
+  registerPress(dir) {
+    if (DIRECTION_ANGLES[dir] === undefined) return;
+    this.pressTimes[dir] = this.time;
+  }
+
+  accuracy() {
+    const n = this.stats.accuracyCount;
+    return n ? clamp(this.stats.accuracySum / n, 0, 1) : 1;
+  }
+
+  /* 连击加成封顶 2.0x，避免 350 连击时判定差异被完全淹没。 */
+  comboMultiplier() {
+    return 1 + Math.min(this.stats.combo, COMBO_CAP) * .01;
+  }
+
+  checkComboMilestone() {
+    const c = this.stats.combo;
+    if (c === 50 || c === 100 || c === 200) {
+      this.comboFlash = 1;
+      this.events.push({ type: "combo", combo: c });
+    }
   }
 
   applyAnimations(time, initial = false) {
@@ -523,7 +581,10 @@ export class RhythmEngine {
       this.stats.beamBlocks++;
       this.stats.combo++;
       this.stats.maxCombo = Math.max(this.stats.maxCombo, this.stats.combo);
-      const gained = 320 + this.stats.combo * 5;
+      this.stats.accuracySum += 1;
+      this.stats.accuracyCount++;
+      this.checkComboMilestone();
+      const gained = Math.round(320 * this.comboMultiplier());
       this.stats.score += gained;
       this.blockPulse = 1;
       const px = this.soul.x + Math.cos(incoming) * this.shield.radius;
@@ -642,7 +703,24 @@ export class RhythmEngine {
   }
 
   blockSpear(s, incoming) {
-    const grade = judgeBlock(this.shield.width, angleDiff(incoming, this.shield.angle));
+    let grade = judgeBlock(this.shield.width, angleDiff(incoming, this.shield.angle));
+    let parried = false;
+
+    /* 开精准格挡后，单纯“举着盾”最高只能拿到 GREAT；
+       命中前 160ms 内再按一次同方向键，才把判定升一级并给 PERFECT。 */
+    if (this.parryEnabled) {
+      const dir = nearestDirection(incoming);
+      const pressAt = this.pressTimes[dir];
+      const delta = Number.isFinite(pressAt) ? this.time - pressAt : Infinity;
+      if (delta >= -PARRY_GRACE && delta <= PARRY_WINDOW) {
+        parried = true;
+        grade = upgradeJudgement(grade);
+        this.stats.parries++;
+      } else if (grade.id === "perfect") {
+        grade = JUDGEMENTS[1];
+      }
+    }
+
     const x = this.soul.x + Math.cos(incoming) * this.shield.radius;
     const y = this.soul.y + Math.sin(incoming) * this.shield.radius;
 
@@ -650,7 +728,9 @@ export class RhythmEngine {
     this.stats.combo++;
     this.stats.maxCombo = Math.max(this.stats.maxCombo, this.stats.combo);
     this.stats.grades[grade.id]++;
-    const gained = grade.score + this.stats.combo * 5;
+    this.stats.accuracySum += ACCURACY_WEIGHT[grade.id] ?? 0;
+    this.stats.accuracyCount++;
+    const gained = Math.round(grade.score * this.comboMultiplier()) + (parried ? PARRY_BONUS : 0);
     this.stats.score += gained;
     this.blockPulse = 1;
 
@@ -664,9 +744,11 @@ export class RhythmEngine {
       x,
       y,
       age: 0,
-      life: .86
+      life: .86,
+      parried
     });
     if (this.judges.length > 8) this.judges.splice(0, this.judges.length - 8);
+    this.checkComboMilestone();
 
     this.events.push({
       type: "block",
@@ -676,7 +758,8 @@ export class RhythmEngine {
       x,
       y,
       combo: this.stats.combo,
-      score: gained
+      score: gained,
+      parried
     });
   }
 
@@ -693,6 +776,7 @@ export class RhythmEngine {
     this.soul.hp = Math.max(0, this.soul.hp - damage);
     this.stats.hits++;
     this.stats.combo = 0;
+    this.stats.accuracyCount++;
     this.invincibleTimer = this.invincibleDuration;
     this.hitFlash = 1;
     this.events.push({ type: "hit", x, y, hp: this.soul.hp, damage, source });
@@ -743,6 +827,7 @@ export class RhythmEngine {
   updateTimers(dt) {
     if (this.invincibleTimer > 0) this.invincibleTimer = Math.max(0, this.invincibleTimer - dt);
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
+    if (this.comboFlash > 0) this.comboFlash = Math.max(0, this.comboFlash - dt * 2.2);
   }
 
   step(dt) {
@@ -796,6 +881,8 @@ export class RhythmEngine {
       beamHits: this.stats.beamHits,
       maxCombo: this.stats.maxCombo,
       score: this.stats.score,
+      parries: this.stats.parries,
+      accuracy: this.accuracy(),
       grades: { ...this.stats.grades },
       hp: this.soul.hp,
       maxHp: this.soul.maxHp,
@@ -806,9 +893,10 @@ export class RhythmEngine {
 
   rating(cleared) {
     if (!cleared || this.soul.hp <= 0) return "F";
-    if (this.stats.hits === 0) return "S";
-    if (this.stats.hits <= 2) return "A";
-    if (this.stats.hits <= 5) return "B";
+    const acc = this.accuracy();
+    if (this.stats.hits === 0 && acc >= .9) return "S";
+    if (acc >= .75 && this.stats.hits <= 2) return "A";
+    if (acc >= .55 && this.stats.hits <= 5) return "B";
     return "C";
   }
 
@@ -823,6 +911,8 @@ export class RhythmEngine {
       combo: this.stats.combo,
       maxCombo: this.stats.maxCombo,
       score: this.stats.score,
+      parries: this.stats.parries,
+      accuracy: this.accuracy(),
       grades: { ...this.stats.grades },
       time: Math.min(this.time, this.chart.meta.duration),
       duration: this.chart.meta.duration,

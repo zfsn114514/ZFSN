@@ -211,6 +211,21 @@ export class Renderer {
     ctx.lineWidth = f.lineWidth;
     ctx.stroke();
 
+    // 随 BPM 呼吸的战斗框；不用节拍器也能感到拍点。
+    if (!engine.reducedMotion) {
+      const bpm = Number(engine.chart?.meta?.bpm) || 0;
+      if (bpm > 0) {
+        const beat = 60 / bpm;
+        const phase = (engine.time % beat) / beat;
+        const pulse = Math.max(0, 1 - phase * 2.8);
+        if (pulse > .01) {
+          ctx.strokeStyle = `rgba(140,255,235,${(pulse * .22).toFixed(3)})`;
+          ctx.lineWidth = 6 + pulse * 2;
+          ctx.stroke();
+        }
+      }
+    }
+
     // 矩形战斗框保留四个角的短刻度；椭圆/多边形只保留干净描边。
     if (shape === "rect") {
       const tick = Math.min(22, w * .06);
@@ -304,6 +319,15 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(j.x, j.y, ring * .62, 0, Math.PI * 2);
         ctx.stroke();
+      }
+      if (j.parried) {
+        ctx.globalAlpha = alpha * (1 - progress) * .9;
+        ctx.strokeStyle = "#ffffff";
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.arc(j.x, j.y, ring * 1.28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
 
       ctx.globalAlpha = alpha;
@@ -690,23 +714,82 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  /* 画外预警：矛还在战斗框外时，在对应边框上点一个朝内的箭头。
+     只提示即将命中的前 0.6 秒，避免满屏噪点。 */
+  drawIncomingHints(engine) {
+    const f = engine.frame;
+    if (!f || f.w <= 0 || f.h <= 0) return;
+    const ctx = this.ctx;
+    const cx = engine.soul.x;
+    const cy = engine.soul.y;
+    const radius = engine.shield.radius;
+    const list = [];
+
+    for (const s of engine.spears) {
+      if (s.checked || s.passed) continue;
+      if (s.kind === "reversal") {
+        if (s.state !== "charge") continue;
+      } else if (s.state !== "approach") {
+        continue;
+      }
+      const dist = Math.hypot(s.x - cx, s.y - cy);
+      const tth = (dist - radius) / Math.max(1, s.speed);
+      if (tth <= 0 || tth > .6) continue;
+      list.push({ s, tth });
+    }
+    list.sort((a, b) => a.tth - b.tth);
+
+    for (const { s, tth } of list.slice(0, 8)) {
+      const incoming = Math.atan2(s.y - cy, s.x - cx);
+      const dx = Math.cos(incoming);
+      const dy = Math.sin(incoming);
+      let edge = Infinity;
+      if (dx > 1e-4) edge = Math.min(edge, (f.x + f.w - cx) / dx);
+      if (dx < -1e-4) edge = Math.min(edge, (f.x - cx) / dx);
+      if (dy > 1e-4) edge = Math.min(edge, (f.y + f.h - cy) / dy);
+      if (dy < -1e-4) edge = Math.min(edge, (f.y - cy) / dy);
+      if (!Number.isFinite(edge) || edge <= 0) continue;
+
+      const px = cx + dx * edge;
+      const py = cy + dy * edge;
+      const alpha = .16 + .58 * (1 - tth / .6);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(px, py);
+      ctx.rotate(incoming + Math.PI);
+      ctx.fillStyle = s.kind === "reversal" ? "#ffd447" : "#f5f5f5";
+      ctx.strokeStyle = "rgba(0,0,0,.72)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-4, -5.5);
+      ctx.lineTo(-4, 5.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   draw(engine) {
     const ctx = this.ctx;
     const fx = engine.fx || {};
+    const reduce = !!engine.reducedMotion;
     this.drawBackground(engine);
 
     ctx.save();
-    if (fx.zoom && Math.abs(fx.zoom - 1) > .001) {
+    if (!reduce && fx.zoom && Math.abs(fx.zoom - 1) > .001) {
       const cx = this.stage.width / 2;
       const cy = this.stage.height / 2;
       ctx.translate(cx, cy);
       ctx.scale(fx.zoom, fx.zoom);
       ctx.translate(-cx, -cy);
     }
-    if (fx.shakeX || fx.shakeY) ctx.translate(fx.shakeX || 0, fx.shakeY || 0);
-    if (fx.hue) ctx.filter = `hue-rotate(${fx.hue}deg)`;
+    if (!reduce && (fx.shakeX || fx.shakeY)) ctx.translate(fx.shakeX || 0, fx.shakeY || 0);
+    if (!reduce && fx.hue) ctx.filter = `hue-rotate(${fx.hue}deg)`;
 
     this.drawFrame(engine);
+    this.drawIncomingHints(engine);
     this.drawImages(engine);
 
     const s = engine.soul;
@@ -743,7 +826,7 @@ export class Renderer {
     this.drawJudgements(engine);
     ctx.restore();
 
-    if (engine.hitFlash > 0) {
+    if (!reduce && engine.hitFlash > 0) {
       ctx.fillStyle = `rgba(255,40,70,${engine.hitFlash * .18})`;
       ctx.fillRect(0, 0, this.stage.width, this.stage.height);
     }
@@ -759,7 +842,24 @@ export class Renderer {
       ctx.fillRect(0, 0, this.stage.width, this.stage.height);
     }
 
-    if (fx.flash > 0) {
+    // 连击里程碑：屏幕边缘一圈短促的青色脉冲。
+    if (!reduce && engine.comboFlash > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(125,255,225,${(engine.comboFlash * .38).toFixed(3)})`;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, this.stage.width - 6, this.stage.height - 6);
+      ctx.restore();
+    }
+
+    // 低血量：呼吸式红色暗角，不挡判定区。
+    const hpRatio = engine.soul.maxHp ? engine.soul.hp / engine.soul.maxHp : 1;
+    if (!reduce && hpRatio > 0 && hpRatio <= .25) {
+      const pulse = .5 + .5 * Math.sin(engine.time * 6.5);
+      ctx.fillStyle = `rgba(255,40,70,${(.035 + pulse * .065).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.stage.width, this.stage.height);
+    }
+
+    if (!reduce && fx.flash > 0) {
       ctx.save();
       ctx.globalAlpha = clamp(fx.flash, 0, 1);
       ctx.fillStyle = fx.flashColor || "#ffffff";

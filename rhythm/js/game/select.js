@@ -41,14 +41,28 @@ function formatTime(seconds) {
 
 function bestOf(id) {
   try {
-    return localStorage.getItem(`zfsn.rhythm.best.${id}`) || "—";
+    const raw = localStorage.getItem(`zfsn.rhythm.best.${id}`);
+    if (!raw || raw === "—") return { rating: "—", score: 0, accuracy: 0 };
+    if (!raw.startsWith("{")) return { rating: raw, score: 0, accuracy: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      rating: parsed.rating || "—",
+      score: Number(parsed.score) || 0,
+      accuracy: Number(parsed.accuracy) || 0
+    };
   } catch (_) {
-    return "—";
+    return { rating: "—", score: 0, accuracy: 0 };
   }
 }
 
 function selectedChart() {
   return state.charts[state.index] || null;
+}
+
+function previewNoteFor(chart) {
+  return chart?.audio?.kind === "url"
+    ? "按 P 或点击按钮试听；这首会直接播放谱面引用的上传音频。"
+    : "首次试听会合成原创曲目，可能需要一两秒。";
 }
 
 function renderList() {
@@ -78,7 +92,7 @@ function renderList() {
     name.textContent = chart.title;
     const sub = document.createElement("span");
     sub.className = "song-sub";
-    sub.textContent = `${chart.artist} · BPM ${chart.bpm} · ${formatTime(chart.duration)}`;
+    sub.textContent = `${chart.artist} · BPM ${chart.bpm} · ${formatTime(chart.duration)}${chart.tag ? ` · ${chart.tag}` : ""}`;
     text.append(name, sub);
     button.append(index, text);
     button.addEventListener("click", () => select(i));
@@ -102,8 +116,13 @@ function updateDetail() {
   els.bpm.textContent = String(chart.bpm);
   els.difficulty.textContent = `Lv.${chart.difficulty}`;
   els.duration.textContent = formatTime(chart.duration);
-  els.best.textContent = bestOf(chart.id);
-  els.desc.textContent = chart.description || "这首曲子还没有介绍。";
+  const best = bestOf(chart.id);
+  els.best.textContent = best.rating === "—"
+    ? "—"
+    : `${best.rating}${best.score ? ` · ${best.score}` : ""}`;
+  els.desc.textContent = (chart.description || "这首曲子还没有介绍。")
+    + (chart.license ? `（${chart.license}）` : "");
+  if (els.note) els.note.textContent = previewNoteFor(chart);
   if (els.audioNote) {
     els.audioNote.textContent = chart.audio?.kind === "url"
       ? "上传原曲 / WebAudio"
@@ -143,7 +162,8 @@ async function refreshScores(chart) {
     if (els.scoreNote) els.scoreNote.textContent = `${scores.length} 条`;
   } catch (err) {
     if (seq !== state.scoreSeq) return;
-    els.scoreList.innerHTML = '<li class="score-empty">排行榜暂不可用（可能还没执行 0013 迁移）。</li>';
+    console.warn("[rhythm] 排行榜不可用", err);
+    els.scoreList.innerHTML = '<li class="score-empty">排行榜维护中，稍后再来。</li>';
     if (els.scoreNote) els.scoreNote.textContent = "离线";
   }
 }
@@ -210,7 +230,7 @@ function stopPreview() {
   }
   state.previewing = false;
   els.preview.textContent = "试听 15 秒";
-  if (state.charts.length) els.note.textContent = "按 P 或点击按钮试听；有上传音频的谱面会直接播放原曲。";
+  if (state.charts.length) els.note.textContent = previewNoteFor(selectedChart());
 }
 
 async function togglePreview() {
@@ -330,9 +350,9 @@ async function boot() {
     els.list.replaceChildren();
     const empty = document.createElement("div");
     empty.className = "list-loading";
-    empty.textContent = "读取谱面列表失败：" + (e.message || "网络错误");
+    empty.textContent = "曲目列表暂时读不到，请稍后刷新。";
     els.list.append(empty);
-    els.note.textContent = "无法读取谱面索引。";
+    els.note.textContent = "谱面索引不可用，详情见控制台。";
     els.start.disabled = true;
     els.preview.disabled = true;
   }

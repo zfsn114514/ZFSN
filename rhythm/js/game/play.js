@@ -1,6 +1,6 @@
 /* 游戏页控制器：谱面加载、输入、音频时钟、暂停/结算。 */
 
-import { assertPlayable, DIRECTION_ANGLES, RhythmEngine } from "../core/engine.js";
+import { assertPlayable, DIRECTION_ANGLES, nearestDirection, RhythmEngine } from "../core/engine.js";
 import { Renderer } from "../core/renderer.js";
 import { createAudioContext, getSynthTrack, MusicPlayer, SynthSfx } from "../core/audio.js";
 
@@ -13,13 +13,16 @@ const SETTINGS_KEY = "zfsn.rhythm.settings";
 
 const els = {
   canvas: $("stage"),
+  stageFrame: $("stage-frame"),
   title: $("play-title"),
   meta: $("play-meta"),
   hpBar: $("hp-bar"),
   hpText: $("hp-text"),
   score: $("score"),
   combo: $("combo"),
+  accuracy: $("accuracy"),
   pauseBtn: $("pause-btn"),
+  fullscreen: $("fullscreen-btn"),
   hint: $("game-hint"),
   startOverlay: $("start-overlay"),
   startTitle: $("start-title"),
@@ -36,9 +39,12 @@ const els = {
   resultHits: $("result-hits"),
   resultCombo: $("result-combo"),
   resultScore: $("result-score"),
+  resultAccuracy: $("result-accuracy"),
+  resultParries: $("result-parries"),
   resultJudges: $("result-judges"),
   retry: $("retry-btn"),
   uploadScore: $("upload-score"),
+  share: $("share-btn"),
   uploadNote: $("upload-note"),
   errorOverlay: $("error-overlay"),
   errorText: $("error-text"),
@@ -48,11 +54,21 @@ const els = {
   calibrationOut: $("calibration-out"),
   shieldWidth: $("shield-width"),
   freeRotate: $("free-rotate"),
+  parryMode: $("parry-mode"),
+  reduceMotion: $("reduce-motion"),
   touch: $("touch-controls")
 };
 
 function loadSettings() {
-  const defaults = { volume: .7, calibration: 0, shieldWidth: 90, free: false };
+  const prefersReduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const defaults = {
+    volume: .7,
+    calibration: 0,
+    shieldWidth: 90,
+    free: false,
+    parry: true,
+    reduceMotion: prefersReduce
+  };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
   } catch (_) {
@@ -61,6 +77,33 @@ function loadSettings() {
 }
 
 const settings = loadSettings();
+
+const RANK_VALUE = { S: 4, A: 3, B: 2, C: 1, F: 0 };
+
+function readBest(id) {
+  try {
+    const raw = localStorage.getItem(`zfsn.rhythm.best.${id}`);
+    if (!raw) return null;
+    if (!raw.startsWith("{")) return { rating: raw, score: 0, accuracy: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      rating: parsed.rating || "—",
+      score: Number(parsed.score) || 0,
+      accuracy: Number(parsed.accuracy) || 0
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeBest(id, value) {
+  try { localStorage.setItem(`zfsn.rhythm.best.${id}`, JSON.stringify(value)); } catch (_) { /* ignore */ }
+}
+
+/* 只有标准模式进排行榜：90° 盾、非自由旋转、精准格挡开启。 */
+function rankedEligible() {
+  return settings.shieldWidth === 90 && !settings.free && settings.parry;
+}
 
 let chart = null;
 let engine = null;
@@ -128,8 +171,14 @@ const DIR_KEYS = {
 const DIR_ANGLE = DIRECTION_ANGLES;
 
 function formatError(e) {
-  if (e?.errors?.length) return e.errors.map((x) => `${x.path}\n  ${x.message}`).join("\n");
-  return e?.message || String(e);
+  if (e?.errors?.length) return `这份谱面有 ${e.errors.length} 处数据问题，请联系管理员。`;
+  if (e?.name === "ChartValidationError") return "这份谱面的格式不正确，请联系管理员。";
+  return "谱面加载失败，请返回选曲重试。";
+}
+
+function formatTime(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 function showError(message) {
@@ -187,8 +236,12 @@ function applySettingsToControls() {
   els.calibrationOut.textContent = `${settings.calibration} ms`;
   els.shieldWidth.value = String(settings.shieldWidth);
   els.freeRotate.checked = !!settings.free;
+  if (els.parryMode) els.parryMode.checked = !!settings.parry;
+  if (els.reduceMotion) els.reduceMotion.checked = !!settings.reduceMotion;
   if (engine) {
     engine.shield.width = settings.shieldWidth * Math.PI / 180;
+    engine.setParryEnabled(settings.parry);
+    engine.reducedMotion = !!settings.reduceMotion;
   }
 }
 
@@ -201,6 +254,7 @@ function updateHud() {
   els.hpText.textContent = `${h.hp}/${h.maxHp}`;
   els.score.textContent = String(h.score);
   els.combo.textContent = String(h.combo);
+  if (els.accuracy) els.accuracy.textContent = `${Math.round(h.accuracy * 100)}%`;
 }
 
 function currentChartTime() {
@@ -209,12 +263,25 @@ function currentChartTime() {
   return Math.max(0, music.time - offset - settings.calibration / 1000);
 }
 
+function vibrate(pattern) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch (_) { /* 不支持震动的设备直接忽略 */ }
+}
+
 function handleEvents(events) {
   for (const e of events) {
     if (e.type === "block") {
       if (sfx) sfx.ding(e.grade);
+      vibrate(e.parried ? 24 : 10);
     } else if (e.type === "hit") {
       if (sfx) sfx.hit();
+      vibrate([18, 28, 18]);
+    } else if (e.type === "combo") {
+      if (sfx) sfx.combo();
+      vibrate([8, 22, 8]);
     } else if (e.type === "reversal") {
       if (sfx) sfx.reversal(e.phase);
     } else if (e.type === "text") {
@@ -232,6 +299,7 @@ function handleEvents(events) {
       }
     } else if (e.type === "beam-block") {
       if (sfx) sfx.ding("perfect");
+      vibrate(18);
     } else if (e.type === "clear") {
       if (!finished) finishRun(e.result, true);
     } else if (e.type === "fail") {
@@ -285,6 +353,8 @@ function beginRun() {
   currentDir = "up";
   engine = new RhythmEngine(chart);
   engine.shield.width = settings.shieldWidth * Math.PI / 180;
+  engine.setParryEnabled(settings.parry);
+  engine.reducedMotion = !!settings.reduceMotion;
   engine.setInput(inputState());
   els.startOverlay.hidden = true;
   els.pauseOverlay.hidden = true;
@@ -318,7 +388,8 @@ function beginRun() {
 async function loadChartAudio(ctx) {
   const audio = chart?.meta?.audio;
   if (audio?.kind === "url" && audio.src && audio.src !== "local-audio") {
-    const res = await fetch(audio.src, { cache: "no-store" });
+    // 3.7MB 的原曲每次重下会拖慢移动端首开；让浏览器和 CDN 缓存接管。
+    const res = await fetch(audio.src, { cache: "force-cache" });
     if (!res.ok) throw new Error(`音频读取失败：HTTP ${res.status}`);
     const bytes = await res.arrayBuffer();
     return await ctx.decodeAudioData(bytes);
@@ -342,6 +413,9 @@ async function startWithAudio() {
       if (audioCtx.state === "suspended") await audioCtx.resume();
       let buffer;
       try {
+        els.startNote.textContent = chart.meta.audio?.kind === "url"
+          ? "正在解码原曲音频…"
+          : "正在合成原创曲目…";
         buffer = await loadChartAudio(audioCtx);
       } catch (err) {
         if (chart.meta.audio?.kind === "url") {
@@ -420,6 +494,12 @@ async function uploadScore() {
         blocks: r.blocks,
         hits: r.hits,
         maxCombo: r.maxCombo,
+        accuracy: Number(r.accuracy) || 0,
+        parries: Number(r.parries) || 0,
+        mode: rankedEligible() ? "standard" : "custom",
+        shieldWidth: settings.shieldWidth,
+        free: !!settings.free,
+        parry: !!settings.parry,
         duration: Number(chart.meta.duration) || 0
       })
     });
@@ -455,22 +535,37 @@ function finishRun(result, cleared) {
   els.resultHits.textContent = String(result?.hits ?? engine.stats.hits);
   els.resultCombo.textContent = String(result?.maxCombo ?? engine.stats.maxCombo);
   els.resultScore.textContent = String(result?.score ?? engine.stats.score);
+  const accuracy = Number(result?.accuracy ?? engine.accuracy());
+  if (els.resultAccuracy) els.resultAccuracy.textContent = `${Math.round(accuracy * 100)}%`;
+  if (els.resultParries) els.resultParries.textContent = String(result?.parries ?? engine.stats.parries);
   const grades = result?.grades || engine.stats.grades;
+  const beamBlocks = Number(result?.beamBlocks ?? engine.stats.beamBlocks);
   if (els.resultJudges) {
     els.resultJudges.textContent =
-      `PERFECT ${grades.perfect} · GREAT ${grades.great} · GOOD ${grades.good} · BAD ${grades.bad}`;
+      `PERFECT ${grades.perfect} · GREAT ${grades.great} · GOOD ${grades.good} · BAD ${grades.bad}`
+      + (beamBlocks > 0 ? ` · 吸收 ${beamBlocks}` : "");
   }
   els.resultOverlay.hidden = false;
-  if (els.uploadScore) els.uploadScore.hidden = !cleared || EDITOR_PREVIEW || SILENT;
-  if (els.uploadNote) els.uploadNote.textContent = "";
+
+  /* 只有标准模式能上榜；非标准模式仍可本地游玩和保存战绩卡。 */
+  const canRank = !!cleared && !EDITOR_PREVIEW && !SILENT && rankedEligible();
+  if (els.uploadScore) els.uploadScore.hidden = !canRank;
+  if (els.uploadNote) {
+    els.uploadNote.textContent = canRank
+      ? ""
+      : (cleared && !EDITOR_PREVIEW && !SILENT
+        ? "自定义模式（盾宽 / 自由旋转 / 关闭精准格挡）不计入排行榜。"
+        : "");
+  }
 
   if (cleared) {
-    const ranks = { S: 4, A: 3, B: 2, C: 1, F: 0 };
-    const key = `zfsn.rhythm.best.${chart.meta.id}`;
-    let old = "—";
-    try { old = localStorage.getItem(key) || "—"; } catch (_) { /* ignore */ }
-    if ((ranks[rating] || 0) > (ranks[old] || 0)) {
-      try { localStorage.setItem(key, rating); } catch (_) { /* ignore */ }
+    const prev = readBest(chart.meta.id);
+    const prevRank = RANK_VALUE[prev?.rating] || 0;
+    const nextRank = RANK_VALUE[rating] || 0;
+    const scoreNow = Number(result?.score ?? engine.stats.score);
+    const better = !prev || nextRank > prevRank || (nextRank === prevRank && scoreNow > prev.score);
+    if (better) {
+      writeBest(chart.meta.id, { rating, score: scoreNow, accuracy });
     }
   }
   if (sfx) {
@@ -517,11 +612,16 @@ async function loadChart() {
 
 async function boot() {
   applySettingsToControls();
+  if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) {
+    if (els.fullscreen) els.fullscreen.style.display = "none";
+  }
   try {
     chart = assertPlayable(await loadChart());
     renderer = new Renderer(els.canvas, chart.stage);
     engine = new RhythmEngine(chart);
     engine.shield.width = settings.shieldWidth * Math.PI / 180;
+    engine.setParryEnabled(settings.parry);
+    engine.reducedMotion = !!settings.reduceMotion;
     renderer.draw(engine);
     els.title.textContent = chart.meta.title;
     els.meta.textContent = `${chart.meta.artist} · BPM ${chart.meta.bpm} · Lv.${chart.meta.difficulty}`;
@@ -551,6 +651,166 @@ async function boot() {
   }
 }
 
+async function toggleFullscreen() {
+  const target = els.stageFrame || document.documentElement;
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (target.requestFullscreen) {
+      await target.requestFullscreen();
+      // 手机横屏需要全屏后才有权限；失败就保持当前方向。
+      if (screen.orientation?.lock) {
+        screen.orientation.lock("landscape").catch(() => {});
+      }
+    }
+  } catch (_) { /* 浏览器不支持或用户拒绝时静默 */ }
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const chars = Array.from(text);
+  const lines = [];
+  let line = "";
+  for (const ch of chars) {
+    const next = line + ch;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function saveShareCard() {
+  if (!chart || !lastResult?.result) return;
+  const r = lastResult.result;
+  const w = 720;
+  const h = 960;
+  const card = document.createElement("canvas");
+  card.width = w;
+  card.height = h;
+  const ctx = card.getContext("2d");
+  const rating = r.rating || "C";
+
+  ctx.fillStyle = "#07070b";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,255,255,.05)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= w; x += 48) {
+    ctx.beginPath();
+    ctx.moveTo(x + .5, 0);
+    ctx.lineTo(x + .5, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= h; y += 48) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + .5);
+    ctx.lineTo(w, y + .5);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#f4f4f4";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(28, 28, w - 56, h - 56);
+  ctx.strokeStyle = "rgba(92,255,138,.55)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(38, 38, w - 76, h - 76);
+
+  ctx.fillStyle = "#8b9099";
+  ctx.font = '16px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.textAlign = "left";
+  ctx.fillText("ZFSN RHYTHM LAB / 节拍护盾", 58, 92);
+
+  ctx.fillStyle = "#f4f4f4";
+  ctx.font = '700 42px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  const titleLines = wrapCanvasText(ctx, chart.meta.title, w - 116);
+  titleLines.slice(0, 2).forEach((line, i) => ctx.fillText(line, 58, 160 + i * 52));
+  ctx.fillStyle = "#8b9099";
+  ctx.font = '18px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText(chart.meta.artist, 58, 160 + Math.min(2, titleLines.length) * 52 + 12);
+
+  ctx.fillStyle = rating === "F" ? "#ff5068" : "#5cff8a";
+  ctx.font = '180px "MCBitmap", "Microsoft YaHei", monospace';
+  ctx.textAlign = "right";
+  ctx.fillText(rating, w - 58, 390);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f4f4f4";
+  ctx.font = '28px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText(r.cleared ? "护盾守住了" : "心形熄灭了", 58, 438);
+  ctx.fillStyle = "#8b9099";
+  ctx.font = '15px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText(`Lv.${chart.meta.difficulty} · BPM ${chart.meta.bpm} · ${formatTime(Number(chart.meta.duration) || 0)}`, 58, 468);
+
+  const stats = [
+    ["ACC", `${Math.round((Number(r.accuracy) || 0) * 100)}%`],
+    ["分数", String(r.score ?? 0)],
+    ["最大连击", String(r.maxCombo ?? 0)],
+    ["精准格挡", String(r.parries ?? 0)],
+    ["格挡 / 受击", `${r.blocks ?? 0} / ${r.hits ?? 0}`],
+    ["PERFECT / 吸收", `${r.grades?.perfect ?? 0} / ${r.beamBlocks ?? 0}`]
+  ];
+  const top = 540;
+  const cellW = (w - 116) / 2;
+  stats.forEach(([label, value], i) => {
+    const x = 58 + (i % 2) * cellW;
+    const y = top + Math.floor(i / 2) * 92;
+    ctx.fillStyle = "#8b9099";
+    ctx.font = '14px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+    ctx.fillText(label, x, y);
+    ctx.fillStyle = "#f4f4f4";
+    ctx.font = '28px "MCBitmap", "Microsoft YaHei", monospace';
+    ctx.fillText(value, x, y + 34);
+    ctx.strokeStyle = "rgba(255,255,255,.12)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 54);
+    ctx.lineTo(x + cellW - 24, y + 54);
+    ctx.stroke();
+  });
+
+  // 右下角一颗像素心，保持和游戏内一致。
+  const pixel = 4;
+  const heartX = w - 100;
+  const heartY = 790;
+  const H = ["01100000110", "11110001111", "11111111111", "11111111111", "11111111111", "01111111110", "00111111100", "00011111000", "00001110000", "00000100000"];
+  ctx.fillStyle = "#5cff8a";
+  H.forEach((row, y) => {
+    Array.from(row).forEach((bit, x) => {
+      if (bit === "1") ctx.fillRect(heartX + x * pixel, heartY + y * pixel, pixel, pixel);
+    });
+  });
+
+  ctx.fillStyle = "#8b9099";
+  ctx.font = '13px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.textAlign = "left";
+  ctx.fillText(new Date().toLocaleDateString("zh-CN"), 58, h - 66);
+  ctx.textAlign = "right";
+  ctx.fillText("zfsnnb.dpdns.org/rhythm", w - 58, h - 66);
+
+  const done = (blob) => {
+    if (!blob) {
+      if (els.uploadNote) els.uploadNote.textContent = "战绩卡生成失败，请换浏览器重试。";
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rhythm-${chart.meta.id}-${rating}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    if (els.uploadNote) els.uploadNote.textContent = "战绩卡已保存。";
+  };
+  if (card.toBlob) card.toBlob(done, "image/png");
+  else done(null);
+}
+
 function bindEvents() {
   els.begin.addEventListener("click", startWithAudio);
   els.pauseBtn?.addEventListener("click", () => {
@@ -564,6 +824,8 @@ function bindEvents() {
   });
   els.retry.addEventListener("click", restart);
   els.uploadScore?.addEventListener("click", uploadScore);
+  els.share?.addEventListener("click", saveShareCard);
+  els.fullscreen?.addEventListener("click", toggleFullscreen);
 
   els.volume.addEventListener("input", () => {
     settings.volume = Number(els.volume.value);
@@ -584,6 +846,19 @@ function bindEvents() {
   els.freeRotate.addEventListener("change", () => {
     settings.free = !!els.freeRotate.checked;
     if (!settings.free) pointerAngle = null;
+    saveSettings();
+  });
+  els.parryMode?.addEventListener("change", () => {
+    settings.parry = !!els.parryMode.checked;
+    if (engine) engine.setParryEnabled(settings.parry);
+    saveSettings();
+  });
+  els.reduceMotion?.addEventListener("change", () => {
+    settings.reduceMotion = !!els.reduceMotion.checked;
+    if (engine) {
+      engine.reducedMotion = settings.reduceMotion;
+      renderer.draw(engine);
+    }
     saveSettings();
   });
 
@@ -610,6 +885,7 @@ function bindEvents() {
       if (!settings.free) setDir(dir);
       else if (dir === "left" || dir === "right") { /* 自由模式用 A/D 连续转，不吸附 */ }
       else setDir(dir);
+      if (engine) engine.registerPress(dir);
     }
   }, { passive: false });
 
@@ -623,6 +899,25 @@ function bindEvents() {
       if (!still && activeDir() === dir) clearDir(dir);
     }
   });
+
+  els.canvas.addEventListener("pointerdown", (e) => {
+    if (!started || paused || finished || !engine) return;
+    const rect = els.canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * chart.stage.width / rect.width;
+    const y = (e.clientY - rect.top) * chart.stage.height / rect.height;
+    const angle = Math.atan2(y - engine.soul.y, x - engine.soul.x);
+    if (settings.free) {
+      pointerAngle = angle;
+      return;
+    }
+    // 桌面鼠标不抢键盘操作；触屏把整个舞台当成四象限方向盘。
+    if (e.pointerType === "mouse") return;
+    const dir = nearestDirection(angle);
+    touchDir = null;
+    setDir(dir);
+    engine.registerPress(dir);
+    vibrate(8);
+  }, { passive: true });
 
   els.canvas.addEventListener("pointermove", (e) => {
     if (!settings.free || !started || paused || finished || !engine) return;
@@ -638,6 +933,7 @@ function bindEvents() {
       e.preventDefault();
       touchDir = dir;
       setDir(dir);
+      if (engine) engine.registerPress(dir);
       button.classList.add("active");
       if (settings.free) pointerAngle = DIR_ANGLE[dir];
     };

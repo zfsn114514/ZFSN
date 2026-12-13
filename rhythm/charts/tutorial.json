@@ -1,0 +1,561 @@
+{
+  "schema": "zfsn.rhythm.chart",
+  "version": 1,
+  "meta": {
+    "id": "tutorial",
+    "title": "护盾入门：三段教学",
+    "artist": "ZFSN Synth Lab",
+    "bpm": 100,
+    "offset": 0,
+    "duration": 64,
+    "difficulty": 1,
+    "description": "从普通矛、黄矛到龙骨炮的三段教学。每段开始前会停一拍说明，适合第一次玩的人。",
+    "previewStart": 6,
+    "audio": {
+      "kind": "synth",
+      "id": "tutorial",
+      "license": "original-synth"
+    }
+  },
+  "stage": {
+    "width": 960,
+    "height": 600,
+    "background": "#07070b"
+  },
+  "components": [
+    {
+      "id": "battle-frame",
+      "type": "frame",
+      "x": 160,
+      "y": 100,
+      "w": 640,
+      "h": 400,
+      "color": "#f5f5f5",
+      "lineWidth": 3
+    },
+    {
+      "id": "soul",
+      "type": "soul",
+      "x": 480,
+      "y": 300,
+      "color": "#5cff8a",
+      "hp": 80,
+      "maxHp": 80,
+      "hitRadius": 17
+    },
+    {
+      "id": "tutorial-intro",
+      "type": "text",
+      "text": "把护盾转向矛来的方向\n命中前再按一次同方向，可以精准格挡",
+      "x": 480,
+      "y": 150,
+      "size": 20,
+      "color": "#f5f5f5",
+      "align": "center",
+      "font": "mc",
+      "start": 0.5,
+      "end": 8,
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "tutorial-normal",
+      "type": "text",
+      "text": "第一段：普通矛\n看边框箭头，提前把盾转过去",
+      "x": 480,
+      "y": 150,
+      "size": 18,
+      "color": "#f5f5f5",
+      "align": "center",
+      "font": "mc",
+      "start": 8,
+      "end": 22,
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "tutorial-reversal",
+      "type": "text",
+      "text": "第二段：黄矛\n它会绕到心的对侧，等它冲回来再举盾",
+      "x": 480,
+      "y": 150,
+      "size": 18,
+      "color": "#ffd447",
+      "align": "center",
+      "font": "mc",
+      "start": 22,
+      "end": 38,
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "tutorial-beam",
+      "type": "text",
+      "text": "第三段：龙骨炮\n炮口亮起预警线时，把盾对准炮口",
+      "x": 480,
+      "y": 150,
+      "size": 18,
+      "color": "#8fffe1",
+      "align": "center",
+      "font": "mc",
+      "start": 38,
+      "end": 52,
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "tutorial-final",
+      "type": "text",
+      "text": "最后一段：混合攻击\n保持节奏，别让白框里的光熄灭",
+      "x": 480,
+      "y": 150,
+      "size": 18,
+      "color": "#f5f5f5",
+      "align": "center",
+      "font": "mc",
+      "start": 52,
+      "end": 58,
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "tutorial-01",
+      "type": "spear",
+      "kind": "normal",
+      "start": 9.279,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-02",
+      "type": "spear",
+      "kind": "normal",
+      "start": 9.907,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-03",
+      "type": "spear",
+      "kind": "normal",
+      "start": 11.679,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-04",
+      "type": "spear",
+      "kind": "normal",
+      "start": 12.307,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-05",
+      "type": "spear",
+      "kind": "normal",
+      "start": 14.079,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-06",
+      "type": "spear",
+      "kind": "normal",
+      "start": 14.707,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-07",
+      "type": "spear",
+      "kind": "normal",
+      "start": 16.479,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-08",
+      "type": "spear",
+      "kind": "normal",
+      "start": 17.107,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-09",
+      "type": "spear",
+      "kind": "normal",
+      "start": 18.879,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-10",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 24.429,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-11",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 26.257,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-12",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 29.229,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-13",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 31.057,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-14",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 34.029,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-15",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.279,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-16",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.907,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-17",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.679,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-18",
+      "type": "spear",
+      "kind": "normal",
+      "start": 58.307,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-19",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 59.229,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-20",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 59.857,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 280,
+      "length": 34,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.35,
+      "turnDuration": 0.5,
+      "turnDirection": 1
+    },
+    {
+      "id": "tutorial-beam-left",
+      "type": "beam",
+      "x": 200,
+      "y": 300,
+      "rotation": 0,
+      "scale": 1,
+      "start": 38.61,
+      "enterDuration": 0.35,
+      "warningDuration": 0.45,
+      "chargeDuration": 0.55,
+      "fireDuration": 0.5,
+      "fadeDuration": 0.35,
+      "beamWidth": 40,
+      "beamLength": 820,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-beam-right",
+      "type": "beam",
+      "x": 760,
+      "y": 300,
+      "rotation": 3.141592653589793,
+      "scale": 1,
+      "start": 41.61,
+      "enterDuration": 0.35,
+      "warningDuration": 0.45,
+      "chargeDuration": 0.55,
+      "fireDuration": 0.5,
+      "fadeDuration": 0.35,
+      "beamWidth": 40,
+      "beamLength": 820,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "tutorial-beam-top",
+      "type": "beam",
+      "x": 480,
+      "y": 120,
+      "rotation": 1.5707963267948966,
+      "scale": 1,
+      "start": 44.61,
+      "enterDuration": 0.35,
+      "warningDuration": 0.45,
+      "chargeDuration": 0.55,
+      "fireDuration": 0.5,
+      "fadeDuration": 0.35,
+      "beamWidth": 40,
+      "beamLength": 820,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    }
+  ],
+  "events": [
+    {
+      "t": 22,
+      "type": "flash",
+      "duration": 0.25,
+      "color": "#ffd447",
+      "alpha": 0.18
+    },
+    {
+      "t": 38,
+      "type": "flash",
+      "duration": 0.25,
+      "color": "#8fffe1",
+      "alpha": 0.18
+    },
+    {
+      "t": 52,
+      "type": "flash",
+      "duration": 0.25,
+      "color": "#ffffff",
+      "alpha": 0.14
+    }
+  ],
+  "settings": {
+    "shield": {
+      "radius": 58,
+      "widthDeg": 90,
+      "transition": 0.12
+    },
+    "invincible": 1.2
+  }
+}

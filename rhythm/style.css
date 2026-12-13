@@ -184,6 +184,14 @@ a{color:inherit}
   padding:6px 9px;font-size:11px;pointer-events:none;transition:opacity .25s;
 }
 .game-hint.hidden{opacity:0}
+.rotate-hint{
+  display:none;position:absolute;right:9px;bottom:9px;z-index:3;pointer-events:none;
+  border:1px solid rgba(255,255,255,.22);background:rgba(3,3,6,.72);
+  color:#dfe5e2;padding:5px 8px;font-size:9px;letter-spacing:.04em;
+}
+@media (pointer:coarse) and (orientation:portrait){
+  .rotate-hint{display:block}
+}
 .overlay{
   position:absolute;inset:0;z-index:4;display:flex;align-items:flex-start;justify-content:center;
   padding:18px;background:rgba(2,2,5,.78);backdrop-filter:blur(2px);overflow:auto;
@@ -211,7 +219,24 @@ a{color:inherit}
   margin:2px auto 8px;color:var(--green);font-size:clamp(56px,10vw,132px);line-height:.9;
   text-shadow:5px 5px 0 #000,0 0 34px rgba(92,255,138,.3);
 }
-.result-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px 0 0;text-align:left}
+@media (pointer:coarse){
+  /* 触屏用舞台四象限 + 下方方向键，键盘提示只会挡住谱面文字。 */
+  .game-hint{display:none}
+}
+
+/* 手机 HUD：HP 单独一行，第二行放三个数值和两个按钮，避免按钮被挤到第三行。 */
+@media (max-width:620px){
+  .play-hud{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;
+    align-items:center;
+    gap:6px 8px;
+  }
+  .play-hud .hud-hp{grid-column:1/-1}
+  .play-hud .pause-btn{width:32px;height:28px}
+}
+
+.result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0 0;text-align:left}
 .result-grid > div{border-top:1px solid rgba(255,255,255,.16);padding-top:8px}
 .result-grid span{display:block;color:var(--dim);font-size:10px}
 .result-grid strong{display:block;font-weight:400;font-size:17px;margin-top:4px}
@@ -259,7 +284,7 @@ a{color:inherit}
   .intro{margin-top:38px}
   .intro h1{font-size:clamp(36px,13vw,58px)}
   .play-top{grid-template-columns:auto minmax(0,1fr);gap:8px}
-  .play-hud{grid-column:1/-1;justify-content:space-between;border-top:1px solid rgba(255,255,255,.12);padding-top:7px}
+  .play-hud{grid-column:1/-1;justify-content:space-between;border-top:1px solid rgba(255,255,255,.12);padding-top:7px;flex-wrap:wrap;gap:6px 10px}
   .stage-frame{width:100%;min-height:0}
   .overlay{padding:9px}
   .overlay-card{padding:16px}

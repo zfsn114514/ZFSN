@@ -360,7 +360,7 @@ test("示例曲可由自动格挡完整通关，41 根矛全部正确判定", ()
   assert.equal(e.stats.hits, 0);
   assert.equal(e.stats.blocks, 41);
   assert.deepEqual(e.stats.grades, { perfect: 41, great: 0, good: 0, bad: 0 });
-  assert.equal(e.stats.score, 10455);
+  assert.equal(e.stats.score, 7451);
   assert.equal(e.result.rating, "S");
 });
 
