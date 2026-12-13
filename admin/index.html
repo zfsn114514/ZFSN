@@ -4057,6 +4057,16 @@ function themeBgReadForm(){
   entry.brightness = Number($("#themebg-brightness").value);
   entry.scope = $("#themebg-scope").value === "all" ? "all" : "home";
 }
+/* 滑杆的数值标签只在载入时写过一次；拖动时必须同步刷新，
+   否则右侧的 45% / 0px 会一直停在旧值。 */
+function themeBgSyncOutputs(){
+  var opacity = $("#themebg-opacity"), blur = $("#themebg-blur");
+  var scrim = $("#themebg-scrim"), brightness = $("#themebg-brightness");
+  if(opacity) $("#themebg-opacity-value").textContent = opacity.value + "%";
+  if(blur) $("#themebg-blur-value").textContent = blur.value + "px";
+  if(scrim) $("#themebg-scrim-value").textContent = scrim.value + "%";
+  if(brightness) $("#themebg-brightness-value").textContent = brightness.value + "%";
+}
 function bgSetRange(theme){
   var isDefault = theme === "default";
   $("#themebg-color-field").style.display = isDefault ? "none" : "";
@@ -4112,7 +4122,7 @@ function themeBgSnapshot(){
   return out;
 }
 function themeBgTouch(){
-  themeBgReadForm(); appearanceDirty = true; renderThemeBgTabs(); renderBgLibraries(); previewAppearance();
+  themeBgReadForm(); themeBgSyncOutputs(); appearanceDirty = true; renderThemeBgTabs(); renderBgLibraries(); previewAppearance();
 }
 
 /* ── 背景库：上传留档、点选切换、单独删除 ────────────────────────── */
