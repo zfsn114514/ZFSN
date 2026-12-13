@@ -130,6 +130,32 @@ git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 pus
 
 **壁纸版权**：图片由站长提供，公开站点使用前需自行确认授权来源；页脚声明已改为"壁纸由站长提供"。
 
+## 8.2 樱花甜心皮肤（sakura，2026-12-13）
+
+站点第 8 个可选主题，主题 id：`sakura`。它**不是**一套独立布局，而是方块骨架上的第二套皮肤 —— 参考样张与方块世界首页是同一套 DOM（壁纸层 / HUD 四按钮 / 翻转身份舱 / 三列节点卡 / 心与经验条 / 右下坐标），只是材质从像素石头换成奶油粉彩。
+
+**皮肤机制**（`assets/js/block/theme.js`）
+
+- `SKINS` 声明每个皮肤要加载的 CSS；`skinOf(theme)` 把主题 id 映射到皮肤；`state.skin` 写在 `html[data-block-skin]` 上。
+- `sakura` 分支跳过 `drawBlockLogo()`（金块 canvas）、`ensureLegal()`（Minecraft 版权行）、`ZFSNSkin.initTextures()`，并调用 `clearTextures()` 清掉 `--mc-tex-*` **内联**变量 —— textures.js 用 `root.style.setProperty` 写入，内联优先级高于样式表，不清会在奶油卡上浮出石头颗粒。
+- 两个皮肤互切时先 `deactivate()` 再 `activate()`，避免残留。
+
+**样式分层**
+
+- `assets/css/sakura.css` 必须**最后加载**（顺序由 `appearance.js` 的 `themeStylesheets.sakura` 决定：tokens → components → world → sakura）。
+- 作用域统一是 `html[data-block-skin=sakura]`，先重定义 `--mc-*` 令牌（浅粉面板、14px 圆角、柔和投影替代硬斜面、圆润字体栈），再逐块覆盖。
+- world.css 里「作品墙 / 相册 / 详情页 / 灯箱统一成方块材质」那一段已改为 scoped 在 `html[data-block-skin=blockcraft]`，否则 sakura 子页面会继承云杉木牌与深橡木箱子。
+- 少数 world.css 规则带 `!important`（如 `.hs-ic` 的快捷栏贴图），sakura 侧必须同级 `!important` 才盖得住。
+- 站名是「奶油白字心 + 粉色描边」：`-webkit-text-stroke` + `paint-order:stroke fill`，不是渐变填充。
+
+**注册点**（新增主题时这几处都要改）
+
+`assets/js/appearance.js`、`src/appearance.js`、`src/site-settings.js`、`assets/js/site-settings-browser.js`、`src/index.js`、`admin/index.html`（radio + `THEME_BG_LABELS`）、`assets/css/appearance-admin.css`、`assets/css/visitor-theme.css`、`assets/js/visitor-theme.js`、`assets/css/guestbook-themes.css`、`tools/hash_assets.py`（`ASSETS` + `theme_rels`）。
+
+**壁纸**：`assets/backgrounds/sakura-world.webp`（1920×1080，AI 生成，webp q86）。
+
+**验收**：`npm run sakura:test`（9 项，真实浏览器）。覆盖面板选中、CSS 链顺序、壁纸/字体/圆角、无金块 Logo 与版权行、1366×768 首屏装得下、sakura ↔ blockcraft 互切无残留、切银河后引擎停用、作品页不继承木牌材质。
+
 ## 9. 后续批次
 
 1. ✅ 令牌、纹理、基础组件、主题切换、音效与昼夜

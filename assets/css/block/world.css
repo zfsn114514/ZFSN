@@ -641,12 +641,14 @@ html[data-block-theme=on] ::-webkit-scrollbar-thumb{
   .mc-level{font-size:14px}
 }
 
+/* 说明：本段材质只给方块世界（data-block-skin=blockcraft）。
+   樱花甜心复用首页骨架，但子页面走站点浅色圆角基础样式，不套木石材质。 */
 /* ══════════════════════════════════════════════════════════════
    第三轮：作品墙 / 相册 / 详情页 / 灯箱统一成方块材质
    ══════════════════════════════════════════════════════════════ */
 
 /* ── 作品墙筛选条：一块云杉木牌 ─────────────────────────────── */
-html[data-block-theme=on] .gfilter{
+html[data-block-skin=blockcraft] .gfilter{
   border-radius:0;
   border:4px solid #0a0a0a;
   background-color:rgba(28,19,11,.78);
@@ -661,7 +663,7 @@ html[data-block-theme=on] .gfilter{
     inset -3px -3px 0 rgba(0,0,0,.5),
     0 6px 0 rgba(0,0,0,.3);
 }
-html[data-block-theme=on] .gsearch input{
+html[data-block-skin=blockcraft] .gsearch input{
   border-radius:0;
   border:2px solid #090909;
   background-color:#171717;
@@ -669,7 +671,7 @@ html[data-block-theme=on] .gsearch input{
   color:#f1ede2;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.65),inset -2px -2px 0 rgba(255,255,255,.07);
 }
-html[data-block-theme=on] .gsearch input:focus{
+html[data-block-skin=blockcraft] .gsearch input:focus{
   border-color:#090909;
   background-color:#1d1d1d;
   box-shadow:
@@ -677,25 +679,25 @@ html[data-block-theme=on] .gsearch input:focus{
     inset -2px -2px 0 rgba(255,255,255,.07),
     0 0 0 2px #f2c94c;
 }
-html[data-block-theme=on] .gsearch svg{color:#d8b45a}
-html[data-block-theme=on] .gsearch input::placeholder{color:#9a9284}
-html[data-block-theme=on] .gclear{
+html[data-block-skin=blockcraft] .gsearch svg{color:#d8b45a}
+html[data-block-skin=blockcraft] .gsearch input::placeholder{color:#9a9284}
+html[data-block-skin=blockcraft] .gclear{
   border-radius:0;background:#2a241c;color:#e7dcc8;
   border:2px solid #0a0a0a;
 }
-html[data-block-theme=on] .gview{
+html[data-block-skin=blockcraft] .gview{
   border-radius:0;border:2px solid #0a0a0a;
   background-color:#1a1a1a;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.06);
 }
-html[data-block-theme=on] .gviewbtn{
+html[data-block-skin=blockcraft] .gviewbtn{
   border-radius:0;color:#cfc4b0;
 }
-html[data-block-theme=on] .gviewbtn.on{
+html[data-block-skin=blockcraft] .gviewbtn.on{
   background:#e0b24a;color:#241a08;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.5),inset -2px -2px 0 rgba(0,0,0,.28);
 }
-html[data-block-theme=on] .gtag{
+html[data-block-skin=blockcraft] .gtag{
   border-radius:0;
   border:2px solid #0a0a0a;
   color:#eadfc8;
@@ -708,10 +710,10 @@ html[data-block-theme=on] .gtag{
     inset 2px 2px 0 rgba(255,255,255,.18),
     inset -2px -2px 0 rgba(0,0,0,.36);
 }
-html[data-block-theme=on] .gtag:hover{
+html[data-block-skin=blockcraft] .gtag:hover{
   color:#fff5d6;border-color:#c9a35a;
 }
-html[data-block-theme=on] .gtag.on{
+html[data-block-skin=blockcraft] .gtag.on{
   color:#fff3c4;
   background-color:#4f7d2d;
   background-image:linear-gradient(180deg,rgba(255,255,255,.14),rgba(0,0,0,.2));
@@ -721,21 +723,21 @@ html[data-block-theme=on] .gtag.on{
     inset -2px -2px 0 rgba(0,0,0,.35),
     0 0 0 2px rgba(255,215,106,.18);
 }
-html[data-block-theme=on] .gtag .n{opacity:.75;color:#e6d7b8}
-html[data-block-theme=on] .gtag-lock{
+html[data-block-skin=blockcraft] .gtag .n{opacity:.75;color:#e6d7b8}
+html[data-block-skin=blockcraft] .gtag-lock{
   border-color:#a85a2a!important;
   color:#ffd0a8!important;
   background-color:#5a2418!important;
   background-image:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.2))!important;
 }
-html[data-block-theme=on] .gtag-lock:hover{
+html[data-block-skin=blockcraft] .gtag-lock:hover{
   background-color:#74301e!important;color:#ffe6c8!important;
 }
-html[data-block-theme=on] .gcount{color:#d0c3aa}
-html[data-block-theme=on] .gcount b{color:#ffd76a}
+html[data-block-skin=blockcraft] .gcount{color:#d0c3aa}
+html[data-block-skin=blockcraft] .gcount b{color:#ffd76a}
 
 /* ── 私密作品：深橡木箱子 ─────────────────────────────────── */
-html[data-block-theme=on] .vault-card{
+html[data-block-skin=blockcraft] .vault-card{
   border-radius:0;
   border:4px solid #0a0a0a;
   color:#f2e7cf;
@@ -749,28 +751,28 @@ html[data-block-theme=on] .vault-card{
     inset -3px -3px 0 rgba(0,0,0,.45),
     0 5px 0 rgba(0,0,0,.28);
 }
-html[data-block-theme=on] .vault-card:hover{
+html[data-block-skin=blockcraft] .vault-card:hover{
   border-color:#e0b24a;
   background-image:
     linear-gradient(180deg,rgba(24,16,9,.22),rgba(10,6,3,.4)),
     var(--mc-dark-oak);
 }
-html[data-block-theme=on] .vault-ic{
+html[data-block-skin=blockcraft] .vault-ic{
   border-radius:0;
   background:#3a2410;
   border:2px solid #0a0a0a;
   color:#ffd76a;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.18),inset -2px -2px 0 rgba(0,0,0,.45);
 }
-html[data-block-theme=on] .vault-txt b{color:#f6ead2}
-html[data-block-theme=on] .vault-txt i{color:#b9a888}
-html[data-block-theme=on] .vault-go{color:#d8b45a}
-html[data-block-theme=on] .vault.open .vault-ic{
+html[data-block-skin=blockcraft] .vault-txt b{color:#f6ead2}
+html[data-block-skin=blockcraft] .vault-txt i{color:#b9a888}
+html[data-block-skin=blockcraft] .vault-go{color:#d8b45a}
+html[data-block-skin=blockcraft] .vault.open .vault-ic{
   background:#2d4a1e;border-color:#0a0a0a;color:#9fdd72;
 }
 
 /* ── 作品卡：木框 + 石底，文字卡改成纸页 ───────────────────── */
-html[data-block-theme=on] .gitem{
+html[data-block-skin=blockcraft] .gitem{
   border-radius:0;
   border:5px solid #3a2614;
   background:#15110c;
@@ -779,7 +781,7 @@ html[data-block-theme=on] .gitem{
     inset 2px 2px 0 rgba(255,255,255,.07),
     0 7px 0 rgba(0,0,0,.26);
 }
-html[data-block-theme=on] .gitem:hover{
+html[data-block-skin=blockcraft] .gitem:hover{
   border-color:#e0b24a;
   box-shadow:
     inset 0 0 0 2px #0a0a0a,
@@ -787,36 +789,36 @@ html[data-block-theme=on] .gitem:hover{
     0 10px 0 rgba(0,0,0,.28),
     0 18px 46px rgba(0,0,0,.5);
 }
-html[data-block-theme=on] .gitem::after{
+html[data-block-skin=blockcraft] .gitem::after{
   background:linear-gradient(180deg,transparent 38%,rgba(6,4,2,.94) 100%);
 }
-html[data-block-theme=on] .gitem .pill{
+html[data-block-skin=blockcraft] .gitem .pill{
   border-radius:0;
   border:2px solid #0a0a0a;
   background:#5b3d22;
   color:#ffe7b3;
   box-shadow:inset 1px 1px 0 rgba(255,255,255,.2);
 }
-html[data-block-theme=on] .gmeta .gt{color:#f6ecd8;text-shadow:2px 2px 0 rgba(0,0,0,.65)}
-html[data-block-theme=on] .gmeta .gs{color:#cdbfa6}
-html[data-block-theme=on] .gmeta .gbadge span{
+html[data-block-skin=blockcraft] .gmeta .gt{color:#f6ecd8;text-shadow:2px 2px 0 rgba(0,0,0,.65)}
+html[data-block-skin=blockcraft] .gmeta .gs{color:#cdbfa6}
+html[data-block-skin=blockcraft] .gmeta .gbadge span{
   border-radius:0;
   border:2px solid #0a0a0a;
   background:#1b1712;
   color:#eadfc8;
 }
-html[data-block-theme=on] .gact{
+html[data-block-skin=blockcraft] .gact{
   border-radius:0;
   border:2px solid #0a0a0a;
   background:#1b1b1b;
   color:#f0e8d6;
   box-shadow:inset 1px 1px 0 rgba(255,255,255,.1);
 }
-html[data-block-theme=on] .gact:hover{border-color:#ffd76a;color:#fff}
-html[data-block-theme=on] .gact.on{
+html[data-block-skin=blockcraft] .gact:hover{border-color:#ffd76a;color:#fff}
+html[data-block-skin=blockcraft] .gact.on{
   color:#ff6b6b;background:#3a1713;border-color:#a83a30;
 }
-html[data-block-theme=on] .gitem.gitem-txt{
+html[data-block-skin=blockcraft] .gitem.gitem-txt{
   color:#332513;
   border-color:#4a3018;
   background-color:#e6d6b8;
@@ -829,25 +831,25 @@ html[data-block-theme=on] .gitem.gitem-txt{
     inset 2px 2px 0 rgba(255,255,255,.55),
     0 7px 0 rgba(0,0,0,.26);
 }
-html[data-block-theme=on] .gitem.gitem-txt:hover{border-color:#e0b24a}
-html[data-block-theme=on] .gitem.gitem-txt::before{
+html[data-block-skin=blockcraft] .gitem.gitem-txt:hover{border-color:#e0b24a}
+html[data-block-skin=blockcraft] .gitem.gitem-txt::before{
   width:4px;
   background:linear-gradient(180deg,#5c8c37,rgba(92,140,55,0));
   border-radius:0;
 }
-html[data-block-theme=on] .gitem.gitem-txt .gmeta .gt{
+html[data-block-skin=blockcraft] .gitem.gitem-txt .gmeta .gt{
   color:#2e1f0e;text-shadow:1px 1px 0 rgba(255,255,255,.45);
 }
-html[data-block-theme=on] .gitem.gitem-txt .gmeta .gs{
+html[data-block-skin=blockcraft] .gitem.gitem-txt .gmeta .gs{
   color:#5a452c;opacity:1;
 }
-html[data-block-theme=on] .gitem.gitem-txt .pill{
+html[data-block-skin=blockcraft] .gitem.gitem-txt .pill{
   background:#5b3d22;color:#ffe7b3;
 }
 
 /* ── 相册页标题 / 统计 / 工具条 ─────────────────────────────── */
-html[data-block-theme=on] .gal-kicker{color:#e0b24a}
-html[data-block-theme=on] .gal-title{
+html[data-block-skin=blockcraft] .gal-kicker{color:#e0b24a}
+html[data-block-skin=blockcraft] .gal-title{
   display:inline-block;
   padding:7px 26px 9px;
   color:#f8e8c5;
@@ -864,9 +866,9 @@ html[data-block-theme=on] .gal-title{
   text-shadow:2px 2px 0 #1e1308;
   line-height:1.2;
 }
-html[data-block-theme=on] .gal-sub{color:#b9a888}
-html[data-block-theme=on] .gal-desc{color:#d8ccb6}
-html[data-block-theme=on] .gal-stats{
+html[data-block-skin=blockcraft] .gal-sub{color:#b9a888}
+html[data-block-skin=blockcraft] .gal-desc{color:#d8ccb6}
+html[data-block-skin=blockcraft] .gal-stats{
   border-radius:0;
   border:2px solid #0a0a0a;
   color:#d8ccb6;
@@ -877,9 +879,9 @@ html[data-block-theme=on] .gal-stats{
   background-size:auto,48px 48px;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.12),inset -2px -2px 0 rgba(0,0,0,.4);
 }
-html[data-block-theme=on] .gal-stat b{color:#ffd76a}
-html[data-block-theme=on] .gal-stat-dot{background:#7a6444}
-html[data-block-theme=on] .gal-bar{
+html[data-block-skin=blockcraft] .gal-stat b{color:#ffd76a}
+html[data-block-skin=blockcraft] .gal-stat-dot{background:#7a6444}
+html[data-block-skin=blockcraft] .gal-bar{
   padding:14px 16px;
   border:4px solid #0a0a0a;
   border-bottom:4px solid #0a0a0a;
@@ -893,15 +895,15 @@ html[data-block-theme=on] .gal-bar{
     inset -3px -3px 0 rgba(0,0,0,.4),
     0 5px 0 rgba(0,0,0,.26);
 }
-html[data-block-theme=on] .gal-search{
+html[data-block-skin=blockcraft] .gal-search{
   border-radius:0;
   border:2px solid #0a0a0a;
   background-color:#171717;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.07);
 }
-html[data-block-theme=on] .gal-search:focus-within{border-color:#090909;background-color:#1d1d1d}
-html[data-block-theme=on] .gal-search svg{color:#d8b45a}
-html[data-block-theme=on] .gal-search input{
+html[data-block-skin=blockcraft] .gal-search:focus-within{border-color:#090909;background-color:#1d1d1d}
+html[data-block-skin=blockcraft] .gal-search svg{color:#d8b45a}
+html[data-block-skin=blockcraft] .gal-search input{
   background:transparent;
   background-image:none;
   border:0;
@@ -909,39 +911,39 @@ html[data-block-theme=on] .gal-search input{
   color:#f1ede2;
   padding:9px 10px;
 }
-html[data-block-theme=on] .gal-search input:focus{box-shadow:none;border:0;background:transparent}
-html[data-block-theme=on] .gal-search input::placeholder{color:#9a9284}
-html[data-block-theme=on] .gallery-size{
+html[data-block-skin=blockcraft] .gal-search input:focus{box-shadow:none;border:0;background:transparent}
+html[data-block-skin=blockcraft] .gal-search input::placeholder{color:#9a9284}
+html[data-block-skin=blockcraft] .gallery-size{
   border-radius:0;
   border:2px solid #0a0a0a;
   background:#1a1a1a;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.55),inset -2px -2px 0 rgba(255,255,255,.06);
 }
-html[data-block-theme=on] .gallery-size button{
+html[data-block-skin=blockcraft] .gallery-size button{
   border-radius:0;color:#cfc4b0;
 }
-html[data-block-theme=on] .gallery-size button.on{
+html[data-block-skin=blockcraft] .gallery-size button.on{
   background:#e0b24a;color:#241a08;
 }
-html[data-block-theme=on] .gal-sort select{
+html[data-block-skin=blockcraft] .gal-sort select{
   border-radius:0;
   border:2px solid #0a0a0a;
   background-color:#171717;
   color:#f1ede2;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.07);
 }
-html[data-block-theme=on] .gal-sort select option{background:#1b1712;color:#f1ede2}
-html[data-block-theme=on] .gallery-crumb{color:#d4c7b0}
-html[data-block-theme=on] .gallery-crumb:hover{background:rgba(255,255,255,.1);color:#fff}
-html[data-block-theme=on] .gallery-crumb.current{color:#fff3d2}
-html[data-block-theme=on] .gallery-crumb-sep{color:#8a765a}
-html[data-block-theme=on] .gallery-up{
+html[data-block-skin=blockcraft] .gal-sort select option{background:#1b1712;color:#f1ede2}
+html[data-block-skin=blockcraft] .gallery-crumb{color:#d4c7b0}
+html[data-block-skin=blockcraft] .gallery-crumb:hover{background:rgba(255,255,255,.1);color:#fff}
+html[data-block-skin=blockcraft] .gallery-crumb.current{color:#fff3d2}
+html[data-block-skin=blockcraft] .gallery-crumb-sep{color:#8a765a}
+html[data-block-skin=blockcraft] .gallery-up{
   border-radius:0;border:2px dashed #8a6a3a;color:#e7d8bd;
 }
-html[data-block-theme=on] .gallery-up:hover{border-color:#e0b24a;color:#fff;background:rgba(224,178,74,.1)}
+html[data-block-skin=blockcraft] .gallery-up:hover{border-color:#e0b24a;color:#fff;background:rgba(224,178,74,.1)}
 
 /* ── 相册文件夹：木框相册 + 白桦木牌 ───────────────────────── */
-html[data-block-theme=on] .gallery-folder{
+html[data-block-skin=blockcraft] .gallery-folder{
   border-radius:0;
   border:5px solid #3a2614;
   background:#15110c;
@@ -949,18 +951,18 @@ html[data-block-theme=on] .gallery-folder{
     inset 0 0 0 2px #0a0a0a,
     0 7px 0 rgba(0,0,0,.26);
 }
-html[data-block-theme=on] .gallery-folder:hover{
+html[data-block-skin=blockcraft] .gallery-folder:hover{
   border-color:#e0b24a;transform:translateY(-3px);
   box-shadow:
     inset 0 0 0 2px #0a0a0a,
     0 10px 0 rgba(0,0,0,.28),
     0 16px 40px rgba(0,0,0,.45);
 }
-html[data-block-theme=on] .gallery-folder-cover{
+html[data-block-skin=blockcraft] .gallery-folder-cover{
   border-bottom:3px solid #0a0a0a;
   background:#0a0a0a;
 }
-html[data-block-theme=on] .gallery-folder-body{
+html[data-block-skin=blockcraft] .gallery-folder-body{
   color:#3a2c18;
   background-color:#d9c7a2;
   background-image:
@@ -969,13 +971,13 @@ html[data-block-theme=on] .gallery-folder-body{
   background-size:auto,32px 32px;
   border-top:3px solid #0a0a0a;
 }
-html[data-block-theme=on] .gallery-folder-body .gf-name{
+html[data-block-skin=blockcraft] .gallery-folder-body .gf-name{
   color:#2e1f0e;
   text-shadow:1px 1px 0 rgba(255,255,255,.45);
 }
-html[data-block-theme=on] .gallery-folder-body .gf-count{color:#6b563a}
-html[data-block-theme=on] .gallery-folder-body .gf-time{color:#7a6547;opacity:1}
-html[data-block-theme=on] .gf-badge{
+html[data-block-skin=blockcraft] .gallery-folder-body .gf-count{color:#6b563a}
+html[data-block-skin=blockcraft] .gallery-folder-body .gf-time{color:#7a6547;opacity:1}
+html[data-block-skin=blockcraft] .gf-badge{
   border-radius:0;
   border:2px solid #0a0a0a;
   background-color:#2b1c0e;
@@ -985,20 +987,20 @@ html[data-block-theme=on] .gf-badge{
   text-shadow:1px 1px 0 rgba(0,0,0,.4);
   box-shadow:0 2px 0 rgba(0,0,0,.3);
 }
-html[data-block-theme=on] .gallery-folder-desc{color:#5a452c}
-html[data-block-theme=on] .gallery-folder.is-locked{
+html[data-block-skin=blockcraft] .gallery-folder-desc{color:#5a452c}
+html[data-block-skin=blockcraft] .gallery-folder.is-locked{
   border-style:dashed;border-color:#a85a2a;
 }
-html[data-block-theme=on] .gallery-folder.is-locked .gallery-folder-cover{
+html[data-block-skin=blockcraft] .gallery-folder.is-locked .gallery-folder-cover{
   background:
     radial-gradient(circle at 50% 45%,rgba(255,215,106,.12),transparent 60%),
     #17110b;
 }
-html[data-block-theme=on] .folder-lock-big,
-html[data-block-theme=on] .gallery-folder-cover .folder-lock{color:#ffd76a}
+html[data-block-skin=blockcraft] .folder-lock-big,
+html[data-block-skin=blockcraft] .gallery-folder-cover .folder-lock{color:#ffd76a}
 
 /* ── 相册照片：厚木画框 ─────────────────────────────────────── */
-html[data-block-theme=on] .gallery-photo{
+html[data-block-skin=blockcraft] .gallery-photo{
   border-radius:0;
   border:5px solid #3a2614;
   background:#0a0a0a;
@@ -1006,25 +1008,25 @@ html[data-block-theme=on] .gallery-photo{
     inset 0 0 0 2px #000,
     0 5px 0 rgba(0,0,0,.28);
 }
-html[data-block-theme=on] .gallery-photo:hover{
+html[data-block-skin=blockcraft] .gallery-photo:hover{
   border-color:#e0b24a;
   box-shadow:
     inset 0 0 0 2px #000,
     0 8px 0 rgba(0,0,0,.3),
     0 14px 32px rgba(0,0,0,.45);
 }
-html[data-block-theme=on] .gallery-photo-meta{
+html[data-block-skin=blockcraft] .gallery-photo-meta{
   background:linear-gradient(180deg,transparent,rgba(8,6,3,.92));
 }
-html[data-block-theme=on] .gallery-photo-meta b{color:#fff3d2}
-html[data-block-theme=on] .gallery-photo-meta small{color:#cdbfa6}
-html[data-block-theme=on] .gallery-empty{
+html[data-block-skin=blockcraft] .gallery-photo-meta b{color:#fff3d2}
+html[data-block-skin=blockcraft] .gallery-photo-meta small{color:#cdbfa6}
+html[data-block-skin=blockcraft] .gallery-empty{
   border-radius:0;border:2px dashed #8a6a3a;color:#d8ccb6;
   background:rgba(20,14,9,.35);
 }
 
 /* ── 相册管理弹窗 ───────────────────────────────────────────── */
-html[data-block-theme=on] #gallery-modal .modal-card{
+html[data-block-skin=blockcraft] #gallery-modal .modal-card{
   border-radius:0;
   border:4px solid #0a0a0a;
   color:#f1ede2;
@@ -1038,26 +1040,26 @@ html[data-block-theme=on] #gallery-modal .modal-card{
     inset -3px -3px 0 rgba(0,0,0,.5),
     0 26px 70px rgba(0,0,0,.6);
 }
-html[data-block-theme=on] #gallery-modal .modal-card h3{
+html[data-block-skin=blockcraft] #gallery-modal .modal-card h3{
   color:#fff;text-shadow:2px 2px 0 #000;
 }
-html[data-block-theme=on] #gallery-modal .modal-close{
+html[data-block-skin=blockcraft] #gallery-modal .modal-close{
   border-radius:0;border:2px solid #0a0a0a;
   background:#1a1a1a;color:#f0e8d6;
   box-shadow:inset 1px 1px 0 rgba(255,255,255,.12);
 }
-html[data-block-theme=on] .gallery-admin-tabs button{
+html[data-block-skin=blockcraft] .gallery-admin-tabs button{
   border-radius:0;
   border:2px solid #0a0a0a;
   background:#2a241c;color:#cfc2ab;
 }
-html[data-block-theme=on] .gallery-admin-tabs button.on{
+html[data-block-skin=blockcraft] .gallery-admin-tabs button.on{
   background:#e0b24a;color:#241a08;border-color:#0a0a0a;
 }
-html[data-block-theme=on] .gallery-private-check{
+html[data-block-skin=blockcraft] .gallery-private-check{
   display:inline-flex;align-items:center;gap:6px;color:#e7d8bd;
 }
-html[data-block-theme=on] .gallery-private-check input[type=checkbox]{
+html[data-block-skin=blockcraft] .gallery-private-check input[type=checkbox]{
   appearance:none;-webkit-appearance:none;
   width:18px;height:18px;flex:none;
   border:2px solid #0a0a0a;border-radius:0;
@@ -1065,32 +1067,32 @@ html[data-block-theme=on] .gallery-private-check input[type=checkbox]{
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.06);
   position:relative;cursor:pointer;margin:0;
 }
-html[data-block-theme=on] .gallery-private-check input[type=checkbox]:checked{
+html[data-block-skin=blockcraft] .gallery-private-check input[type=checkbox]:checked{
   background:#5c8c37;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.25),inset -2px -2px 0 rgba(255,255,255,.18);
 }
-html[data-block-theme=on] .gallery-private-check input[type=checkbox]:checked::after{
+html[data-block-skin=blockcraft] .gallery-private-check input[type=checkbox]:checked::after{
   content:"";position:absolute;left:4px;top:1px;
   width:7px;height:11px;
   border-right:2px solid #fff;border-bottom:2px solid #fff;
   transform:rotate(40deg);
 }
-html[data-block-theme=on] #gphoto-drop{
+html[data-block-skin=blockcraft] #gphoto-drop{
   border-radius:0;
   border:4px dashed #8a6a3a;
   background-color:rgba(20,14,9,.5);
   background-image:linear-gradient(180deg,rgba(10,7,4,.2),rgba(8,5,3,.4));
 }
-html[data-block-theme=on] .gallery-admin-item,
-html[data-block-theme=on] .gallery-admin-entry{
+html[data-block-skin=blockcraft] .gallery-admin-item,
+html[data-block-skin=blockcraft] .gallery-admin-entry{
   border-radius:0;border:2px solid #0a0a0a;
   background:#211d18;
   color:#e9dfcb;
 }
-html[data-block-theme=on] .gallery-admin-thumb{
+html[data-block-skin=blockcraft] .gallery-admin-thumb{
   border-radius:0;border:2px solid #0a0a0a;
 }
-html[data-block-theme=on] .gallery-confirm{
+html[data-block-skin=blockcraft] .gallery-confirm{
   border-radius:0;border:4px solid #0a0a0a;
   background-color:#1b1a18;
   background-image:linear-gradient(180deg,rgba(20,18,14,.3),rgba(8,7,5,.46)),var(--mct-stone);
@@ -1098,7 +1100,7 @@ html[data-block-theme=on] .gallery-confirm{
 }
 
 /* ── 作品详情：木框大图 + 石质信息栏 ───────────────────────── */
-html[data-block-theme=on] .backbtn{
+html[data-block-skin=blockcraft] .backbtn{
   border-radius:0;
   border:2px solid #0a0a0a;
   background-color:#8c8c8c;
@@ -1109,10 +1111,10 @@ html[data-block-theme=on] .backbtn{
     inset -2px -2px 0 rgba(0,0,0,.4),
     0 3px 0 #2a2a2a;
 }
-html[data-block-theme=on] .backbtn:hover{
+html[data-block-skin=blockcraft] .backbtn:hover{
   background-color:#a8a8a8;color:#111;border-color:#0a0a0a;
 }
-html[data-block-theme=on] #page-work .wd-media{
+html[data-block-skin=blockcraft] #page-work .wd-media{
   border-radius:0;
   border:14px solid #5b3d22;
   background:#0a0a0a;
@@ -1122,8 +1124,8 @@ html[data-block-theme=on] #page-work .wd-media{
     0 10px 0 rgba(0,0,0,.32),
     0 26px 60px rgba(0,0,0,.45);
 }
-html[data-block-theme=on] #page-work .wd-media img{border-radius:0}
-html[data-block-theme=on] #page-work .wd-textonly{
+html[data-block-skin=blockcraft] #page-work .wd-media img{border-radius:0}
+html[data-block-skin=blockcraft] #page-work .wd-textonly{
   border-width:10px;
   background:
     linear-gradient(180deg,rgba(18,13,8,.2),rgba(10,7,4,.38)),
@@ -1131,26 +1133,26 @@ html[data-block-theme=on] #page-work .wd-textonly{
   background-size:auto,32px 32px;
   color:#332513;
 }
-html[data-block-theme=on] #page-work .wd-textonly .wt-k{color:#7a4f12}
-html[data-block-theme=on] #page-work .wd-textonly .wt-t{color:#2e1f0e;text-shadow:1px 1px 0 rgba(255,255,255,.45)}
-html[data-block-theme=on] #page-work .wd-textonly .wt-b{color:#4a3823;opacity:1}
-html[data-block-theme=on] .zoombadge{
+html[data-block-skin=blockcraft] #page-work .wd-textonly .wt-k{color:#7a4f12}
+html[data-block-skin=blockcraft] #page-work .wd-textonly .wt-t{color:#2e1f0e;text-shadow:1px 1px 0 rgba(255,255,255,.45)}
+html[data-block-skin=blockcraft] #page-work .wd-textonly .wt-b{color:#4a3823;opacity:1}
+html[data-block-skin=blockcraft] .zoombadge{
   border-radius:0;
   border:2px solid #0a0a0a;
   background:#2b1c0e;
   color:#ffe7b3;
   box-shadow:inset 1px 1px 0 rgba(255,255,255,.15);
 }
-html[data-block-theme=on] .wd-thumbs button{
+html[data-block-skin=blockcraft] .wd-thumbs button{
   border-radius:0;
   border:3px solid #3a2614;
   background:#0a0a0a;
 }
-html[data-block-theme=on] .wd-thumbs button.on{
+html[data-block-skin=blockcraft] .wd-thumbs button.on{
   border-color:#e0b24a;
   box-shadow:0 0 0 2px rgba(224,178,74,.25);
 }
-html[data-block-theme=on] #page-work .wd-side{
+html[data-block-skin=blockcraft] #page-work .wd-side{
   padding:24px;
   border:4px solid #0a0a0a;
   background-color:rgba(10,8,6,.86);
@@ -1164,60 +1166,60 @@ html[data-block-theme=on] #page-work .wd-side{
     0 8px 0 rgba(0,0,0,.26);
   color:#e9dfcb;
 }
-html[data-block-theme=on] #page-work .wd-kicker{color:#ffd76a}
-html[data-block-theme=on] #page-work .wd-title{
+html[data-block-skin=blockcraft] #page-work .wd-kicker{color:#ffd76a}
+html[data-block-skin=blockcraft] #page-work .wd-title{
   color:#f8ecd4;
   text-shadow:3px 3px 0 #1a1208;
 }
-html[data-block-theme=on] #page-work .wd-meta .gitem-x{
+html[data-block-skin=blockcraft] #page-work .wd-meta .gitem-x{
   border-radius:0;border:2px solid #0a0a0a;
   background:#221c15;color:#cec1aa;
   padding:4px 8px;
 }
-html[data-block-theme=on] #page-work .wd-desc,
-html[data-block-theme=on] #page-work .wd-desc.markdown-body{color:#ded4c2}
-html[data-block-theme=on] #page-work .wd-desc h1,
-html[data-block-theme=on] #page-work .wd-desc h2,
-html[data-block-theme=on] #page-work .wd-desc h3,
-html[data-block-theme=on] #page-work .wd-desc h4{
+html[data-block-skin=blockcraft] #page-work .wd-desc,
+html[data-block-skin=blockcraft] #page-work .wd-desc.markdown-body{color:#ded4c2}
+html[data-block-skin=blockcraft] #page-work .wd-desc h1,
+html[data-block-skin=blockcraft] #page-work .wd-desc h2,
+html[data-block-skin=blockcraft] #page-work .wd-desc h3,
+html[data-block-skin=blockcraft] #page-work .wd-desc h4{
   color:#f6e6c6;
   text-shadow:2px 2px 0 rgba(0,0,0,.55);
 }
-html[data-block-theme=on] #page-work .wd-desc h1{font-size:clamp(23px,2.8vw,30px)}
-html[data-block-theme=on] #page-work .wd-desc h2{font-size:clamp(19px,2.2vw,23px)}
-html[data-block-theme=on] #page-work .wd-desc p,
-html[data-block-theme=on] #page-work .wd-desc li{color:#ded4c2}
-html[data-block-theme=on] #page-work .wd-desc strong{color:#ffd76a}
-html[data-block-theme=on] #page-work .wd-desc a{
+html[data-block-skin=blockcraft] #page-work .wd-desc h1{font-size:clamp(23px,2.8vw,30px)}
+html[data-block-skin=blockcraft] #page-work .wd-desc h2{font-size:clamp(19px,2.2vw,23px)}
+html[data-block-skin=blockcraft] #page-work .wd-desc p,
+html[data-block-skin=blockcraft] #page-work .wd-desc li{color:#ded4c2}
+html[data-block-skin=blockcraft] #page-work .wd-desc strong{color:#ffd76a}
+html[data-block-skin=blockcraft] #page-work .wd-desc a{
   color:#ffd76a;text-decoration:none;
   border-bottom:2px solid rgba(255,215,106,.35);
 }
-html[data-block-theme=on] #page-work .wd-desc a:hover{border-bottom-color:#ffd76a}
-html[data-block-theme=on] #page-work .wd-desc code{
+html[data-block-skin=blockcraft] #page-work .wd-desc a:hover{border-bottom-color:#ffd76a}
+html[data-block-skin=blockcraft] #page-work .wd-desc code{
   border-radius:0;border:1px solid #000;
   background:#171717;color:#f6e6c6;
   padding:1px 5px;
 }
-html[data-block-theme=on] #page-work .wd-desc pre{
+html[data-block-skin=blockcraft] #page-work .wd-desc pre{
   border-radius:0;border:3px solid #0a0a0a;
   background:#12100c;color:#f1ede2;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.6);
 }
-html[data-block-theme=on] #page-work .wd-desc blockquote{
+html[data-block-skin=blockcraft] #page-work .wd-desc blockquote{
   border-radius:0;
   border-left:4px solid #e0b24a;
   background:rgba(0,0,0,.28);
   color:#e6d8bf;
 }
-html[data-block-theme=on] #page-work .wd-desc hr{border-top:2px solid #4a3018}
-html[data-block-theme=on] #page-work .wd-desc table th,
-html[data-block-theme=on] #page-work .wd-desc table td{
+html[data-block-skin=blockcraft] #page-work .wd-desc hr{border-top:2px solid #4a3018}
+html[data-block-skin=blockcraft] #page-work .wd-desc table th,
+html[data-block-skin=blockcraft] #page-work .wd-desc table td{
   border-color:#5b3d22;
 }
-html[data-block-theme=on] #page-work .wd-desc table th{background:rgba(0,0,0,.25);color:#ffe7b3}
+html[data-block-skin=blockcraft] #page-work .wd-desc table th{background:rgba(0,0,0,.25);color:#ffe7b3}
 
 /* 正文里的 info / steps / tip / download 改成纸页卡片 */
-html[data-block-theme=on] #page-work .wd-desc .information-card{
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card{
   border-radius:0;
   border:3px solid #5b3d22;
   color:#3a2c1a;
@@ -1230,38 +1232,38 @@ html[data-block-theme=on] #page-work .wd-desc .information-card{
     inset 2px 2px 0 rgba(255,255,255,.5),
     0 5px 0 rgba(0,0,0,.22);
 }
-html[data-block-theme=on] #page-work .wd-desc .information-card-title{
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-title{
   color:#6b3f12;
   border-bottom:2px solid rgba(91,61,34,.25);
   padding-bottom:8px;
 }
-html[data-block-theme=on] #page-work .wd-desc .information-card-title::before{
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-title::before{
   content:"";display:inline-block;width:14px;height:14px;
   margin-right:6px;vertical-align:-2px;
   background:url('/assets/mc/textures/written_book.png') center/100% 100% no-repeat;
   image-rendering:pixelated;
 }
-html[data-block-theme=on] #page-work .wd-desc .information-card-content,
-html[data-block-theme=on] #page-work .wd-desc .information-card-content p,
-html[data-block-theme=on] #page-work .wd-desc .information-card-content li{
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-content,
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-content p,
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-content li{
   color:#3f2f1b;
 }
-html[data-block-theme=on] #page-work .wd-desc .information-card-content strong{color:#6b3f12}
-html[data-block-theme=on] #page-work .wd-desc .information-card-content code{
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-content strong{color:#6b3f12}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-content code{
   background:#2b241a;color:#ffe7b3;border-color:#0a0a0a;
 }
-html[data-block-theme=on] #page-work .wd-desc .information-card-info{border-left:7px solid #c99a3a}
-html[data-block-theme=on] #page-work .wd-desc .information-card-tip{border-left:7px solid #5c8c37}
-html[data-block-theme=on] #page-work .wd-desc .information-card-download,
-html[data-block-theme=on] #page-work .wd-desc .information-card-links{border-left:7px solid #3f6d9a}
-html[data-block-theme=on] #page-work .wd-desc .information-card-warning{border-left:7px solid #b06a2a}
-html[data-block-theme=on] #page-work .wd-desc .information-card-info .information-card-title{color:#7a4f12}
-html[data-block-theme=on] #page-work .wd-desc .information-card-tip .information-card-title{color:#3f6b25}
-html[data-block-theme=on] #page-work .wd-desc .information-card-download .information-card-title,
-html[data-block-theme=on] #page-work .wd-desc .information-card-links .information-card-title{color:#2f5a7a}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-info{border-left:7px solid #c99a3a}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-tip{border-left:7px solid #5c8c37}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-download,
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-links{border-left:7px solid #3f6d9a}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-warning{border-left:7px solid #b06a2a}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-info .information-card-title{color:#7a4f12}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-tip .information-card-title{color:#3f6b25}
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-download .information-card-title,
+html[data-block-skin=blockcraft] #page-work .wd-desc .information-card-links .information-card-title{color:#2f5a7a}
 
 /* 点赞 / 分享 / 统计 / 上下篇 */
-html[data-block-theme=on] #page-work .wd-like{
+html[data-block-skin=blockcraft] #page-work .wd-like{
   border-radius:0;
   border:3px solid #0a0a0a;
   background-color:#8c8c8c;
@@ -1272,25 +1274,25 @@ html[data-block-theme=on] #page-work .wd-like{
     inset -2px -2px 0 rgba(0,0,0,.4),
     0 3px 0 #2a2a2a;
 }
-html[data-block-theme=on] #page-work .wd-like:hover{
+html[data-block-skin=blockcraft] #page-work .wd-like:hover{
   background-color:#a8a8a8;color:#111;border-color:#0a0a0a;
 }
-html[data-block-theme=on] #page-work .wd-like.on{
+html[data-block-skin=blockcraft] #page-work .wd-like.on{
   background:#c8322b;color:#fff;border-color:#0a0a0a;
   text-shadow:none;
 }
-html[data-block-theme=on] #page-work .wd-share{
+html[data-block-skin=blockcraft] #page-work .wd-share{
   border-radius:0;
   border:3px solid #0a0a0a;
   background:#3a3328;
   color:#f0e4cc;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.1),0 3px 0 #15110c;
 }
-html[data-block-theme=on] #page-work .wd-share:hover{background:#4b4132;color:#fff;border-color:#0a0a0a}
-html[data-block-theme=on] #page-work .wd-stats{border-top:2px dashed #5b3d22}
-html[data-block-theme=on] #page-work .wd-stat .v{color:#f6e6c6}
-html[data-block-theme=on] #page-work .wd-stat .k{color:#b9a888}
-html[data-block-theme=on] #page-work .wd-nav a{
+html[data-block-skin=blockcraft] #page-work .wd-share:hover{background:#4b4132;color:#fff;border-color:#0a0a0a}
+html[data-block-skin=blockcraft] #page-work .wd-stats{border-top:2px dashed #5b3d22}
+html[data-block-skin=blockcraft] #page-work .wd-stat .v{color:#f6e6c6}
+html[data-block-skin=blockcraft] #page-work .wd-stat .k{color:#b9a888}
+html[data-block-skin=blockcraft] #page-work .wd-nav a{
   border-radius:0;border:3px solid #0a0a0a;
   background-color:rgba(10,8,6,.84);
   background-image:linear-gradient(180deg,rgba(8,6,4,.66),rgba(4,3,2,.78)),var(--mct-stone);
@@ -1298,30 +1300,30 @@ html[data-block-theme=on] #page-work .wd-nav a{
   color:#f0e4cc;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.1),0 4px 0 rgba(0,0,0,.25);
 }
-html[data-block-theme=on] #page-work .wd-nav a:hover{border-color:#e0b24a}
-html[data-block-theme=on] #page-work .wd-nav img{
+html[data-block-skin=blockcraft] #page-work .wd-nav a:hover{border-color:#e0b24a}
+html[data-block-skin=blockcraft] #page-work .wd-nav img{
   border-radius:0;border:3px solid #5b3d22;background:#0a0a0a;
 }
-html[data-block-theme=on] #page-work .wd-nav .ph{
+html[data-block-skin=blockcraft] #page-work .wd-nav .ph{
   border-radius:0;border:2px dashed #8a6a3a;color:#b9a888;
 }
-html[data-block-theme=on] #page-work .wd-dl{border-top:2px dashed #5b3d22}
-html[data-block-theme=on] #page-work .wd-dl h4{color:#d8b45a}
-html[data-block-theme=on] #page-work .wd-dl a{
+html[data-block-skin=blockcraft] #page-work .wd-dl{border-top:2px dashed #5b3d22}
+html[data-block-skin=blockcraft] #page-work .wd-dl h4{color:#d8b45a}
+html[data-block-skin=blockcraft] #page-work .wd-dl a{
   border-radius:0;border:2px solid #0a0a0a;
   background:#221c15;color:#f0e4cc;
 }
-html[data-block-theme=on] #page-work .wd-dl a:hover{border-color:#e0b24a;background:#2b241a}
-html[data-block-theme=on] #page-work .wd-dl .ic{
+html[data-block-skin=blockcraft] #page-work .wd-dl a:hover{border-color:#e0b24a;background:#2b241a}
+html[data-block-skin=blockcraft] #page-work .wd-dl .ic{
   border-radius:0;background:#3a2410;color:#ffd76a;
   border:1px solid #0a0a0a;
 }
 
 /* 评论区：石质表单 + 纸页留言 */
-html[data-block-theme=on] #page-work .wdc{border-top:3px dashed #4a3018}
-html[data-block-theme=on] #page-work .wdc-hd h3{color:#f6e6c6;text-shadow:2px 2px 0 #1a1208}
-html[data-block-theme=on] #page-work .wdc-hd .c{color:#b9a888}
-html[data-block-theme=on] #page-work .wdc-form{
+html[data-block-skin=blockcraft] #page-work .wdc{border-top:3px dashed #4a3018}
+html[data-block-skin=blockcraft] #page-work .wdc-hd h3{color:#f6e6c6;text-shadow:2px 2px 0 #1a1208}
+html[data-block-skin=blockcraft] #page-work .wdc-hd .c{color:#b9a888}
+html[data-block-skin=blockcraft] #page-work .wdc-form{
   border-radius:0;
   border:4px solid #0a0a0a;
   background-color:rgba(18,14,10,.62);
@@ -1331,26 +1333,26 @@ html[data-block-theme=on] #page-work .wdc-form{
   background-size:auto,48px 48px;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.12),inset -2px -2px 0 rgba(0,0,0,.4);
 }
-html[data-block-theme=on] #page-work .wdc-form input,
-html[data-block-theme=on] #page-work .wdc-form textarea{
+html[data-block-skin=blockcraft] #page-work .wdc-form input,
+html[data-block-skin=blockcraft] #page-work .wdc-form textarea{
   border-radius:0;
   border:2px solid #090909;
   background:#171717;
   color:#f1ede2;
   box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.06);
 }
-html[data-block-theme=on] #page-work .wdc-form input:focus,
-html[data-block-theme=on] #page-work .wdc-form textarea:focus{
+html[data-block-skin=blockcraft] #page-work .wdc-form input:focus,
+html[data-block-skin=blockcraft] #page-work .wdc-form textarea:focus{
   border-color:#090909;
   box-shadow:
     inset 2px 2px 0 rgba(0,0,0,.6),
     inset -2px -2px 0 rgba(255,255,255,.06),
     0 0 0 2px #f2c94c;
 }
-html[data-block-theme=on] #page-work .wdc-form input::placeholder,
-html[data-block-theme=on] #page-work .wdc-form textarea::placeholder{color:#9a9284}
-html[data-block-theme=on] #page-work .wdc-form .ft .msg{color:#cfc2ab}
-html[data-block-theme=on] #page-work .wdc-form .btn.primary{
+html[data-block-skin=blockcraft] #page-work .wdc-form input::placeholder,
+html[data-block-skin=blockcraft] #page-work .wdc-form textarea::placeholder{color:#9a9284}
+html[data-block-skin=blockcraft] #page-work .wdc-form .ft .msg{color:#cfc2ab}
+html[data-block-skin=blockcraft] #page-work .wdc-form .btn.primary{
   border-radius:0;
   border:3px solid #0a0a0a;
   background-color:#5c8c37;
@@ -1363,12 +1365,12 @@ html[data-block-theme=on] #page-work .wdc-form .btn.primary{
     inset -2px -2px 0 rgba(0,0,0,.3),
     0 3px 0 #1c2e0c;
 }
-html[data-block-theme=on] #page-work .wdc-form .btn.primary:hover{
+html[data-block-skin=blockcraft] #page-work .wdc-form .btn.primary:hover{
   background-color:#6fa344;
   border-color:#0a0a0a;
   color:#fff;
 }
-html[data-block-theme=on] #page-work .wdc-item{
+html[data-block-skin=blockcraft] #page-work .wdc-item{
   border-radius:0;
   border:3px solid #5b3d22;
   color:#332513;
@@ -1379,33 +1381,33 @@ html[data-block-theme=on] #page-work .wdc-item{
   background-size:auto,32px 32px;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.5),0 4px 0 rgba(0,0,0,.22);
 }
-html[data-block-theme=on] #page-work .wdc-item::before{
+html[data-block-skin=blockcraft] #page-work .wdc-item::before{
   left:0;top:0;bottom:0;width:5px;border-radius:0;
   background:linear-gradient(180deg,#5c8c37,rgba(92,140,55,.2));
   opacity:1;
 }
-html[data-block-theme=on] #page-work .wdc-item .nm{color:#2e1f0e}
-html[data-block-theme=on] #page-work .wdc-item .bd{color:#3f2f1b}
-html[data-block-theme=on] #page-work .wdc-item .tm,
-html[data-block-theme=on] #page-work .wdc-item .no{color:#7a6547}
-html[data-block-theme=on] #page-work .wdc-item .rg{
+html[data-block-skin=blockcraft] #page-work .wdc-item .nm{color:#2e1f0e}
+html[data-block-skin=blockcraft] #page-work .wdc-item .bd{color:#3f2f1b}
+html[data-block-skin=blockcraft] #page-work .wdc-item .tm,
+html[data-block-skin=blockcraft] #page-work .wdc-item .no{color:#7a6547}
+html[data-block-skin=blockcraft] #page-work .wdc-item .rg{
   border-radius:0;border:1px solid #8a6a3a;
   background:rgba(122,79,18,.1);color:#7a4f12;
 }
-html[data-block-theme=on] #page-work .wdc-item .av{
+html[data-block-skin=blockcraft] #page-work .wdc-item .av{
   border-radius:0;border:2px solid #5b3d22;
 }
-html[data-block-theme=on] #page-work .wdc-empty{
+html[data-block-skin=blockcraft] #page-work .wdc-empty{
   border-radius:0;border:2px dashed #8a6a3a;
   background:rgba(20,14,9,.35);color:#d8ccb6;
 }
 
 /* ── 灯箱：木框原图 + 木牌说明 ─────────────────────────────── */
-html[data-block-theme=on] #lb{
+html[data-block-skin=blockcraft] #lb{
   background:rgba(8,6,3,.94);
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
 }
-html[data-block-theme=on] #lb img{
+html[data-block-skin=blockcraft] #lb img{
   border-radius:0;
   border:14px solid #5b3d22;
   max-width:min(90vw,900px);max-height:76vh;
@@ -1414,7 +1416,7 @@ html[data-block-theme=on] #lb img{
     inset 0 0 0 7px #34200f,
     0 30px 90px rgba(0,0,0,.8);
 }
-html[data-block-theme=on] #lb .cap{
+html[data-block-skin=blockcraft] #lb .cap{
   left:50%;right:auto;bottom:26px;transform:translateX(-50%);
   display:inline-block;padding:7px 18px;
   border:3px solid #0a0a0a;border-radius:0;
@@ -1424,7 +1426,7 @@ html[data-block-theme=on] #lb .cap{
   color:#f6e6c8;font-size:12px;letter-spacing:.08em;
   box-shadow:0 4px 0 rgba(0,0,0,.3);
 }
-html[data-block-theme=on] #lb .close{
+html[data-block-skin=blockcraft] #lb .close{
   top:24px;right:28px;
   width:42px;height:42px;display:grid;place-items:center;
   border:3px solid #0a0a0a;border-radius:0;
@@ -1432,12 +1434,12 @@ html[data-block-theme=on] #lb .close{
   font-size:24px;
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.4),0 3px 0 #2a2a2a;
 }
-html[data-block-theme=on] #lb .close:hover{color:#111;transform:none;background:#a8a8a8}
+html[data-block-skin=blockcraft] #lb .close:hover{color:#111;transform:none;background:#a8a8a8}
 
 /* 作品墙页头：一块长条橡木告示牌 */
-html[data-block-theme=on] #page-works .phead .kicker{color:#ffd76a}
-html[data-block-theme=on] #page-works .phead p{color:#d8ccb6}
-html[data-block-theme=on] #page-works .phead h2{
+html[data-block-skin=blockcraft] #page-works .phead .kicker{color:#ffd76a}
+html[data-block-skin=blockcraft] #page-works .phead p{color:#d8ccb6}
+html[data-block-skin=blockcraft] #page-works .phead h2{
   display:inline-block;
   margin:8px auto 0;
   padding:10px 28px 14px;
@@ -1460,12 +1462,12 @@ html[data-block-theme=on] #page-works .phead h2{
     inset -3px -3px 0 rgba(0,0,0,.42),
     0 7px 0 rgba(0,0,0,.3);
 }
-html[data-block-theme=on] #page-works .phead h2 .heading-cursor{
+html[data-block-skin=blockcraft] #page-works .phead h2 .heading-cursor{
   color:#ffd76a;
   -webkit-text-fill-color:#ffd76a;
   text-shadow:2px 2px 0 #2a1a0a;
 }
-html[data-block-theme=on] .gitem:not(.gitem-txt){
+html[data-block-skin=blockcraft] .gitem:not(.gitem-txt){
   border-width:7px;
   border-color:#6b4a2a;
   box-shadow:
@@ -1473,7 +1475,7 @@ html[data-block-theme=on] .gitem:not(.gitem-txt){
     inset 0 0 0 3px rgba(255,220,170,.14),
     0 7px 0 rgba(0,0,0,.26);
 }
-html[data-block-theme=on] .gitem:not(.gitem-txt):hover{
+html[data-block-skin=blockcraft] .gitem:not(.gitem-txt):hover{
   border-color:#e0b24a;
   box-shadow:
     inset 0 0 0 2px #0a0a0a,
@@ -1484,18 +1486,18 @@ html[data-block-theme=on] .gitem:not(.gitem-txt):hover{
 
 /* 移动端收窄木框，别让边框吃掉内容宽度 */
 @media (max-width:760px){
-  html[data-block-theme=on] .gfilter{padding:10px;border-width:3px}
-  html[data-block-theme=on] .gal-bar{padding:10px;border-width:3px}
-  html[data-block-theme=on] .gal-title{font-size:clamp(26px,8vw,34px);padding:6px 18px 8px}
-  html[data-block-theme=on] #page-work .wd-media{border-width:10px}
-  html[data-block-theme=on] #page-work .wd-side{padding:16px;border-width:3px}
-  html[data-block-theme=on] .gitem,
-  html[data-block-theme=on] .gitem.gitem-txt{border-width:4px}
-  html[data-block-theme=on] .gallery-folder,
-  html[data-block-theme=on] .gallery-photo{border-width:4px}
-  html[data-block-theme=on] #lb img{border-width:10px}
-  html[data-block-theme=on] #lb .cap{max-width:86vw;text-align:center}
-  html[data-block-theme=on] #page-works .phead h2{
+  html[data-block-skin=blockcraft] .gfilter{padding:10px;border-width:3px}
+  html[data-block-skin=blockcraft] .gal-bar{padding:10px;border-width:3px}
+  html[data-block-skin=blockcraft] .gal-title{font-size:clamp(26px,8vw,34px);padding:6px 18px 8px}
+  html[data-block-skin=blockcraft] #page-work .wd-media{border-width:10px}
+  html[data-block-skin=blockcraft] #page-work .wd-side{padding:16px;border-width:3px}
+  html[data-block-skin=blockcraft] .gitem,
+  html[data-block-skin=blockcraft] .gitem.gitem-txt{border-width:4px}
+  html[data-block-skin=blockcraft] .gallery-folder,
+  html[data-block-skin=blockcraft] .gallery-photo{border-width:4px}
+  html[data-block-skin=blockcraft] #lb img{border-width:10px}
+  html[data-block-skin=blockcraft] #lb .cap{max-width:86vw;text-align:center}
+  html[data-block-skin=blockcraft] #page-works .phead h2{
     font-size:clamp(23px,7vw,32px);
     padding:8px 16px 11px;
     border-width:3px;
@@ -1504,7 +1506,7 @@ html[data-block-theme=on] .gitem:not(.gitem-txt):hover{
 
 /* 减少动态：splash 不再呼吸 */
 @media (prefers-reduced-motion:reduce){
-  html[data-block-theme=on] .name.mc-logo-on::before{animation:none}
+  html[data-block-skin=blockcraft] .name.mc-logo-on::before{animation:none}
 }
 
 /* ══════════════════════════════════════════════════════════════

@@ -16,7 +16,7 @@ export const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'r
 export const nodeMax = 12;
 
 /* 主题清单：与 assets/js/appearance.js 的 themes 数组、admin 的单选顺序保持一致。 */
-export const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy'];
+export const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy', 'sakura'];
 
 /* 每个主题一套独立背景：
  *   color   自定义底色（空 = 用该主题自带底色）

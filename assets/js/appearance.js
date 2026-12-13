@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var isPreview = new URLSearchParams(location.search).get('appearance-preview') === '1';
-  var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft','galaxy'];
+  var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft','galaxy','sakura'];
 
   // 主题包：classic 由 app.css 兜底，无需额外加载；其余各对应一份独立 CSS。
   // blockcraft（方块世界）拆成令牌 + 组件两份，按顺序并行加载。
@@ -18,6 +18,8 @@
     deepdive: 'assets/css/deepdive.css',
     eldenring: 'assets/css/eldenring.css',
     blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css'],
+    // 樱花甜心复用方块骨架，sakura.css 必须最后加载才能覆盖材质
+    sakura: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css', 'assets/css/sakura.css'],
     galaxy: 'assets/css/galaxy.css'
   };
 
@@ -51,6 +53,7 @@
 
   function themeDefaults(theme) {
     if (theme === 'galaxy') return { theme: theme, accent: '#8b7cff', background: '#05060f', motion: true };
+    if (theme === 'sakura') return { theme: theme, accent: '#e8749f', background: '#fff7fa', motion: true };
     if (theme === 'blockcraft') return { theme: theme, accent: '#5fa93a', background: '#121216', motion: true };
     if (theme === 'eldenring') return { theme: theme, accent: '#d8b46a', background: '#0a0805', motion: true };
     if (theme === 'deepdive') return { theme: theme, accent: '#ff6a63', background: '#100b10', motion: true };

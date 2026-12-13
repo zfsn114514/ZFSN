@@ -141,3 +141,58 @@ html[data-block-theme=on] #page-guest .glist .gitem .msg-voice{
 html[data-block-theme=on] #page-guest .glist .gitem .msg-voice svg,
 html[data-block-theme=on] #page-guest .glist .gitem .msg-voice b{color:var(--mc-grass-hi)}
 html[data-block-theme=on] #page-guest .glist .gitem.clamped::after{color:var(--mc-gold);font-family:var(--mc-font)}html[data-block-theme=on] #page-guest .glist .gitem .when{font-size:11px}
+
+/* ═══ 樱花甜心（sakura）═════════════════════════════════════════════
+   共用方块骨架，但留言卡要回到奶油白圆角：把上面那套硬边石质规则
+   逐条改回浅粉描边 + 柔和投影，避免粉色主题里出现黑框像素卡。 */
+html[data-block-skin=sakura] #page-guest{
+  --gb-radius:16px;
+  --gb-surface:rgba(255,255,255,.9);
+  --gb-border:#f4dde6;
+  --gb-signal:#d76d99;
+  --gb-tag:#a8879a;
+  --gb-tag-bg:#fff5f9;
+  --gb-tag-border:#f4dde6;
+  --gb-avatar-radius:12px;
+  --gb-avatar-ink:#fff;
+  --gb-shadow:0 6px 18px rgba(206,146,172,.16);
+  --gb-body:#5a4a52;
+}
+html[data-block-skin=sakura] #page-guest .gbar,
+html[data-block-skin=sakura] #page-guest .gempty,
+html[data-block-skin=sakura] #page-guest .glist .gitem{
+  border:1px solid #f4dde6;border-radius:16px;
+  background-color:rgba(255,255,255,.9);background-image:none;
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+  color:#5a4a52;
+}
+html[data-block-skin=sakura] #page-guest .gstat .v{
+  color:#5a4a52;border-bottom:2px solid #f7c6d9;
+}
+html[data-block-skin=sakura] #page-guest .glist .gitem:hover{
+  border-color:#f18fb4;
+  box-shadow:0 14px 30px rgba(206,146,172,.24),0 0 0 3px rgba(241,143,180,.16);
+}
+html[data-block-skin=sakura] #page-guest .glist .gitem header{border-bottom:1px solid #f4dde6}
+html[data-block-skin=sakura] #page-guest .glist .gitem .who{color:#5a4a52}
+html[data-block-skin=sakura] #page-guest .glist .gitem .av{
+  background:linear-gradient(150deg,#f9b3cd,#ef8fb6);color:#fff;
+  border:1px solid #f4c3d6;border-radius:12px;box-shadow:0 2px 8px rgba(206,146,172,.24);
+}
+html[data-block-skin=sakura] #page-guest .glist .gitem .av img{border-radius:11px}
+html[data-block-skin=sakura] #page-guest .glist .gitem .loc{
+  background:#fff5f9;color:#a8879a;border:1px solid #f4dde6;border-radius:999px;box-shadow:none;
+}
+html[data-block-skin=sakura] #page-guest .glist .gitem .when,
+html[data-block-skin=sakura] #page-guest .glist .gitem .ip{color:#a99aa2}
+html[data-block-skin=sakura] #page-guest .glist .gitem .body{color:#6b5b63}
+html[data-block-skin=sakura] #page-guest .glist .gitem .msg-imgs img{
+  border-radius:12px;border:1px solid #f4dde6;image-rendering:auto;
+}
+html[data-block-skin=sakura] #page-guest .glist .gitem .msg-imgs img:hover{border-color:#f18fb4}
+html[data-block-skin=sakura] #page-guest .glist .gitem .msg-voice{
+  border-radius:12px;background:#fff5f9;border:1px solid #f4dde6;color:#8b7a83;
+}
+html[data-block-skin=sakura] #page-guest .glist .gitem .msg-voice svg,
+html[data-block-skin=sakura] #page-guest .glist .gitem .msg-voice b{color:#d76d99}
+html[data-block-skin=sakura] #page-guest .glist .gitem.clamped::after{color:#d76d99}

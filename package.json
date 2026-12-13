@@ -23,6 +23,7 @@
     "voice:test:e2e": "node --no-warnings tests/voice/voice-realtime.e2e.mjs",
     "voice:test:ui": "node --no-warnings tests/voice/voice-ui.cdp.mjs",
     "theme:test": "node --no-warnings tests/appearance-theme.cdp.mjs",
+    "sakura:test": "node --no-warnings tests/sakura-theme.cdp.mjs",
     "resonance:check": "node --no-warnings resonance/tools/validate-data.mjs --mods",
     "resonance:serve": "node --no-warnings tools/dev/static-server.mjs 18791",
     "resonance:test": "node --no-warnings tests/resonance.cdp.mjs",

@@ -20,18 +20,32 @@
   'use strict';
 
   var THEME = 'blockcraft';
-  var VERSION = '20261213j';
-  var CSS = [
-    '/assets/css/block/tokens.css?v=' + VERSION,
-    '/assets/css/block/components.css?v=' + VERSION,
-    '/assets/css/block/world.css?v=' + VERSION
-  ];
+  var SAKURA = 'sakura';
+  var VERSION = '20261213k';
+  /* 同一套骨架上的两套皮肤：方块世界 / 樱花甜心。
+     DOM（世界层、HUD、状态条、坐标条）完全复用，只换材质与配色；
+     sakura.css 必须排在 world.css 之后，靠后置覆盖把石头改成奶油粉。 */
+  var SKINS = {
+    blockcraft: [
+      '/assets/css/block/tokens.css?v=' + VERSION,
+      '/assets/css/block/components.css?v=' + VERSION,
+      '/assets/css/block/world.css?v=' + VERSION
+    ],
+    sakura: [
+      '/assets/css/block/tokens.css?v=' + VERSION,
+      '/assets/css/block/components.css?v=' + VERSION,
+      '/assets/css/block/world.css?v=' + VERSION,
+      '/assets/css/sakura.css?v=' + VERSION
+    ]
+  };
+  var TEX_VARS = ['bg', 'panel', 'button', 'slot', 'dirt', 'grass', 'planks', 'deepslate'];
+  function skinOf(theme) { return theme === THEME ? THEME : (theme === SAKURA ? SAKURA : null); }
   var PREF_KEY = 'zfsn_visitor_theme_v1';
   var SITE_CACHE_KEY = 'zfsn_site_appearance_v1';
   var MODE_KEY = 'zfsn_block_mode';
 
   var root = document.documentElement;
-  var state = { on: false, managed: false, links: [], hud: null, legal: null, world: null, logo: null, status: null, fetched: false };
+  var state = { on: false, skin: null, managed: false, links: [], hud: null, legal: null, world: null, logo: null, status: null, fetched: false };
 
   function ls(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
 
@@ -49,9 +63,9 @@
 
   function decidedByPreference() {
     var pref = visitorTheme();
-    if (pref) return pref === THEME;
+    if (pref) return skinOf(pref);
     var cached = cachedSiteTheme();
-    if (cached) return cached === THEME;
+    if (cached) return skinOf(cached);
     return null;
   }
 
@@ -65,14 +79,14 @@
       .then(function (data) {
         if (!data || !data.settings) return;
         try { localStorage.setItem(SITE_CACHE_KEY, JSON.stringify(data.settings)); } catch (_) {}
-        if (!visitorTheme()) apply(data.settings.theme === THEME);
+        if (!visitorTheme()) apply(skinOf(data.settings.theme));
       })
       .catch(function () {});
   }
 
-  function injectCss() {
+  function injectCss(skin) {
     if (state.managed || state.links.length) return;
-    CSS.forEach(function (href) {
+    (SKINS[skin] || SKINS.blockcraft).forEach(function (href) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = href;
@@ -343,30 +357,47 @@
     state.status = null;
   }
 
-  function activate() {
+  /* 樱花皮肤不用像素噪点纹理：textures.js 会把 --mc-tex-* 写成内联变量，
+     内联优先级高于样式表，不清掉的话奶油卡片上会浮着一层石头颗粒。 */
+  function clearTextures() {
+    TEX_VARS.forEach(function (name) { root.style.removeProperty('--mc-tex-' + name); });
+  }
+
+  function activate(skin) {
+    skin = skin || THEME;
+    /* 两套皮肤之间互切：先整体回滚再重建，避免金块 Logo / 版权行残留 */
+    if (state.on && state.skin !== skin) deactivate();
     if (state.on) {
-      if (window.ZFSNSkin) window.ZFSNSkin.initTextures();
-      ensureLegal();
+      if (skin === THEME && window.ZFSNSkin) window.ZFSNSkin.initTextures();
+      if (skin === THEME) ensureLegal();
       return;
     }
     state.on = true;
+    state.skin = skin;
     root.dataset.blockTheme = 'on';
-    if (!state.managed) injectCss();
+    root.dataset.blockSkin = skin;
+    if (!state.managed) injectCss(skin);
     applyMode(null, false);
     buildWorld();
-    drawBlockLogo();
+    if (skin === THEME) {
+      drawBlockLogo();
+      if (window.ZFSNSkin) window.ZFSNSkin.initTextures();
+      ensureLegal();
+    } else {
+      clearTextures();
+    }
     buildStatus();
-    if (window.ZFSNSkin) window.ZFSNSkin.initTextures();
     if (window.ZFSNSfx) window.ZFSNSfx.attach();
     buildHud();
-    ensureLegal();
-    document.dispatchEvent(new CustomEvent('zfsn:block-theme', { detail: { on: true } }));
+    document.dispatchEvent(new CustomEvent('zfsn:block-theme', { detail: { on: true, skin: skin } }));
   }
 
   function deactivate() {
     if (!state.on) return;
     state.on = false;
+    state.skin = null;
     root.removeAttribute('data-block-theme');
+    root.removeAttribute('data-block-skin');
     root.removeAttribute('data-block-mode');
     teardownExtras();
     if (!state.managed) removeCss();
@@ -377,7 +408,7 @@
     document.dispatchEvent(new CustomEvent('zfsn:block-theme', { detail: { on: false } }));
   }
 
-  function apply(on) { if (on) activate(); else deactivate(); }
+  function apply(skin) { if (skin) activate(skin); else deactivate(); }
 
   /* 方块皮肤只在主站首页与打字练习页跟随站点主题。
      语音 / 后台 / AI / 画板 / 扫雷 / 节奏等独立页面保持自己的设计，
@@ -392,7 +423,7 @@
     function sync(theme) {
       if (theme === seen) return;
       seen = theme;
-      apply(theme === THEME);
+      apply(skinOf(theme));
     }
     document.addEventListener('zfsn:appearance', function (e) {
       if (e.detail && e.detail.theme) sync(e.detail.theme);
@@ -414,7 +445,7 @@
     window.addEventListener('storage', function (e) {
       if (e.key !== PREF_KEY) return;
       var pref = e.newValue;
-      if (pref) apply(pref === THEME);
+      if (pref) apply(skinOf(pref));
       else { var d = decidedByPreference(); if (d !== null) apply(d); }
     });
   }
@@ -430,6 +461,7 @@
 
   window.ZFSNBlockTheme = {
     isOn: function () { return state.on; },
+    skin: function () { return state.skin; },
     version: VERSION,
     setMode: function (mode) { applyMode(mode, true); }
   };

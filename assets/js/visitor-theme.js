@@ -2,7 +2,7 @@
   'use strict';
   var appearance=window.ZFSNAppearance;
   if(!appearance||appearance.isPreview)return;
-  var names={classic:'经典红黑',cyberpunk:'赛博朋克终端',nightcity:'2077 游戏主菜单',deepdive:'深潜协议',eldenring:'黄金律法',blockcraft:'方块世界',galaxy:'星空银河'};
+  var names={classic:'经典红黑',cyberpunk:'赛博朋克终端',nightcity:'2077 游戏主菜单',deepdive:'深潜协议',eldenring:'黄金律法',blockcraft:'方块世界',galaxy:'星空银河',sakura:'樱花甜心'};
   var trigger=document.createElement('button');trigger.id='visitor-theme-toggle';trigger.type='button';
   trigger.innerHTML='<span aria-hidden="true">◈</span> 切换风格';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','visitor-theme-panel');
   var panel=document.createElement('dialog');panel.id='visitor-theme-panel';panel.setAttribute('aria-labelledby','visitor-theme-title');
@@ -15,7 +15,8 @@
     {id:'deepdive',title:names.deepdive,desc:'深海冷光 · 玻璃舱体 · 青绿信号'},
     {id:'eldenring',title:names.eldenring,desc:'黑金交界地 · 破碎法环 · 赐福粒子'},
     {id:'blockcraft',title:names.blockcraft,desc:'像素方块 · 石质按钮 · 快捷栏与昼夜'},
-    {id:'galaxy',title:names.galaxy,desc:'星空银河 · 冷紫信号 · 玻璃卡片'}];
+    {id:'galaxy',title:names.galaxy,desc:'星空银河 · 冷紫信号 · 玻璃卡片'},
+    {id:'sakura',title:names.sakura,desc:'樱花少女 · 奶油粉彩 · 圆角治愈卡片'}];
   choices.forEach(function(choice){
     var button=document.createElement('button');button.type='button';button.className='vt-option';button.dataset.theme=choice.id;
     button.innerHTML='<span class="vt-swatch" aria-hidden="true"></span><span><strong></strong><small></small></span><span class="vt-check" aria-hidden="true">✓</span>';

@@ -48,6 +48,7 @@ import common  # noqa: E402
 #   而 CSS 加了内容哈希后可以 immutable 长缓存，改文案/作品时不用重下样式。
 ASSETS = [
     "assets/css/galaxy.css",
+    "assets/css/sakura.css",
     "minecraft/game.js", "minecraft/style.css",
     "assets/js/guest-media.js", "assets/css/guest-media.css",
     "assets/js/app.js", "assets/js/danmaku.js", "assets/js/appearance.js",
@@ -146,7 +147,7 @@ def main():
     # ── 回写主题包哈希清单（appearance.js 按需加载时拼哈希 URL） ──
     theme_rels = ("assets/css/cyberpunk.css", "assets/css/nightcity.css",
                    "assets/css/deepdive.css", "assets/css/eldenring.css",
-                   "assets/css/galaxy.css")
+                   "assets/css/galaxy.css", "assets/css/sakura.css")
     theme_assets = {
         os.path.basename(rel): os.path.basename(newrel)
         for rel, newrel, _h in plan if rel in theme_rels

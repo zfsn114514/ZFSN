@@ -285,6 +285,9 @@
 /assets/css/galaxy.6f4ee162.css
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/css/sakura.7bc460a6.css
+  Cache-Control: public, max-age=31536000, immutable
+
 /minecraft/game.649979b3.js
   Cache-Control: public, max-age=31536000, immutable
 
@@ -303,13 +306,13 @@
 /assets/js/danmaku.de1add44.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/appearance.65d398cf.js
+/assets/js/appearance.54aaf3b0.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/site-settings-browser.485d921a.js
+/assets/js/site-settings-browser.0ebbb177.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/visitor-theme.ef70297a.js
+/assets/js/visitor-theme.21a53d5d.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/markdown.42400e06.js
@@ -342,16 +345,16 @@
 /assets/css/site-experience.e07393eb.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/guestbook-themes.8d8184b2.css
+/assets/css/guestbook-themes.70445d9c.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/visitor-theme.a5169051.css
+/assets/css/visitor-theme.a4dea24c.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/work-editor.f25be757.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/appearance-admin.3da0eebb.css
+/assets/css/appearance-admin.ef9641b3.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/admin-studio.601f4b1f.css

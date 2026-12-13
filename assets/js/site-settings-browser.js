@@ -17,7 +17,7 @@ const nodeTones = ['accent', 'blue', 'steel', 'green', 'lime', 'teal', 'rose', '
 const nodeMax = 12;
 
 /* 主题清单：与 assets/js/appearance.js 的 themes、admin 的单选顺序保持一致。 */
-const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy'];
+const themeIds = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy', 'sakura'];
 function themeBackgroundDefaults() {
   const out = {};
   for (const theme of themeIds) out[theme] = { color: '', image: '', video: '', opacity: 45, blur: 0, scrim: 78, brightness: 100, scope: 'home' };
