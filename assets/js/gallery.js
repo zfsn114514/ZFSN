@@ -1216,7 +1216,10 @@
   }
 
   async function compressIfNeeded(file) {
-    if (file.size <= 2 * 1024 * 1024 || !("createImageBitmap" in window)) return file;
+    /* GIF 是逐帧动画，canvas 只能画到第一帧；一旦走压缩就会被转成静态 JPEG。
+       动图必须原样上传，保留 image/gif 与全部帧数据。 */
+    var isGif = file.type === "image/gif" || /\.gif$/i.test(file.name || "");
+    if (isGif || file.size <= 2 * 1024 * 1024 || !("createImageBitmap" in window)) return file;
     try {
       var bitmap = await createImageBitmap(file);
       var scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
