@@ -882,3 +882,32 @@ html[data-theme=deepdive] #visitor-theme-toggle:hover{border-color:var(--dd-sign
 }
 html[data-theme=deepdive][data-motion=off] .dd-radar-sweep,
 html[data-theme=deepdive][data-motion=off] .dd-ping{animation:none}
+
+/* ── 大屏按 1481 设计稿等比放大 ──────────────────────────────────────
+   页面原本按 1481×703 的参考图写死像素；在 2K/宽屏、系统缩放 100% 时
+   会显得只占左上角一小块。这里用 zoom 等比放大整套深潜界面，
+   同时把首页 min-height 换算回缩放后的视口，避免多出一截纵向滚动。 */
+@media (min-width:1500px) and (max-width:1649px){
+  html[data-theme=deepdive]{zoom:1.02}
+  html[data-theme=deepdive] #page-home{min-height:98.04vh}
+}
+@media (min-width:1650px) and (max-width:1799px){
+  html[data-theme=deepdive]{zoom:1.12}
+  html[data-theme=deepdive] #page-home{min-height:89.29vh}
+}
+@media (min-width:1800px) and (max-width:1949px){
+  html[data-theme=deepdive]{zoom:1.22}
+  html[data-theme=deepdive] #page-home{min-height:81.97vh}
+}
+@media (min-width:1950px) and (max-width:2199px){
+  html[data-theme=deepdive]{zoom:1.32}
+  html[data-theme=deepdive] #page-home{min-height:75.76vh}
+}
+@media (min-width:2200px) and (max-width:2499px){
+  html[data-theme=deepdive]{zoom:1.48}
+  html[data-theme=deepdive] #page-home{min-height:67.57vh}
+}
+@media (min-width:2500px){
+  html[data-theme=deepdive]{zoom:1.62}
+  html[data-theme=deepdive] #page-home{min-height:61.73vh}
+}
