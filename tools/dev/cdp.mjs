@@ -43,7 +43,10 @@ export async function launch(opts = {}) {
   const exe = process.env.CHROME_PATH || chromePath();
   const args = [
     "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-    "--no-proxy-server", "--remote-debugging-port=" + port,
+    // 默认直连；线上验收时若本机走系统代理，传 opts.proxy 换掉 --no-proxy-server，
+    // 否则直连 Cloudflare 会卡住个别请求（表现为页面 readyState 停在 loading）。
+    opts.proxy ? "--proxy-server=" + opts.proxy : "--no-proxy-server",
+    "--remote-debugging-port=" + port,
     "--user-data-dir=" + dir, "--window-size=1440,900",
     "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
     "--autoplay-policy=no-user-gesture-required",
