@@ -2205,6 +2205,26 @@ html[data-block-theme=on] .mc-hud-dot{width:6px;height:6px;top:1px;right:1px}
     border-width:1px;
   }
 }
+
+/* 在线画板在运行时重渲染时会丢掉 cat-canvas，按链接补回 CANVAS 标签 */
+html[data-block-theme=on] #page-home .card[href$="/board/"]{
+  --cat:#c79cff;
+  --cat-soft:rgba(199,156,255,.22);
+  --cat-ink:#140722;
+}
+html[data-block-theme=on] #page-home .card[href$="/board/"]::after{
+  content:"CANVAS";
+  display:block;
+  position:absolute;
+  top:-8px;right:9px;
+  z-index:5;
+  height:17px;
+  padding:0 6px;
+  border:1px solid #02060a;
+  background:var(--cat);
+  color:var(--cat-ink);
+  font:700 8px/15px var(--mc-font);
+}
 html[data-block-theme=on] .mc-motto{font-size:11.5px;letter-spacing:.10em;color:#dbe5ee}
 @media (min-width:761px) and (max-width:900px){
   html[data-block-theme=on] body > .nav button{padding:8px 7px}
