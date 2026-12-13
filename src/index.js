@@ -495,7 +495,7 @@ async function proxyAiGateway(request, env, url, p) {
   return new Response(up.body, { status: up.status, statusText: up.statusText, headers: out });
 }
 
-const THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring", "blockcraft"];
+const THEMES = ["classic", "cyberpunk", "nightcity", "deepdive", "eldenring", "blockcraft", "galaxy", "sakura"];
 /* 首页要 302 到「后台当前主题」对应的页面。设置存在 D1 的 config 表，
    每次访问都查一次会白白多一次 D1 读 —— 实例内缓存 60 秒足够，
    管理后台改主题后最多 1 分钟生效。
@@ -1655,6 +1655,143 @@ export async function handleAPI(request, env, ctx, url) {
     }
 
     return await doUpload(request, env, kind, form, tz);
+  }
+
+  /* ══ 分片上传（大文件）══
+     /api/upload 的 multipart 通道受 Worker「单次请求体 100MB + 实例内存 128MB」
+     限制。要把文件大小彻底放开，就把大文件切 8MiB 逐片送进来：
+       init     建会话，生成 key 与清单参数（元信息 24h 过期，半截上传不会永久占位）
+       chunk    每片一次 KV 写，单请求内存恒定 8MiB，不再随文件变大
+       complete 用 list 核对分片齐全、嗅探首片魔数，再写清单
+     产物与 /api/upload 完全同构（清单 + 分片），播放/下载路径不用改。
+     鉴权与其他管理接口一致：X-Admin-Token。 */
+  const UPLOAD_KEY_RE = /^media\/works\/(?:image|video|file)\/w\d{8}-\d{6}-[0-9a-f]{8}\.[a-z0-9]{1,8}$/;
+  const IMAGE_UPLOAD_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"];
+
+  if (p === "/api/upload/init" && method === "POST") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    let body;
+    try { body = await L.readJSON(request, 16 * 1024); }
+    catch (_) { return L.fail("请求体过大或格式错误", 413); }
+
+    const raw = String(body.kind || "").toLowerCase();
+    const kind = raw === "video" || raw === "file" ? raw : "image";
+    const size = Number(body.size) || 0;
+    if (!size) return L.fail("缺少文件大小", 400);
+    if (size > M.MAX_OBJECT_SIZE) {
+      return L.fail("单个文件上限 " + Math.round(M.MAX_OBJECT_SIZE / 1024 / 1024 / 1024) + "GB", 413);
+    }
+
+    const origin = L.clean(body.name || "", 200) || "未命名";
+    let ext = "";
+    if (kind === "image") {
+      const m = /(\.[a-z0-9]{1,8})$/i.exec(origin);
+      ext = m ? m[1].toLowerCase() : "";
+      if (IMAGE_UPLOAD_EXTS.indexOf(ext) < 0) return L.fail("不支持的图片格式（支持 JPG / PNG / WebP / GIF / AVIF）", 400);
+      if (ext === ".jpeg") ext = ".jpg";
+    } else if (kind === "video") {
+      ext = M.extForVideo(origin);
+      if (!ext) return L.fail("不支持的视频格式", 400);
+    } else {
+      ext = M.extForFile(origin);
+      if (!ext) return L.fail("不支持的文件类型", 400);
+    }
+
+    const name = M.uploadName(ext, tz);
+    const rel = kind === "image"
+      ? "media/works/image/" + name
+      : "media/works/" + (kind === "video" ? "video" : "file") + "/" + name;
+    const totals = M.chunkTotals(size);
+    await env.MEDIA.put("uploadmeta:" + rel, JSON.stringify({
+      kind, size, n: totals.n, ct: M.mimeOf(name), origin
+    }), { expirationTtl: 86400 });
+
+    return L.ok({ key: rel, chunk: totals.chunk, n: totals.n });
+  }
+
+  if (p === "/api/upload/chunk" && method === "POST") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    const key = String(url.searchParams.get("key") || "");
+    const i = Number(url.searchParams.get("i"));
+    if (!UPLOAD_KEY_RE.test(key)) return L.fail("上传标识无效", 400);
+    if (!Number.isInteger(i) || i < 0) return L.fail("分片序号无效", 400);
+
+    const meta = await env.MEDIA.get("uploadmeta:" + key, "json");
+    if (!meta) return L.fail("上传会话不存在或已过期，请重新选择文件", 410);
+    if (i >= Number(meta.n || 0)) return L.fail("分片序号越界", 400);
+
+    // 先看声明的长度，避免把超大 body 读进内存
+    const declared = Number(request.headers.get("content-length") || 0);
+    if (declared > M.UPLOAD_CHUNK + 64 * 1024) return L.fail("单片超过 8MB", 413);
+
+    let buf;
+    try { buf = new Uint8Array(await request.arrayBuffer()); }
+    catch (_) { return L.fail("分片数据读取失败", 400); }
+    if (!buf.length) return L.fail("空分片", 400);
+    if (buf.length > M.UPLOAD_CHUNK) return L.fail("单片超过 8MB", 413);
+
+    await M.putChunk(env, key, i, buf);
+    return L.ok({ key, i, size: buf.length });
+  }
+
+  if (p === "/api/upload/complete" && method === "POST") {
+    if (!(await L.checkToken(env, L.adminTokenOf(request)))) {
+      return L.fail("未登录或会话已过期", 401);
+    }
+    let body;
+    try { body = await L.readJSON(request, 16 * 1024); }
+    catch (_) { return L.fail("请求体过大或格式错误", 413); }
+
+    const key = String(body.key || "");
+    if (!UPLOAD_KEY_RE.test(key)) return L.fail("上传标识无效", 400);
+
+    const meta = await env.MEDIA.get("uploadmeta:" + key, "json");
+    if (!meta) return L.fail("上传会话不存在或已过期，请重新选择文件", 410);
+
+    const n = Math.max(1, Number(meta.n) || 1);
+    // list 只回键名、不读内容：一次就能确认分片是否齐全，且不占内存
+    const listed = await env.MEDIA.list({ prefix: key + "!", limit: 1000 });
+    const have = new Set((listed.keys || []).map((k) => k.name));
+    for (let i = 0; i < n; i++) {
+      if (!have.has(key + "!" + i)) {
+        return L.fail("第 " + (i + 1) + " 片缺失，请重新上传", 409);
+      }
+    }
+
+    const head = await M.readChunkHead(env, key, 16);
+    if (!head) return L.fail("分片内容为空，请重新上传", 409);
+    if (meta.kind === "image" && !M.sniffImage(head)) {
+      return L.fail("不是有效图片", 400);
+    }
+
+    await M.finishChunks(env, key, { ct: meta.ct, size: meta.size });
+    await env.MEDIA.delete("uploadmeta:" + key);
+
+    const saved = {
+      field: "file",
+      kind: meta.kind,
+      path: key,
+      url: "/" + key,
+      size: Number(meta.size) || 0,
+      sizeText: L.humanSize(Number(meta.size) || 0),
+      name: key.split("/").pop(),
+      origin: meta.origin || "",
+      type: meta.ct || M.mimeOf(key)
+    };
+    return L.ok({
+      kind: meta.kind,
+      count: 1,
+      files: [saved],
+      skipped: [],
+      path: saved.path,
+      url: saved.url,
+      size: saved.size,
+      name: saved.name
+    });
   }
 
   /* 管理员上传节拍护盾音频：走现有 MEDIA KV 分片，返回可直接写进谱面的 URL。

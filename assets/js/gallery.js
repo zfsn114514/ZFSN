@@ -1194,7 +1194,7 @@
   }
 
   /* 单批上限按总字节数算：不再卡张数，只防整包超过 Workers 请求体上限 */
-  var MAX_BATCH_BYTES = 80 * 1024 * 1024;
+  var MAX_BATCH_BYTES = 48 * 1024 * 1024;
 
   function addFiles(fileList) {
     var files = Array.from(fileList || []).filter(function (f) { return /^image\//.test(f.type); });
@@ -1212,7 +1212,7 @@
       added++;
     });
     renderPendingFiles();
-    if (tooBig) toast("单次上传总大小上限 80MB，超出的 " + tooBig + " 张先没加进来，可以分批上传", true);
+    if (tooBig) toast("单次上传总大小上限 48MB，超出的 " + tooBig + " 张先没加进来，可以分批上传", true);
   }
 
   async function compressIfNeeded(file) {

@@ -7,11 +7,13 @@
 import * as L from "./lib.js";
 import * as M from "./media.js";
 
-const GALLERY_IMAGE_LIMIT = 12 * 1024 * 1024;
+/* 单张图片上限：相册走 multipart，受 Worker 100MB 请求体与 128MB 内存约束，
+   32MB 留足 formData + 压缩拷贝的余量（GIF 不压缩，按原字节落盘）。 */
+const GALLERY_IMAGE_LIMIT = 32 * 1024 * 1024;
 const COMPRESS_THRESHOLD = 2 * 1024 * 1024;
-/* 不再限制单次张数，改按整包字节数兜底：Workers 请求体上限 100MB（免费版），
-   留 20MB 余量给 multipart 头和压缩误差，超过就提示分批。 */
-const MAX_UPLOAD_BYTES = 80 * 1024 * 1024;
+/* 不再限制单次张数，改按整包字节数兜底：整包 multipart 会整体进内存，
+   48MB 加上单图的拷贝仍在 128MB 安全线内，超过就提示分批。 */
+const MAX_UPLOAD_BYTES = 48 * 1024 * 1024;
 
 const normalizeName = (v, max) => L.clean(v, max || 60);
 const normalizeDescription = (v) => L.clean(v, 500);
@@ -571,7 +573,7 @@ async function saveGalleryImage(env, tz, file, folderId, categoryId, title) {
   const label = file && file.name || "未命名";
   const buf = new Uint8Array(await file.arrayBuffer());
   if (!buf.length) throw new Error("图片为空");
-  if (buf.length > GALLERY_IMAGE_LIMIT) throw new Error("单张图片不能超过 12MB");
+  if (buf.length > GALLERY_IMAGE_LIMIT) throw new Error("单张图片不能超过 " + Math.round(GALLERY_IMAGE_LIMIT / 1024 / 1024) + "MB");
 
   const ext = M.sniffImage(buf);
   if (!ext) throw new Error("不是有效图片：" + label);

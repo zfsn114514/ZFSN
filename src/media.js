@@ -6,18 +6,21 @@
 import { humanSize } from "./lib.js";
 
 /* ── 上传限额 ──────────────────────────────────────────────────
- *  图片 12MB 与旧后端一致。
- *  视频从 100MB 降到 50MB：Worker 内存上限 128MB，而
- *  request.formData() 会把整个文件读进内存再分片写入，
- *  100MB 的视频再叠上 multipart 开销很容易 OOM。
- *  现有那个 38MB 的视频在范围内（分成 5 片），更大的建议先压一压。
- *  另外 KV 免费版每天只给 1000 次写，50MB 视频 = 7 片 + 1 清单 = 8 次，
- *  正常用量远远打不到上限。
+ *  这里的数字是**单次 multipart 请求**能收的上限，不是文件大小上限。
+ *
+ *  为什么是 40MB：Worker 单次请求体 100MB、实例内存 128MB，而
+ *  request.formData() 会把整个文件读进内存，再叠上 arrayBuffer 的
+ *  一份拷贝，40MB 已是安全线的一半（再大容易 OOM / 被平台 413）。
+ *
+ *  更大的文件不再走 multipart，而是前端切片后逐片 POST 到
+ *  /api/upload/chunk（每片 8MiB），由 finishChunks 汇总成清单 ——
+ *  见下方「大文件分片上传」。站点层面不再给文件大小设限，
+ *  真正的天花板是 KV 免费额度：1GB 总存储 + 每天 1000 次写。
  *  ──────────────────────────────────────────────────────────── */
 export const UPLOAD_LIMITS = {
-  image: 12 * 1024 * 1024,
-  video: 50 * 1024 * 1024,
-  file: 50 * 1024 * 1024
+  image: 40 * 1024 * 1024,
+  video: 40 * 1024 * 1024,
+  file: 40 * 1024 * 1024
 };
 
 export const MAX_FILES = { image: 20, video: 1, file: 5 };
@@ -231,6 +234,62 @@ export function decodeDataUrl(s) {
 const CHUNK = 8 * 1024 * 1024; // 8 MiB，离 25 MiB 上限很远，留足余量
 
 const chunkKey = (key, i) => key + "!" + i;
+
+/* ── 大文件分片上传 ────────────────────────────────────────────
+ *  Worker 单次请求体 100MB、实例内存 128MB，multipart 收不下大文件；
+ *  所以超过阈值的文件由前端切片（8MiB），逐片 POST 到这里：
+ *    init     → 建会话，生成 key 与清单参数（uploadmeta:<key>，24h 过期）
+ *    chunk    → 每片直接写 KV <key>!<i>，单请求恒定 8MiB，内存随片大小
+ *    complete → 嗅探首片魔数、核对大小后写清单
+ *  落盘布局与 putObject 完全一致（清单 + 分片），serveObject / Range
+ *  播放路径不需要任何改动。
+ *  上限 MAX_OBJECT_SIZE 只是防御性数字；真正的天花板是 KV 免费额度
+ *  （1GB 总存储 / 每天 1000 次写，每 8MiB 一片计一次写）。
+ *  ──────────────────────────────────────────────────────────── */
+export const UPLOAD_CHUNK = 8 * 1024 * 1024;
+export const MAX_OBJECT_SIZE = 2 * 1024 * 1024 * 1024;
+
+/** 按字节数算出分片数（与 finishChunks 保持同一套口径） */
+export function chunkTotals(size) {
+  const total = Math.max(0, Number(size) || 0);
+  return {
+    size: total,
+    chunk: UPLOAD_CHUNK,
+    n: Math.max(1, Math.ceil(total / UPLOAD_CHUNK))
+  };
+}
+
+/** 写一片。index 从 0 开始，分片键与 putObject 相同 */
+export async function putChunk(env, key, index, buf) {
+  await env.MEDIA.put(chunkKey(key, index), buf);
+}
+
+/** 清掉一次失败上传留下的分片（尽力而为，KV 没有批量删） */
+export async function dropChunks(env, key, n) {
+  const count = Math.max(0, Number(n) || 0);
+  for (let i = 0; i < count; i++) {
+    try { await env.MEDIA.delete(chunkKey(key, i)); } catch (_) {}
+  }
+}
+
+/** 所有分片到位后写清单 —— 读取侧看到的对象与 putObject 产物完全一致 */
+export async function finishChunks(env, key, meta) {
+  const t = chunkTotals(meta && meta.size);
+  await env.MEDIA.put(key, JSON.stringify({
+    ct: (meta && meta.ct) || mimeOf(key),
+    size: t.size,
+    chunk: t.chunk,
+    n: t.n
+  }));
+  return key;
+}
+
+/** 取首片开头若干字节，给魔数校验用（找不到返回 null） */
+export async function readChunkHead(env, key, bytes) {
+  const buf = await env.MEDIA.get(chunkKey(key, 0), "arrayBuffer");
+  if (!buf || !buf.byteLength) return null;
+  return new Uint8Array(buf, 0, Math.min(Number(bytes) || 16, buf.byteLength));
+}
 
 export async function putObject(env, key, data, contentType) {
   const buf = data instanceof Uint8Array ? data : new Uint8Array(data);

@@ -813,12 +813,12 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.485d921a.js"></script>
-<script src="../assets/js/appearance.65d398cf.js"></script>
+<script src="../assets/js/site-settings-browser.0ebbb177.js"></script>
+<script src="../assets/js/appearance.54aaf3b0.js"></script>
 <script src="../assets/js/block/textures.js?v=20261213c"></script>
 <script src="../assets/js/block/sfx.js?v=20261213c"></script>
 <script src="../assets/js/block/theme.js?v=20261213d"></script>
-<link rel="stylesheet" href="../assets/css/appearance-admin.3da0eebb.css">
+<link rel="stylesheet" href="../assets/css/appearance-admin.ef9641b3.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.601f4b1f.css">
 <link rel="stylesheet" href="../assets/css/admin-studio-v2.css?v=20261213">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -1015,7 +1015,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
                 <path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>
               </svg>
               <div class="dt">点击选择图片（可多选），或把图片拖到这里</div>
-              <div class="ds">JPG / PNG / WebP / GIF / AVIF · 单张最大 12MB · GIF 动图保留原图不压缩 · 一次最多 20 张</div>
+              <div class="ds">JPG / PNG / WebP / GIF / AVIF · 单张 40MB 内直传，更大自动分片（不限大小） · GIF 动图保留原图不压缩 · 一次最多 20 张</div>
             </div>
             <div class="thumbs hide" id="w-thumbs"></div>
             <div class="drop-bar" id="w-drop-bar"><span id="w-drop-bar-in"></span></div>
@@ -1033,7 +1033,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
                 <rect x="2" y="5" width="14" height="14" rx="2"/><path d="M22 8l-6 4 6 4V8z"/>
               </svg>
               <div class="dt">点击选择视频，或把视频拖到这里</div>
-              <div class="ds">MP4 / WebM / MOV / MKV · 最大 50MB · 一次一个</div>
+              <div class="ds">MP4 / WebM / MOV / MKV · 不限大小（超过 40MB 自动分片上传）· 一次一个</div>
             </div>
             <div class="drop-prev hide" id="v-drop-prev">
               <video id="v-prev" controls preload="metadata" playsinline></video>
@@ -1058,7 +1058,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             <span class="v-transcode-tip">先在本机压缩再上传，不占上行带宽；大视频建议用这个入口</span>
           </div>
           <input type="file" id="v-transcode-file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,video/ogg" hidden>
-          <div class="hint" id="v-hint">普通上传上限 50MB；更大的视频请用「选择视频并转码上传」，压缩后再传。</div>
+          <div class="hint" id="v-hint">不限大小：超过 40MB 自动分片上传；想省存储可以先用「选择视频并转码上传」压缩。</div>
         </div>
 
         <div class="fld">
@@ -1071,7 +1071,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
                 <path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>
               </svg>
               <div class="dt">点击选择文件（可多选），或把文件拖到这里</div>
-              <div class="ds">ZIP / RAR / 7Z / PDF / PSD / 模型 / 音频 / 文档 … · 单个最大 50MB</div>
+              <div class="ds">ZIP / RAR / 7Z / PDF / PSD / 模型 / 音频 / 文档 … · 不限大小（超过 40MB 自动分片）</div>
             </div>
             <div class="flist hide" id="f-list"></div>
             <div class="drop-bar" id="f-drop-bar"><span id="f-drop-bar-in"></span></div>
@@ -1174,6 +1174,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           <label class="appearance-option"><input type="radio" name="appearance-theme" value="eldenring"><span class="appearance-swatch eldenring"></span><span><b>黄金律法（艾尔登法环）</b><small>黑金衬线、破碎法环、黄金树残影与赐福粒子；首页改为“赐福”主菜单</small></span></label>
           <label class="appearance-option"><input type="radio" name="appearance-theme" value="blockcraft"><span class="appearance-swatch blockcraft"></span><span><b>方块世界（像素沙盒）</b><small>石质按钮、物品栏面板、快捷栏导航与昼夜切换；纹理与音效全部程序生成</small></span></label>
           <label class="appearance-option"><input type="radio" name="appearance-theme" value="galaxy"><span class="appearance-swatch galaxy"></span><span><b>星空银河</b><small>星空星云背景、冷紫信号、发光头像环与玻璃卡片</small></span></label>
+          <label class="appearance-option"><input type="radio" name="appearance-theme" value="sakura"><span class="appearance-swatch sakura"></span><span><b>樱花甜心（二次元少女）</b><small>樱花插画壁纸、奶油白圆角卡片、粉丝带蝴蝶结身份舱与粉彩节点胶囊</small></span></label>
           <div class="fld appearance-color"><label for="appearance-accent">强调色</label><input type="color" id="appearance-accent" value="#ff2d4a"><code id="appearance-accent-value">#ff2d4a</code></div>
           <div class="fld appearance-color"><label for="appearance-background">背景色</label><input type="color" id="appearance-background" value="#07070b"><code id="appearance-background-value">#07070b</code></div>
           <p class="appearance-hint">当前五款主题适合深色背景，请在右侧检查文字可读性。</p>
@@ -2372,7 +2373,13 @@ function fmtSize(n){
 /**
  * 通用上传。kind = image | video | file，list = FileList 或数组。
  * 返回 Promise<响应体>。ui = { drop, bar, barIn } 三个元素选择器。
+ *
+ * 40MB 以内走原来的 multipart 一次传完；更大的文件自动切 8MiB
+ * 走 /api/upload/init → chunk → complete，单请求恒定 8MiB，
+ * 所以站点层面不再限制文件大小（真正的天花板是 KV 容量）。
  */
+var UPLOAD_PIECE_LIMIT = 40 * 1024 * 1024;
+
 function uploadFiles(kind, list, ui){
   list = Array.prototype.slice.call(list || []);
   if (!list.length) return Promise.resolve(null);
@@ -2381,31 +2388,48 @@ function uploadFiles(kind, list, ui){
   if (bar) bar.classList.add("on");
   if (barIn) barIn.style.width = "0%";
 
-  var fd = new FormData();
-  fd.append("kind", kind);
-  list.forEach(function(f){ fd.append("file", f); });
+  var totalBytes = list.reduce(function(s, f){ return s + (Number(f.size) || 0); }, 0);
+  var sentBytes = 0;
+  function advance(n){
+    sentBytes += Math.max(0, Number(n) || 0);
+    if (barIn) barIn.style.width = Math.min(100, Math.round(sentBytes / Math.max(1, totalBytes) * 100)) + "%";
+  }
 
-  // 不用 api()：它会给所有请求硬塞 Content-Type: application/json，
-  // 那会破坏 multipart 的 boundary。这里自己带 Token。
-  var t = localStorage.getItem(TOKEN_KEY);
+  var token = localStorage.getItem(TOKEN_KEY);
+  var big = list.filter(function(f){ return Number(f.size) > UPLOAD_PIECE_LIMIT; });
+  var small = list.filter(function(f){ return Number(f.size) <= UPLOAD_PIECE_LIMIT; });
+
   return detectAPI().then(function(base){
     if (base === null) throw new Error("无法连接 Cloudflare 后端，请检查网络和线上 Worker 的本地跨域配置");
-    return new Promise(function(resolve, reject){
-      var xhr = new XMLHttpRequest();
-      // kind 也放在 query 上：后端在读请求体之前就要知道按哪个额度收数据
-      xhr.open("POST", base + "/api/upload?kind=" + encodeURIComponent(kind), true);
-      if (t) xhr.setRequestHeader("X-Admin-Token", t);
-      xhr.upload.onprogress = function(e){
-        if (e.lengthComputable && barIn) barIn.style.width = Math.round(e.loaded / e.total * 100) + "%";
-      };
-      xhr.onload = function(){
-        var d = {};
-        try { d = JSON.parse(xhr.responseText || "{}"); } catch (e) {}
-        if (xhr.status >= 200 && xhr.status < 300 && d.ok !== false) resolve(d);
-        else reject(new Error(d.error || ("上传失败 (HTTP " + xhr.status + ")")));
-      };
-      xhr.onerror = function(){ reject(new Error("网络错误，上传失败")); };
-      xhr.send(fd);
+
+    var out = { ok: true, files: [], skipped: [], count: 0 };
+    var chain = Promise.resolve();
+
+    if (small.length){
+      chain = chain.then(function(){
+        return uploadMultipart(base, kind, small, token, advance);
+      }).then(function(d){
+        (d.files || []).forEach(function(f){ out.files.push(f); });
+        (d.skipped || []).forEach(function(s){ out.skipped.push(s); });
+      });
+    }
+
+    big.forEach(function(file){
+      chain = chain.then(function(){
+        return uploadChunked(base, kind, file, token, advance);
+      }).then(function(f){
+        if (f) out.files.push(f);
+      });
+    });
+
+    return chain.then(function(){
+      out.count = out.files.length;
+      var first = out.files[0];
+      if (first){
+        out.path = first.path; out.url = first.url;
+        out.size = first.size; out.name = first.name;
+      }
+      return out;
     });
   }).then(function(d){
     if (barIn) barIn.style.width = "100%";
@@ -2418,6 +2442,82 @@ function uploadFiles(kind, list, ui){
     if (bar) bar.classList.remove("on");
     if (/登录|会话/.test(e.message)) backToLogin();
     throw e;
+  });
+}
+
+/* 小文件：一次 multipart。
+   不用 api()：它会给所有请求硬塞 Content-Type: application/json，
+   那会破坏 multipart 的 boundary。这里自己带 Token。 */
+function uploadMultipart(base, kind, files, token, onBytes){
+  var fd = new FormData();
+  fd.append("kind", kind);
+  files.forEach(function(f){ fd.append("file", f); });
+
+  return new Promise(function(resolve, reject){
+    var xhr = new XMLHttpRequest();
+    var last = 0;
+    // kind 也放在 query 上：后端在读请求体之前就要知道按哪个额度收数据
+    xhr.open("POST", base + "/api/upload?kind=" + encodeURIComponent(kind), true);
+    if (token) xhr.setRequestHeader("X-Admin-Token", token);
+    xhr.upload.onprogress = function(e){
+      if (!e.lengthComputable) return;
+      if (e.loaded > last){ onBytes(e.loaded - last); last = e.loaded; }
+    };
+    xhr.onload = function(){
+      var d = {};
+      try { d = JSON.parse(xhr.responseText || "{}"); } catch (e) {}
+      if (xhr.status >= 200 && xhr.status < 300 && d.ok !== false) resolve(d);
+      else reject(new Error(d.error || ("上传失败 (HTTP " + xhr.status + ")")));
+    };
+    xhr.onerror = function(){ reject(new Error("网络错误，上传失败")); };
+    xhr.send(fd);
+  });
+}
+
+/* 大文件：init → 逐片 → complete。
+   每片 8MiB 用 fetch 直接送 Blob，浏览器按流发送，不把整个文件读进内存。 */
+function uploadChunked(base, kind, file, token, onBytes){
+  var auth = token ? { "X-Admin-Token": token } : {};
+  return fetch(base + "/api/upload/init", {
+    method: "POST",
+    headers: Object.assign({ "Content-Type": "application/json" }, auth),
+    body: JSON.stringify({ kind: kind, name: file.name, size: file.size })
+  }).then(function(r){
+    return r.json().catch(function(){ throw new Error("上传初始化失败 (HTTP " + r.status + ")"); });
+  }).then(function(init){
+    if (init.ok === false || !init.key) throw new Error(init.error || "上传初始化失败");
+    var chunk = Number(init.chunk) || 8 * 1024 * 1024;
+    var n = Math.max(1, Number(init.n) || Math.ceil(file.size / chunk));
+    var chain = Promise.resolve();
+    for (var i = 0; i < n; i++){
+      (function(idx){
+        chain = chain.then(function(){
+          var blob = file.slice(idx * chunk, Math.min(file.size, (idx + 1) * chunk));
+          return fetch(base + "/api/upload/chunk?key=" + encodeURIComponent(init.key) + "&i=" + idx, {
+            method: "POST",
+            headers: Object.assign({ "Content-Type": "application/octet-stream" }, auth),
+            body: blob
+          }).then(function(r){
+            if (r.ok) { onBytes(blob.size); return; }
+            return r.json().catch(function(){ return {}; }).then(function(d){
+              throw new Error(d.error || ("第 " + (idx + 1) + " 片上传失败 (HTTP " + r.status + ")"));
+            });
+          });
+        });
+      })(i);
+    }
+    return chain.then(function(){
+      return fetch(base + "/api/upload/complete", {
+        method: "POST",
+        headers: Object.assign({ "Content-Type": "application/json" }, auth),
+        body: JSON.stringify({ key: init.key })
+      });
+    }).then(function(r){
+      return r.json().catch(function(){ throw new Error("上传收尾失败 (HTTP " + r.status + ")"); });
+    }).then(function(done){
+      if (done.ok === false || !done.files || !done.files.length) throw new Error(done.error || "上传收尾失败");
+      return done.files[0];
+    });
   });
 }
 
@@ -3089,7 +3189,6 @@ function transcodeExistingWork(it, btn){
   input.addEventListener("change", function(){
     if (!input.files || !input.files[0]) return;
     var f = input.files[0];
-    if (f.size > 50 * 1024 * 1024) return toast("视频太大了（直传上限 50MB，请用「转码上传」）", "bad");
     uploadFiles("video", [f], { drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in" })
       .then(onVideoUploaded)
       .catch(function(e){ toast(e.message, "bad"); });
@@ -3107,7 +3206,6 @@ function transcodeExistingWork(it, btn){
     if (!fs || !fs.length) return;
     var v = Array.prototype.filter.call(fs, function(f){ return /^video\//.test(f.type || ""); })[0];
     if (!v) return toast("这里只接收视频文件", "bad");
-    if (v.size > 50 * 1024 * 1024) return toast("视频太大了（直传上限 50MB，请用「转码上传」）", "bad");
     uploadFiles("video", [v], { drop: "#v-drop", bar: "#v-drop-bar", barIn: "#v-drop-bar-in" })
       .then(onVideoUploaded)
       .catch(function(e){ toast(e.message, "bad"); });
@@ -3909,7 +4007,7 @@ $$("input[name=typing-bg]").forEach(function(radio){ radio.addEventListener("cha
  * 表单只编辑当前选中的范围，切换胶囊前先把输入读回 state，保存时整份提交，
  * 后端 normalizeSite 会再逐项校验一遍。 */
 var THEME_BG_LABELS = { default: "通用默认", classic: "经典红黑", cyberpunk: "赛博朋克", nightcity: "2077 主菜单", deepdive: "深潜协议",
-  eldenring: "黄金律法", blockcraft: "方块世界", galaxy: "星空银河" };
+  eldenring: "黄金律法", blockcraft: "方块世界", galaxy: "星空银河", sakura: "樱花甜心" };
 var themeBgState = null;
 var themeBgTheme = "default";
 var themeBgReady = false;
