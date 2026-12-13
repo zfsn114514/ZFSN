@@ -33,6 +33,10 @@ html[data-custom-background=on] body::before,
 html[data-custom-video=on] body::before{background-image:none!important}
 html[data-custom-background=on] .mc-world,
 html[data-custom-video=on] .mc-world{display:none!important}
+/* 方块世界的副标题（Welcome to my Voxel World + 座右铭）只属于方块主题。
+   默认隐藏以前写在 block/world.css 里，但那份 CSS 只有方块主题才加载，
+   其它主题下这段文案就漏出来，和下面的打字机 tagline 重复成两行。 */
+.mc-hero-sub{display:none}
 html .page.active{animation:none}
 html #wipe{background:transparent;opacity:0;pointer-events:none!important;transition:opacity .12s ease;overflow:hidden}
 html #wipe.on{opacity:1}
