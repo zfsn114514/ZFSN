@@ -686,10 +686,49 @@ function measureH(text, px, lh){
   return meas.offsetHeight;
 }
 
-function rowsOfLine(line, px){
-  if (!line || !line.trim()) return 1;
-  var h = measureH(line, px);
-  return Math.max(1, Math.round(h / (px * num("lh"))));
+function rowsOfText(txt, px){
+  if (!txt || !txt.trim()) return 1;
+  var h = measureH(txt, px);
+  return Math.max(1, Math.ceil(h / (px * num("lh")) - 0.001));
+}
+function rowsOfLine(line, px){ return rowsOfText(line, px); }
+
+/* 单行太长（中间没有任何换行）时，整行会高过一整页。
+   找出这一行里最多能塞进 maxRows 行的前缀长度，剩下的续到下一页。
+   先用倍增找到大致范围，再二分，避免对上万字的长行反复整段测量。 */
+function prefixCharsThatFit(str, px, maxRows){
+  function safeCut(n){
+    if (n <= 0) return 0;
+    if (n < str.length && /[\uD800-\uDBFF]/.test(str.charAt(n - 1)) &&
+        /[\uDC00-\uDFFF]/.test(str.charAt(n))) n--;
+    return n;
+  }
+  function fits(n){
+    var cut = safeCut(Math.min(n, str.length));
+    return cut > 0 && rowsOfText(str.slice(0, cut), px) <= maxRows ? cut : 0;
+  }
+  var firstLen = str.codePointAt(0) > 0xFFFF ? 2 : 1;
+  var last = fits(firstLen);
+  if (!last) return firstLen;
+  var step = firstLen * 2;
+  while (step < str.length){
+    var got = fits(step);
+    if (!got) break;
+    last = Math.max(last, got);
+    step *= 2;
+  }
+  if (step >= str.length){
+    var all = fits(str.length);
+    if (all) return all;
+  }
+  var lo = last, hi = Math.min(step, str.length);
+  while (lo + 1 < hi){
+    var mid = (lo + hi) >> 1;
+    var g = fits(mid);
+    if (g && g > lo){ lo = g; }
+    else hi = mid;
+  }
+  return lo;
 }
 
 function rowsPerPage(px){
@@ -710,10 +749,10 @@ function stretchedLh(text, px){
 
 var MAX_PX = 20;
 
-/* 按行把整篇歌词切成一页一页 */
+/* 按行把整篇歌词切成一页一页；单行本身超过一页时，按字符拆到下一页 */
 function paginate(text, px){
   var lines = text.split("\n");
-  var cap = rowsPerPage(px);
+  var cap = Math.max(1, rowsPerPage(px));
   var pages = [], cur = [], curRows = [], rows = 0;
 
   function push(){
@@ -723,32 +762,68 @@ function paginate(text, px){
     cur = []; curRows = []; rows = 0;
   }
 
-  for (var i = 0; i < lines.length; i++){
-    var r = rowsOfLine(lines[i], px);
-    if (rows + r > cap && cur.length){
-      // 尽量在空行（段落分界）处断开，避免一句歌词被拆到两页
-      var back = -1;
-      for (var j = cur.length - 1; j >= Math.max(0, cur.length - 4); j--){
-        if (!cur[j].trim()){ back = j; break; }
-      }
-      if (back > 0){
-        var moved = cur.slice(back + 1);
-        var movedRows = curRows.slice(back + 1);
-        cur = cur.slice(0, back);
-        push();
-        cur = moved; curRows = movedRows;
-        rows = movedRows.reduce(function(a, b){ return a + b; }, 0);
-      } else {
-        push();
-      }
-      if (rows + r > cap && cur.length) push();
+  /* 尽量在空行（段落分界）处翻页，避免一句歌词被拆到两页 */
+  function pushSmart(){
+    if (!cur.length) return;
+    var back = -1;
+    for (var j = cur.length - 1; j >= Math.max(0, cur.length - 4); j--){
+      if (!cur[j].trim()){ back = j; break; }
     }
-    cur.push(lines[i]);
-    curRows.push(r);
-    rows += r;
+    if (back > 0){
+      var moved = cur.slice(back + 1);
+      var movedRows = curRows.slice(back + 1);
+      cur = cur.slice(0, back);
+      push();
+      cur = moved; curRows = movedRows;
+      rows = movedRows.reduce(function(a, b){ return a + b; }, 0);
+    } else {
+      push();
+    }
+  }
+
+  for (var i = 0; i < lines.length; i++){
+    var line = lines[i];
+    var r = rowsOfLine(line, px);
+
+    if (rows + r <= cap){
+      cur.push(line); curRows.push(r); rows += r;
+      continue;
+    }
+
+    if (r <= cap){
+      if (cur.length) pushSmart();
+      if (rows + r > cap && cur.length) push();
+      cur.push(line); curRows.push(r); rows += r;
+      continue;
+    }
+
+    /* 超长单行：先填满当前页剩余空间，再把剩下的拆到后续页 */
+    var rest = line;
+    while (rest){
+      if (rows >= cap && cur.length) push();
+      var avail = Math.max(1, cap - rows);
+      var cut = prefixCharsThatFit(rest, px, avail);
+      if (cut < 1) cut = rest.codePointAt(0) > 0xFFFF ? 2 : 1;
+      var chunk = rest.slice(0, cut);
+      var chunkRows = rowsOfText(chunk, px);
+      cur.push(chunk); curRows.push(chunkRows); rows += chunkRows;
+      rest = rest.slice(cut);
+      if (rest) push();
+    }
   }
   push();
   return pages.length ? pages : [text];
+}
+
+/* 快速估算页数：整段文字一次排版，按总行数除以每页行数。
+   只在存在「单行超过一整页」的超长内容时用于二分找字号，
+   避免每个候选字号都把几万字切成几百页。 */
+function estimatePages(text, px){
+  var lh = px * num("lh");
+  var cap = Math.max(1, rowsPerPage(px));
+  var h = measureH(text, px);
+  var rows = Math.max(1, Math.ceil(h / lh - 0.001));
+  return Math.max(1, Math.ceil(rows / cap));
 }
 
 /* 先求出「最少需要几页」，再把字号顶到「仍在这个页数内」的最大值 */
@@ -756,11 +831,19 @@ function layout(text){
   var lo = num("minf");
   var base = paginate(text, lo);
   var minPages = Math.max(1, base.length);
+  var capLo = Math.max(1, rowsPerPage(lo));
+  var overlong = text.split("\n").some(function(line){
+    return rowsOfLine(line, lo) > capLo;
+  });
+
+  var countPages = overlong
+    ? function(px){ return estimatePages(text, px); }
+    : function(px){ return paginate(text, px).length; };
 
   var a = lo, b = MAX_PX;
   for (var i = 0; i < 14; i++){
     var mid = (a + b) / 2;
-    if (paginate(text, mid).length <= minPages) a = mid; else b = mid;
+    if (countPages(mid) <= minPages) a = mid; else b = mid;
   }
   var px = a, pages = paginate(text, px);
   if (pages.length > minPages){ px = lo; pages = base; }
