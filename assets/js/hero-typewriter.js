@@ -1,6 +1,6 @@
 /*
  * 首页副标题逐字机
- * 目标：Welcome to my Voxel World / The more we know...
+ * 目标：The more we know...
  * 先量出完整高度并锁定，避免逐字时下方卡片跳动；两行依次打出。
  */
 (function () {

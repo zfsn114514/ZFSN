@@ -603,7 +603,10 @@ html[data-theme=deepdive] .nav button.active::before{color:var(--dd-cyan)}
 
 /* ── 页面骨架 ─────────────────────────────────────────────────────── */
 html[data-theme=deepdive] .page{padding:96px 24px 32px 200px}
-html[data-theme=deepdive] #page-home,
+/* ⚠ 只能让当前页显示：早先这里同时命中了 #page-home（不带 .active），
+   导致切到作品/相册等页面后首页仍 display:block 留在文档流顶部，
+   setActive() 又 scrollTo(0,0)，看起来就是「点了侧栏没反应」。 */
+html[data-theme=deepdive] #page-home:not(.active){display:none!important}
 html[data-theme=deepdive] #page-home.active{
   display:block;padding:92px 24px 18px 200px;min-height:100vh;overflow:hidden;
 }
@@ -922,4 +925,121 @@ html[data-theme=deepdive][data-motion=off] .dd-ping{animation:none}
 @media (min-width:2500px){
   html[data-theme=deepdive]{zoom:1.62}
   html[data-theme=deepdive] #page-home{min-height:61.73vh}
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   v3.1「Reference Pass」：按参考稿补齐字标、舱体刻线与节点卡细节
+   ────────────────────────────────────────────────────────────────────────
+   参考稿的字标是近白色的重型无衬线体（带轻微横向故障切痕），
+   节点卡有四角刻线、斜角 NODE 标签、细网格底和圆形图标舱。
+   本段只覆盖视觉表现，不碰 DOM / 文案 / 事件绑定。
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── 字标：用文案本体还原参考稿的重型白字 + 故障切痕 ─────────────── */
+html[data-theme=deepdive] #page-home .hero .name{
+  background:none!important;line-height:1;cursor:default;
+}
+html[data-theme=deepdive] #page-home .name-text{
+  display:inline-block!important;position:relative;
+  font:700 clamp(72px,7.4vw,110px)/.92 'Bahnschrift SemiBold','Arial Black','Microsoft YaHei',sans-serif;
+  letter-spacing:-.012em;white-space:nowrap;
+  color:#eafffb;background:linear-gradient(180deg,#f8ffff 0%,#d9fff8 48%,#a6eee5 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 5px 20px rgba(94,247,223,.2));
+}
+html[data-theme=deepdive] #page-home .name-text::before,
+html[data-theme=deepdive] #page-home .name-text::after{
+  content:'ZFSN';position:absolute;left:0;top:0;width:100%;
+  font:inherit;letter-spacing:inherit;pointer-events:none;
+  -webkit-text-fill-color:currentColor;
+}
+html[data-theme=deepdive] #page-home .name-text::before{
+  color:rgba(94,247,223,.38);transform:translateX(3px);mix-blend-mode:screen;
+  clip-path:polygon(0 25%,100% 25%,100% 29%,0 29%,0 62%,100% 62%,100% 64%,0 64%);
+}
+html[data-theme=deepdive] #page-home .name-text::after{
+  color:rgba(2,12,18,.62);transform:translateX(-2px);
+  clip-path:polygon(0 38%,100% 38%,100% 40%,0 40%,0 73%,100% 73%,100% 75%,0 75%);
+}
+html[data-theme=deepdive] #page-home .hero .deepdive-logo{display:none!important}
+/* 参考稿只保留 .dd-quote 一条说明；逐字机的 .mc-hero-sub 文案相同，
+   这里隐藏重复显示，脚本与文案本身都不动。 */
+html[data-theme=deepdive] #page-home .mc-hero-sub{display:none!important}
+
+/* ── 身份舱：补齐参考稿的角标刻线与 hatch ─────────────────────────── */
+html[data-theme=deepdive] #page-home .profile-header{
+  background:
+    linear-gradient(90deg,rgba(94,247,223,.38),rgba(94,247,223,.38)),
+    linear-gradient(90deg,rgba(94,247,223,.22),rgba(94,247,223,.22)),
+    repeating-linear-gradient(135deg,rgba(94,247,223,.26) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(135deg,rgba(94,247,223,.22) 0 1px,transparent 1px 4px),
+    linear-gradient(135deg,rgba(157,255,242,.055),transparent 24%),
+    linear-gradient(155deg,rgba(9,35,43,.94),rgba(3,14,20,.97) 70%);
+  background-position:left 20px top 15px,left 20px top 15px,right 46px top 0,left 42px bottom 0,0 0,0 0;
+  background-size:34px 1px,1px 24px,28px 4px,26px 4px,auto,auto;
+  background-repeat:no-repeat;
+}
+
+/* ── 侧栏：导航项右侧信号扣 ─────────────────────────────────────────── */
+html[data-theme=deepdive] .dd-nav-head span{white-space:nowrap;font-size:6.5px;letter-spacing:.04em}
+html[data-theme=deepdive] .nav button::after{
+  display:block;content:'';position:absolute;right:9px;top:50%;
+  width:8px;height:13px;border:1px solid rgba(94,247,223,.16);border-left:0;
+  border-radius:0 8px 8px 0;transform:translateY(-50%);opacity:.75;
+  transition:border-color .16s;
+}
+html[data-theme=deepdive] .nav button.active::after{border-color:rgba(94,247,223,.62)}
+
+/* ── 节点卡：细网格 / 角刻线 / 斜角 NODE 标签 / 圆形图标舱 ────────── */
+html[data-theme=deepdive] #page-home .hero>.links .card{
+  background:
+    linear-gradient(rgba(94,247,223,.3),rgba(94,247,223,.3)),
+    linear-gradient(rgba(94,247,223,.22),rgba(94,247,223,.22)),
+    linear-gradient(rgba(94,247,223,.032) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(94,247,223,.032) 1px,transparent 1px),
+    linear-gradient(120deg,rgba(8,29,37,.92),rgba(3,13,19,.95));
+  background-size:1px calc(100% - 24px),1px calc(100% - 24px),12px 12px,12px 12px,auto;
+  background-position:left 10px top 12px,right 10px top 12px,0 0,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,repeat,repeat,no-repeat;
+}
+/* hatch 只落在上下两小段，不能铺满整张卡 */
+html[data-theme=deepdive] #page-home .hero>.links .card::before{
+  --dd-card-glow:.04;content:'';position:absolute;inset:0;opacity:1;pointer-events:none;
+  background:
+    radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(94,247,223,var(--dd-card-glow)),transparent 65%),
+    repeating-linear-gradient(135deg,rgba(94,247,223,.24) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(135deg,rgba(94,247,223,.2) 0 1px,transparent 1px 4px);
+  background-size:auto,18px 4px,18px 4px;
+  background-position:center,34px 0,right 34px bottom 0;
+  background-repeat:no-repeat;
+  transition:opacity .35s;
+}
+html[data-theme=deepdive] #page-home .hero>.links .card:hover::before{--dd-card-glow:.13}
+html[data-theme=deepdive] #page-home .hero>.links .card::after{
+  content:'NODE-0' counter(ddnode);right:0;top:0;
+  padding:4px 9px 3px 15px;color:#9fd5d0;
+  font:6px/1 Consolas,monospace;letter-spacing:.1em;
+  background:linear-gradient(90deg,rgba(94,247,223,.18),rgba(94,247,223,.04));
+  clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);
+}
+html[data-theme=deepdive] #page-home .hero>.links .card>svg{
+  width:30px;height:30px;flex:0 0 30px;padding:6px;
+  border:0;border-radius:50%;color:#9dfbef;
+  background:radial-gradient(circle at 42% 38%,rgba(157,255,242,.2),rgba(94,247,223,.05) 62%,transparent 72%);
+}
+html[data-theme=deepdive] #page-home .hero>.links .card .t{font-size:12px;color:#f1fffd}
+html[data-theme=deepdive] #page-home .hero>.links .card .s{font-size:7.5px;color:#71999f}
+
+/* ── 雷达：外圈分段刻度 ─────────────────────────────────────────────── */
+html[data-theme=deepdive] .dd-radar::before{
+  content:'';position:absolute;inset:-6%;border-radius:50%;
+  border:1px dashed rgba(94,247,223,.16);opacity:.75;pointer-events:none;
+  -webkit-mask:conic-gradient(from 12deg,#000 0 72deg,transparent 72deg 90deg,#000 90deg 165deg,transparent 165deg 180deg,#000 180deg 250deg,transparent 250deg 270deg,#000 270deg 345deg,transparent 345deg);
+  mask:conic-gradient(from 12deg,#000 0 72deg,transparent 72deg 90deg,#000 90deg 165deg,transparent 165deg 180deg,#000 180deg 250deg,transparent 250deg 270deg,#000 270deg 345deg,transparent 345deg);
+}
+
+@media(max-width:760px){
+  html[data-theme=deepdive] #page-home .name-text{font-size:48px;line-height:.95}
+  html[data-theme=deepdive] .nav button::after{display:none}
+  html[data-theme=deepdive] #page-home .hero>.links .card::after{font-size:5.5px}
 }
