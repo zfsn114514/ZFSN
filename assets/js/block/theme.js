@@ -20,7 +20,7 @@
   'use strict';
 
   var THEME = 'blockcraft';
-  var VERSION = '20261213i';
+  var VERSION = '20261213j';
   var CSS = [
     '/assets/css/block/tokens.css?v=' + VERSION,
     '/assets/css/block/components.css?v=' + VERSION,
@@ -113,7 +113,9 @@
     hud.className = 'mc-hud';
     hud.innerHTML =
       '<button type="button" data-mc-sound aria-label="音效开关"></button>' +
-      '<button type="button" data-mc-mode aria-label="切换白天/黑夜"></button>';
+      '<button type="button" data-mc-settings aria-label="设置">\u2699\uFE0E</button>' +
+      '<button type="button" data-mc-mode aria-label="切换白天/黑夜"></button>' +
+      '<button type="button" data-mc-notice aria-label="留言通知">\u2709\uFE0E<i class="mc-hud-dot" aria-hidden="true"></i></button>';
     document.body.appendChild(hud);
     state.hud = hud;
 
@@ -129,6 +131,15 @@
       applyMode(next, true);
       window.ZFSNSfx.play('open');
     });
+    hud.querySelector('[data-mc-settings]').addEventListener('click', function () {
+      window.ZFSNSfx.play('open');
+      location.href = '/admin/';
+    });
+    hud.querySelector('[data-mc-notice]').addEventListener('click', function () {
+      window.ZFSNSfx.play('open');
+      var guest = document.querySelector('body > .nav button[data-go="guest"]');
+      if (guest) guest.click(); else location.hash = '#guest';
+    });
     updateSoundButton();
     updateModeButton();
   }
@@ -138,7 +149,7 @@
     var btn = state.hud.querySelector('[data-mc-sound]');
     if (!btn) return;
     var muted = window.ZFSNSfx.isMuted();
-    btn.textContent = muted ? '\uD83D\uDD07' : '\uD83D\uDD0A';
+    btn.textContent = muted ? '\u2715' : '\u266A';
     btn.setAttribute('aria-pressed', String(!muted));
     btn.title = muted ? '音效：关（点击开启）' : '音效：开（点击静音）';
   }
@@ -176,10 +187,10 @@
     state.world = el;
   }
 
-  /* ── 石纹积木 Logo ─────────────────────────────────────────────
+  /* ── 金块积木 Logo ─────────────────────────────────────────────
      用 canvas 逐格画 5×7 像素字，2 倍分辨率保证视网膜屏不糊。
-     每格填充原版 stone.png，再随机翻转/加苔藓块与垂藤；
-     贴图没加载完时先画程序化石块，加载完自动重绘。
+     每格填充原版 gold_block.png，用暖金高光 + 深棕厚度做出立体字；
+     贴图没加载完时先画程序化金块，加载完自动重绘。
      画完才给 .name 加 mc-logo-on，字体/脚本失败时仍显示原来的文字。 */
   function drawBlockLogo() {
     var host = document.querySelector('#page-home .name');
@@ -207,23 +218,20 @@
       S: ['.XXXX', 'X....', 'X....', '.XXX.', '....X', '....X', 'XXXX.'],
       N: ['X...X', 'XX..X', 'XX..X', 'X.X.X', 'X..XX', 'X..XX', 'X...X']
     };
-    var C = 24, OX = 24, OY = 8, letters = 'ZFSN', cells = [], occupied = {};
+    var C = 24, OX = 24, OY = 8, letters = 'ZFSN', cells = [];
     for (var li = 0; li < letters.length; li++) {
       var g = G[letters.charAt(li)], bx = OX + li * 6 * C;
       for (var ry = 0; ry < 7; ry++) {
         for (var cx = 0; cx < 5; cx++) {
           if (g[ry].charAt(cx) === 'X') {
             cells.push({ x: bx + cx * C, y: OY + ry * C, row: ry, col: cx });
-            occupied[ry + ',' + cx] = 1;
           }
         }
       }
     }
-    function isTop(cl) { return cl.row === 0 || !occupied[(cl.row - 1) + ',' + cl.col]; }
-    function isBottom(cl) { return cl.row === 6 || !occupied[(cl.row + 1) + ',' + cl.col]; }
 
-    var tex = { stone: null, moss: null, vine: null };
-    var src = { stone: 'stone', moss: 'moss_block', vine: 'vine' };
+    var tex = { stone: null };
+    var src = { stone: 'gold_block' };
     Object.keys(src).forEach(function (key) {
       var img = new Image();
       img.onload = function () { tex[key] = img; paint(); };
@@ -232,10 +240,10 @@
 
     function paint() {
       x.clearRect(0, 0, 600, 200);
-      /* 向下厚度 + 黑描边 */
-      x.fillStyle = '#141414';
+      /* 向下厚度 + 深棕描边：金块边缘要像被光切过一样干净 */
+      x.fillStyle = '#3a2206';
       cells.forEach(function (cl) { x.fillRect(cl.x + 12, cl.y + 14, C + 4, C + 4); });
-      x.fillStyle = '#0d0d0d';
+      x.fillStyle = '#090500';
       cells.forEach(function (cl) { x.fillRect(cl.x - 5, cl.y - 5, C + 10, C + 10); });
 
       cells.forEach(function (cl, i) {
@@ -249,48 +257,47 @@
           x.imageSmoothingEnabled = false;
           x.drawImage(tex.stone, 0, 0, 16, 16, 0, 0, C, C);
           x.restore();
-          /* 每格明暗略有差异，拼起来才像不同石块 */
-          x.fillStyle = 'rgba(0,0,0,' + (0.02 + r() * 0.16).toFixed(3) + ')';
+          /* 每格明暗略有差异，拼起来才像不同金块 */
+          x.fillStyle = 'rgba(62,26,0,' + (0.04 + r() * 0.13).toFixed(3) + ')';
+          x.fillRect(cl.x, cl.y, C, C);
+          /* 金块不是纯色：撒一层暗金/亮金颗粒，靠近参考图的矿石质感 */
+          for (var sp = 0; sp < 16; sp++) {
+            var sx = cl.x + 1 + (r() * (C - 2) | 0);
+            var sy = cl.y + 1 + (r() * (C - 2) | 0);
+            var sw = r() < 0.2 ? 2 : 1;
+            x.fillStyle = r() < 0.55
+              ? 'rgba(84,38,0,' + (0.10 + r() * 0.18).toFixed(3) + ')'
+              : 'rgba(255,246,190,' + (0.14 + r() * 0.26).toFixed(3) + ')';
+            x.fillRect(sx, sy, sw, 1);
+          }
+          /* 上亮下暗的整格渐变，让平铺贴图有被光切过的体积感 */
+          var vg = x.createLinearGradient(cl.x, cl.y, cl.x, cl.y + C);
+          vg.addColorStop(0, 'rgba(255,242,175,.15)');
+          vg.addColorStop(.55, 'rgba(0,0,0,0)');
+          vg.addColorStop(1, 'rgba(58,22,0,.24)');
+          x.fillStyle = vg;
           x.fillRect(cl.x, cl.y, C, C);
         } else {
-          var v = Math.round((r() - 0.5) * 24), base = 186 + v;
-          x.fillStyle = 'rgb(' + base + ',' + base + ',' + (base - 5) + ')';
+          var v = Math.round((r() - 0.5) * 26), base = 224 + v;
+          x.fillStyle = 'rgb(' + base + ',' + Math.round(base * 0.78) + ',' + Math.round(base * 0.2) + ')';
           x.fillRect(cl.x, cl.y, C, C);
           x.restore();
           for (var s = 0; s < 12; s++) {
             var q = r();
-            x.fillStyle = q < 0.4 ? 'rgba(0,0,0,.14)' : q > 0.86 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.05)';
+            x.fillStyle = q < 0.4 ? 'rgba(90,45,0,.18)' : q > 0.86 ? 'rgba(255,250,190,.55)' : 'rgba(120,60,0,.08)';
             x.fillRect(cl.x + 2 + (r() * 20 | 0), cl.y + 2 + (r() * 20 | 0), 2 + (q > 0.86 ? 1 : 0), 1);
           }
         }
-        /* 上左高光、下右暗边，做出方块厚度 */
-        x.fillStyle = 'rgba(255,255,255,.34)';
-        x.fillRect(cl.x, cl.y, C, 1); x.fillRect(cl.x, cl.y, 1, C);
-        x.fillStyle = 'rgba(0,0,0,.34)';
-        x.fillRect(cl.x, cl.y + C - 1, C, 1); x.fillRect(cl.x + C - 1, cl.y, 1, C);
-        /* 苔藓只长在朝上的石面，少量风化点落在侧面 */
-        if (tex.moss && tex.moss.complete && tex.moss.naturalWidth && (isTop(cl) ? r() < 0.3 : r() < 0.01)) {
-          x.save();
-          x.beginPath(); x.rect(cl.x - 1, cl.y - 1, C + 2, 8); x.clip();
-          x.globalAlpha = 0.82;
-          x.drawImage(tex.moss, 0, 0, 16, 16, cl.x - 2, cl.y - 1, C + 4, C + 2);
-          x.restore();
-        }
+        /* 上左暖金高光、下右深棕暗边，做出金块厚度 */
+        x.fillStyle = 'rgba(255,244,170,.60)';
+        x.fillRect(cl.x, cl.y, C, 2); x.fillRect(cl.x, cl.y, 2, C);
+        x.fillStyle = 'rgba(65,28,0,.48)';
+        x.fillRect(cl.x, cl.y + C - 2, C, 2); x.fillRect(cl.x + C - 2, cl.y, 2, C);
+        /* 每格内再压一道极细的暗边，远看是方块接缝 */
+        x.strokeStyle = 'rgba(48,20,0,.30)';
+        x.lineWidth = 1;
+        x.strokeRect(cl.x + 0.5, cl.y + 0.5, C - 1, C - 1);
       });
-
-      /* 垂藤：从字的下沿挂几缕 */
-      if (tex.vine && tex.vine.complete && tex.vine.naturalWidth) {
-        var vr = R(321), bottoms = cells.filter(isBottom);
-        for (var k = 0; k < 4 && bottoms.length; k++) {
-          var cl2 = bottoms[(vr() * bottoms.length) | 0];
-          if (!cl2) continue;
-          x.save();
-          x.globalAlpha = 0.85;
-          x.imageSmoothingEnabled = false;
-          x.drawImage(tex.vine, 0, 0, 16, 16, cl2.x + 4 + (vr() * 8 | 0), cl2.y + C - 4, 10, 12 + (vr() * 10 | 0));
-          x.restore();
-        }
-      }
     }
 
     paint();
