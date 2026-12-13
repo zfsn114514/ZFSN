@@ -696,10 +696,17 @@ html[data-theme=deepdive] #page-home .profile-visual .face.front{
 html[data-theme=deepdive] #page-home .profile-visual .flip-hint{
   display:block;width:max-content;max-width:190px;margin:8px 0 0;
   position:relative;left:50%;transform:translateX(-50%);
-  text-align:center;color:#9cc4c9;
+  text-align:left;color:#9cc4c9;
   font:500 9.5px/1.55 Consolas,"Microsoft YaHei","Microsoft YaHei UI","PingFang SC",sans-serif;
   letter-spacing:.045em;white-space:nowrap;
 }
+html[data-theme=deepdive] #page-home .profile-visual .flip-hint .dd-hint-text{white-space:nowrap}
+html[data-theme=deepdive] #page-home .profile-visual .flip-hint .dd-hint-caret{
+  display:none;width:1px;height:1em;margin-left:2px;vertical-align:-2px;
+  background:currentColor;animation:dd-hint-blink 1s steps(1,end) infinite;
+}
+html[data-theme=deepdive] #page-home .profile-visual .flip-hint.dd-hint-typing .dd-hint-caret{display:inline-block}
+@keyframes dd-hint-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
 html[data-theme=deepdive] #page-home .profile-visual .rings{display:none}
 
 /* 节点矩阵 */
