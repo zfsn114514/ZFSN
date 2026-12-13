@@ -199,6 +199,7 @@ body.gallery-dragging,body.gallery-dragging *{cursor:grabbing!important;user-sel
    只改 grid 的列宽，图本身还是同一份缩略图，切换是纯布局重排，不重新请求。 */
 .gallery-size{
   display:inline-flex;align-items:center;gap:2px;padding:3px;
+  flex:0 0 auto;
   border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);
 }
 .gallery-size button{
@@ -368,18 +369,24 @@ body.glb-open{overflow:hidden}
 
 .gal-search{
   display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;
+  flex:0 0 auto;min-width:178px;
   border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);
   transition:border-color .16s,background .16s;
 }
 .gal-search:focus-within{border-color:var(--line2);background:rgba(255,255,255,.06)}
 .gal-search svg{width:13px;height:13px;flex:0 0 13px;color:var(--muted)}
 .gal-search input{
-  width:132px;border:0;background:transparent;color:var(--text);
+  width:132px;height:100%;min-width:0;border:0;background:transparent;color:var(--text);
   font:inherit;font-size:12px;outline:none;
+  /* 主题里的通用 input 规则会给搜索框再加白底/内边距/边框，
+     嵌在胶囊容器里就会高出容器并压到右边的“小中大”。 */
+  padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
 }
 .gal-search input::placeholder{color:var(--line2,#4a4a58)}
 .gal-search input::-webkit-search-cancel-button{filter:invert(.6);cursor:pointer}
 
+.gal-sort{flex:0 0 auto}
 .gal-sort select{
   height:34px;padding:0 26px 0 11px;border:1px solid var(--line);border-radius:10px;
   background:rgba(255,255,255,.03);color:var(--muted);
@@ -471,7 +478,7 @@ body.glb-open{overflow:hidden}
   .gal-stats{gap:10px 12px;padding:8px 14px;border-radius:16px;font-size:11px}
   .gal-bar{gap:10px;margin-bottom:16px}
   .gal-tools{width:100%;margin-left:0}
-  .gal-search{flex:1 1 auto}
+  .gal-search{flex:1 1 auto;min-width:0}
   .gal-search input{width:100%}
   .gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
   #page-gallery[data-gsize="s"] .gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
