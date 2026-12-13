@@ -24,6 +24,7 @@
     sakura: 1
   };
   var host = location.hostname || '';
+  var isMirror = host === 'zfsnnb.dpdns.org' && location.port && location.port !== '443';
   var cookieDomain = /(^|\.)zfsnnb\.dpdns\.org$/i.test(host) ? '; Domain=.zfsnnb.dpdns.org' : '';
   var secure = location.protocol === 'https:' ? '; Secure' : '';
   var baseAttrs = '; Path=/; SameSite=Lax' + cookieDomain + secure;
@@ -62,6 +63,21 @@
   } else if (local && THEMES[local]) {
     // 老用户第一次加载新脚本：把已有选择迁移到共享 Cookie。
     writeCookie(local);
+  } else if (isMirror) {
+    /* 8443 是本地镜像，也是用户查看方块主题背景的入口。
+     * 如果这个浏览器从未访问过主站，没有 Cookie 可读，先默认方块主题，
+     * 保证上传的背景/GIF 首屏就能看到；只做一次，之后用户在镜像里
+     * 选「跟随站点默认」或别的主题都不会被强行改回来。 */
+    var bootKey = 'zfsn_mirror_default_v1';
+    var booted = null;
+    try { booted = localStorage.getItem(bootKey); } catch (e) {}
+    if (!booted) {
+      try {
+        localStorage.setItem(bootKey, '1');
+        localStorage.setItem(KEY, 'blockcraft');
+      } catch (e) {}
+      writeCookie('blockcraft');
+    }
   }
 
   // chooseTheme 才会改变访客偏好；setSite / 站点默认主题不应写入 Cookie。
