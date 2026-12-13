@@ -4020,7 +4020,8 @@ function bgLibFind(kind, path){
 }
 function bgRemember(path, kind, name, ts){
   path = String(path || "").trim(); if(!path) return;
-  kind = kind || bgKindOf(path);
+  /* 分类一律按扩展名判定，避免手填 mp4 到「背景图」时库里类型和路径对不上、保存被后端拒绝 */
+  kind = bgKindOf(path);
   var i = bgLibFind(kind, path);
   if(i >= 0) bgLibrary.splice(i, 1);
   bgLibrary.unshift({ path: path, kind: kind, name: String(name || "").slice(0, 80), ts: Number(ts) || Date.now() });
