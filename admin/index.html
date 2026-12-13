@@ -74,15 +74,17 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 }
 .lfield .eye:hover{color:var(--text);background:rgba(255,255,255,.06)}
 .lfield .eye svg{width:17px;height:17px}
-.lfield.lcaptcha input{padding-right:112px;letter-spacing:.18em}
+.lfield.lcaptcha input{padding-right:146px;letter-spacing:.18em}
 .captcha-refresh{
-  position:absolute;right:5px;top:50%;transform:translateY(-50%);
-  width:102px;height:36px;padding:0;border:1px solid var(--line);border-radius:9px;
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  width:134px;height:40px;padding:0;border:1px solid var(--line);border-radius:9px;
   background:#f2f2f5;cursor:pointer;overflow:hidden;
   display:grid;place-items:center;
 }
 .captcha-refresh:hover{border-color:rgba(255,45,74,.55)}
-.captcha-refresh img{display:block;width:92px;height:36px;object-fit:cover}
+/* 验证码 SVG 是 220×70，按原比例放：以前写死 92×36 还配 object-fit:cover，
+   比例对不上直接把左右两位数字裁掉，看着就是「验证码显示不完整」。 */
+.captcha-refresh img{display:block;width:126px;height:40px;object-fit:contain}
 .captcha-refresh.loading{opacity:.55;pointer-events:none}
 .lcheck{display:flex;align-items:center;gap:18px;margin:-4px 0 14px;font-size:12px;color:var(--muted);letter-spacing:.04em}
 .lcheck label{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
@@ -845,7 +847,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
     <div class="lfield lcaptcha">
       <input id="captcha" type="text" placeholder="请输入验证码" autocomplete="off" inputmode="numeric" maxlength="8" spellcheck="false">
       <button class="captcha-refresh" id="captcha-refresh" type="button" aria-label="刷新验证码" title="点击刷新">
-        <img id="captcha-img" alt="验证码" width="92" height="36">
+        <img id="captcha-img" alt="验证码" width="126" height="40">
       </button>
     </div>
     <div class="lcheck">
