@@ -5,6 +5,12 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync, backup } from 'node:sqlite';
+import { setDefaultResultOrder } from 'node:dns';
+setDefaultResultOrder('ipv4first');
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import os from 'node:os';
+const execFileAsync=promisify(execFile);
 
 const root=path.dirname(fileURLToPath(import.meta.url));
 const config=JSON.parse((await readFile(process.env.ZFSN_AI_CONFIG||path.join(root,'config.json'),'utf8').catch(()=> '{}')).replace(/^\uFEFF/,''));
@@ -450,18 +456,61 @@ function extractJsonObject(text){
  if(a>=0&&b>a){try{const v=JSON.parse(s.slice(a,b+1));if(v&&typeof v==='object'&&!Array.isArray(v))return v;}catch(_){}}
  throw Error('AI 返回内容不是有效 JSON，请重试');
 }
+/* 视觉模型对超大原图很慢（1359px 原图在 CPU 上可能超过 60s）；
+   先用 Windows 自带 System.Drawing 压到最长边 640px 的 JPEG，再交给 VLM，几秒内就能返回。 */
+async function downscaleWorkImage(img){
+ if(process.platform!=='win32')return img;
+ const tmpDir=path.join(os.tmpdir(),'zfsn-ai-imgs');
+ await mkdir(tmpDir,{recursive:true});
+ const id=randomBytes(6).toString('hex');
+ const inp=path.join(tmpDir,id+'.bin'),out=path.join(tmpDir,id+'.jpg');
+ try{
+  await writeFile(inp,img.bytes);
+  const script=[
+   'Add-Type -AssemblyName System.Drawing;',
+   '$ErrorActionPreference="Stop";',
+   '$src=[System.Drawing.Image]::FromFile(\''+inp.replace(/'/g,"''")+'\');',
+   'try{ $m=640; $scale=[Math]::Min(1.0,[Math]::Min($m/$src.Width,$m/$src.Height));',
+   '$nw=[Math]::Max(1,[int][Math]::Round($src.Width*$scale)); $nh=[Math]::Max(1,[int][Math]::Round($src.Height*$scale));',
+   '$bmp=New-Object System.Drawing.Bitmap $nw,$nh; $g=[System.Drawing.Graphics]::FromImage($bmp);',
+   '$g.Clear([System.Drawing.Color]::White); $g.InterpolationMode=[System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic;',
+   '$g.DrawImage($src,0,0,$nw,$nh); $g.Dispose();',
+   '$bmp.Save(\''+out.replace(/'/g,"''")+'\',[System.Drawing.Imaging.ImageFormat]::Jpeg); $bmp.Dispose(); } finally { $src.Dispose(); }'
+  ].join(' ');
+  await execFileAsync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{timeout:15000,windowsHide:true});
+  const buf=await readFile(out);
+  if(buf.length&&buf.length<4*1024*1024)return {mime:'image/jpeg',bytes:buf};
+ }catch(e){console.error('[local-ai] downscale work image failed:',e.message);}
+ finally{unlink(inp).catch(()=>{});unlink(out).catch(()=>{});}
+ return img;
+}
 async function fetchWorkImages(paths){
  const base=siteBase();if(!base)return [];
  let baseOrigin;try{baseOrigin=new URL(base).origin;}catch{return [];}
+ const siteRoot=path.resolve(root,'..'),assetsRoot=path.resolve(siteRoot,'assets')+path.sep;
+ const extMime={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'};
  const out=[];let total=0;
  for(const raw of paths.slice(0,12)){
   if(out.length>=3)break;
   const s=String(raw||'').trim();if(!s)continue;
+  /* 新上传但还没发布的作品图片只存在于本地仓库 assets/ 下，优先直读本地文件给 VLM。 */
+  if(/^\/?assets\//i.test(s)){
+   const local=path.resolve(siteRoot,s.replace(/^\/+/,''));
+   if(local.startsWith(assetsRoot)&&existsSync(local)){
+    try{
+     const ext=path.extname(local).toLowerCase(),mime=extMime[ext]||'';
+     if(mime){
+      const buf=await readFile(local);
+      if(buf.length&&buf.length<=4*1024*1024&&total+buf.length<=8*1024*1024){total+=buf.length;out.push(await downscaleWorkImage({mime,bytes:buf}));continue;}
+     }
+    }catch(_){}
+   }
+  }
   const target=/^https?:\/\//i.test(s)?s:siteUrl('/'+s.replace(/^\/+/,''));
   let u;try{u=new URL(target);}catch{continue;}
   if(u.origin!==baseOrigin)continue;
   try{
-   const res=await fetch(u.href,{signal:AbortSignal.timeout(12000)});
+   const res=await fetch(u.href,{signal:AbortSignal.timeout(25000)});
    if(!res.ok)continue;
    const type=String(res.headers.get('content-type')||'').toLowerCase();
    const mime=type.startsWith('image/png')?'image/png':(type.startsWith('image/jpeg')||type.startsWith('image/jpg'))?'image/jpeg':type.startsWith('image/webp')?'image/webp':'';
@@ -469,7 +518,7 @@ async function fetchWorkImages(paths){
    const len=Number(res.headers.get('content-length')||0);if(len&&len>4*1024*1024)continue;
    const buf=Buffer.from(await res.arrayBuffer());
    if(!buf.length||buf.length>4*1024*1024||total+buf.length>8*1024*1024)continue;
-   total+=buf.length;out.push({mime,bytes:buf});
+   total+=buf.length;out.push(await downscaleWorkImage({mime,bytes:buf}));
   }catch(_){}
  }
  return out;
@@ -491,12 +540,20 @@ async function improveWorkCopy(body){
  const settings=requireProvider(await getSettings());
  const title=cleanWorkText(body&&body.title,60),tag=cleanWorkText(body&&body.tag,24),desc=cleanWorkText(body&&body.desc,50000);
  const images=Array.isArray(body&&body.images)?body.images.filter(x=>typeof x==='string').slice(0,12):[];
- if(!title&&!desc&&!images.length)throw Error('请先填写标题、正文或上传图片，再让 AI 改进');
+ const inlineImages=[];
+ if(Array.isArray(body&&body.imageData)){
+  for(const raw of body.imageData.slice(0,3)){
+   const str=String(raw||''),m=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(str);
+   if(!m)continue;
+   try{const bytes=Buffer.from(m[2].replace(/\s+/g,''),'base64');if(bytes.length&&bytes.length<=4*1024*1024)inlineImages.push({mime:m[1].toLowerCase(),bytes});}catch(_){}
+  }
+ }
+ if(!title&&!desc&&!images.length&&!inlineImages.length)throw Error('请先填写标题、正文或上传图片，再让 AI 改进');
  let existingTags=[];
  try{const data=await siteAction('/api/ai-action/works/list',{});const tags=(Array.isArray(data.items)?data.items:[]).map(w=>String(w.tag||'').trim()).filter(Boolean);existingTags=[...new Set(tags)].slice(0,40);}catch(_){}
  let visionNote='',usedVision=false;
- if(images.length&&settings.vlmModel){
-  try{const imgs=await fetchWorkImages(images);if(imgs.length){visionNote=await describeImages(settings,imgs,AbortSignal.timeout(45000));usedVision=!!visionNote;}}catch(e){console.error('[local-ai] improve vision failed:',e.message);}
+ if((inlineImages.length||images.length)&&settings.vlmModel){
+  try{let imgs=inlineImages;if(!imgs.length)imgs=await fetchWorkImages(images);if(imgs.length){visionNote=await describeImages(settings,imgs,AbortSignal.timeout(45000));usedVision=!!visionNote;}}catch(e){console.error('[local-ai] improve vision failed:',e.message);}
  }
  const system='你是 ZFSN 网站的作品编辑助手，只输出严格 JSON，不要输出 Markdown 代码围栏或解释文字。';
  const prompt=[
@@ -518,7 +575,7 @@ async function improveWorkCopy(body){
   '卡片内容（支持 Markdown 列表/表格/代码等）',
   ':::',
   '卡片类型只能从这些里选：info（作品介绍）、tip（实用提示）、warning（注意事项）、download（下载资源）、specs（参数配置）、steps（操作步骤）、code（代码示例）、links（相关链接）。',
-  '5. 只根据当前草稿和图片可见内容改写，保留原稿真实信息；不要编造未提供的参数、版本、功能、下载地址或外部链接；没有合适内容就少用或不用某类卡片，但至少保留 1 张与内容匹配的卡片。',
+  '5. 只根据当前草稿和图片可见内容改写，保留原稿真实信息；不要编造未提供的参数、版本、功能、采样率、文件格式、平台、下载地址或外部链接；拿不到图片内容时不要猜测图片细节；没有合适内容就少用或不用某类卡片，但至少保留 1 张与内容匹配的卡片。',
   '6. 若原正文为空，请根据标题、分类和图片写一段完整、自然、篇幅适中的作品介绍。'
  ].join('\n');
  const raw=await callWorkLLM(settings,prompt,system);
@@ -528,6 +585,11 @@ async function improveWorkCopy(body){
  let nextDesc=String(obj.desc==null?'':obj.desc).replace(/\r\n?/g,'\n').trim();
  if(!nextDesc)throw Error('AI 没有返回有效的作品正文，请重试');
  if(nextDesc.length>50000)nextDesc=nextDesc.slice(0,50000);
+ const cardAlias={info:'info',tip:'tip',tips:'tip',warning:'warning',warn:'warning',download:'download',downloads:'download',specs:'specs',spec:'specs',steps:'steps',step:'steps',code:'code',codes:'code',links:'links',link:'links'};
+ nextDesc=nextDesc.replace(/^[ \t]*:::card\[([^\]]+)\][ \t]*(.*)$/gm,(m,t,title)=>{const type=cardAlias[String(t||'').trim().toLowerCase()]||'info';const cleanTitle=String(title||'').trim()||'作品信息';return ':::card['+type+'] '+cleanTitle;})
+  .replace(/^[ \t]*:::[ \t]*$/gm,':::')
+  .replace(/[ \t]+$/gm,'')
+  .trim();
  if(!/:::card\[(?:info|tip|warning|download|specs|steps|code|links)\][ \t]+[^\r\n]*\r?\n[\s\S]*?^:::/m.test(nextDesc)){
   const card=['','',':::card[info] 作品速览'];
   if(nextTitle)card.push('- **标题**：'+nextTitle);

@@ -3341,6 +3341,34 @@ function fillWorkDraft(item){
     $("#w-desc").dispatchEvent(new Event("input"));
   }
 }
+function captureWorkImageData(){
+  var paths = IMGS.slice(0, 3);
+  if (!paths.length) return Promise.resolve([]);
+  return Promise.all(paths.map(function(p){
+    return new Promise(function(resolve){
+      var img = new Image(), done = false;
+      function finish(v){ if (done) return; done = true; resolve(v || ""); }
+      var timer = setTimeout(function(){ finish(""); }, 10000);
+      img.onload = function(){
+        try{
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h){ clearTimeout(timer); return finish(""); }
+          var scale = Math.min(1, 512 / w, 512 / h);
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var c = document.createElement("canvas"); c.width = cw; c.height = ch;
+          var ctx = c.getContext("2d");
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          var data = c.toDataURL("image/jpeg", 0.82);
+          clearTimeout(timer);
+          finish(/^data:image\/jpeg;base64,/i.test(data) ? data : "");
+        }catch(e){ clearTimeout(timer); finish(""); }
+      };
+      img.onerror = function(){ clearTimeout(timer); finish(""); };
+      img.src = mUrl(p);
+    });
+  })).then(function(list){ return list.filter(Boolean); });
+}
 $("#w-ai-improve").addEventListener("click", function(){
   var btn = $("#w-ai-improve"), undo = $("#w-ai-undo");
   var payload = {
@@ -3358,9 +3386,14 @@ $("#w-ai-improve").addEventListener("click", function(){
   btn.disabled = true;
   if (undo) undo.disabled = true;
   btn.textContent = "AI 改进中…";
-  setAIWorkStatus("AI 正在结合标题、正文、分类和已上传图片优化，请稍候…", "");
-  api("/api/admin/works/improve", { method: "POST", body: JSON.stringify(payload) }).then(function(d){
-    if (seq !== AI_WORK_SEQ) return;
+  setAIWorkStatus("AI 正在读取作品图片并整理草稿，请稍候…", "");
+  captureWorkImageData().then(function(imageData){
+    if (seq !== AI_WORK_SEQ) return null;
+    if (imageData.length) payload.imageData = imageData;
+    setAIWorkStatus("AI 正在结合标题、正文、分类和已上传图片优化，请稍候…", "");
+    return api("/api/admin/works/improve", { method: "POST", body: JSON.stringify(payload) });
+  }).then(function(d){
+    if (seq !== AI_WORK_SEQ || !d) return;
     var item = d && d.item;
     if (!item || typeof item.desc !== "string") throw new Error("AI 返回内容不完整");
     AI_WORK_SNAPSHOT = before;

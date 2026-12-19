@@ -388,22 +388,34 @@ export async function handleAISettings(request, env, ctx, url) {
   if (improveWork) {
     if (m !== "POST") return L.fail("不支持的方法", 405);
     let body;
-    try { body = await L.readJSON(request, 300 * 1024); } catch (_) { return L.fail("请求体格式错误", 400); }
+    try { body = await L.readJSON(request, 900 * 1024); } catch (_) { return L.fail("请求体格式错误", 400); }
     const input = body && typeof body === "object" ? body : {};
+    const rawImageData = Array.isArray(input.imageData)
+      ? input.imageData.filter((x) => typeof x === "string" && /^data:image\/(?:jpeg|png|webp);base64,/i.test(x))
+      : [];
+    const imageData = [];
+    let imageChars = 0;
+    for (const s of rawImageData) {
+      if (imageData.length >= 3) break;
+      if (s.length > 180000 || imageChars + s.length > 450000) continue;
+      imageChars += s.length;
+      imageData.push(s);
+    }
     const payload = {
       title: L.clean(input.title, 60),
       tag: L.clean(input.tag, 24),
       desc: L.clean(input.desc, 50000),
       images: Array.isArray(input.images)
         ? input.images.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 500)).slice(0, 12)
-        : []
+        : [],
+      imageData
     };
-    if (!payload.title && !payload.desc && !payload.images.length) {
+    if (!payload.title && !payload.desc && !payload.images.length && !payload.imageData.length) {
       return L.fail("请先填写标题、正文或上传图片，再让 AI 改进", 400);
     }
     const settings = await readAISettings(env);
     try {
-      const data = await gatewayCall(env, settings, "/api/admin/works/improve", "POST", payload, 120000);
+      const data = await gatewayCall(env, settings, "/api/admin/works/improve", "POST", payload, 150000);
       return L.ok({ item: data && data.item ? data.item : data });
     } catch (e) {
       return L.fail((e && e.message) || "AI 改进失败", 502);
