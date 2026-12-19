@@ -1,0 +1,119 @@
+/* ══ ZFSN 统一图片查看器（视觉对齐相册 .glb 灯箱）══ */
+html.ziv-open,html.ziv-open body{overflow:hidden}
+
+.ziv-mask{
+  position:fixed;inset:0;z-index:9999;
+  display:grid;grid-template-rows:1fr;
+  background:rgba(3,3,6,.94);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  animation:zivFade .16s ease-out;
+  outline:none;
+}
+@keyframes zivFade{from{opacity:0}to{opacity:1}}
+
+.ziv-stage{
+  position:relative;min-height:0;
+  display:grid;place-items:center;
+  overflow:hidden;padding:18px;
+  touch-action:none;cursor:grab;
+  user-select:none;-webkit-user-select:none;
+}
+.ziv-stage:active{cursor:grabbing}
+.ziv-img{
+  max-width:100%;max-height:100%;
+  object-fit:contain;
+  transform-origin:center center;
+  transition:opacity .18s ease;
+  user-select:none;-webkit-user-drag:none;
+  box-shadow:0 24px 70px rgba(0,0,0,.6);
+  cursor:zoom-in;
+}
+.ziv-img.is-broken{opacity:0}
+.ziv-err{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  padding:10px 18px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(10,10,16,.78);color:#c9c9d6;
+  font-size:13px;letter-spacing:.04em;pointer-events:none;
+}
+
+.ziv-arrow{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:44px;height:64px;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.12);border-radius:12px;
+  background:rgba(10,10,16,.62);color:#fff;font-size:24px;line-height:1;
+  cursor:pointer;transition:background .16s,border-color .16s;
+}
+.ziv-arrow:hover{background:rgba(30,30,40,.9);border-color:rgba(255,255,255,.28)}
+.ziv-arrow.prev{left:12px}
+.ziv-arrow.next{right:12px}
+
+.ziv-counter{
+  position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top));
+  transform:translateX(-50%);
+  padding:5px 12px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(10,10,16,.62);color:#e9e9f2;
+  font-size:11px;letter-spacing:.08em;font-variant-numeric:tabular-nums;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  pointer-events:none;
+}
+
+.ziv-caption{
+  position:absolute;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  max-width:min(82vw,720px);
+  padding:6px 14px;border-radius:10px;
+  background:rgba(10,10,16,.58);color:#f2f2f7;
+  font-size:13px;letter-spacing:.02em;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  pointer-events:none;
+}
+
+.ziv-zoomtip{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+  padding:5px 11px;border-radius:999px;
+  background:rgba(10,10,16,.82);color:#fff;font-size:11px;letter-spacing:.04em;
+  pointer-events:none;
+}
+
+.ziv-bar{
+  position:absolute;left:0;right:0;bottom:0;z-index:2;
+  display:flex;align-items:center;justify-content:flex-end;gap:14px;
+  padding:16px 18px calc(16px + env(safe-area-inset-bottom));
+  background:none;border:0;
+  pointer-events:none;
+}
+.ziv-acts{
+  display:flex;align-items:center;gap:8px;flex:0 0 auto;
+  padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:15px;
+  background:rgba(8,8,13,.42);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  pointer-events:auto;
+}
+.ziv-ico{
+  width:38px;height:38px;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.14);border-radius:11px;
+  background:rgba(255,255,255,.04);color:#e9e9f2;
+  font:inherit;font-size:15px;line-height:1;text-decoration:none;cursor:pointer;
+  transition:border-color .16s,background .16s,transform .16s;
+}
+.ziv-ico:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.09)}
+.ziv-ico:active{transform:translateY(1px)}
+
+@media(max-width:760px){
+  .ziv-stage{padding:10px}
+  .ziv-bar{padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
+  .ziv-acts{gap:7px}
+  .ziv-ico{width:36px;height:36px}
+  .ziv-arrow{width:36px;height:52px;font-size:20px}
+  .ziv-arrow.prev{left:6px}
+  .ziv-arrow.next{right:6px}
+  .ziv-caption{bottom:calc(64px + env(safe-area-inset-bottom));font-size:12px}
+}
+
+/* 站内可点开查看的图片统一显示缩放光标 */
+#wd-img,
+.msg-imgs img,
+.message-attachments img{cursor:zoom-in}
