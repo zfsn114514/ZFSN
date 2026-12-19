@@ -696,11 +696,12 @@
    * 现在盖一层黑幕在当前页看：滚轮/按钮/双击/双指缩放，放大后可拖动，
    * 底部一条信息栏给名字、大小、下载和点赞。
    */
-  var LB_MIN = 1, LB_MAX = 6;
+  var LB_MIN = 0.01, LB_MAX = 6;   /* 最小可缩放 1%，最大 600% */
+  var LB_BASE = 1;                 /* 适配尺寸 100%：居中基准 / 平移起算点 / 双击与切图还原点 */
   var LIKED_KEY = "zfsn_gallery_liked";
   var lbEl = null, lbPhoto = null, lbOpener = null;
   /* 缩放状态提到模块级：切上一张/下一张时要从外面重置视图 */
-  var lbView = { scale: 1, tx: 0, ty: 0 };
+  var lbView = { scale: LB_BASE, tx: 0, ty: 0 };
 
   function lbApply() {
     if (!lbEl) return;
@@ -709,7 +710,7 @@
     img.style.transform = "translate(" + lbView.tx + "px," + lbView.ty + "px) scale(" + lbView.scale + ")";
   }
   function lbResetView() {
-    lbView.scale = 1; lbView.tx = 0; lbView.ty = 0;
+    lbView.scale = LB_BASE; lbView.tx = 0; lbView.ty = 0;
     if (lbEl) {
       var img = lbEl.querySelector(".glb-img");
       if (img) img.style.transform = "";
@@ -823,7 +824,7 @@
     }
     function zoomTo(next, cx, cy) {
       next = Math.min(LB_MAX, Math.max(LB_MIN, next));
-      if (Math.abs(next - lbView.scale) < 0.001) return;
+      if (next === lbView.scale) return;
       var r = stage.getBoundingClientRect();
       /* 以指针位置为锚点缩放：先算锚点相对中心，再按比例挪平移量 */
       var ox = (cx == null ? 0 : cx - r.left - r.width / 2);
@@ -832,7 +833,7 @@
       lbView.tx = ox - (ox - lbView.tx) * ratio;
       lbView.ty = oy - (oy - lbView.ty) * ratio;
       lbView.scale = next;
-      if (lbView.scale <= 1.001) { lbView.tx = 0; lbView.ty = 0; }
+      if (lbView.scale <= LB_BASE + 0.001) { lbView.tx = 0; lbView.ty = 0; }
       clampPan();
       apply();
       showTip();
@@ -855,7 +856,7 @@
     /* 双击放大 / 还原 */
     stage.addEventListener("dblclick", function (e) {
       e.preventDefault();
-      zoomTo(lbView.scale > 1.01 ? 1 : 2.5, e.clientX, e.clientY);
+      zoomTo(lbView.scale > LB_BASE + 0.01 ? LB_BASE : 2.5, e.clientX, e.clientY);
     });
 
     /* 单指拖动 + 双指捏合 */
@@ -880,7 +881,7 @@
         zoomTo(startScale * (d / startDist), (a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2);
         return;
       }
-      if (lbView.scale <= 1.001) return;
+      if (lbView.scale <= LB_BASE + 0.001) return;
       lbView.tx += e.clientX - lastX;
       lbView.ty += e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
