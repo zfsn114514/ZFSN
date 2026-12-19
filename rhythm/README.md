@@ -22,6 +22,8 @@ P10 把“精准格挡”接进判定：默认开启时，单纯举着盾最高�
 
 P11 加入练习模式：暂停面板可以切 0.75x / 0.5x 变速、用 A–B 滑块做段落循环，或把 A 设为当前时间后从 A 开始练（适合直接跳到 Lv.10 的中后段）。从指定时间开始/循环时引擎会用护盾无敌快进到 A 点，矛、黄矛和光束的位置与整曲从头播放一致。只要本轮用过变速、循环或中段开始，HUD 会显示“练习模式”标记，成绩不计入排行榜，也不覆盖本地最佳。变速用 `BufferSource.playbackRate` 实现，音高会一起变低。排行榜同时新增 `accuracy`（ACC）和 `parries`（精准格挡数）两列，选曲页榜单会显示 ACC，旧成绩没有 ACC 时显示“—”。迁移文件是 `schema/0014_rhythm_scores_acc.sql`；未执行迁移时 Worker 会自动退回旧列读写，不影响旧成绩保存。
 
+P12 补了三首 1–2 分钟的 Lv.5–7 原创完整曲，填平入门示例（Lv.1–4）与 Lv.10 之间的空档：`neon-pulse` 霓虹脉冲（Lv.5，128 BPM，82.5 秒，154 矛含 10 黄矛 + 6 光束）、`headwind-run` 逆风疾行（Lv.6，144 BPM，100 秒，201 矛含 16 黄矛 + 10 光束）、`dragonbone-storm` 龙骨风暴（Lv.7，160 BPM，108 秒，256 矛含 28 黄矛 + 13 光束）。三首都不是套用默认芯片曲，而是在 `js/core/audio.js` 新增 `audio.style` 合成风格：`neon`（F–G–Am–Em）、`drive`（Em–C–G–D）、`storm`（Dm–Bb–Gm–A），各有独立前奏 / 律动 / 间奏 / 高潮 / 尾奏编排，播放、试听、编辑器和波形预览共用同一套风格缓存；不写 `style` 的旧谱面音色不变。谱面由 `tools/dev/generate_rhythm_tracks.mjs` 生成，内置同拍冲突检查，`tests/rhythm-tracks.test.mjs` 用自动护盾机器人验证三首均可零受击 100% ACC 通关并拿到 S。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -61,6 +63,9 @@ node tools/dev/serve.cjs 8801 D:/ZFSNwebsite
 - `http://127.0.0.1:8801/rhythm/play.html?chart=first-beat` 直接进入普通矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=reversal-demo` 直接进入黄矛示例曲
 - `http://127.0.0.1:8801/rhythm/play.html?chart=beam-demo` 直接进入龙骨炮示例曲
+- `http://127.0.0.1:8801/rhythm/play.html?chart=neon-pulse` 直接进入 Lv.5 原创完整曲「霓虹脉冲」
+- `http://127.0.0.1:8801/rhythm/play.html?chart=headwind-run` 直接进入 Lv.6 原创完整曲「逆风疾行」
+- `http://127.0.0.1:8801/rhythm/play.html?chart=dragonbone-storm` 直接进入 Lv.7 原创完整曲「龙骨风暴」
 - `http://127.0.0.1:8801/rhythm/editor.html` 打开谱面编辑器；加 `?demo=beam-demo` 可直接载入示例谱
 
 编辑器的自动保存只写浏览器 IndexedDB，不会写服务器。导入的本地音乐可在登录管理员后点“上传音频到站点”，通过 `/api/admin/rhythm/audio` 写入现有 MEDIA KV（8MiB 分片），导出 JSON 会自动带上在线 URL；没有上传时游戏页会用合成曲占位。
@@ -79,10 +84,10 @@ npx wrangler d1 execute zfsn-db --remote --file=./schema/0014_rhythm_scores_acc.
 ## 测试
 
 ```powershell
-node --test tests/rhythm-practice.test.mjs tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
+node --test tests/rhythm-tracks.test.mjs tests/rhythm-practice.test.mjs tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
 ```
 
-回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染；`rhythm-practice.test.mjs` 覆盖中段热身、反转矛状态一致性和 MusicPlayer 变速时钟。
+回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染；`rhythm-practice.test.mjs` 覆盖中段热身、反转矛状态一致性和 MusicPlayer 变速时钟；`rhythm-tracks.test.mjs` 覆盖 Lv.5–7 新曲索引、三套风格化合成曲和自动护盾零受击通关。新曲听感/难度若需调整，先改 `tools/dev/generate_rhythm_tracks.mjs`（谱面）或 `audio.js` 的 `STYLED_SYNTHS`（编曲），再运行 `node tools/dev/generate_rhythm_tracks.mjs` 重新生成三份 JSON。
 
 ## 目录
 
@@ -111,10 +116,15 @@ rhythm/
   charts/first-beat.json     41 根普通矛的示例谱
   charts/reversal-demo.json  普通矛 + 4 根黄色反转矛的示例谱
   charts/beam-demo.json      三座龙骨炮 + 文字 + 全局事件的示例谱
+  charts/neon-pulse.json     Lv.5 原创完整曲（128 BPM / 82.5s / neon 风格合成曲）
+  charts/headwind-run.json   Lv.6 原创完整曲（144 BPM / 100s / drive 风格合成曲）
+  charts/dragonbone-storm.json  Lv.7 原创完整曲（160 BPM / 108s / storm 风格合成曲）
   audio/battle-against-a-true-hero.mp3  用户提供的曲目音频
   DATA.md                    谱面格式说明和三个完整示例
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
 tools/dev/generate_rhythm_tutorial.mjs  教学谱生成器
+tools/dev/generate_rhythm_tracks.mjs  Lv.5–7 原创完整曲谱面生成器
+tests/rhythm-tracks.test.mjs
 tests/rhythm-practice.test.mjs
 tests/rhythm-parry.test.mjs
 tests/rhythm-schema.test.mjs

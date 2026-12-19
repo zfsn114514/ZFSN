@@ -478,7 +478,8 @@ async function loadChartAudio(ctx) {
   }
   return getSynthTrack(ctx, {
     bpm: chart.meta.bpm,
-    duration: chart.meta.duration
+    duration: chart.meta.duration,
+    style: chart.meta.audio?.style
   });
 }
 
@@ -502,7 +503,9 @@ async function startWithAudio() {
       } catch (err) {
         if (chart.meta.audio?.kind === "url") {
           console.warn("[rhythm] 自定义音频不可用，回退到合成曲", err);
-          buffer = getSynthTrack(audioCtx, { bpm: chart.meta.bpm, duration: chart.meta.duration });
+          buffer = getSynthTrack(audioCtx, {
+            bpm: chart.meta.bpm, duration: chart.meta.duration, style: chart.meta.audio?.style
+          });
           els.startNote.textContent = "自定义音频不可用，已回退到内置合成曲。";
         } else {
           throw err;

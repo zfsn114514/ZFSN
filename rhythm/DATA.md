@@ -39,9 +39,9 @@
 | `difficulty` | integer | 1~10 |
 | `description` | string | 选曲页介绍 |
 | `previewStart` | number | 试听起点，0~duration |
-| `audio` | object | `{kind:"synth", id}` 或 `{kind:"url", src, license}` |
+| `audio` | object | `{kind:"synth", id, style?}` 或 `{kind:"url", src, license}` |
 
-`audio.kind:"synth"` 表示由 `rhythm/js/core/audio.js` 现场合成原创曲；`kind:"url"` 预留给以后上传的音乐，`license` 建议填写 `CC0` / `本人原创` / 其他授权说明。
+`audio.kind:"synth"` 表示由 `rhythm/js/core/audio.js` 现场合成原创曲；可选的 `audio.style` 取 `"neon"` / `"drive"` / `"storm"`，分别使用三套不同和弦进行、鼓组和音色编排，不填时用默认芯片曲风格。`kind:"url"` 预留给以后上传的音乐，`license` 建议填写 `CC0` / `本人原创` / 其他授权说明。
 
 ### stage
 

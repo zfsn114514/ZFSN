@@ -196,15 +196,312 @@ export function buildSynthTrack(ctx, { bpm = 132, duration = 43.64, seed = 11451
   return buffer;
 }
 
+/* ── 风格化合成曲（Lv.5–7 完整曲目用）─────────────────────────────
+ * 三套和弦进行 / 贝斯律动 / 鼓组与段落编排，仍然全部由代码逐样本合成。
+ * 谱面 meta.audio.style 可选 "neon" | "drive" | "storm"；其它值回退默认芯片曲。
+ * sections 的 bars 之和必须等于谱面总小节数（duration / bar）。 */
+const STYLED_SYNTHS = {
+  neon: {
+    chords: [
+      { bass: "F2", tones: ["A3", "C4", "F4"] },
+      { bass: "G2", tones: ["B3", "D4", "G4"] },
+      { bass: "A2", tones: ["A3", "C4", "E4"] },
+      { bass: "E2", tones: ["G3", "B3", "E4"] }
+    ],
+    sections: [["intro", 4], ["groove", 16], ["break", 4], ["groove", 8], ["climax", 8], ["outro", 4]],
+    leadWave: "square", leadAmp: .028, leadOctave: 2, arpSteps: 8,
+    arpPattern: [0, 2, 1, 2, 0, 2, 1, 2],
+    hookWave: "triangle", hookAmp: .042,
+    hook: [
+      [0, 2, 2], [2, 1, 2], [4, 0, 2], [6, 1, 2],
+      [8, 2, 2], [10, 1, 2], [12, 0, 2], [14, 1, 2],
+      [16, 2, 2], [18, 1, 2], [20, 2, 2], [22, 1, 2],
+      [24, 0, 2], [26, 1, 2], [28, 2, 2], [30, 1, 2]
+    ],
+    bassWave: "triangle", bassAmp: .09,
+    bassSteps: [[0, .42, 1], [.5, .42, 2], [1, .42, 1], [1.5, .42, 2], [2, .42, 1], [2.5, .42, 2], [3, .42, 1], [3.5, .42, 2]],
+    padWave: "triangle", padAmp: .02,
+    drums: {
+      intro: { kick: [], snare: [], hat: [1, 3], open: [1, 3] },
+      groove: { kick: [0, 1.5, 2], snare: [1, 3], hat: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5], open: [1.5, 3.5] },
+      break: { kick: [0], snare: [], hat: [1, 3], open: [] },
+      climax: { kick: [0, 1.5, 2, 2.75], snare: [1, 3], hat: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5], open: [1.5, 3.5] },
+      outro: { kick: [0, 2], snare: [], hat: [1, 3], open: [] }
+    }
+  },
+  drive: {
+    chords: [
+      { bass: "E2", tones: ["G3", "B3", "E4"] },
+      { bass: "C2", tones: ["E3", "G3", "C4"] },
+      { bass: "G2", tones: ["B3", "D4", "G4"] },
+      { bass: "D2", tones: ["F#3", "A3", "D4"] }
+    ],
+    sections: [["intro", 4], ["groove", 16], ["break", 4], ["groove", 16], ["break", 4], ["climax", 12], ["outro", 4]],
+    leadWave: "saw", leadAmp: .022, leadOctave: 2, arpSteps: 8,
+    arpPattern: [0, 1, 2, 1, 0, 2, 1, 2],
+    hookWave: "square", hookAmp: .036,
+    hook: [
+      [0, 2, 2], [1, 1, 2], [2, 2, 2], [3, 0, 2], [4, 1, 2], [6, 2, 2],
+      [8, 1, 2], [10, 2, 2], [12, 0, 2], [14, 2, 2],
+      [16, 1, 2], [17, 2, 2], [18, 1, 2], [20, 2, 2], [22, 1, 2],
+      [24, 0, 2], [25, 1, 2], [26, 2, 2], [28, 1, 2], [30, 2, 2]
+    ],
+    bassWave: "saw", bassAmp: .052,
+    bassSteps: [[0, .3, 1], [.5, .3, 1], [1, .3, 2], [1.5, .3, 1], [2, .3, 1], [2.5, .3, 2], [3, .3, 1], [3.5, .3, 2]],
+    padWave: "triangle", padAmp: .018,
+    drums: {
+      intro: { kick: [], snare: [], hat: [0, 1, 2, 3], open: [] },
+      groove: { kick: [0, 1, 2, 3], snare: [1, 3], hat: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5], open: [.5, 1.5, 2.5, 3.5] },
+      break: { kick: [0], snare: [2], hat: [0, 1, 2, 3], open: [1, 3] },
+      climax: {
+        kick: [0, 1, 2, 3], snare: [1, 3],
+        hat: [0, .25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75],
+        open: [.5, 1.5, 2.5, 3.5]
+      },
+      outro: { kick: [0, 2], snare: [], hat: [0, 1, 2, 3], open: [] }
+    }
+  },
+  storm: {
+    chords: [
+      { bass: "D2", tones: ["F3", "A3", "D4"] },
+      { bass: "A#1", tones: ["D3", "F3", "A#3"] },
+      { bass: "G2", tones: ["G3", "A#3", "D4"] },
+      { bass: "A1", tones: ["E3", "A3", "C#4"] }
+    ],
+    sections: [["intro", 4], ["groove", 20], ["break", 4], ["groove", 20], ["break", 4], ["climax", 16], ["outro", 4]],
+    leadWave: "square", leadAmp: .026, leadOctave: 2, arpSteps: 16,
+    arpPattern: [0, 2, 1, 2, 0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1],
+    hookWave: "square", hookAmp: .03,
+    hook: [
+      [0, 0, 2], [1, 2, 2], [2, 1, 2], [3, 2, 2], [4, 0, 2], [5, 1, 2], [6, 2, 2],
+      [8, 1, 2], [9, 2, 2], [10, 1, 2], [11, 0, 2], [12, 2, 2], [14, 1, 2],
+      [16, 0, 2], [17, 2, 2], [18, 1, 2], [19, 2, 2], [20, 0, 2], [22, 1, 2],
+      [24, 2, 2], [25, 1, 2], [26, 2, 2], [27, 0, 2], [28, 1, 2], [30, 2, 2]
+    ],
+    bassWave: "saw", bassAmp: .048,
+    bassSteps: [
+      [0, .2, 1], [.25, .2, 2], [.5, .2, 1],
+      [1, .2, 1], [1.25, .2, 2], [1.5, .2, 1],
+      [2, .2, 1], [2.25, .2, 2], [2.5, .2, 1],
+      [3, .2, 1], [3.25, .2, 2], [3.5, .2, 1]
+    ],
+    padWave: "triangle", padAmp: .017,
+    drums: {
+      intro: { kick: [], snare: [], hat: [.5, 1.5, 2.5, 3.5], open: [] },
+      groove: { kick: [0, 1, 2, 3], snare: [1, 3], hat: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5], open: [.5, 1.5, 2.5, 3.5] },
+      break: { kick: [0, 2], snare: [], hat: [0, 1, 2, 3], open: [1, 3] },
+      climax: {
+        kick: [0, 1, 1.5, 2, 3, 3.5], snare: [1, 3],
+        hat: [0, .25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75],
+        open: [.5, 1.5, 2.5, 3.5]
+      },
+      outro: { kick: [0, 2], snare: [], hat: [0, 1, 2, 3], open: [] }
+    }
+  }
+};
+
+function buildStyledTrack(ctx, { bpm = 132, duration = 60, style = "neon", seed = 114514 } = {}) {
+  const cfg = STYLED_SYNTHS[style];
+  const sr = ctx.sampleRate;
+  const length = Math.max(1, Math.round(duration * sr));
+  const buffer = ctx.createBuffer(2, length, sr);
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
+  const beat = 60 / bpm;
+  const bar = beat * 4;
+
+  const add = (start, dur, freq, wave, amp, pan = 0, attack = .005, release = .06, decay = 0) => {
+    const from = Math.max(0, Math.floor(start * sr));
+    if (from >= length) return;
+    const total = Math.max(1, Math.floor(dur * sr));
+    const lg = Math.cos((pan + 1) * Math.PI / 4);
+    const rg = Math.sin((pan + 1) * Math.PI / 4);
+    const end = Math.min(length, from + total);
+    for (let i = from; i < end; i++) {
+      const t = (i - from) / sr;
+      const remain = dur - t;
+      if (remain <= 0) break;
+      let env = attack > 0 ? Math.min(1, t / attack) : 1;
+      if (release > 0) env *= Math.min(1, remain / release);
+      if (decay) env *= Math.exp(-decay * t);
+      let v;
+      if (wave === "square") v = square(t * freq, .25);
+      else if (wave === "triangle") v = triangle(t * freq);
+      else if (wave === "sine") v = sine(t * freq);
+      else v = saw(t * freq);
+      v *= amp * env;
+      left[i] += v * lg;
+      right[i] += v * rg;
+    }
+  };
+
+  const kick = (start, amp = .16) => {
+    const from = Math.max(0, Math.floor(start * sr));
+    if (from >= length) return;
+    const total = Math.min(length - from, Math.floor(.2 * sr));
+    let phase = 0;
+    for (let i = 0; i < total; i++) {
+      const t = i / sr;
+      const freq = 44 + 120 * Math.exp(-t * 28);
+      phase += TAU * freq / sr;
+      const v = Math.sin(phase) * amp * Math.exp(-t * 15);
+      left[from + i] += v;
+      right[from + i] += v;
+    }
+  };
+
+  const snare = (start, amp = .075) => {
+    const from = Math.max(0, Math.floor(start * sr));
+    if (from >= length) return;
+    const total = Math.min(length - from, Math.floor(.12 * sr));
+    for (let i = 0; i < total; i++) {
+      const t = i / sr;
+      const v = noiseAt(i + from, seed) * amp * Math.exp(-t * 34);
+      left[from + i] += v;
+      right[from + i] += v * .85;
+    }
+  };
+
+  const hat = (start, amp = .022, decay = 90, dur = .035) => {
+    const from = Math.max(0, Math.floor(start * sr));
+    if (from >= length) return;
+    const total = Math.min(length - from, Math.floor(dur * sr));
+    for (let i = 0; i < total; i++) {
+      const t = i / sr;
+      const v = noiseAt(i + from * 3, seed + 7) * amp * Math.exp(-t * decay);
+      left[from + i] += v * .7;
+      right[from + i] += v;
+    }
+  };
+
+  const totalBars = Math.round(duration / bar);
+  let barIdx = 0;
+  for (const [mode, count] of cfg.sections) {
+    for (let k = 0; k < count && barIdx < totalBars; k++, barIdx++) {
+      const chord = cfg.chords[barIdx % cfg.chords.length];
+      const t0 = barIdx * bar;
+      const drums = cfg.drums[mode] || cfg.drums.groove;
+      const sectionEnd = k === count - 1;
+      const toneFreq = (idx, oct) => noteNumber(chord.tones[((idx % 3) + 3) % 3]) * Math.pow(2, oct);
+
+      // 铺底和弦
+      const padMul = mode === "break" ? 1.25 : mode === "climax" ? .85 : mode === "outro" ? 1.1 : 1;
+      for (const name of chord.tones) {
+        add(t0, bar * .98, noteNumber(name), cfg.padWave, cfg.padAmp * padMul, 0, .09, .24, .16);
+      }
+
+      // 贝斯：按模式裁剪步进，break 只留根音长音，intro/outro 用四分音符。
+      let bassSteps = cfg.bassSteps;
+      if (mode === "intro" || mode === "outro") {
+        bassSteps = bassSteps.filter((step) => Number.isInteger(step[0]));
+      } else if (mode === "break") {
+        bassSteps = [cfg.bassSteps[0], cfg.bassSteps.find((s) => s[0] === 2) || cfg.bassSteps[0]];
+      }
+      const bassMul = mode === "break" ? .72 : mode === "intro" ? .82 : 1;
+      for (const [off, durBeats, oct] of bassSteps) {
+        add(t0 + off * beat, durBeats * beat * 1.4, noteNumber(chord.bass) * oct, cfg.bassWave,
+          cfg.bassAmp * bassMul, 0, .004, .05, 1.6);
+      }
+
+      // 琶音主旋律
+      const steps = cfg.arpSteps;
+      const stepLen = bar / steps;
+      let arpMul = 1;
+      if (mode === "intro") arpMul = barIdx % 4 >= 2 ? .55 : 0;
+      else if (mode === "break") arpMul = .5;
+      else if (mode === "outro") arpMul = .68;
+      else if (mode === "climax") arpMul = 1.06;
+      if (arpMul > 0) {
+        const arpWave = mode === "break" ? "sine" : cfg.leadWave;
+        const arpOct = mode === "break" ? cfg.leadOctave + 1 : cfg.leadOctave;
+        for (let e = 0; e < steps; e++) {
+          if (mode === "break" && e % 2 === 1) continue;
+          if (mode === "outro" && e % 2 === 1) continue;
+          const tone = cfg.arpPattern[(e + (barIdx % 2) * 2) % cfg.arpPattern.length];
+          add(
+            t0 + e * stepLen,
+            stepLen * .6,
+            toneFreq(tone, arpOct),
+            arpWave,
+            cfg.leadAmp * arpMul,
+            e % 2 ? .18 : -.18,
+            .003,
+            .04,
+            2.4
+          );
+        }
+      }
+
+      // 高潮段的 4 小节副旋律（8 分音符网格）
+      if (mode === "climax") {
+        const barPhase = barIdx % 4;
+        for (const [step, tone, oct] of cfg.hook) {
+          const inBar = step - barPhase * 8;
+          if (inBar < 0 || inBar >= 8) continue;
+          add(t0 + inBar * (beat / 2), beat * .86, toneFreq(tone, oct), cfg.hookWave,
+            cfg.hookAmp, 0, .008, .07, 1.1);
+        }
+      }
+
+      // 鼓组
+      const hatMul = mode === "intro" || mode === "outro" ? .8 : 1;
+      for (const b of drums.kick) kick(t0 + b * beat, b % 1 ? .14 : .17);
+      for (const b of drums.snare) snare(t0 + b * beat, .07);
+      const open = new Set(drums.open || []);
+      for (const b of drums.hat) {
+        if (open.has(b)) hat(t0 + b * beat, .026 * hatMul, 26, .11);
+        else hat(t0 + b * beat, .022 * hatMul);
+      }
+
+      // 段落收尾加花：groove/climax 每 8 小节最后一拍滚奏；break 最后一小节后半段渐强。
+      if (mode === "break" && sectionEnd) {
+        for (let s = 0; s < 8; s++) {
+          snare(t0 + beat * (2 + s * .25), .018 + s * .0045);
+        }
+      } else if ((mode === "groove" || mode === "climax") && barIdx % 8 === 7) {
+        for (let s = 0; s < 4; s++) {
+          snare(t0 + beat * (3 + s * .25), .05 - s * .007);
+        }
+      }
+    }
+  }
+
+  // 首尾轻收，避免爆音。
+  const fade = Math.min(length, Math.floor(.08 * sr));
+  for (let i = 0; i < fade; i++) {
+    const g = i / fade;
+    left[i] *= g;
+    right[i] *= g;
+    left[length - 1 - i] *= g;
+    right[length - 1 - i] *= g;
+  }
+
+  let peak = 0;
+  for (let i = 0; i < length; i++) {
+    peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
+  }
+  if (peak > 0) {
+    const gain = Math.min(1, .86 / peak);
+    for (let i = 0; i < length; i++) {
+      left[i] = Math.max(-1, Math.min(1, left[i] * gain));
+      right[i] = Math.max(-1, Math.min(1, right[i] * gain));
+    }
+  }
+  return buffer;
+}
+
 /** 同一页面里选曲预览和游戏共用一份合成结果。 */
 export function getSynthTrack(ctx, opts = {}) {
-  const key = `synth:${opts.bpm || 132}:${opts.duration || 43.64}`;
+  const style = opts.style && STYLED_SYNTHS[opts.style] ? opts.style : "default";
+  const key = `synth:${style}:${opts.bpm || 132}:${opts.duration || 43.64}`;
   let map = cache.get(ctx);
   if (!map) {
     map = new Map();
     cache.set(ctx, map);
   }
-  if (!map.has(key)) map.set(key, buildSynthTrack(ctx, opts));
+  if (!map.has(key)) {
+    map.set(key, style === "default" ? buildSynthTrack(ctx, opts) : buildStyledTrack(ctx, { ...opts, style }));
+  }
   return map.get(key);
 }
 

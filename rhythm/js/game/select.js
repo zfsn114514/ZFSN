@@ -220,7 +220,7 @@ async function previewBuffer(ctx, chart) {
     return { buffer: await ctx.decodeAudioData(bytes), custom: true };
   }
   return {
-    buffer: getSynthTrack(ctx, { bpm: chart.bpm, duration: chart.duration }),
+    buffer: getSynthTrack(ctx, { bpm: chart.bpm, duration: chart.duration, style: audio?.style }),
     custom: false
   };
 }

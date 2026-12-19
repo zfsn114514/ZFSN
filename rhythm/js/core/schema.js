@@ -323,6 +323,9 @@ export function validateChart(raw, options = {}) {
     } else {
       if (m.audio.kind === "synth") {
         if (!isStr(m.audio.id)) add(errors, "meta.audio.id", "合成曲需要 id");
+        if (m.audio.style !== undefined && typeof m.audio.style !== "string") {
+          add(errors, "meta.audio.style", "必须是风格名字符串（neon / drive / storm）");
+        }
       } else if (m.audio.kind === "url") {
         if (!isStr(m.audio.src)) add(errors, "meta.audio.src", "需要音频地址");
         else if (/^data:/i.test(m.audio.src)) add(errors, "meta.audio.src", "不要把音频转成 data URL，请上传后引用 URL");

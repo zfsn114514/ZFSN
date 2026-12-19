@@ -14,23 +14,6 @@
       "tag": "教学"
     },
     {
-      "id": "battle-true-hero",
-      "title": "Battle Against a True Hero",
-      "artist": "Toby Fox / UNDERTALE OST",
-      "bpm": 150,
-      "difficulty": 10,
-      "duration": 154.5,
-      "description": "Lv.10 真英雄之战。150 BPM 高速四向读谱，350+ 次攻击、8 根黄矛和 8 门龙骨炮；前 96 秒是 4/4，之后进入 6/8 的安静段落再爆发。",
-      "file": "battle-true-hero.json",
-      "previewStart": 36,
-      "tag": "非商业同人",
-      "license": "版权归 Toby Fox / UNDERTALE；仅作非商业同人演示",
-      "audio": {
-        "kind": "url",
-        "src": "/rhythm/audio/battle-against-a-true-hero.mp3"
-      }
-    },
-    {
       "id": "first-beat",
       "title": "白框里的第一拍",
       "artist": "ZFSN Synth Lab",
@@ -65,6 +48,59 @@
       "file": "beam-demo.json",
       "previewStart": 3.2,
       "tag": "机制演示"
+    },
+    {
+      "id": "neon-pulse",
+      "title": "霓虹脉冲",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 128,
+      "difficulty": 5,
+      "duration": 82.5,
+      "description": "Lv.5 原创完整曲。F–G–Am–Em 合成器律动，四分音符为主的四向读谱，中段加入黄矛回身，后段用龙骨炮和半拍切分提速。",
+      "file": "neon-pulse.json",
+      "previewStart": 22.5,
+      "tag": "原创完整曲"
+    },
+    {
+      "id": "headwind-run",
+      "title": "逆风疾行",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 144,
+      "difficulty": 6,
+      "duration": 100,
+      "description": "Lv.6 原创完整曲。Em–C–G–D 疾走鼓点，连续半拍切分、黄矛回身与四门龙骨炮轮转；高潮段副旋律和鼓点一起加速。",
+      "file": "headwind-run.json",
+      "previewStart": 40,
+      "tag": "原创完整曲"
+    },
+    {
+      "id": "dragonbone-storm",
+      "title": "龙骨风暴",
+      "artist": "ZFSN Synth Lab",
+      "bpm": 160,
+      "difficulty": 7,
+      "duration": 108,
+      "description": "Lv.7 原创完整曲。Dm–Bb–Gm–A 高压编排，160 BPM 半拍流、黄矛回身与多门龙骨炮交替登场，是 Lv.10 之前最后一关。",
+      "file": "dragonbone-storm.json",
+      "previewStart": 42,
+      "tag": "原创完整曲"
+    },
+    {
+      "id": "battle-true-hero",
+      "title": "Battle Against a True Hero",
+      "artist": "Toby Fox / UNDERTALE OST",
+      "bpm": 150,
+      "difficulty": 10,
+      "duration": 154.5,
+      "description": "Lv.10 真英雄之战。150 BPM 高速四向读谱，350+ 次攻击、8 根黄矛和 8 门龙骨炮；前 96 秒是 4/4，之后进入 6/8 的安静段落再爆发。",
+      "file": "battle-true-hero.json",
+      "previewStart": 36,
+      "tag": "非商业同人",
+      "license": "版权归 Toby Fox / UNDERTALE；仅作非商业同人演示",
+      "audio": {
+        "kind": "url",
+        "src": "/rhythm/audio/battle-against-a-true-hero.mp3"
+      }
     }
   ]
 }

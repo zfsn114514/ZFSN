@@ -109,7 +109,8 @@ export class AudioTransport {
 export async function loadSynth(ctx, chart) {
   return getSynthTrack(ctx, {
     bpm: Number(chart.meta.bpm) || 120,
-    duration: Number(chart.meta.duration) || 16
+    duration: Number(chart.meta.duration) || 16,
+    style: chart.meta.audio?.style
   });
 }
 

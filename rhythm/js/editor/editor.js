@@ -867,7 +867,8 @@ async function ensureTransport() {
   if (!buffer) {
     buffer = getSynthTrack(ctx, {
       bpm: Number(state.chart.meta.bpm) || 120,
-      duration: Number(state.chart.meta.duration) || 16
+      duration: Number(state.chart.meta.duration) || 16,
+      style: state.chart.meta.audio?.style
     });
     state.audioBuffer = buffer;
   }

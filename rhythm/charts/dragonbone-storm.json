@@ -1,0 +1,4553 @@
+{
+  "schema": "zfsn.rhythm.chart",
+  "version": 1,
+  "meta": {
+    "id": "dragonbone-storm",
+    "title": "龙骨风暴",
+    "artist": "ZFSN Synth Lab",
+    "bpm": 160,
+    "offset": 0,
+    "duration": 108,
+    "difficulty": 7,
+    "description": "Lv.7 原创完整曲。Dm–Bb–Gm–A 高压编排，160 BPM 半拍流、黄矛回身与多门龙骨炮交替登场，是 Lv.10 之前最后一关。",
+    "previewStart": 42,
+    "audio": {
+      "kind": "synth",
+      "id": "dragonbone-storm",
+      "style": "storm",
+      "license": "original-synth"
+    }
+  },
+  "stage": {
+    "width": 960,
+    "height": 600,
+    "background": "#07070b"
+  },
+  "components": [
+    {
+      "id": "battle-frame",
+      "type": "frame",
+      "x": 160,
+      "y": 100,
+      "w": 640,
+      "h": 400,
+      "color": "#f5f5f5",
+      "lineWidth": 3
+    },
+    {
+      "id": "soul",
+      "type": "soul",
+      "x": 480,
+      "y": 300,
+      "color": "#5cff8a",
+      "hp": 90,
+      "maxHp": 90,
+      "hitRadius": 17
+    },
+    {
+      "id": "dragonbone-storm-s001",
+      "type": "spear",
+      "kind": "normal",
+      "start": 0.906,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s002",
+      "type": "spear",
+      "kind": "normal",
+      "start": 1.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s003",
+      "type": "spear",
+      "kind": "normal",
+      "start": 2.406,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s004",
+      "type": "spear",
+      "kind": "normal",
+      "start": 2.498,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s005",
+      "type": "spear",
+      "kind": "normal",
+      "start": 3.343,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s006",
+      "type": "spear",
+      "kind": "normal",
+      "start": 3.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s007",
+      "type": "spear",
+      "kind": "normal",
+      "start": 4.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s008",
+      "type": "spear",
+      "kind": "normal",
+      "start": 4.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s009",
+      "type": "spear",
+      "kind": "normal",
+      "start": 5.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s010",
+      "type": "spear",
+      "kind": "normal",
+      "start": 4.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s011",
+      "type": "spear",
+      "kind": "normal",
+      "start": 5.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s012",
+      "type": "spear",
+      "kind": "normal",
+      "start": 5.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s013",
+      "type": "spear",
+      "kind": "normal",
+      "start": 6.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s014",
+      "type": "spear",
+      "kind": "normal",
+      "start": 6.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s015",
+      "type": "spear",
+      "kind": "normal",
+      "start": 7.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s016",
+      "type": "spear",
+      "kind": "normal",
+      "start": 7.373,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s017",
+      "type": "spear",
+      "kind": "normal",
+      "start": 8.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s018",
+      "type": "spear",
+      "kind": "normal",
+      "start": 7.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s019",
+      "type": "spear",
+      "kind": "normal",
+      "start": 8.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s020",
+      "type": "spear",
+      "kind": "normal",
+      "start": 8.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s021",
+      "type": "spear",
+      "kind": "normal",
+      "start": 9.531,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s022",
+      "type": "spear",
+      "kind": "normal",
+      "start": 9.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s023",
+      "type": "spear",
+      "kind": "normal",
+      "start": 10.281,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s024",
+      "type": "spear",
+      "kind": "normal",
+      "start": 10.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s025",
+      "type": "spear",
+      "kind": "normal",
+      "start": 11.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s026",
+      "type": "spear",
+      "kind": "normal",
+      "start": 10.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s027",
+      "type": "spear",
+      "kind": "normal",
+      "start": 11.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s028",
+      "type": "spear",
+      "kind": "normal",
+      "start": 11.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s029",
+      "type": "spear",
+      "kind": "normal",
+      "start": 12.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s030",
+      "type": "spear",
+      "kind": "normal",
+      "start": 12.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s031",
+      "type": "spear",
+      "kind": "normal",
+      "start": 13.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s032",
+      "type": "spear",
+      "kind": "normal",
+      "start": 13.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s033",
+      "type": "spear",
+      "kind": "normal",
+      "start": 14.218,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s034",
+      "type": "spear",
+      "kind": "normal",
+      "start": 13.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s035",
+      "type": "spear",
+      "kind": "normal",
+      "start": 14.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s036",
+      "type": "spear",
+      "kind": "normal",
+      "start": 14.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s037",
+      "type": "spear",
+      "kind": "normal",
+      "start": 15.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s038",
+      "type": "spear",
+      "kind": "normal",
+      "start": 15.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s039",
+      "type": "spear",
+      "kind": "normal",
+      "start": 16.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s040",
+      "type": "spear",
+      "kind": "normal",
+      "start": 16.373,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s041",
+      "type": "spear",
+      "kind": "normal",
+      "start": 17.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s042",
+      "type": "spear",
+      "kind": "normal",
+      "start": 16.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s043",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 17.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s044",
+      "type": "spear",
+      "kind": "normal",
+      "start": 17.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s045",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 17.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s046",
+      "type": "spear",
+      "kind": "normal",
+      "start": 18.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s047",
+      "type": "spear",
+      "kind": "normal",
+      "start": 19.281,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s048",
+      "type": "spear",
+      "kind": "normal",
+      "start": 19.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s049",
+      "type": "spear",
+      "kind": "normal",
+      "start": 20.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s050",
+      "type": "spear",
+      "kind": "normal",
+      "start": 19.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s051",
+      "type": "spear",
+      "kind": "normal",
+      "start": 20.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s052",
+      "type": "spear",
+      "kind": "normal",
+      "start": 20.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s053",
+      "type": "spear",
+      "kind": "normal",
+      "start": 21.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s054",
+      "type": "spear",
+      "kind": "normal",
+      "start": 21.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s055",
+      "type": "spear",
+      "kind": "normal",
+      "start": 22.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s056",
+      "type": "spear",
+      "kind": "normal",
+      "start": 22.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s057",
+      "type": "spear",
+      "kind": "normal",
+      "start": 23.218,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s058",
+      "type": "spear",
+      "kind": "normal",
+      "start": 22.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s059",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 23.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s060",
+      "type": "spear",
+      "kind": "normal",
+      "start": 23.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s061",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 23.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s062",
+      "type": "spear",
+      "kind": "normal",
+      "start": 24.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s063",
+      "type": "spear",
+      "kind": "normal",
+      "start": 25.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s064",
+      "type": "spear",
+      "kind": "normal",
+      "start": 25.373,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s065",
+      "type": "spear",
+      "kind": "normal",
+      "start": 26.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s066",
+      "type": "spear",
+      "kind": "normal",
+      "start": 25.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s067",
+      "type": "spear",
+      "kind": "normal",
+      "start": 26.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s068",
+      "type": "spear",
+      "kind": "normal",
+      "start": 26.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s069",
+      "type": "spear",
+      "kind": "normal",
+      "start": 27.531,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s070",
+      "type": "spear",
+      "kind": "normal",
+      "start": 27.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s071",
+      "type": "spear",
+      "kind": "normal",
+      "start": 28.281,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s072",
+      "type": "spear",
+      "kind": "normal",
+      "start": 28.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s073",
+      "type": "spear",
+      "kind": "normal",
+      "start": 29.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s074",
+      "type": "spear",
+      "kind": "normal",
+      "start": 28.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s075",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 29.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s076",
+      "type": "spear",
+      "kind": "normal",
+      "start": 29.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s077",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 29.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s078",
+      "type": "spear",
+      "kind": "normal",
+      "start": 30.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s079",
+      "type": "spear",
+      "kind": "normal",
+      "start": 31.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s080",
+      "type": "spear",
+      "kind": "normal",
+      "start": 31.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s081",
+      "type": "spear",
+      "kind": "normal",
+      "start": 32.218,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s082",
+      "type": "spear",
+      "kind": "normal",
+      "start": 31.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s083",
+      "type": "spear",
+      "kind": "normal",
+      "start": 32.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s084",
+      "type": "spear",
+      "kind": "normal",
+      "start": 32.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s085",
+      "type": "spear",
+      "kind": "normal",
+      "start": 33.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s086",
+      "type": "spear",
+      "kind": "normal",
+      "start": 33.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s087",
+      "type": "spear",
+      "kind": "normal",
+      "start": 34.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s088",
+      "type": "spear",
+      "kind": "normal",
+      "start": 34.373,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s089",
+      "type": "spear",
+      "kind": "normal",
+      "start": 35.218,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s090",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 34.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s091",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 35.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s092",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 35.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s093",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 36.906,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s094",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 37.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s095",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 38.406,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s096",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 38.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s097",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 39.906,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-b01",
+      "type": "beam",
+      "x": 180,
+      "y": 300,
+      "rotation": 0,
+      "scale": 1,
+      "start": 38.155,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b02",
+      "type": "beam",
+      "x": 780,
+      "y": 300,
+      "rotation": 3.141592653589793,
+      "scale": 1,
+      "start": 40.405,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s098",
+      "type": "spear",
+      "kind": "normal",
+      "start": 40.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s099",
+      "type": "spear",
+      "kind": "normal",
+      "start": 41.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s100",
+      "type": "spear",
+      "kind": "normal",
+      "start": 41.498,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s101",
+      "type": "spear",
+      "kind": "normal",
+      "start": 42.343,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s102",
+      "type": "spear",
+      "kind": "normal",
+      "start": 42.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s103",
+      "type": "spear",
+      "kind": "normal",
+      "start": 43.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s104",
+      "type": "spear",
+      "kind": "normal",
+      "start": 43.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s105",
+      "type": "spear",
+      "kind": "normal",
+      "start": 44.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s106",
+      "type": "spear",
+      "kind": "normal",
+      "start": 43.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s107",
+      "type": "spear",
+      "kind": "normal",
+      "start": 44.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s108",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.06,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b03",
+      "type": "beam",
+      "x": 180,
+      "y": 300,
+      "rotation": 0,
+      "scale": 1,
+      "start": 44.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s109",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.906,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s110",
+      "type": "spear",
+      "kind": "normal",
+      "start": 45.81,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s111",
+      "type": "spear",
+      "kind": "normal",
+      "start": 46.656,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s112",
+      "type": "spear",
+      "kind": "normal",
+      "start": 46.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s113",
+      "type": "spear",
+      "kind": "normal",
+      "start": 47.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s114",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 46.56,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s115",
+      "type": "spear",
+      "kind": "normal",
+      "start": 48.156,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s116",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 47.31,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s117",
+      "type": "spear",
+      "kind": "normal",
+      "start": 48.906,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s118",
+      "type": "spear",
+      "kind": "normal",
+      "start": 48.81,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s119",
+      "type": "spear",
+      "kind": "normal",
+      "start": 49.656,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s120",
+      "type": "spear",
+      "kind": "normal",
+      "start": 49.56,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s121",
+      "type": "spear",
+      "kind": "normal",
+      "start": 50.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s122",
+      "type": "spear",
+      "kind": "normal",
+      "start": 50.31,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s123",
+      "type": "spear",
+      "kind": "normal",
+      "start": 51.531,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b04",
+      "type": "beam",
+      "x": 780,
+      "y": 300,
+      "rotation": 3.141592653589793,
+      "scale": 1,
+      "start": 50.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s124",
+      "type": "spear",
+      "kind": "normal",
+      "start": 51.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s125",
+      "type": "spear",
+      "kind": "normal",
+      "start": 52.281,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s126",
+      "type": "spear",
+      "kind": "normal",
+      "start": 52.185,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s127",
+      "type": "spear",
+      "kind": "normal",
+      "start": 53.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s128",
+      "type": "spear",
+      "kind": "normal",
+      "start": 52.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s129",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 53.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s130",
+      "type": "spear",
+      "kind": "normal",
+      "start": 53.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s131",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 53.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s132",
+      "type": "spear",
+      "kind": "normal",
+      "start": 54.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s133",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.281,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s134",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s135",
+      "type": "spear",
+      "kind": "normal",
+      "start": 56.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s136",
+      "type": "spear",
+      "kind": "normal",
+      "start": 55.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s137",
+      "type": "spear",
+      "kind": "normal",
+      "start": 56.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s138",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.06,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b05",
+      "type": "beam",
+      "x": 480,
+      "y": 62,
+      "rotation": 1.5707963267948966,
+      "scale": 1,
+      "start": 56.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s139",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.906,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s140",
+      "type": "spear",
+      "kind": "normal",
+      "start": 57.81,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s141",
+      "type": "spear",
+      "kind": "normal",
+      "start": 58.656,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s142",
+      "type": "spear",
+      "kind": "normal",
+      "start": 58.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s143",
+      "type": "spear",
+      "kind": "normal",
+      "start": 59.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s144",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 58.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s145",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.156,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s146",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 59.31,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s147",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.906,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s148",
+      "type": "spear",
+      "kind": "normal",
+      "start": 60.81,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s149",
+      "type": "spear",
+      "kind": "normal",
+      "start": 61.656,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s150",
+      "type": "spear",
+      "kind": "normal",
+      "start": 61.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s151",
+      "type": "spear",
+      "kind": "normal",
+      "start": 62.406,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s152",
+      "type": "spear",
+      "kind": "normal",
+      "start": 62.31,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s153",
+      "type": "spear",
+      "kind": "normal",
+      "start": 63.531,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b06",
+      "type": "beam",
+      "x": 480,
+      "y": 538,
+      "rotation": -1.5707963267948966,
+      "scale": 1,
+      "start": 62.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s154",
+      "type": "spear",
+      "kind": "normal",
+      "start": 63.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s155",
+      "type": "spear",
+      "kind": "normal",
+      "start": 64.281,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s156",
+      "type": "spear",
+      "kind": "normal",
+      "start": 64.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s157",
+      "type": "spear",
+      "kind": "normal",
+      "start": 65.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s158",
+      "type": "spear",
+      "kind": "normal",
+      "start": 64.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s159",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 65.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s160",
+      "type": "spear",
+      "kind": "normal",
+      "start": 65.685,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s161",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 65.781,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s162",
+      "type": "spear",
+      "kind": "normal",
+      "start": 66.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s163",
+      "type": "spear",
+      "kind": "normal",
+      "start": 67.281,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s164",
+      "type": "spear",
+      "kind": "normal",
+      "start": 67.185,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s165",
+      "type": "spear",
+      "kind": "normal",
+      "start": 68.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s166",
+      "type": "spear",
+      "kind": "normal",
+      "start": 67.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s167",
+      "type": "spear",
+      "kind": "normal",
+      "start": 68.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s168",
+      "type": "spear",
+      "kind": "normal",
+      "start": 69.06,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b07",
+      "type": "beam",
+      "x": 480,
+      "y": 62,
+      "rotation": 1.5707963267948966,
+      "scale": 1,
+      "start": 68.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s169",
+      "type": "spear",
+      "kind": "normal",
+      "start": 69.906,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s170",
+      "type": "spear",
+      "kind": "normal",
+      "start": 69.81,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s171",
+      "type": "spear",
+      "kind": "normal",
+      "start": 70.656,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s172",
+      "type": "spear",
+      "kind": "normal",
+      "start": 70.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s173",
+      "type": "spear",
+      "kind": "normal",
+      "start": 71.593,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s174",
+      "type": "spear",
+      "kind": "normal",
+      "start": 71.873,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s175",
+      "type": "spear",
+      "kind": "normal",
+      "start": 73.093,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s176",
+      "type": "spear",
+      "kind": "normal",
+      "start": 73.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s177",
+      "type": "spear",
+      "kind": "normal",
+      "start": 74.593,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s178",
+      "type": "spear",
+      "kind": "normal",
+      "start": 74.873,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s179",
+      "type": "spear",
+      "kind": "normal",
+      "start": 76.093,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s180",
+      "type": "spear",
+      "kind": "normal",
+      "start": 76.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b08",
+      "type": "beam",
+      "x": 780,
+      "y": 300,
+      "rotation": 3.141592653589793,
+      "scale": 1,
+      "start": 72.843,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b09",
+      "type": "beam",
+      "x": 180,
+      "y": 300,
+      "rotation": 0,
+      "scale": 1,
+      "start": 75.843,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s181",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s182",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.31,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s183",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.968,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s184",
+      "type": "spear",
+      "kind": "normal",
+      "start": 77.873,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s185",
+      "type": "spear",
+      "kind": "normal",
+      "start": 78.718,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s186",
+      "type": "spear",
+      "kind": "normal",
+      "start": 78.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s187",
+      "type": "spear",
+      "kind": "normal",
+      "start": 79.093,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s188",
+      "type": "spear",
+      "kind": "normal",
+      "start": 78.998,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s189",
+      "type": "spear",
+      "kind": "normal",
+      "start": 79.843,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s190",
+      "type": "spear",
+      "kind": "normal",
+      "start": 79.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s191",
+      "type": "spear",
+      "kind": "normal",
+      "start": 80.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s192",
+      "type": "spear",
+      "kind": "normal",
+      "start": 80.123,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s193",
+      "type": "spear",
+      "kind": "normal",
+      "start": 81.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b10",
+      "type": "beam",
+      "x": 480,
+      "y": 538,
+      "rotation": -1.5707963267948966,
+      "scale": 1,
+      "start": 80.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s194",
+      "type": "spear",
+      "kind": "normal",
+      "start": 81.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s195",
+      "type": "spear",
+      "kind": "normal",
+      "start": 82.093,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s196",
+      "type": "spear",
+      "kind": "normal",
+      "start": 81.998,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s197",
+      "type": "spear",
+      "kind": "normal",
+      "start": 82.843,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s198",
+      "type": "spear",
+      "kind": "normal",
+      "start": 82.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s199",
+      "type": "spear",
+      "kind": "normal",
+      "start": 83.406,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s200",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 82.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s201",
+      "type": "spear",
+      "kind": "normal",
+      "start": 84.156,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s202",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 83.31,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s203",
+      "type": "spear",
+      "kind": "normal",
+      "start": 84.906,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s204",
+      "type": "spear",
+      "kind": "normal",
+      "start": 84.623,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s205",
+      "type": "spear",
+      "kind": "normal",
+      "start": 85.468,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s206",
+      "type": "spear",
+      "kind": "normal",
+      "start": 85.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s207",
+      "type": "spear",
+      "kind": "normal",
+      "start": 86.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s208",
+      "type": "spear",
+      "kind": "normal",
+      "start": 85.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s209",
+      "type": "spear",
+      "kind": "normal",
+      "start": 86.593,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s210",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.06,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b11",
+      "type": "beam",
+      "x": 180,
+      "y": 300,
+      "rotation": 0,
+      "scale": 1,
+      "start": 86.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s211",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.906,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s212",
+      "type": "spear",
+      "kind": "normal",
+      "start": 87.623,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s213",
+      "type": "spear",
+      "kind": "normal",
+      "start": 88.468,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s214",
+      "type": "spear",
+      "kind": "normal",
+      "start": 88.373,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s215",
+      "type": "spear",
+      "kind": "normal",
+      "start": 89.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s216",
+      "type": "spear",
+      "kind": "normal",
+      "start": 88.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s217",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 89.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s218",
+      "type": "spear",
+      "kind": "normal",
+      "start": 89.685,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s219",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 89.781,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s220",
+      "type": "spear",
+      "kind": "normal",
+      "start": 90.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s221",
+      "type": "spear",
+      "kind": "normal",
+      "start": 91.093,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s222",
+      "type": "spear",
+      "kind": "normal",
+      "start": 90.998,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s223",
+      "type": "spear",
+      "kind": "normal",
+      "start": 91.843,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s224",
+      "type": "spear",
+      "kind": "normal",
+      "start": 91.56,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s225",
+      "type": "spear",
+      "kind": "normal",
+      "start": 92.406,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s226",
+      "type": "spear",
+      "kind": "normal",
+      "start": 92.123,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s227",
+      "type": "spear",
+      "kind": "normal",
+      "start": 93.531,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b12",
+      "type": "beam",
+      "x": 780,
+      "y": 300,
+      "rotation": 3.141592653589793,
+      "scale": 1,
+      "start": 92.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s228",
+      "type": "spear",
+      "kind": "normal",
+      "start": 93.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s229",
+      "type": "spear",
+      "kind": "normal",
+      "start": 94.093,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s230",
+      "type": "spear",
+      "kind": "normal",
+      "start": 93.998,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s231",
+      "type": "spear",
+      "kind": "normal",
+      "start": 94.843,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s232",
+      "type": "spear",
+      "kind": "normal",
+      "start": 94.56,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s233",
+      "type": "spear",
+      "kind": "normal",
+      "start": 95.406,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s234",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 94.56,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s235",
+      "type": "spear",
+      "kind": "normal",
+      "start": 96.156,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s236",
+      "type": "spear",
+      "kind": "reversal",
+      "start": 95.31,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 40,
+      "damage": 6,
+      "blockable": true,
+      "color": "#ffd447",
+      "aim": "soul",
+      "triggerDistance": 150,
+      "pause": 0.3,
+      "turnDuration": 0.45,
+      "turnDirection": 1
+    },
+    {
+      "id": "dragonbone-storm-s237",
+      "type": "spear",
+      "kind": "normal",
+      "start": 96.906,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s238",
+      "type": "spear",
+      "kind": "normal",
+      "start": 96.623,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s239",
+      "type": "spear",
+      "kind": "normal",
+      "start": 97.468,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s240",
+      "type": "spear",
+      "kind": "normal",
+      "start": 97.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s241",
+      "type": "spear",
+      "kind": "normal",
+      "start": 98.031,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s242",
+      "type": "spear",
+      "kind": "normal",
+      "start": 97.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s243",
+      "type": "spear",
+      "kind": "normal",
+      "start": 98.593,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s244",
+      "type": "spear",
+      "kind": "normal",
+      "start": 99.06,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-b13",
+      "type": "beam",
+      "x": 480,
+      "y": 62,
+      "rotation": 1.5707963267948966,
+      "scale": 1,
+      "start": 98.53,
+      "enterDuration": 0.3,
+      "warningDuration": 0.4,
+      "chargeDuration": 0.5,
+      "fireDuration": 0.45,
+      "fadeDuration": 0.3,
+      "beamWidth": 38,
+      "beamLength": 1000,
+      "color": "#8fffe1",
+      "damage": 6,
+      "blockable": true,
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s245",
+      "type": "spear",
+      "kind": "normal",
+      "start": 99.906,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s246",
+      "type": "spear",
+      "kind": "normal",
+      "start": 99.623,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s247",
+      "type": "spear",
+      "kind": "normal",
+      "start": 100.468,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s248",
+      "type": "spear",
+      "kind": "normal",
+      "start": 100.373,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s249",
+      "type": "spear",
+      "kind": "normal",
+      "start": 101.031,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s250",
+      "type": "spear",
+      "kind": "normal",
+      "start": 100.935,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s251",
+      "type": "spear",
+      "kind": "normal",
+      "start": 102.156,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s252",
+      "type": "spear",
+      "kind": "normal",
+      "start": 102.435,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s253",
+      "type": "spear",
+      "kind": "normal",
+      "start": 103.656,
+      "from": {
+        "x": 480,
+        "y": 40
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s254",
+      "type": "spear",
+      "kind": "normal",
+      "start": 103.935,
+      "from": {
+        "x": 900,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s255",
+      "type": "spear",
+      "kind": "normal",
+      "start": 105.156,
+      "from": {
+        "x": 480,
+        "y": 560
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    },
+    {
+      "id": "dragonbone-storm-s256",
+      "type": "spear",
+      "kind": "normal",
+      "start": 105.435,
+      "from": {
+        "x": 60,
+        "y": 300
+      },
+      "speed": 340,
+      "length": 34,
+      "damage": 5,
+      "blockable": true,
+      "color": "#f5f5f5",
+      "aim": "soul"
+    }
+  ],
+  "events": [
+    {
+      "t": 36,
+      "type": "flash",
+      "duration": 0.25,
+      "color": "#ff8a6a",
+      "alpha": 0.16
+    },
+    {
+      "t": 72,
+      "type": "flash",
+      "duration": 0.25,
+      "color": "#a9fff4",
+      "alpha": 0.16
+    },
+    {
+      "t": 78,
+      "type": "flash",
+      "duration": 0.3,
+      "color": "#ff8a6a",
+      "alpha": 0.2
+    },
+    {
+      "t": 78,
+      "type": "shake",
+      "duration": 0.4,
+      "intensity": 7
+    }
+  ],
+  "settings": {
+    "shield": {
+      "radius": 58,
+      "widthDeg": 90,
+      "transition": 0.1
+    },
+    "invincible": 1
+  }
+}
