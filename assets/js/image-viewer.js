@@ -11,7 +11,8 @@
   "use strict";
   if (window.ZFSNImageViewer) return;
 
-  var MIN_SCALE = 1;
+  var MIN_SCALE = 0.01;   /* 最小可缩放 1% */
+  var BASE_SCALE = 1;     /* 适配尺寸 100%：居中基准 / 平移起算点 / 双击与 0 键还原点 */
   var MAX_SCALE = 6;
   var DBL_SCALE = 2.5;
   var ZOOM_STEP = 1.35;
@@ -23,7 +24,7 @@
     index: 0,
     opts: {},
     el: null,
-    view: { scale: 1, tx: 0, ty: 0 },
+    view: { scale: BASE_SCALE, tx: 0, ty: 0 },
     lastFocus: null,
     onKey: null,
     tipTimer: 0,
@@ -87,7 +88,7 @@
   }
 
   function resetView() {
-    S.view.scale = 1;
+    S.view.scale = BASE_SCALE;
     S.view.tx = 0;
     S.view.ty = 0;
     var r = refs();
@@ -98,7 +99,8 @@
   function clampPan() {
     var r = refs();
     if (!r.stage || !r.img) return;
-    if (S.view.scale <= 1.001) { S.view.tx = 0; S.view.ty = 0; return; }
+    /* 小于等于适配尺寸（100%）时一律居中；放大超过适配尺寸后才允许平移并夹紧 */
+    if (S.view.scale <= BASE_SCALE + 0.001) { S.view.tx = 0; S.view.ty = 0; return; }
     var rect = r.stage.getBoundingClientRect();
     var w = r.img.clientWidth * S.view.scale;
     var h = r.img.clientHeight * S.view.scale;
@@ -122,7 +124,9 @@
 
   function zoomTo(next, cx, cy) {
     next = clamp(next, MIN_SCALE, MAX_SCALE);
-    if (Math.abs(next - S.view.scale) < 0.001) return;
+    /* 只在真正没有变化时跳过（含已在 1% / 600% 边界被夹住的情况），
+       避免用绝对阈值在极小缩放下形成缩放死区 */
+    if (next === S.view.scale) return;
     var r = refs();
     if (!r.stage) return;
     var rect = r.stage.getBoundingClientRect();
@@ -133,8 +137,8 @@
     S.view.tx = ox - (ox - S.view.tx) * ratio;
     S.view.ty = oy - (oy - S.view.ty) * ratio;
     S.view.scale = next;
-    if (S.view.scale <= 1.001) {
-      S.view.scale = 1;
+    /* 低于适配尺寸（100%）时不再吸附回 100%，只归零平移保持居中；1%→600% 连续可调 */
+    if (S.view.scale <= BASE_SCALE) {
       S.view.tx = 0;
       S.view.ty = 0;
     }
@@ -235,7 +239,8 @@
     /* 双击放大 / 还原（仅图片上，避免误触背景关闭） */
     img.addEventListener("dblclick", function (e) {
       e.preventDefault();
-      zoomTo(S.view.scale > 1.01 ? 1 : DBL_SCALE, e.clientX, e.clientY);
+      /* 放大状态双击还原到适配尺寸（100%）；100% 及以下双击放大到 DBL_SCALE */
+      zoomTo(S.view.scale > BASE_SCALE + 0.01 ? BASE_SCALE : DBL_SCALE, e.clientX, e.clientY);
     });
 
     /* 单指/鼠标拖动平移 + 双指捏合 + 触屏左右滑切图 + 触屏双击缩放 */
@@ -273,7 +278,8 @@
         S.moved = true;
         return;
       }
-      if (S.view.scale > 1.001) {
+      /* 超过适配尺寸（100%）才允许拖动平移 */
+      if (S.view.scale > BASE_SCALE + 0.001) {
         if (Math.abs(e.clientX - S.downX) > 3 || Math.abs(e.clientY - S.downY) > 3) S.moved = true;
         S.view.tx += dx;
         S.view.ty += dy;
@@ -291,13 +297,13 @@
       if (S.pointers.size === 0) {
         var dx = e.clientX - S.downX;
         var dy = e.clientY - S.downY;
-        if (e.pointerType !== "mouse" && S.view.scale <= 1.001 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (e.pointerType !== "mouse" && S.view.scale <= BASE_SCALE + 0.001 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
           step(dx < 0 ? 1 : -1);
           S.suppressClick = true;
           setTimeout(function () { S.suppressClick = false; }, 60);
           return;
         }
-        if (e.pointerType === "touch" && !S.moved && S.view.scale <= 1.001) {
+        if (e.pointerType === "touch" && !S.moved && S.view.scale <= BASE_SCALE + 0.001) {
           var now = Date.now();
           if (now - S.lastTap < 320 && Math.abs(e.clientX - S.tapX) < 30 && Math.abs(e.clientY - S.tapY) < 30) {
             zoomTo(DBL_SCALE, e.clientX, e.clientY);
@@ -369,7 +375,7 @@
       } else if (k === "-" || k === "_") {
         e.preventDefault(); e.stopPropagation(); zoomTo(S.view.scale / ZOOM_STEP);
       } else if (k === "0") {
-        e.preventDefault(); e.stopPropagation(); zoomTo(1);
+        e.preventDefault(); e.stopPropagation(); zoomTo(BASE_SCALE);
       }
     };
     document.addEventListener("keydown", S.onKey, true);
