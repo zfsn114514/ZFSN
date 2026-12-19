@@ -31,6 +31,35 @@ function installLocalStorage(initial = {}) {
 
 const noopInstance = () => ({ start() {}, stop() {}, setSpeed() {}, dispose() {} });
 
+function fakePlaybackEnv() {
+  const loaded = [];
+  const sources = [];
+  const events = [];
+  const ctx = {
+    currentTime: 0,
+    createBufferSource() {
+      const s = {
+        buffer: null, loop: false, playbackRate: { value: 1 }, onended: null,
+        connect() {}, disconnect() {}, start() {}, stop() {},
+      };
+      sources.push(s);
+      return s;
+    },
+    createGain() {
+      return {
+        gain: { setValueAtTime() {}, linearRampToValueAtTime() {} },
+        connect() {}, disconnect() {},
+      };
+    },
+  };
+  return {
+    ctx, input: {}, loaded, sources, events,
+    loadBuffer: async (url) => { loaded.push(url); return { duration: 4 }; },
+    emit: (type, detail) => events.push({ type, detail }),
+  };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
 const staticTools = [
   { id: 'rain-light', name: '小雨', icon: '🌦', desc: '静态雨声', category: 'weather', nsfw: false, kind: 'synth', builtin: true, create: noopInstance },
   {
@@ -219,6 +248,114 @@ describe('resolveTools', () => {
     // speaker / whisper-random 未在配置中 → 静态兜底追加
     assert.ok(ids.includes('speaker'));
     assert.ok(ids.includes('whisper-random'));
+  });
+});
+
+// ── 随机变体 ─────────────────────────────────────────────────────────
+
+describe('randomVariant', () => {
+  const randConfig = {
+    categories: [],
+    scenes: [],
+    tools: [
+      {
+        id: 'rand-tool', name: '随机工具', kind: 'sample', category: 'pleasure', randomVariant: true,
+        variants: [
+          { id: 'a', name: 'A', src: '/asmr/a.mp3', loop: true },
+          { id: 'b', name: 'B', src: '/asmr/b.mp3', loop: true },
+          { id: 'c', name: 'C', src: '/asmr/c.mp3', loop: true },
+        ],
+      },
+      { id: 'rain-light', name: '小雨', kind: 'synth', randomVariant: true, variants: [] },
+      { id: 'whisper-random', name: '随机耳语', kind: 'sample', special: 'random-whisper', randomVariant: true, variants: [] },
+    ],
+  };
+
+  test('resolveTools 仅素材工具透传 randomVariant，合成/随机耳语强制 false', () => {
+    const out = resolveTools(staticTools, randConfig);
+    assert.equal(out.find((t) => t.id === 'rand-tool').randomVariant, true);
+    assert.equal(out.find((t) => t.id === 'rain-light').randomVariant, false);
+    assert.equal(out.find((t) => t.id === 'whisper-random').randomVariant, false);
+  });
+
+  test('每次起播随机抽变体且不连续重复，手动 setVariant 后锁定，解锁后恢复随机', async () => {
+    const origRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      const tool = resolveTools([], randConfig).find((t) => t.id === 'rand-tool');
+      const env = fakePlaybackEnv();
+      const inst = tool.create(env);
+
+      inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/a.mp3', '首次随机抽到 a');
+      assert.equal(env.events.at(-1).type, 'variant');
+      assert.equal(env.events.at(-1).detail.variant, 'a');
+
+      inst.stop(); inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/b.mp3', '第二次避开上一次，抽到 b');
+
+      inst.stop(); inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/a.mp3', '第三次避开 b，抽到 a');
+
+      inst.setVariant('c');
+      assert.equal(env.loaded.at(-1), '/asmr/c.mp3', '手动点选立即切到 c');
+      inst.stop(); inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/c.mp3', '手动选后锁定，重播/再次起播不再随机');
+      assert.equal(inst.unlockRandom instanceof Function, true);
+
+      inst.stop(); inst.unlockRandom(); inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/b.mp3', '解锁后恢复随机（避开上一次随机 a，抽到 b）');
+      inst.dispose();
+    } finally {
+      Math.random = origRandom;
+    }
+  });
+
+  test('显式 setVariant 在执行 start 前也会锁定（预设/房间指定优先）', async () => {
+    const origRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      const tool = resolveTools([], randConfig).find((t) => t.id === 'rand-tool');
+      const env = fakePlaybackEnv();
+      const inst = tool.create(env);
+      inst.setVariant('c');
+      inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/c.mp3', '显式指定变体不随机');
+      inst.stop(); inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/c.mp3', '显式指定变体锁链，再次起播保持 c');
+      inst.dispose();
+    } finally {
+      Math.random = origRandom;
+    }
+  });
+
+  test('非循环素材自动重播时也重抽变体', async () => {
+    const origRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      const cfg = {
+        categories: [], scenes: [],
+        tools: [{
+          id: 'replay-tool', name: '重播工具', kind: 'sample', randomVariant: true,
+          variants: [
+            { id: 'a', name: 'A', src: '/asmr/x.mp3', loop: false },
+            { id: 'b', name: 'B', src: '/asmr/y.mp3', loop: false },
+          ],
+        }],
+      };
+      const tool = resolveTools([], cfg).find((t) => t.id === 'replay-tool');
+      const env = fakePlaybackEnv();
+      const inst = tool.create(env);
+      inst.start(); await flush();
+      assert.equal(env.loaded.at(-1), '/asmr/x.mp3');
+      const src = env.sources.at(-1);
+      src.onended();
+      await new Promise((r) => setTimeout(r, 320));
+      assert.equal(env.loaded.at(-1), '/asmr/y.mp3', '非循环播完自动重播应重新随机');
+      inst.dispose();
+    } finally {
+      Math.random = origRandom;
+    }
   });
 });
 

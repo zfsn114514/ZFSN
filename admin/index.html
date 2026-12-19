@@ -4225,6 +4225,7 @@ function renderAsmrTools() {
     var badges = asmrSourceBadge(t);
     if (t.nsfw) badges += ' <span class="asmr-badge nsfw">NSFW</span>';
     if (t.hidden) badges += ' <span class="asmr-badge hidden">已隐藏</span>';
+    if (t.randomVariant) badges += ' <span class="asmr-badge">随机变体</span>';
     var vCount = (t.variants || []).length;
     var ops =
       '<button class="btn sm" data-act="edit" data-id="' + esc(t.id) + '">编辑</button>' +
@@ -4338,12 +4339,15 @@ function asmrOpenToolEditor(toolId) {
       '<label class="asmr-field"><span>默认音量（0–1）</span><input data-f="volume" type="number" step="0.05" min="0" max="1" value="' + (tool ? Number(tool.defaultVolume || 0.8) : 0.8).toFixed(2) + '"></label>' +
       '<label class="asmr-field"><span>默认速度（0.5–1.5）</span><input data-f="speed" type="number" step="0.05" min="0.5" max="1.5" value="' + (tool ? Number(tool.defaultSpeed || 1) : 1).toFixed(2) + '"></label>' +
       '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="nsfw"' + (tool && tool.nsfw ? " checked" : "") + "> NSFW</label>" +
+      '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="randomVariant"' + (tool && tool.randomVariant ? " checked" : "") + "> 随机变体</label>" +
     "</div>" +
+    '<div class="asmr-pane-hint" data-f="randomVariantHint" style="margin-top:6px"></div>' +
     '<label class="asmr-field" style="margin-top:12px"><span>描述</span><textarea data-f="desc" rows="3" maxlength="500">' + esc(tool ? (tool.desc || "") : "") + "</textarea></label>" +
     '<div data-f="variants" style="margin-top:14px"></div>';
 
   var m = asmrModal(tool ? ("编辑工具 · " + tool.name) : "新建工具", body,
     '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">保存</button>');
+  m.box.__asmrTool = tool || null;
 
   var vBox = $("[data-f=variants]", m.box);
   if (isSynth || isSpecial) {
@@ -4355,11 +4359,29 @@ function asmrOpenToolEditor(toolId) {
     addBtn.addEventListener("click", function () { asmrAddVariantRow(vBox, null); });
     vBox.appendChild(addBtn);
   }
+  asmrSyncRandomVariantField(m.box);
 
   $("[data-m=cancel]", m.box).addEventListener("click", m.close);
   $("[data-m=save]", m.box).addEventListener("click", function () { asmrSaveTool(m, tool); });
   var newCatBtn = $("[data-f=newcat]", m.box);
   if (newCatBtn) newCatBtn.addEventListener("click", function () { m.close(); switchAsmrSub("categories"); });
+}
+
+function asmrSyncRandomVariantField(box) {
+  if (!box) return;
+  var cb = $("[data-f=randomVariant]", box);
+  if (!cb) return;
+  var tool = box.__asmrTool || null;
+  var unavailable = !!(tool && (tool.kind === "synth" || tool.special === "random-whisper"));
+  var count = box.querySelectorAll(".asmr-variant").length;
+  var eligible = !unavailable && count >= 2;
+  cb.disabled = !eligible;
+  var hint = $("[data-f=randomVariantHint]", box);
+  if (hint) {
+    hint.textContent = unavailable
+      ? "合成类与随机耳语工具不支持随机变体。"
+      : (eligible ? "开启后，该工具每次开始发声都会随机抽取一个变体播放。" : "至少添加 2 个变体后才可开启随机变体。");
+  }
 }
 
 function asmrAddVariantRow(vBox, v) {
@@ -4391,7 +4413,11 @@ function asmrAddVariantRow(vBox, v) {
       '<span class="asmr-pane-hint" data-v="filemeta">' + (v.src ? esc(v.src) : "未选择音频") + "</span>" +
     "</div>";
 
-  $("[data-v=del]", row).addEventListener("click", function () { row.remove(); });
+  $("[data-v=del]", row).addEventListener("click", function () {
+    row.remove();
+    var box = vBox.closest(".asmr-modal");
+    if (box) asmrSyncRandomVariantField(box);
+  });
   $("[data-v=file]", row).addEventListener("change", function () {
     var file = this.files && this.files[0];
     if (!file) return;
@@ -4408,6 +4434,8 @@ function asmrAddVariantRow(vBox, v) {
     }).catch(function (e) { meta.textContent = "上传失败：" + e.message; });
   });
   vBox.appendChild(row);
+  var box = vBox.closest(".asmr-modal");
+  if (box) asmrSyncRandomVariantField(box);
 }
 
 function asmrSaveTool(m, tool) {
@@ -4445,10 +4473,13 @@ function asmrSaveTool(m, tool) {
   if (invalid) { toast(invalid, "bad"); return; }
   if (!tool && variants.length === 0) { toast("自定义工具至少需要添加一个变体", "bad"); return; }
 
+  var randomVariant = $("[data-f=randomVariant]", m.box).checked;
+  var metaOnly = !!(tool && (tool.kind === "synth" || tool.special === "random-whisper"));
   var body = { name: name, icon: icon, category: category, desc: desc, nsfw: nsfw, defaultVolume: volume, defaultSpeed: speed };
+  if (!metaOnly) body.randomVariant = randomVariant;
   var req;
   if (tool) {
-    if (!(tool.kind === "synth" || tool.special === "random-whisper")) body.variants = variants;
+    if (!metaOnly) body.variants = variants;
     req = api("/api/asmr/admin/cms/tools/" + tool.id, { method: "PATCH", body: JSON.stringify(body) });
   } else {
     body.variants = variants;

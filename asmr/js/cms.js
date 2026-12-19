@@ -123,11 +123,16 @@ function normalizeVariants(list) {
  * 通用素材工具实例：解码变体音频，支持循环区间 / 增益 / 多变体切换 / 非循环重播。
  * 接口与既有 ToolInstance 一致：start / stop / setSpeed / setVariant / dispose。
  */
+// 随机变体：同一工具在本次会话内记录上一次随机抽到的变体，避免连续重复
+const lastRandomVariant = new Map();
+
 function createGenericSampleInstance(tool, env) {
   const ctx = env.ctx;
   const variants = Array.isArray(tool.variants) ? tool.variants : [];
   const defVariant = variants[0] ? variants[0].id : null;
+  const randomOn = !!tool.randomVariant && variants.length > 1;
   let variant = defVariant;
+  let manualLocked = false;
   let speed = 1;
   let started = false;
   let disposed = false;
@@ -161,8 +166,21 @@ function createGenericSampleInstance(tool, env) {
     setTimeout(() => { try { g.disconnect(); } catch { /* 忽略 */ } }, fade ? 120 : 0);
   }
 
+  function pickRandomVariant() {
+    const last = lastRandomVariant.get(tool.id);
+    const pool = variants.filter((v) => v.id !== last);
+    const list = pool.length ? pool : variants;
+    const chosen = list[Math.floor(Math.random() * list.length)] || list[0];
+    if (!chosen) return false;
+    lastRandomVariant.set(tool.id, chosen.id);
+    variant = chosen.id;
+    try { if (typeof env.emit === 'function') env.emit('variant', { variant: chosen.id, toolId: tool.id }); } catch {}
+    return true;
+  }
+
   async function beginPlayback() {
     const my = ++token;
+    if (randomOn && !manualLocked) pickRandomVariant();
     const v = meta(variant);
     if (!v) return;
     let buf;
@@ -228,7 +246,10 @@ function createGenericSampleInstance(tool, env) {
       }
     },
     setVariant(id) {
-      if (!id || id === variant || !meta(id)) return;
+      if (!id || !meta(id)) return;
+      // 手动/显式指定变体后锁定当前链，不再随机
+      manualLocked = true;
+      if (id === variant) return;
       variant = id;
       if (started && !disposed) {
         token++;
@@ -237,6 +258,7 @@ function createGenericSampleInstance(tool, env) {
         beginPlayback();
       }
     },
+    unlockRandom() { manualLocked = false; },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -289,6 +311,7 @@ export function resolveTools(staticTools, config) {
       builtin: base.builtin != null ? !!base.builtin : !!cfg.builtin,
       defaultVolume: numOr(cfg.defaultVolume, numOr(base.defaultVolume, 0.8)),
       defaultSpeed: numOr(cfg.defaultSpeed, numOr(base.defaultSpeed, 1)),
+      randomVariant: kind === 'sample' && cfg.special !== 'random-whisper' ? !!cfg.randomVariant : false,
     };
     if (cfg.special) tool.special = cfg.special;
     if (st && st.maxVolume != null) tool.maxVolume = st.maxVolume;

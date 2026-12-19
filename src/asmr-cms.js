@@ -150,6 +150,7 @@ function fillTool(raw, def, builtin) {
     hidden: !!raw.hidden,
     defaultVolume: clampNum(raw.defaultVolume, (def && def.defaultVolume) || 0.8, 0.05, 1),
     defaultSpeed: clampNum(raw.defaultSpeed, (def && def.defaultSpeed) || 1, 0.5, 1.5),
+    randomVariant: !!raw.randomVariant,
     kind: raw.kind === "synth" ? "synth" : "sample",
     source: String(raw.source || (def && def.source) || "sample"),
     builtin,
@@ -351,11 +352,13 @@ function validateToolPayload(raw, base, opts) {
   if (kind === "sample" && !special && variants.length < 1) {
     return { error: "素材工具至少需要 1 个变体" };
   }
+  // 随机变体仅素材类可用；合成类与随机耳语强制关闭
+  const randomVariant = kind === "sample" && !special ? !!raw.randomVariant : false;
 
   return { value: {
     id: id || ("custom-" + L.randomHex(12)),
     name, icon, desc, category, nsfw, order, hidden,
-    defaultVolume, defaultSpeed, kind, source, builtin, variants,
+    defaultVolume, defaultSpeed, randomVariant, kind, source, builtin, variants,
     ...(base && base.loop !== undefined ? { loop: !!base.loop } : {}),
     ...(base && base.duration != null ? { duration: base.duration } : {}),
     ...(base && base.maxVolume != null ? { maxVolume: base.maxVolume } : {}),
@@ -779,6 +782,7 @@ export async function handleAsmrCms(request, env, ctx, url) {
         order: body.order !== undefined ? body.order : target.order,
         defaultVolume: body.defaultVolume !== undefined ? body.defaultVolume : target.defaultVolume,
         defaultSpeed: body.defaultSpeed !== undefined ? body.defaultSpeed : target.defaultSpeed,
+        randomVariant: body.randomVariant !== undefined ? body.randomVariant : target.randomVariant,
         variants: body.variants !== undefined ? body.variants : target.variants
       });
       const r = validateToolPayload(merged, target, {

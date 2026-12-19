@@ -129,6 +129,7 @@ assert.equal(cfg0.data.tools.length, 63);
 assert.equal(cfg0.data.scenes.length, 12);
 assert.ok(cfg0.data.content.siteTitle, "content 应含站点标题");
 assert.ok(Array.isArray(cfg0.data.content.onboardingSteps));
+assert.equal(cfg0.data.tools.every((t) => t.randomVariant === false), true, "默认所有工具 randomVariant 为 false");
 
 const etag = cfg0.res.headers.get("etag");
 assert.ok(etag && etag.indexOf("defaults-1") >= 0, "应下发 ETag");
@@ -249,6 +250,17 @@ const rSynthVariants = await callCms("PATCH", `/api/asmr/admin/cms/tools/${synth
   variants: [{ src: "/asmr/audio/x.mp3" }]
 }));
 assert.equal(rSynthVariants.status, 400, "合成类不允许改 variants");
+
+// 随机变体：默认关闭，素材类 PATCH 可开启并回读；合成类强制关闭
+assert.equal(customTool.randomVariant, false, "新建素材工具默认不开启随机变体");
+const rRandomOn = await callCms("PATCH", `/api/asmr/admin/cms/tools/${customTool.id}`, jsonBody({ randomVariant: true }));
+assert.equal(rRandomOn.status, 200);
+assert.equal(rRandomOn.data.tools.find((t) => t.id === customTool.id).randomVariant, true, "PATCH randomVariant 应保存");
+const rRandomCfg = await callCms("GET", "/api/asmr/config");
+assert.equal(rRandomCfg.data.tools.find((t) => t.id === customTool.id).randomVariant, true, "公开配置应下发 randomVariant");
+const rSynthRandom = await callCms("PATCH", `/api/asmr/admin/cms/tools/${synthTool.id}`, jsonBody({ randomVariant: true }));
+assert.equal(rSynthRandom.status, 200);
+assert.equal(rSynthRandom.data.tools.find((t) => t.id === synthTool.id).randomVariant, false, "合成类不得开启随机变体");
 
 // 内置素材工具删除默认变体：落库快照为权威，重新 GET 不得把已删默认变体补回
 const earDef = cfg0.data.tools.find((t) => t.id === "ear-pick");

@@ -189,9 +189,18 @@ try {
   // 再次编辑并保存：已有变体必须保留原 id（否则预设/随机 AI 引用的 variant id 失效）
   await rc(`#asmr-tool-list .asmr-item[data-id="${sampleId}"] [data-act="edit"]`);
   await waitFor(() => tab.evaluate(`!!document.querySelector('.asmr-modal-mask')`), "编辑工具弹窗2");
+  assert.equal(await tab.evaluate(`document.querySelector('[data-f=randomVariant]').disabled`), false, "多变体素材工具可开启随机变体");
+  await rc('[data-f=randomVariant]');
   await rc('.asmr-modal [data-m="save"]');
   await waitFor(() => !!lastLog("PATCH", "/api/asmr/admin/cms/tools/ear-pick"), "保存编辑工具");
   assert.deepEqual(lastLog("PATCH", "/api/asmr/admin/cms/tools/ear-pick").body.variants.map((v) => v.id), ["a", "b"], "保存时应保留既有变体 id");
+  assert.equal(lastLog("PATCH", "/api/asmr/admin/cms/tools/ear-pick").body.randomVariant, true, "保存应带上 randomVariant=true");
+  // 合成类工具随机变体开关应禁用
+  await rc(`#asmr-tool-list .asmr-item[data-id="rain-light"] [data-act="edit"]`);
+  await waitFor(() => tab.evaluate(`!!document.querySelector('.asmr-modal-mask')`), "编辑合成类工具弹窗");
+  assert.equal(await tab.evaluate(`document.querySelector('[data-f=randomVariant]').disabled`), true, "合成类工具随机变体开关应禁用");
+  await rc('.asmr-modal [data-m="cancel"]');
+  await waitFor(() => tab.evaluate(`!document.querySelector('.asmr-modal-mask')`), "取消关闭合成工具弹窗");
 
   // 隐藏 / 显示（mock GET 仍返回未隐藏，但请求必须发出）
   await rc(`#asmr-tool-list .asmr-item[data-id="rain-light"] [data-act="hide"]`);
@@ -298,7 +307,7 @@ try {
   await tab.call("DOM.setFileInputFiles", { files: [path.join(ROOT, "asmr/audio/whisper/whisper_soft/whisper_soft-01.mp3")], backendNodeId: uploadChooser.backendNodeId });
   await waitFor(() => !!lastLog("POST", "/api/asmr/admin/uploads"), "上传音频应 POST /api/asmr/admin/uploads", 3500);
   await tab.call("Page.setInterceptFileChooserDialog", { enabled: false });
-  await waitFor(() => tab.evaluate(`document.querySelectorAll('#asmr-list .asmr-row').length === 1`), "上传后刷新列表");
+  await waitFor(() => tab.evaluate(`!!document.querySelector('#asmr-list .asmr-row[data-id="up-1"]') && !document.querySelector('#asmr-list .sk')`), "上传后刷新列表");
   // 试听 + 循环勾选
   await rc('#asmr-list .asmr-row[data-id="up-1"] [data-f=loop]');
   assert.equal(await tab.evaluate(`document.querySelector('#asmr-list .asmr-row[data-id="up-1"] audio').loop`), true, "循环勾选应作用到 audio");

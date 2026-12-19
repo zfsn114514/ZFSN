@@ -32,7 +32,11 @@ export class ToolChain {
     this.maxVolume = Number.isFinite(tool?.maxVolume) ? clamp(tool.maxVolume, 0.1, 1.5) : 1.5;
     this.volume = clamp(opts.volume ?? tool.defaultVolume ?? 0.8, 0, this.maxVolume);
     this.speed = opts.speed ?? 1;
-    this.variant = opts.variant ?? tool.variants?.[0]?.id ?? null;
+    const variants = Array.isArray(tool?.variants) ? tool.variants : [];
+    const randomCapable = !!(tool?.randomVariant && tool?.kind === 'sample' && variants.length > 1);
+    const explicitVariant = typeof opts.variant === 'string' && opts.variant ? opts.variant : null;
+    // 显式指定变体优先；开启随机且未指定时暂不落变体，由实例在每次起播时抽取
+    this.variant = explicitVariant || (randomCapable ? null : (variants[0]?.id ?? null));
     this.pan = opts.pan ?? 0;
     this.playing = false;
     this.timers = new Set();
@@ -175,6 +179,13 @@ export class ToolChain {
   setVariant(id) {
     this.variant = id;
     try { this.instance.setVariant?.(id); } catch (e) { console.warn('[asmr] setVariant', e); }
+  }
+
+  /** 随机变体工具被重新拿起时解除手动锁定，下次起播恢复随机 */
+  unlockRandomVariant() {
+    if (!(this.tool?.randomVariant && this.tool?.kind === 'sample' && Array.isArray(this.tool.variants) && this.tool.variants.length > 1)) return;
+    this.variant = null;
+    try { this.instance.unlockRandom?.(); } catch (e) { console.warn('[asmr] unlockRandom', e); }
   }
 
   dispose() {
@@ -509,6 +520,9 @@ export class AudioEngine {
   }
 
   forwardToolEvent(type, detail, chain) {
+    if (type === 'variant' && chain && detail && typeof detail.variant === 'string') {
+      chain.variant = detail.variant;
+    }
     if (type === 'lightning') {
       window.dispatchEvent(new CustomEvent('asmr:lightning', { detail: { ...(detail || {}), uid: chain?.uid } }));
     }

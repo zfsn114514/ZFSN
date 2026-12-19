@@ -88,6 +88,10 @@ function loadPrefs() {
 function savePrefs() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch {}
 }
+function isRandomVariantTool(tool) {
+  return !!(tool && tool.randomVariant && tool.kind === 'sample' && !tool.special
+    && Array.isArray(tool.variants) && tool.variants.length > 1);
+}
 function toolMaxVolume(id) {
   const t = state.toolById?.get?.(id);
   const mv = t && Number.isFinite(t.maxVolume) ? t.maxVolume : 1.2;
@@ -425,7 +429,9 @@ function pickUpTool(toolId) {
   ensureTransportPlay();
   engine.resume();
   const pf = toolPref(tool.id);
-  const chain = engine.createChain(tool, { volume: pf.volume, speed: pf.speed, variant: pf.variant ?? undefined });
+  // 随机变体工具忽略本地旧变体偏好，起播时再随机抽取
+  const variant = isRandomVariantTool(tool) ? undefined : (pf.variant ?? undefined);
+  const chain = engine.createChain(tool, { volume: pf.volume, speed: pf.speed, variant });
   state.held = { toolId: tool.id, chain, using: false, volume: pf.volume, speed: pf.speed, variant: chain.variant };
   markRecent(tool.id);
   showGhost();
@@ -530,6 +536,7 @@ function togglePlaced(item) {
 function pickupPlaced(item) {
   if (!item) return;
   item.chain.stop();
+  item.chain.unlockRandomVariant?.();
   item.chain.setPan(0);
   item.el.remove();
   state.placed = state.placed.filter((p) => p !== item);
@@ -661,10 +668,12 @@ function adjustSpeedTarget(target, deltaY) {
 
 // ── 弹窗系统（popover）─────────────────────────────────────────────
 let popoverClose = null;
+let popoverToolId = null;
 function closePopover() {
   if (popover.hidden) return;
   popover.hidden = true;
   popover.innerHTML = '';
+  popoverToolId = null;
   if (popoverClose) { popoverClose(); popoverClose = null; }
 }
 
@@ -696,7 +705,10 @@ function openToolPopover(target, anchor) {
     setState = (patch) => {
       if (patch.volume != null) { item.chain.setVolume(patch.volume); setToolPref(tool.id, { volume: patch.volume }); }
       if (patch.speed != null) { item.chain.setSpeed(patch.speed); setToolPref(tool.id, { speed: patch.speed }); }
-      if (patch.variant != null) { item.chain.setVariant(patch.variant); setToolPref(tool.id, { variant: patch.variant }); }
+      if (patch.variant != null) {
+        item.chain.setVariant(patch.variant);
+        if (!isRandomVariantTool(tool)) setToolPref(tool.id, { variant: patch.variant });
+      }
       refreshToolCards();
       notifyStateChange('tool-param');
     };
@@ -708,13 +720,19 @@ function openToolPopover(target, anchor) {
     setState = (patch) => {
       if (patch.volume != null) { held.volume = patch.volume; held.chain.setVolume(patch.volume); setToolPref(tool.id, { volume: patch.volume }); }
       if (patch.speed != null) { held.speed = patch.speed; held.chain.setSpeed(patch.speed); setToolPref(tool.id, { speed: patch.speed }); }
-      if (patch.variant != null) { held.variant = patch.variant; held.chain.setVariant(patch.variant); setToolPref(tool.id, { variant: patch.variant }); }
+      if (patch.variant != null) {
+        held.variant = patch.variant;
+        held.chain.setVariant(patch.variant);
+        if (!isRandomVariantTool(tool)) setToolPref(tool.id, { variant: patch.variant });
+      }
       refreshToolCards();
     };
   } else {
     tool = target.tool;
     getState = () => ({ ...toolPref(tool.id), pan: null });
     setState = (patch) => {
+      // 随机变体工具忽略手动点选写入的长期偏好
+      if (patch.variant != null && isRandomVariantTool(tool)) return;
       setToolPref(tool.id, patch);
       refreshToolCards();
     };
@@ -781,6 +799,7 @@ function openToolPopover(target, anchor) {
       });
     },
   });
+  popoverToolId = tool.id;
   function applyVariantRefresh() { closePopover(); openToolPopover(target, anchor); }
 }
 
@@ -1512,6 +1531,19 @@ function initSleepMedia() {
     }
     updateMediaPlayback();
   });
+  // 随机变体：实例起播抽到新变体后同步链状态、弹窗高亮与房间快照
+  window.addEventListener('asmr:tool-event', (e) => {
+    const d = e.detail;
+    if (!d || d.type !== 'variant') return;
+    const det = d.detail || {};
+    const vid = det.variant;
+    if (!vid) return;
+    if (state.held && state.held.chain.uid === d.uid) state.held.variant = vid;
+    notifyStateChange('set-variant');
+    if (!popover.hidden && popoverToolId && popoverToolId === det.toolId) {
+      popover.querySelectorAll('.pop__chip').forEach((c) => c.classList.toggle('is-on', c.dataset.variant === vid));
+    }
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tryRecoverInterrupted(); });
   window.addEventListener('focus', () => tryRecoverInterrupted());
   window.addEventListener('pageshow', () => tryRecoverInterrupted());
@@ -2159,7 +2191,8 @@ const appApi = {
     const yf = clamp(Number(y), 0.1, 0.92);
     const volume = clamp(Number(opts.volume ?? tool.defaultVolume ?? 0.8), 0, 1.5);
     const speed = clamp(Number(opts.speed ?? tool.defaultSpeed ?? 1), SPEED_MIN, SPEED_MAX);
-    const variant = opts.variant ?? tool.variants?.[0]?.id ?? undefined;
+    const explicitVariant = typeof opts.variant === 'string' && opts.variant ? opts.variant : undefined;
+    const variant = explicitVariant || (isRandomVariantTool(tool) ? undefined : (tool.variants?.[0]?.id ?? undefined));
     const chain = engine.createChain(tool, { volume, speed, variant, pan: clamp((xf - 0.5) * 2, -1, 1) });
     const item = { uid: `p${++uidSeq}`, toolId, x: xf, y: yf, on: opts.on !== false, chain };
     item.el = createPlacedEl(item);
