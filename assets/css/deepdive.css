@@ -901,8 +901,10 @@ html[data-theme=deepdive] #visitor-theme-toggle:hover{border-color:var(--dd-sign
   }
   html[data-theme=deepdive] .nav button::before{display:none}
   html[data-theme=deepdive] .nav button .ni{display:block;width:16px;height:16px}
+  /* 右上角避开右下角的弹幕开关：弹幕按钮 z-index:90 且两者矩形几乎重合，
+     留在下方会整个盖住主题按钮，导致手机上完全点不到。 */
   html[data-theme=deepdive] #visitor-theme-toggle{
-    left:auto;right:14px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));
+    left:auto;right:14px;top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;z-index:70;
     width:42px;height:42px;padding:0;justify-content:center;border-radius:50%;font-size:0;gap:0;
   }
   html[data-theme=deepdive] #visitor-theme-toggle>span{font-size:17px}
