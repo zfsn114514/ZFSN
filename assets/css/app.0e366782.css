@@ -2427,33 +2427,32 @@ html .nav button{font-size:12.5px}
    6) ABOUT ME // 标题
    ══════════════════════════════════════════════════════════════ */
 
-/* ── 1. 头像：白色发光描边 + 青色 HUD 瞄准框 ── */
-.hero .avatar-stage{
+/* ── 1. 经典主题头像：白色发光描边 + 青色 HUD 瞄准框（只作用于 classic，避免污染其他主题） ── */
+html[data-theme="classic"] .hero .avatar-stage{
   --hud:var(--red);            /* 青色 #22d3ee */
 }
-.hero .face.front img{
+html[data-theme="classic"] .hero .face.front img{
   border:2px solid rgba(255,255,255,.85);
   box-shadow:0 0 0 1px rgba(255,255,255,.28),0 0 40px rgba(34,211,238,.28),0 26px 70px rgba(0,0,0,.75);
 }
 /* 左右对称横线 + 端点刻度（参考图 HUD 瞄准框的两侧延长线） */
-.hero .avatar-stage::before,
-.hero .avatar-stage::after{
+html[data-theme="classic"] .hero .avatar-stage::before,
+html[data-theme="classic"] .hero .avatar-stage::after{
   content:"";position:absolute;top:50%;width:34px;height:1px;
   background:linear-gradient(90deg,transparent,var(--hud));
   pointer-events:none;
 }
-.hero .avatar-stage::before{right:calc(100% + 14px);background:linear-gradient(90deg,var(--hud),transparent)}
-.hero .avatar-stage::after{left:calc(100% + 14px)}
+html[data-theme="classic"] .hero .avatar-stage::before{right:calc(100% + 14px);background:linear-gradient(90deg,var(--hud),transparent)}
+html[data-theme="classic"] .hero .avatar-stage::after{left:calc(100% + 14px)}
 
 /* 四角 L 括弧 HUD（单个伪元素 + 4 个 box-shadow 画四角，零额外 DOM） */
-.hero .profile-visual{position:relative;display:inline-block}
-/* 经典 / 星河主题沿用同一文档流：头像牌必须独占一行居中，避免与下方 ZFSN 标题并排重叠。 */
-html[data-theme=classic] .hero .profile-visual,
+html[data-theme="classic"] .hero .profile-visual{position:relative;display:block;width:fit-content;margin-left:auto;margin-right:auto}
+/* 星河主题沿用同一文档流：头像牌必须独占一行居中，避免与下方 ZFSN 标题并排重叠。 */
 html[data-theme=galaxy] .hero .profile-visual{display:block;width:fit-content;margin-left:auto;margin-right:auto}
 /* 头像外圈光环会向下探出 20px，提示文字下移避开光环，避免文字被描边穿过。 */
 html[data-theme=classic] .hero .flip-hint,
 html[data-theme=galaxy] .hero .flip-hint{margin-top:-8px}
-.hero .profile-visual::before{
+html[data-theme="classic"] .hero .profile-visual::before{
   content:"";position:absolute;inset:-18px;pointer-events:none;
   box-shadow:
     -14px -14px 0 -13px var(--hud), -14px -14px 0 -12px var(--hud),   /* 左上角 */
@@ -2463,7 +2462,7 @@ html[data-theme=galaxy] .hero .flip-hint{margin-top:-8px}
   border-radius:50%;
 }
 /* 十字准线：上下左右四条短刻度线 */
-.hero .profile-visual::after{
+html[data-theme="classic"] .hero .profile-visual::after{
   content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;
   transform:translate(-50%,-50%);pointer-events:none;
   background:
@@ -2475,16 +2474,20 @@ html[data-theme=galaxy] .hero .flip-hint{margin-top:-8px}
 }
 
 
-/* ── 2. 标题四角 L 形角标（.name 用 ::before，::after 已被 hover 辉光占用） ── */
-.hero .name{position:relative;display:inline-block}
-.hero .name::before{
-  content:"";position:absolute;inset:-14px -22px;pointer-events:none;
-  box-shadow:
-    -18px -18px 0 -17px var(--red), -18px -18px 0 -16px var(--red),
-     18px -18px 0 -17px var(--red),  18px -18px 0 -16px var(--red),
-    -18px  18px 0 -17px var(--red), -18px  18px 0 -16px var(--red),
-     18px  18px 0 -17px var(--red),  18px  18px 0 -16px var(--red);
-  opacity:.6;
+/* ── 2. 标题四角 L 形角标（仅经典主题；.name 用 ::before，::after 已被 hover 辉光占用） ── */
+html[data-theme="classic"] .hero .name{position:relative;display:inline-block}
+html[data-theme="classic"] .hero .name::before{
+  content:"";position:absolute;inset:-12px -20px;pointer-events:none;opacity:.7;
+  background:
+    linear-gradient(var(--red),var(--red)) left top/26px 2px no-repeat,
+    linear-gradient(var(--red),var(--red)) left top/2px 22px no-repeat,
+    linear-gradient(var(--red),var(--red)) right top/26px 2px no-repeat,
+    linear-gradient(var(--red),var(--red)) right top/2px 22px no-repeat,
+    linear-gradient(var(--red),var(--red)) left bottom/26px 2px no-repeat,
+    linear-gradient(var(--red),var(--red)) left bottom/2px 22px no-repeat,
+    linear-gradient(var(--red),var(--red)) right bottom/26px 2px no-repeat,
+    linear-gradient(var(--red),var(--red)) right bottom/2px 22px no-repeat;
+  filter:drop-shadow(0 0 6px rgba(34,211,238,.35));
 }
 
 /* ── 3. 顶部导航竖线分隔 + 右上等宽 PING 状态 ── */
