@@ -2380,3 +2380,9 @@ html[data-motion=off] .card .c3d{transform:none!important}
 html .nav button{font-size:12.5px}
 @media(max-width:760px){html .nav button{font-size:11px}}
 
+
+/* 经典 / 星河主题：头像牌独占一行居中，避免与下方 ZFSN 标题并排重叠；提示文字避开头像外圈光环。 */
+html[data-theme=classic] .hero .profile-visual,
+html[data-theme=galaxy] .hero .profile-visual{display:block;width:fit-content;margin-left:auto;margin-right:auto}
+html[data-theme=classic] .hero .flip-hint,
+html[data-theme=galaxy] .hero .flip-hint{margin-top:-8px}
