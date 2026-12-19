@@ -1,11 +1,19 @@
 /* ZF ASMR 音频上传与归类（#6）：路由 / 鉴权 / KV 持久化单测。
- * 不依赖第三方库；用内存伪造 MEDIA KV 与 D1（sessions / voice_users），
- * 直接调用 src/asmr-media.js 的 handleAsmrMedia。
- * 运行：node tests/asmr/asmr-media.test.mjs
+ * 新权限模型：普通用户上传 / 列表 / 删除一律 403；音频仅管理员或被
+ * 当前 CMS 配置的工具变体引用后公开可读；library 非管理员返回空列表。
+ * 不依赖第三方库；用内存伪造 MEDIA KV 与 D1（sessions 管理员令牌），
+ * 直接调用 src/asmr-media.js 与 src/asmr-cms.js。
+ * 运行：node --no-warnings tests/asmr/asmr-media.test.mjs
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { handleAsmrMedia, ASMR_UPLOAD_MAX_BYTES } from "../../src/asmr-media.js";
+import { handleAsmrCms } from "../../src/asmr-cms.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 /* ── 伪造数据库（voice_sessions JOIN voice_users；sessions 管理员令牌）── */
 
@@ -71,16 +79,29 @@ const MEDIA = {
   async list() { return { keys: [...mediaStore.keys()].map((name) => ({ name })) }; }
 };
 
-const env = { DB, MEDIA };
+/* ── 伪造静态资源绑定：默认快照（供分类白名单读取）───────────────── */
+
+const ASSETS = {
+  async fetch(req) {
+    const u = typeof req === "string" ? req : req.url;
+    if (u === "/asmr/data/cms-defaults.json") {
+      const body = fs.readFileSync(path.join(ROOT, "asmr/data/cms-defaults.json"), "utf8");
+      return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response(null, { status: 404 });
+  }
+};
+
+const env = { DB, MEDIA, ASSETS };
 
 /* ── 请求助手 ─────────────────────────────────────────────────── */
 
-async function call(method, path, opts = {}) {
+async function call(handler, method, path, opts = {}) {
   const headers = new Headers(opts.headers || {});
   if (opts.token) headers.set("Cookie", `zf_voice_sid=${opts.token}`);
   if (opts.adminToken) headers.set("X-Admin-Token", opts.adminToken);
   const url = new URL("https://asmr.local" + path);
-  const res = await handleAsmrMedia(
+  const res = await handler(
     new Request(url.toString(), { method, headers, body: opts.body }),
     env, {}, url
   );
@@ -93,6 +114,9 @@ async function call(method, path, opts = {}) {
   return { status: res.status, data, res };
 }
 
+const callMedia = (method, path, opts) => call(handleAsmrMedia, method, path, opts);
+const callCms = (method, path, opts) => call(handleAsmrCms, method, path, { adminToken: "admin-token", ...opts });
+
 function mp3File(name, bytes) {
   const form = new FormData();
   form.append("file", new File([bytes], name, { type: "audio/mpeg" }));
@@ -101,143 +125,211 @@ function mp3File(name, bytes) {
 
 const MP3_BYTES = new Uint8Array([0xff, 0xfb, 0x90, 0x00, 0x10, 0x20, 0x30]);
 
-/* ── 1. 未登录上传必须 401 ────────────────────────────────────── */
+async function adminUpload(name) {
+  const r = await callMedia("POST", "/api/asmr/admin/uploads", {
+    adminToken: "admin-token",
+    body: mp3File(name, MP3_BYTES)
+  });
+  assert.equal(r.status, 201, "管理员上传应返回 201");
+  return r.data.item;
+}
 
-const r401 = await call("POST", "/api/asmr/uploads", { body: mp3File("a.mp3", MP3_BYTES) });
-assert.equal(r401.status, 401, "未登录上传应返回 401");
-assert.match(r401.data.error, /登录/);
+/* ── 1. 普通用户上传一律 403（未登录 / 已登录均拒绝）────────────── */
 
-/* ── 2. 非法扩展名必须 400 ────────────────────────────────────── */
+const rAnonUp = await callMedia("POST", "/api/asmr/uploads", { body: mp3File("a.mp3", MP3_BYTES) });
+assert.equal(rAnonUp.status, 403, "未登录上传应 403");
+assert.match(rAnonUp.data.error, /仅管理员/);
 
 await seedSession("alice-token", "u1");
-const rBad = await call("POST", "/api/asmr/uploads", {
+const rUserUp = await callMedia("POST", "/api/asmr/uploads", {
   token: "alice-token",
-  body: mp3File("evil.exe", MP3_BYTES)
+  body: mp3File("x.mp3", MP3_BYTES)
 });
-assert.equal(rBad.status, 400, "非法扩展名应返回 400");
-assert.match(rBad.data.error, /mp3|格式/);
+assert.equal(rUserUp.status, 403, "普通用户上传应 403");
 
-/* ── 3. 超过 10MB 必须 413 ────────────────────────────────────── */
+/* ── 2. 列表 / 删除非管理员 403 ────────────────────────────────── */
 
-const big = new Uint8Array(ASMR_UPLOAD_MAX_BYTES + 1);
-const rBig = await call("POST", "/api/asmr/uploads?name=big.mp3", {
-  token: "alice-token",
-  headers: { "content-type": "audio/mpeg" },
-  body: big
-});
-assert.equal(rBig.status, 413, "超限应返回 413");
-assert.match(rBig.data.error, /10\s?MB/);
+const rListAnon = await callMedia("GET", "/api/asmr/uploads");
+assert.equal(rListAnon.status, 403, "未登录读上传列表应 403");
+const rListUser = await callMedia("GET", "/api/asmr/uploads", { token: "alice-token" });
+assert.equal(rListUser.status, 403, "普通用户读上传列表应 403");
 
-/* ── 4. 上传成功 → 我的列表可见 → 本人可读 ────────────────────── */
+const rDelUser = await callMedia("DELETE", "/api/asmr/uploads/abcdef123456", { token: "alice-token" });
+assert.equal(rDelUser.status, 403, "普通用户删除应 403");
 
-const rUp = await call("POST", "/api/asmr/uploads", {
-  token: "alice-token",
-  body: mp3File("我的吹气.mp3", MP3_BYTES)
-});
-assert.equal(rUp.status, 201, "合法上传应返回 201");
-const item = rUp.data.item;
-assert.ok(item.id, "应生成 id");
-assert.equal(item.userId, "u1");
-assert.equal(item.category, "mine");
-assert.equal(item.published, false);
-assert.equal(item.size, MP3_BYTES.length);
+/* ── 3. library 非管理员返回空列表 ────────────────────────────── */
 
-const rMine = await call("GET", "/api/asmr/uploads", { token: "alice-token" });
-assert.equal(rMine.status, 200);
-assert.equal(rMine.data.items.length, 1, "我的上传列表应包含该音频");
-assert.equal(rMine.data.items[0].id, item.id);
+const rLibAnon = await callMedia("GET", "/api/asmr/library");
+assert.equal(rLibAnon.status, 200);
+assert.deepEqual(rLibAnon.data.items, [], "非管理员 library 不暴露任何上传");
 
-const rMineOther = await call("GET", "/api/asmr/uploads", {});
-assert.equal(rMineOther.status, 401, "未登录读我的列表应 401");
+/* ── 4. 管理员上传：私有记录他人不可读，管理员可读 ──────────────── */
 
-/* ── 5. 他人不可读（403），公开后他人可读 ──────────────────────── */
-
+const priv = await adminUpload("私有后台.mp3");
 await seedSession("bob-token", "u2");
-const rOwn = await call("GET", `/api/asmr/uploads/${item.id}/file`, { token: "alice-token" });
-assert.equal(rOwn.status, 200, "本人应能读取自己的音频");
-assert.equal(rOwn.res.headers.get("content-type"), "audio/mpeg");
-assert.ok(rOwn.res.headers.get("cache-control"));
 
-const rOther = await call("GET", `/api/asmr/uploads/${item.id}/file`, { token: "bob-token" });
-assert.equal(rOther.status, 403, "未公开时他人应被拒绝");
+const rPrivOther = await callMedia("GET", `/api/asmr/uploads/${priv.id}/file`, { token: "bob-token" });
+assert.equal(rPrivOther.status, 403, "未被配置引用的他人上传不可读");
+const rPrivAdmin = await callMedia("GET", `/api/asmr/uploads/${priv.id}/file`, { adminToken: "admin-token" });
+assert.equal(rPrivAdmin.status, 200, "管理员可读");
+assert.equal(rPrivAdmin.res.headers.get("content-type"), "audio/mpeg");
 
-/* ── 6. 管理员 PATCH：归类 / 映射工具 / 公开状态持久化 ────────── */
+const rAdminList = await callMedia("GET", "/api/asmr/admin/uploads", { adminToken: "admin-token" });
+assert.equal(rAdminList.status, 200);
+assert.equal(rAdminList.data.items.length, 1);
 
-const rPatch = await call("PATCH", `/api/asmr/admin/uploads/${item.id}`, {
+/* ── 5. 被 CMS 工具变体引用后公开可读；未引用仍 403 ────────────── */
+
+const linked = await adminUpload("待引用.mp3");
+const unlinked = await adminUpload("未引用.mp3");
+
+const rUnlinked = await callMedia("GET", `/api/asmr/uploads/${unlinked.id}/file`, { token: "bob-token" });
+assert.equal(rUnlinked.status, 403, "未引用上传仍应 403");
+
+const rLink = await callCms("POST", "/api/asmr/admin/cms/tools", {
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({
+    name: "引用工具", category: "pleasure",
+    variants: [{ uploadId: linked.id, name: "标准" }]
+  })
+});
+assert.equal(rLink.status, 200, "挂接上传为工具变体应成功");
+
+const rLinked = await callMedia("GET", `/api/asmr/uploads/${linked.id}/file`, { token: "bob-token" });
+assert.equal(rLinked.status, 200, "被配置变体引用后非管理员可读");
+const rLinkedAdmin = await callMedia("GET", `/api/asmr/uploads/${linked.id}/file`, { adminToken: "admin-token" });
+assert.equal(rLinkedAdmin.status, 200);
+
+/* ── 6. 管理员 PATCH：归类 / 循环 / 增益校验 ───────────────────── */
+
+const rPatch = await callMedia("PATCH", `/api/asmr/admin/uploads/${linked.id}`, {
   adminToken: "admin-token",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({
-    category: "pleasure",
-    toolId: "ear-blow",
-    toolName: "吹气",
-    variantName: "柔风",
-    published: true
+    category: "pleasure", toolId: "ear-blow", toolName: "吹气",
+    variantName: "柔风", loopStart: 1.25, loopEnd: 3.5, gain: 1.5
   })
 });
-assert.equal(rPatch.status, 200, "管理员 PATCH 应成功");
+assert.equal(rPatch.status, 200, "合法归类 / 循环 / 增益应保存");
 const patched = rPatch.data.item;
 assert.equal(patched.category, "pleasure");
 assert.equal(patched.toolId, "ear-blow");
-assert.equal(patched.toolName, "吹气");
 assert.equal(patched.variantName, "柔风");
-assert.equal(patched.published, true);
+assert.equal(patched.loopStart, 1.25);
+assert.equal(patched.loopEnd, 3.5);
+assert.equal(patched.gain, 1.5);
 
-const rPatchBad = await call("PATCH", `/api/asmr/admin/uploads/${item.id}`, {
+// 非法分类 → 400
+const rPatchBadCat = await callMedia("PATCH", `/api/asmr/admin/uploads/${linked.id}`, {
   adminToken: "admin-token",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ category: "not-a-category" })
 });
-assert.equal(rPatchBad.status, 400, "非法分类应被拒绝");
+assert.equal(rPatchBadCat.status, 400, "非法分类应被拒绝");
 
-/* 未带管理员令牌的 PATCH 必须 403 */
-const rPatchNoAuth = await call("PATCH", `/api/asmr/admin/uploads/${item.id}`, {
+// 非管理员 PATCH → 403
+const rPatchNoAuth = await callMedia("PATCH", `/api/asmr/admin/uploads/${linked.id}`, {
   token: "alice-token",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ published: false })
 });
 assert.equal(rPatchNoAuth.status, 403, "普通用户不能调管理接口");
 
-/* ── 7. 公开后进入 library，他人可读 ──────────────────────────── */
+// 循环区间与增益越界
+const ss = await adminUpload("单边循环.mp3");
+const rLoopBad2 = await callMedia("PATCH", `/api/asmr/admin/uploads/${ss.id}`, {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ loopStart: 1 })
+});
+assert.equal(rLoopBad2.status, 400, "循环起点与终点需同时填写");
 
-const rLib = await call("GET", "/api/asmr/library");
-assert.equal(rLib.status, 200);
-assert.equal(rLib.data.items.length, 1, "公开音频应出现在公开库");
-const lib = rLib.data.items[0];
-assert.equal(lib.id, item.id);
-assert.equal(lib.toolId, "ear-blow");
-assert.equal(lib.variantName, "柔风");
-assert.ok(lib.fileUrl, "应返回 fileUrl");
+const rLoopBad1 = await callMedia("PATCH", `/api/asmr/admin/uploads/${linked.id}`, {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ loopStart: 3, loopEnd: 3 })
+});
+assert.equal(rLoopBad1.status, 400, "起点等于终点应被拒绝");
 
-const rOtherRead = await call("GET", `/api/asmr/uploads/${item.id}/file`, { token: "bob-token" });
-assert.equal(rOtherRead.status, 200, "公开后他人应可读");
+const rGainBad1 = await callMedia("PATCH", `/api/asmr/admin/uploads/${linked.id}`, {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ gain: 5 })
+});
+assert.equal(rGainBad1.status, 400, "增益 > 4 应被拒绝");
+const rGainBad2 = await callMedia("PATCH", `/api/asmr/admin/uploads/${linked.id}`, {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ gain: 0.1 })
+});
+assert.equal(rGainBad2.status, 400, "增益 < 0.25 应被拒绝");
 
-/* 管理试听接口也可读取 */
-const rAdminAudio = await call("GET", `/api/asmr/admin/uploads/${item.id}/audio`, { adminToken: "admin-token" });
-assert.equal(rAdminAudio.status, 200);
+/* ── 7. 批量归类 ───────────────────────────────────────────────── */
 
-/* ── 8. 管理员删除：文件与索引都清除 ───────────────────────────── */
+const b1 = await adminUpload("批量一.mp3");
+const b2 = await adminUpload("批量二.mp3");
+const rBatch = await callMedia("POST", "/api/asmr/admin/uploads/batch", {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({
+    ids: [b1.id, b2.id],
+    patch: { category: "fire", toolId: "stream", toolName: "溪流", variantName: "急湍",
+      loopStart: 0, loopEnd: 2.4, gain: 0.8 }
+  })
+});
+assert.equal(rBatch.status, 200);
+assert.equal(rBatch.data.updated, 2, "两条都应更新");
+assert.deepEqual(rBatch.data.failed, []);
 
-const rAdminList = await call("GET", "/api/asmr/admin/uploads", { adminToken: "admin-token" });
-assert.equal(rAdminList.status, 200);
-assert.equal(rAdminList.data.items.length, 1);
+const rAdminList2 = await callMedia("GET", "/api/asmr/admin/uploads", { adminToken: "admin-token" });
+const byId = Object.fromEntries(rAdminList2.data.items.map((x) => [x.id, x]));
+for (const id of [b1.id, b2.id]) {
+  const m = byId[id];
+  assert.equal(m.category, "fire");
+  assert.equal(m.toolId, "stream");
+  assert.equal(m.variantName, "急湍");
+  assert.equal(m.loopStart, 0);
+  assert.equal(m.loopEnd, 2.4);
+  assert.equal(m.gain, 0.8);
+}
 
-const rDel = await call("DELETE", `/api/asmr/admin/uploads/${item.id}`, { adminToken: "admin-token" });
+// 批量：非法分类记入 failed；空 ids → 400；越权 → 403
+const rBatchBad = await callMedia("POST", "/api/asmr/admin/uploads/batch", {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ ids: [b1.id], patch: { category: "nope" } })
+});
+assert.equal(rBatchBad.status, 200);
+assert.equal(rBatchBad.data.updated, 0);
+assert.equal(rBatchBad.data.failed.length, 1, "非法分类应记入 failed");
+
+const rBatchEmpty = await callMedia("POST", "/api/asmr/admin/uploads/batch", {
+  adminToken: "admin-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ ids: [], patch: { category: "fire" } })
+});
+assert.equal(rBatchEmpty.status, 400, "空 ids 应被拒绝");
+
+const rBatchNoAuth = await callMedia("POST", "/api/asmr/admin/uploads/batch", {
+  token: "alice-token",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ ids: [b1.id], patch: { category: "fire" } })
+});
+assert.equal(rBatchNoAuth.status, 403, "普通用户不能调批量接口");
+
+/* ── 8. 管理员删除：文件 / 元数据 / 索引全部清除 ────────────────── */
+
+const rDel = await callMedia("DELETE", `/api/asmr/admin/uploads/${priv.id}`, { adminToken: "admin-token" });
 assert.equal(rDel.status, 200, "管理员删除应成功");
 
-const fileGone = await MEDIA.get("asmr/file/" + item.id, "arrayBuffer");
+const fileGone = await MEDIA.get("asmr/file/" + priv.id, "arrayBuffer");
 assert.equal(fileGone, null, "KV 文件应已删除");
-const metaGone = await MEDIA.get("asmr/meta/" + item.id, "json");
+const metaGone = await MEDIA.get("asmr/meta/" + priv.id, "json");
 assert.equal(metaGone, null, "元数据应已删除");
 const index = await MEDIA.get("asmr/index", "json");
-assert.deepEqual(index, [], "全局索引应为空");
-const userIndex = await MEDIA.get("asmr/user/u1", "json");
-assert.deepEqual(userIndex, [], "用户索引应为空");
+assert.ok(Array.isArray(index) && !index.includes(priv.id), "全局索引应不含已删记录");
 
-const rAfterDel = await call("GET", `/api/asmr/uploads/${item.id}/file`, { token: "alice-token" });
+const rAfterDel = await callMedia("GET", `/api/asmr/uploads/${priv.id}/file`, { adminToken: "admin-token" });
 assert.equal(rAfterDel.status, 404, "删除后再读取应 404");
-
-/* 普通用户删除他人上传应 403；删除自己的可以（此处记录分支行为） */
-const rOwnerDel403 = await call("DELETE", `/api/asmr/uploads/${item.id}`, { token: "bob-token" });
-assert.equal(rOwnerDel403.status, 404, "记录已不存在时返回 404");
 
 console.log("asmr-media.test.mjs: 全部通过");

@@ -7,24 +7,27 @@
  *    · 全局索引：  asmr/index（JSON 数组，存 id）
  *    · 用户索引：  asmr/user/<userId>（JSON 数组，存 id）
  *
- *  鉴权复用 ZF 语音会话（voice-auth.js 的 currentUser，含游客 role='guest'）；
- *  管理接口复用 adminContext（X-Admin-Token 或语音管理员 Cookie）。
+ *  鉴权复用 adminContext（X-Admin-Token 或语音管理员 Cookie）；
+ *  普通用户上传 / 列表 / 删除一律 403，仅管理员可操作。
  *
  *  路由约定：本模块只处理下列路径；其它 /api/asmr/* 一律返回 null，
  *  交回 #7 的 handleAsmrAPI（/api/asmr/me、/api/asmr/rooms*）。
- *    GET    /api/asmr/library                  公开库（无需登录）
- *    GET    /api/asmr/uploads                  我的上传（登录）
- *    POST   /api/asmr/uploads                  上传（登录）
- *    GET    /api/asmr/uploads/<id>/file        音频字节（本人 / 公开 / 管理员）
- *    DELETE /api/asmr/uploads/<id>            删除本人上传
+ *    GET    /api/asmr/library                  公开库（非管理员返回空列表）
+ *    GET    /api/asmr/uploads                  上传列表（仅管理员）
+ *    POST   /api/asmr/uploads                  一律 403（仅管理员可后台上传）
+ *    GET    /api/asmr/uploads/<id>/file        音频字节（管理员 / 被配置变体引用）
+ *    DELETE /api/asmr/uploads/<id>            删除（仅管理员）
  *    GET    /api/asmr/admin/uploads            全部上传（管理员）
- *    PATCH  /api/asmr/admin/uploads/<id>       归类 / 映射工具 / 公开状态（管理员）
+ *    POST   /api/asmr/admin/uploads            管理员直接上传音频（管理员）
+ *    POST   /api/asmr/admin/uploads/batch     批量归类 / 循环 / 增益（管理员）
+ *    PATCH  /api/asmr/admin/uploads/<id>       归类 / 映射工具 / 公开状态 / 循环 / 增益（管理员）
  *    DELETE /api/asmr/admin/uploads/<id>        删除（管理员，清文件与索引）
  *    GET    /api/asmr/admin/uploads/<id>/audio 管理员试听字节流
  * ══════════════════════════════════════════════════════════════ */
 
 import * as L from "./lib.js";
-import { currentUser, adminContext } from "./voice-auth.js";
+import { adminContext } from "./voice-auth.js";
+import { readConfig } from "./asmr-cms.js";
 
 /* ── 常量 ────────────────────────────────────────────────────── */
 
@@ -53,10 +56,22 @@ const EXT_BY_MIME = {
   "audio/mp4": "m4a"
 };
 
-/** 允许落到工具库的分类（与契约第 3 节一致；mine 为默认私有分类）。 */
-const CATEGORY_WHITELIST = [
-  "scene", "weather", "nature", "pleasure", "bottle", "nsfw", "mine", "device"
-];
+/**
+ * 允许落到工具库的分类：取当前 CMS 配置的分类 id，兜底旧 mine / whisper。
+ * 普通用户上传已被后端禁用，分类校验仅作用于管理员归类接口。
+ */
+async function categoryWhitelist(env) {
+  const set = new Set(["mine", "whisper"]);
+  try {
+    const cfg = await readConfig(env);
+    for (const c of cfg.categories) set.add(c.id);
+  } catch (_) { /* 配置读取失败时仅保留兜底分类 */ }
+  return set;
+}
+
+/** 响度归一化增益（线性）允许区间，默认 1（不增减）。 */
+const GAIN_MIN = 0.25;
+const GAIN_MAX = 4;
 
 const META_PREFIX = "asmr/meta/";
 const FILE_PREFIX = "asmr/file/";
@@ -137,7 +152,11 @@ function publicView(meta) {
     fileUrl: "/api/asmr/uploads/" + meta.id + "/file",
     mime: meta.mime || "",
     size: Number(meta.size) || 0,
-    authorName: meta.userName || ""
+    authorName: meta.userName || "",
+    loopStart: meta.loopStart == null ? null : Number(meta.loopStart),
+    loopEnd: meta.loopEnd == null ? null : Number(meta.loopEnd),
+    gain: Number(meta.gain) || 1,
+    duration: Number(meta.duration) || null
   };
 }
 
@@ -150,10 +169,88 @@ function ownerView(meta) {
   });
 }
 
-async function requireActiveUser(env, request) {
-  const user = await currentUser(env, request);
-  if (!user || user.status !== "active") return null;
-  return user;
+/* ── 元数据校验与批量打补丁 ────────────────────────────────────── */
+
+/** 解析循环区间；null / "" 表示整段循环。返回 { value } 或 { invalid, reason }。 */
+function parseLoopPoint(v) {
+  if (v === null || v === undefined || v === "") return { value: null };
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return { invalid: true, reason: "循环点必须是非负数字" };
+  return { value: n };
+}
+
+/** 校验并写入 loopStart / loopEnd（秒）。返回 { error, status } 或 null。 */
+function applyLoopRange(meta, body) {
+  let start = meta.loopStart == null ? null : Number(meta.loopStart);
+  let end = meta.loopEnd == null ? null : Number(meta.loopEnd);
+  if (body.loopStart !== undefined) {
+    const r = parseLoopPoint(body.loopStart);
+    if (r.invalid) return { error: r.reason, status: 400 };
+    start = r.value;
+  }
+  if (body.loopEnd !== undefined) {
+    const r = parseLoopPoint(body.loopEnd);
+    if (r.invalid) return { error: r.reason, status: 400 };
+    end = r.value;
+  }
+  if (start === null && end === null) {
+    meta.loopStart = null;
+    meta.loopEnd = null;
+    return null;
+  }
+  if (start === null || end === null) return { error: "循环起点与终点必须同时填写", status: 400 };
+  if (!(start < end)) return { error: "循环起点必须小于终点", status: 400 };
+  meta.loopStart = start;
+  meta.loopEnd = end;
+  return null;
+}
+
+/** 校验并写入 gain（线性增益）。返回 { error, status } 或 null。 */
+function applyGain(meta, body) {
+  if (body.gain === undefined) return null;
+  if (body.gain === null || body.gain === "") {
+    meta.gain = 1;
+    return null;
+  }
+  const n = Number(body.gain);
+  if (!Number.isFinite(n)) return { error: "增益必须是数字", status: 400 };
+  if (n < GAIN_MIN || n > GAIN_MAX) return { error: "增益需在 " + GAIN_MIN + " ~ " + GAIN_MAX + " 之间", status: 400 };
+  meta.gain = n;
+  return null;
+}
+
+/**
+ * 把管理端补丁写入元数据（单条 PATCH 与批量接口共用）。
+ * 校验失败返回 { error, status }；通过返回 null 并原地修改 meta。
+ */
+async function applyAdminPatch(env, meta, body) {
+  if (body.category !== undefined) {
+    const cat = String(body.category || "").trim();
+    const wl = await categoryWhitelist(env);
+    if (!wl.has(cat)) return { error: "分类不合法", status: 400 };
+    meta.category = cat;
+  }
+  if (body.toolId !== undefined) {
+    meta.toolId = body.toolId ? L.clean(body.toolId, 64) : null;
+  }
+  if (body.toolName !== undefined) {
+    meta.toolName = body.toolName ? L.clean(body.toolName, 60) : null;
+  }
+  if (body.variantName !== undefined) {
+    meta.variantName = body.variantName ? L.clean(body.variantName, 40) : null;
+  }
+  if (body.published !== undefined) {
+    meta.published = body.published === true || body.published === "true";
+  }
+  const loopErr = applyLoopRange(meta, body);
+  if (loopErr) return loopErr;
+  const gainErr = applyGain(meta, body);
+  if (gainErr) return gainErr;
+  if (body.duration !== undefined) {
+    const d = Number(body.duration);
+    meta.duration = Number.isFinite(d) && d > 0 ? d : null;
+  }
+  return null;
 }
 
 /* ── 上传解析 ────────────────────────────────────────────────── */
@@ -174,11 +271,15 @@ async function parseUpload(request, url) {
   let bytes = null;
   let fileName = "";
   let mimeFromReq = "";
+  const fields = {};
 
   if (ct.indexOf("multipart/form-data") === 0) {
     let form = null;
     try { form = await request.formData(); } catch (_) {
       return { error: "上传内容不是有效的表单", status: 400 };
+    }
+    for (const [k, v] of form.entries()) {
+      if (typeof v === "string") fields[k] = v;
     }
     const file = form.get("file");
     if (!file || typeof file.arrayBuffer !== "function") {
@@ -215,7 +316,7 @@ async function parseUpload(request, url) {
 
   const base = fileName.replace(/\.[^.]+$/, "").trim() || "audio";
   const name = safeName(base, "audio") + "." + type.ext;
-  return { bytes, name, mime: type.mime, ext: type.ext };
+  return { bytes, name, mime: type.mime, ext: type.ext, fields };
 }
 
 function contentDispositionName(header) {
@@ -240,12 +341,27 @@ function audioResponse(meta, bytes) {
   });
 }
 
-/** 文件访问控制：本人 / 已公开 / 管理员。 */
+/**
+ * 文件访问控制：管理员，或该上传被当前公开配置的工具变体引用。
+ * 不再对普通用户 / 旧 published / 归属本人开放。
+ */
 async function canRead(env, request, meta, ac) {
   if (ac) return true; // 管理员
-  const user = await requireActiveUser(env, request);
-  if (user && user.id === meta.userId) return true;
-  return !!meta.published;
+  return isUploadReferenced(env, meta.id);
+}
+
+/** 上传 id 是否被当前公开配置 tools[].variants[].src 引用。 */
+async function isUploadReferenced(env, id) {
+  try {
+    const cfg = await readConfig(env);
+    const needle = "/api/asmr/uploads/" + id + "/file";
+    for (const t of cfg.tools) {
+      for (const v of (t.variants || [])) {
+        if (v.src === needle) return true;
+      }
+    }
+  } catch (_) { /* 配置读取失败时按未引用处理 */ }
+  return false;
 }
 
 /* ══ HTTP 分发 ══════════════════════════════════════════════════ */
@@ -255,8 +371,10 @@ export async function handleAsmrMedia(request, env, ctx, url) {
   if (p.indexOf("/api/asmr/") !== 0) return null;
   const method = request.method.toUpperCase();
 
-  /* GET /api/asmr/library —— 公开工具库（无需登录） */
+  /* GET /api/asmr/library —— 公开库：非管理员不暴露任何上传 */
   if (p === "/api/asmr/library" && method === "GET") {
+    const ac = await adminContext(env, request);
+    if (!ac) return L.json({ ok: true, items: [] });
     const all = await readJsonArray(env, INDEX_KEY);
     const views = [];
     for (const id of all) {
@@ -266,53 +384,23 @@ export async function handleAsmrMedia(request, env, ctx, url) {
     return L.json({ ok: true, items: views });
   }
 
-  /* GET /api/asmr/uploads —— 我的上传 */
+  /* GET /api/asmr/uploads —— 上传列表：仅管理员 */
   if (p === "/api/asmr/uploads" && method === "GET") {
-    const user = await requireActiveUser(env, request);
-    if (!user) return L.fail("请先登录 ZF 语音（可使用游客登录）", 401);
-    const mine = await readJsonArray(env, USER_INDEX_PREFIX + user.id);
+    const ac = await adminContext(env, request);
+    if (!ac) return L.fail("仅管理员可访问上传列表", 403);
+    const all = await readJsonArray(env, INDEX_KEY);
     const items = [];
-    for (const id of mine) {
+    for (const id of all) {
       const meta = await readMeta(env, id);
-      if (meta && meta.userId === user.id) items.push(ownerView(meta));
+      if (meta) items.push(ownerView(meta));
     }
     items.sort((a, b) => b.createdAt - a.createdAt);
     return L.json({ ok: true, items });
   }
 
-  /* POST /api/asmr/uploads —— 上传 */
+  /* POST /api/asmr/uploads —— 普通用户上传一律 403（上传仅走管理员后台） */
   if (p === "/api/asmr/uploads" && method === "POST") {
-    const user = await requireActiveUser(env, request);
-    if (!user) return L.fail("请先登录 ZF 语音（可使用游客登录）", 401);
-
-    const parsed = await parseUpload(request, url);
-    if (parsed.error) return L.fail(parsed.error, parsed.status);
-
-    const id = "a" + L.randomHex(12);
-    const meta = {
-      id,
-      userId: user.id,
-      userName: user.display_name || user.username || "成员",
-      name: parsed.name,
-      mime: parsed.mime,
-      size: parsed.bytes.length,
-      category: "mine",
-      toolId: null,
-      toolName: null,
-      variantName: null,
-      published: false,
-      createdAt: Date.now()
-    };
-
-    try {
-      await env.MEDIA.put(FILE_PREFIX + id, parsed.bytes, { httpMetadata: { contentType: parsed.mime } });
-      await env.MEDIA.put(META_PREFIX + id, JSON.stringify(meta));
-      await syncIndexes(env, meta);
-    } catch (e) {
-      console.error("[asmr-media] 写入失败: %s", e && e.message);
-      return L.fail("音频保存失败，请稍后重试", 500);
-    }
-    return L.json({ ok: true, item: ownerView(meta) }, 201);
+    return L.fail("仅管理员可上传 ASMR 音频", 403);
   }
 
   /* GET /api/asmr/uploads/<id>/file —— 音频字节 */
@@ -328,14 +416,13 @@ export async function handleAsmrMedia(request, env, ctx, url) {
     return audioResponse(meta, bytes);
   }
 
-  /* DELETE /api/asmr/uploads/<id> —— 本人删除 */
+  /* DELETE /api/asmr/uploads/<id> —— 仅管理员删除 */
   const delMatch = /^\/api\/asmr\/uploads\/([^/]+)$/.exec(p);
   if (delMatch && method === "DELETE") {
-    const user = await requireActiveUser(env, request);
-    if (!user) return L.fail("请先登录 ZF 语音（可使用游客登录）", 401);
+    const ac = await adminContext(env, request);
+    if (!ac) return L.fail("仅管理员可删除上传音频", 403);
     const meta = await readMeta(env, delMatch[1]);
     if (!meta) return L.fail("音频不存在或已被删除", 404);
-    if (meta.userId !== user.id) return L.fail("只能删除自己上传的音频", 403);
     await purgeRecord(env, meta);
     return L.json({ ok: true });
   }
@@ -356,6 +443,85 @@ export async function handleAsmrMedia(request, env, ctx, url) {
     return L.json({ ok: true, items });
   }
 
+  /* POST /api/asmr/admin/uploads —— 管理员直接上传音频 */
+  if (p === "/api/asmr/admin/uploads" && method === "POST") {
+    const ac = await adminContext(env, request);
+    if (!ac) return L.fail("需要管理员权限", 403);
+
+    const parsed = await parseUpload(request, url);
+    if (parsed.error) return L.fail(parsed.error, parsed.status);
+
+    const id = "a" + L.randomHex(12);
+    const meta = {
+      id,
+      userId: "admin",
+      userName: "管理员",
+      name: parsed.name,
+      mime: parsed.mime,
+      size: parsed.bytes.length,
+      category: "mine",
+      toolId: null,
+      toolName: null,
+      variantName: null,
+      published: false,
+      loopStart: null,
+      loopEnd: null,
+      gain: 1,
+      createdAt: Date.now()
+    };
+    // 可选表单字段：category / toolId / toolName / variantName / published
+    const f = parsed.fields || {};
+    await applyAdminPatch(env, meta, {
+      category: f.category,
+      toolId: f.toolId,
+      toolName: f.toolName,
+      variantName: f.variantName,
+      published: f.published
+    });
+
+    try {
+      await env.MEDIA.put(FILE_PREFIX + id, parsed.bytes, { httpMetadata: { contentType: parsed.mime } });
+      await env.MEDIA.put(META_PREFIX + id, JSON.stringify(meta));
+      await syncIndexes(env, meta);
+    } catch (e) {
+      console.error("[asmr-media] 写入失败: %s", e && e.message);
+      return L.fail("音频保存失败，请稍后重试", 500);
+    }
+    return L.json({ ok: true, item: ownerView(meta) }, 201);
+  }
+
+  /* POST /api/asmr/admin/uploads/batch —— 批量归类 / 循环 / 增益 */
+  if (p === "/api/asmr/admin/uploads/batch" && method === "POST") {
+    const ac = await adminContext(env, request);
+    if (!ac) return L.fail("需要管理员权限", 403);
+
+    let body = null;
+    try { body = await L.readJSON(request, 64 * 1024); } catch (_) {
+      return L.fail("请求内容无效", 400);
+    }
+    if (!body || !Array.isArray(body.ids)) return L.fail("ids 必须是数组", 400);
+    const ids = body.ids.filter((x) => typeof x === "string" && /^[a-z0-9_-]{6,64}$/i.test(x));
+    if (!ids.length) return L.fail("没有可更新的音频", 400);
+    if (ids.length > 100) return L.fail("单次最多更新 100 条", 400);
+
+    const patch = body.patch && typeof body.patch === "object" ? body.patch : {};
+    const failed = [];
+    let updated = 0;
+    for (const id of ids) {
+      const meta = await readMeta(env, id);
+      if (!meta) { failed.push({ id, error: "音频不存在" }); continue; }
+      const err = await applyAdminPatch(env, meta, patch);
+      if (err) { failed.push({ id, error: err.error }); continue; }
+      try {
+        await env.MEDIA.put(META_PREFIX + id, JSON.stringify(meta));
+        updated++;
+      } catch (_) {
+        failed.push({ id, error: "写入失败" });
+      }
+    }
+    return L.json({ ok: true, updated, failed });
+  }
+
   const adminMatch = /^\/api\/asmr\/admin\/uploads\/([^/]+)(?:\/audio)?$/.exec(p);
   if (adminMatch) {
     const ac = await adminContext(env, request);
@@ -371,7 +537,7 @@ export async function handleAsmrMedia(request, env, ctx, url) {
       return audioResponse(meta, bytes);
     }
 
-    /* PATCH /api/asmr/admin/uploads/<id> —— 归类 / 映射工具 / 公开状态 */
+    /* PATCH /api/asmr/admin/uploads/<id> —— 归类 / 映射工具 / 公开状态 / 循环 / 增益 */
     if (method === "PATCH") {
       let body = null;
       try { body = await L.readJSON(request, 64 * 1024); } catch (_) {
@@ -379,23 +545,8 @@ export async function handleAsmrMedia(request, env, ctx, url) {
       }
       if (!body) return L.fail("请求内容无效", 400);
 
-      if (body.category !== undefined) {
-        const cat = String(body.category || "").trim();
-        if (CATEGORY_WHITELIST.indexOf(cat) < 0) return L.fail("分类不合法", 400);
-        meta.category = cat;
-      }
-      if (body.toolId !== undefined) {
-        meta.toolId = body.toolId ? L.clean(body.toolId, 64) : null;
-      }
-      if (body.toolName !== undefined) {
-        meta.toolName = body.toolName ? L.clean(body.toolName, 60) : null;
-      }
-      if (body.variantName !== undefined) {
-        meta.variantName = body.variantName ? L.clean(body.variantName, 40) : null;
-      }
-      if (body.published !== undefined) {
-        meta.published = !!body.published;
-      }
+      const err = await applyAdminPatch(env, meta, body);
+      if (err) return L.fail(err.error, err.status);
       await env.MEDIA.put(META_PREFIX + meta.id, JSON.stringify(meta));
       return L.json({ ok: true, item: ownerView(meta) });
     }

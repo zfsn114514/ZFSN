@@ -28,6 +28,8 @@ import { handleGameAPI } from "./games.js";
 import { handleAsmrAPI } from "./asmr-room.js";
 // ZF ASMR 音频上传与归类（#6）：未命中返回 null，交回 #7 路由。
 import { handleAsmrMedia } from "./asmr-media.js";
+// ZF ASMR 后台内容管理（CMS）：公开配置 / 场景图 + 管理员配置接口；未命中返回 null。
+import { handleAsmrCms } from "./asmr-cms.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
 export { BoardDO } from "./board.js";
@@ -547,6 +549,9 @@ const worker = {
         /* ZF ASMR 多人房间：目录 / 创建 / WebSocket 加入 / 踢人 / 关闭（#7）。 */
         const asmrRes = await handleAsmrAPI(request, env, ctx, url);
         if (asmrRes) return asmrRes;
+        /* ZF ASMR 后台内容管理（CMS）：公开配置 / 场景图、管理员配置接口；未命中返回 null。 */
+        const asmrCmsRes = await handleAsmrCms(request, env, ctx, url);
+        if (asmrCmsRes) return asmrCmsRes;
         /* ZF ASMR 音频上传 / 归类（#6）：库、我的上传、文件、管理接口；未命中返回 null。 */
         const asmrMediaRes = await handleAsmrMedia(request, env, ctx, url);
         if (asmrMediaRes) return asmrMediaRes;
