@@ -2157,8 +2157,8 @@ const appApi = {
     engine.resume();
     const xf = clamp(Number(x), 0.04, 0.96);
     const yf = clamp(Number(y), 0.1, 0.92);
-    const volume = clamp(Number(opts.volume ?? 0.8), 0, 1.5);
-    const speed = clamp(Number(opts.speed ?? 1), SPEED_MIN, SPEED_MAX);
+    const volume = clamp(Number(opts.volume ?? tool.defaultVolume ?? 0.8), 0, 1.5);
+    const speed = clamp(Number(opts.speed ?? tool.defaultSpeed ?? 1), SPEED_MIN, SPEED_MAX);
     const variant = opts.variant ?? tool.variants?.[0]?.id ?? undefined;
     const chain = engine.createChain(tool, { volume, speed, variant, pan: clamp((xf - 0.5) * 2, -1, 1) });
     const item = { uid: `p${++uidSeq}`, toolId, x: xf, y: yf, on: opts.on !== false, chain };

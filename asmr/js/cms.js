@@ -188,7 +188,7 @@ function createGenericSampleInstance(tool, env) {
     const t = ctx.currentTime;
     gain.gain.setValueAtTime(0, t);
     const g = Number(v.gain);
-    gain.linearRampToValueAtTime(Number.isFinite(g) && g > 0 ? g : 1, t + 0.02);
+    gain.gain.linearRampToValueAtTime(Number.isFinite(g) && g > 0 ? g : 1, t + 0.02);
     src.connect(gain);
     gain.connect(env.input);
     src.onended = () => {
