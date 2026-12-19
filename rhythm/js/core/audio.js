@@ -54,14 +54,17 @@ function noiseAt(n, seed) {
  * 返回的 AudioBuffer 可直接交给 MusicPlayer。
  */
 export function buildSynthTrack(ctx, { bpm = 132, duration = 43.64, seed = 114514 } = {}) {
+  // 异常参数（0、NaN、负值）回退到默认值，避免出现无穷小节或 NaN 采样。
+  const safeBpm = Number.isFinite(bpm) && bpm > 0 ? bpm : 132;
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 43.64;
   const sr = ctx.sampleRate;
-  const length = Math.max(1, Math.round(duration * sr));
+  const length = Math.max(1, Math.round(safeDuration * sr));
   const buffer = ctx.createBuffer(2, length, sr);
   const left = buffer.getChannelData(0);
   const right = buffer.getChannelData(1);
-  const beat = 60 / bpm;
+  const beat = 60 / safeBpm;
   const bar = beat * 4;
-  const bars = Math.max(1, Math.floor(duration / bar + 1e-6));
+  const bars = Math.max(1, Math.floor(safeDuration / bar + 1e-6));
 
   const add = (start, dur, freq, wave, amp, pan = 0, attack = .005, release = .06, decay = 0) => {
     const from = Math.max(0, Math.floor(start * sr));
@@ -301,13 +304,15 @@ const STYLED_SYNTHS = {
 };
 
 function buildStyledTrack(ctx, { bpm = 132, duration = 60, style = "neon", seed = 114514 } = {}) {
-  const cfg = STYLED_SYNTHS[style];
+  const cfg = STYLED_SYNTHS[style] || STYLED_SYNTHS.neon;
+  const safeBpm = Number.isFinite(bpm) && bpm > 0 ? bpm : 132;
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 60;
   const sr = ctx.sampleRate;
-  const length = Math.max(1, Math.round(duration * sr));
+  const length = Math.max(1, Math.round(safeDuration * sr));
   const buffer = ctx.createBuffer(2, length, sr);
   const left = buffer.getChannelData(0);
   const right = buffer.getChannelData(1);
-  const beat = 60 / bpm;
+  const beat = 60 / safeBpm;
   const bar = beat * 4;
 
   const add = (start, dur, freq, wave, amp, pan = 0, attack = .005, release = .06, decay = 0) => {
@@ -374,7 +379,7 @@ function buildStyledTrack(ctx, { bpm = 132, duration = 60, style = "neon", seed 
     }
   };
 
-  const totalBars = Math.round(duration / bar);
+  const totalBars = Math.round(safeDuration / bar);
   let barIdx = 0;
   for (const [mode, count] of cfg.sections) {
     for (let k = 0; k < count && barIdx < totalBars; k++, barIdx++) {
@@ -493,14 +498,19 @@ function buildStyledTrack(ctx, { bpm = 132, duration = 60, style = "neon", seed 
 /** 同一页面里选曲预览和游戏共用一份合成结果。 */
 export function getSynthTrack(ctx, opts = {}) {
   const style = opts.style && STYLED_SYNTHS[opts.style] ? opts.style : "default";
-  const key = `synth:${style}:${opts.bpm || 132}:${opts.duration || 43.64}`;
+  // 先把 bpm/duration 归一化，避免 0/NaN/负值产生不同的缓存键或异常谱面。
+  const bpm = Number.isFinite(opts.bpm) && opts.bpm > 0 ? opts.bpm : 132;
+  const duration = Number.isFinite(opts.duration) && opts.duration > 0
+    ? opts.duration : (style === "default" ? 43.64 : 60);
+  const key = `synth:${style}:${bpm}:${duration}:${opts.seed ?? ""}`;
   let map = cache.get(ctx);
   if (!map) {
     map = new Map();
     cache.set(ctx, map);
   }
   if (!map.has(key)) {
-    map.set(key, style === "default" ? buildSynthTrack(ctx, opts) : buildStyledTrack(ctx, { ...opts, style }));
+    const safeOpts = { ...opts, bpm, duration };
+    map.set(key, style === "default" ? buildSynthTrack(ctx, safeOpts) : buildStyledTrack(ctx, safeOpts));
   }
   return map.get(key);
 }
@@ -620,40 +630,57 @@ export class SynthSfx {
     this.master = ctx.createGain();
     this.master.gain.value = volume;
     this.master.connect(ctx.destination);
+    this._noiseBuffer = null; // 一段可复用的白噪声缓冲，避免每次噪声音效都重新分配
   }
 
   setVolume(v) {
     this.master.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), this.ctx.currentTime, .015);
   }
 
+  /* 懒加载一段 0.5s 的单声道白噪声；各个噪声音效从随机起点循环播放，
+     衰减包络由 GainNode 实时给出，缓冲本身可被反复复用。 */
+  noiseBuffer() {
+    if (!this._noiseBuffer) {
+      const length = Math.max(1, Math.floor(this.ctx.sampleRate * .5));
+      const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      this._noiseBuffer = buffer;
+    }
+    return this._noiseBuffer;
+  }
+
   tone(freq, dur, type = "square", amp = .12, delay = 0, slide = 0) {
-    const t = this.ctx.currentTime + delay;
+    const f = Number.isFinite(freq) && freq > 0 ? freq : 440;
+    const d = Number.isFinite(dur) && dur > 0 ? dur : .1;
+    const t = this.ctx.currentTime + Math.max(0, Number(delay) || 0);
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(amp, t + .006);
-    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    g.gain.exponentialRampToValueAtTime(.0001, t + d);
     o.connect(g);
     g.connect(this.master);
     o.start(t);
-    o.stop(t + dur + .02);
+    o.stop(t + d + .02);
   }
 
   noise(dur = .12, amp = .08, delay = 0) {
-    const length = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
-    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / length * 7);
+    const d = Number.isFinite(dur) && dur > 0 ? dur : .12;
+    const t = this.ctx.currentTime + Math.max(0, Number(delay) || 0);
     const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer();
+    src.loop = true;
     const g = this.ctx.createGain();
-    g.gain.value = amp;
-    src.buffer = buffer;
+    g.gain.setValueAtTime(amp, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + d);
     src.connect(g);
     g.connect(this.master);
-    src.start(this.ctx.currentTime + delay);
+    src.start(t, Math.random());
+    src.stop(t + d + .02);
   }
 
   ding(grade = "good") {

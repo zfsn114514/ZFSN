@@ -3,13 +3,21 @@
 import { clamp, lerp } from "./keyframes.js";
 import { splitVisibleLines, TEXT_FONTS } from "./text.js";
 
+/* 素材图片缓存：限制容量，按插入顺序淘汰最旧条目，避免长时间运行后无限增长。
+   加载失败的条目保留在缓存中，下次同一路径复用其失败状态，不在每帧重复发起请求。 */
 const ASSET_IMAGES = new Map();
+const ASSET_MAX = 64;
 const CUSTOM_FONTS = new Map();
 
 function assetImage(src) {
   if (!src) return null;
   let rec = ASSET_IMAGES.get(src);
   if (!rec) {
+    if (ASSET_IMAGES.size >= ASSET_MAX) {
+      const oldest = ASSET_IMAGES.keys().next().value;
+      ASSET_IMAGES.delete(oldest);
+    }
+    if (typeof Image === "undefined") return null;
     const img = new Image();
     rec = { img, loaded: false, failed: false };
     img.onload = () => { rec.loaded = true; };
@@ -18,6 +26,16 @@ function assetImage(src) {
     ASSET_IMAGES.set(src, rec);
   }
   return rec;
+}
+
+/* 离屏画布工厂：优先 OffscreenCanvas，不可用时回退 document.createElement('canvas')；
+   两者都不存在（如 Node 测试环境）时返回 null，调用方降级为直接绘制。 */
+function createCanvas(width, height) {
+  if (typeof OffscreenCanvas === "function") return new OffscreenCanvas(width, height);
+  if (typeof document !== "undefined" && typeof document.createElement === "function") {
+    return document.createElement("canvas");
+  }
+  return null;
 }
 
 function hashText(value) {
@@ -98,20 +116,50 @@ export class Renderer {
     this.canvas = canvas;
     this.stage = stage;
     this.ctx = canvas.getContext("2d");
+    /* 背景离屏缓存：{ key, canvas }，尺寸/dpr/底色/渐变/贴图加载状态变化后失效重建。 */
+    this._bgCache = null;
+    /* 逐字文本行缓存：按文本对象记录 visibleCount 与拆行结果，避免每帧重复切分。 */
+    this._textLineCache = new WeakMap();
+    /* 光束渐变缓存：键为 颜色|长度|宽度，容量有限，防止帧间重复创建渐变对象。 */
+    this._gradCache = new Map();
+    this._gradCacheMax = 8;
+    this._reduceMotion = false;
     this.resize();
   }
 
   resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
     this.dpr = dpr;
     this.canvas.width = Math.round(this.stage.width * dpr);
     this.canvas.height = Math.round(this.stage.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
+    // 尺寸或 dpr 变化后，旧的背景缓存不再适用。
+    this._bgCache = null;
   }
 
-  drawBackground(engine) {
-    const ctx = this.ctx;
+  /* 背景缓存键：汇总所有会改变静态画面的输入。贴图加载完成/失败会改变 loaded/failed，
+     从而触发重建。 */
+  _backgroundKey(engine) {
+    const fx = engine?.fx || {};
+    const background = fx.background || this.stage.background;
+    const image = fx.backgroundImage || this.stage.backgroundImage;
+    const gradient = fx.backgroundGradient || this.stage.backgroundGradient;
+    const rec = image ? assetImage(image) : null;
+    const gradKey = gradient?.from && gradient?.to
+      ? `${gradient.from}|${gradient.to}|${Number(gradient.angle) || 0}`
+      : "";
+    return [
+      this.stage.width, this.stage.height, this.dpr,
+      background || "",
+      gradKey,
+      image || "",
+      rec ? `${rec.loaded}|${rec.failed}` : ""
+    ].join("|");
+  }
+
+  /* 把静态背景（底色、渐变、贴图、网格、静态暗角）绘制到给定上下文。 */
+  _paintBackground(ctx, engine) {
     const { width, height } = this.stage;
     const fx = engine?.fx || {};
     const background = fx.background || this.stage.background;
@@ -175,10 +223,36 @@ export class Renderer {
     ctx.fillRect(0, 0, width, height);
   }
 
+  drawBackground(engine) {
+    const key = this._backgroundKey(engine);
+    if (this._bgCache && this._bgCache.key === key) {
+      this.ctx.drawImage(this._bgCache.canvas, 0, 0, this.stage.width, this.stage.height);
+      return;
+    }
+    const cached = createCanvas(this.canvas.width, this.canvas.height);
+    const c = cached?.getContext ? cached.getContext("2d") : null;
+    if (cached && c) {
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      c.imageSmoothingEnabled = false;
+      this._paintBackground(c, engine);
+      this._bgCache = { key, canvas: cached };
+      this.ctx.drawImage(cached, 0, 0, this.stage.width, this.stage.height);
+      return;
+    }
+    // 无离屏画布环境（Node 测试等）：直接绘制，不崩。
+    this._paintBackground(this.ctx, engine);
+  }
+
+  /* 阴影模糊倍率：高 dpr 或减弱动效时减半，降低低端设备的填充开销；
+     常规 dpr=1 且未减弱动效时保持原值，画面不变。 */
+  _blur(base) {
+    return Math.round(base * ((this.dpr > 1 || this._reduceMotion) ? .5 : 1));
+  }
+
   drawFrame(engine) {
     const ctx = this.ctx;
     const f = engine.frame;
-    const a = engine.alpha;
+    const a = engine.alpha ?? 0;
     const x = lerp(f.px, f.x, a);
     const y = lerp(f.py, f.y, a);
     const w = lerp(f.pw, f.w, a);
@@ -212,7 +286,7 @@ export class Renderer {
     ctx.stroke();
 
     // 随 BPM 呼吸的战斗框；不用节拍器也能感到拍点。
-    if (!engine.reducedMotion) {
+    if (!this._reduceMotion) {
       const bpm = Number(engine.chart?.meta?.bpm) || 0;
       if (bpm > 0) {
         const beat = 60 / bpm;
@@ -255,14 +329,14 @@ export class Renderer {
     ctx.save();
     ctx.lineCap = "butt";
     ctx.shadowColor = "rgba(110,255,235,.8)";
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = this._blur(16);
     ctx.strokeStyle = "rgba(140,255,235,.22)";
     ctx.lineWidth = 16;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, angle - half, angle + half);
     ctx.stroke();
 
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = this._blur(8);
     ctx.strokeStyle = "rgba(215,255,250,.9)";
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -283,7 +357,7 @@ export class Renderer {
     if (engine.blockPulse > 0) {
       ctx.globalAlpha = clamp(engine.blockPulse, 0, 1);
       ctx.shadowColor = "rgba(210,255,250,.95)";
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = this._blur(8);
       ctx.strokeStyle = "#f2fffd";
       ctx.lineWidth = Math.max(1, .7 + engine.blockPulse * 2);
       ctx.beginPath();
@@ -298,7 +372,7 @@ export class Renderer {
     for (const j of engine.judges) {
       const progress = clamp(j.age / j.life, 0, 1);
       const fade = progress < .62 ? 1 : 1 - (progress - .62) / .38;
-      const pop = progress < .16 ? 1.1 - (progress / .16) * .1 : 1;
+      const pop = this._reduceMotion ? 1 : progress < .16 ? 1.1 - (progress / .16) * .1 : 1;
       const rise = 12 + 18 * (1 - (1 - progress) * (1 - progress));
       const alpha = Math.max(0, fade);
       const x = j.x;
@@ -308,26 +382,36 @@ export class Renderer {
       ctx.globalAlpha = alpha;
 
       // 命中点的扩散环：像素风的粗圆弧 + 内环，和护盾的弧线呼应。
-      const ring = 3 + 11 * progress;
-      ctx.strokeStyle = j.color;
-      ctx.lineWidth = Math.max(.7, 1.2 - progress * .8);
-      ctx.globalAlpha = alpha * (1 - progress) * .75;
-      ctx.beginPath();
-      ctx.arc(j.x, j.y, ring, 0, Math.PI * 2);
-      ctx.stroke();
-      if (j.id === "perfect") {
+      // 减弱动效时不做扩张动画，只画一圈固定半径的静态环。
+      if (!this._reduceMotion) {
+        const ring = 3 + 11 * progress;
+        ctx.strokeStyle = j.color;
+        ctx.lineWidth = Math.max(.7, 1.2 - progress * .8);
+        ctx.globalAlpha = alpha * (1 - progress) * .75;
         ctx.beginPath();
-        ctx.arc(j.x, j.y, ring * .62, 0, Math.PI * 2);
+        ctx.arc(j.x, j.y, ring, 0, Math.PI * 2);
         ctx.stroke();
-      }
-      if (j.parried) {
-        ctx.globalAlpha = alpha * (1 - progress) * .9;
-        ctx.strokeStyle = "#ffffff";
-        ctx.setLineDash([2, 3]);
+        if (j.id === "perfect") {
+          ctx.beginPath();
+          ctx.arc(j.x, j.y, ring * .62, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (j.parried) {
+          ctx.globalAlpha = alpha * (1 - progress) * .9;
+          ctx.strokeStyle = "#ffffff";
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath();
+          ctx.arc(j.x, j.y, ring * 1.28, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      } else {
+        ctx.strokeStyle = j.color;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = alpha * .5;
         ctx.beginPath();
-        ctx.arc(j.x, j.y, ring * 1.28, 0, Math.PI * 2);
+        ctx.arc(j.x, j.y, 12, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.setLineDash([]);
       }
 
       ctx.globalAlpha = alpha;
@@ -340,7 +424,7 @@ export class Renderer {
       ctx.fillText(j.label, 2, 2);
       if (j.id === "perfect") {
         ctx.shadowColor = j.color;
-        ctx.shadowBlur = 5;
+        ctx.shadowBlur = this._blur(5);
       }
       ctx.fillStyle = j.color;
       ctx.fillText(j.label, 0, 0);
@@ -377,12 +461,13 @@ export class Renderer {
       ctx.strokeStyle = "rgba(255,224,120,.9)";
       ctx.lineWidth = 3;
       ctx.shadowColor = "rgba(255,196,50,.75)";
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = this._blur(8);
       ctx.beginPath();
       ctx.arc(sx, sy, s.orbitRadius, from, from + dir * Math.PI * t, anticlockwise);
       ctx.stroke();
     } else if (s.state === "pause") {
-      const pulse = .55 + Math.sin(engine.time * 18) * .2;
+      // 减弱动效时去掉正弦脉动，使用固定透明度，避免提示线闪烁。
+      const pulse = this._reduceMotion ? .6 : .55 + Math.sin(engine.time * 18) * .2;
       ctx.strokeStyle = `rgba(255,220,110,${pulse})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -447,7 +532,7 @@ export class Renderer {
     ctx.globalAlpha = alpha;
     ctx.lineJoin = "round";
     ctx.shadowColor = color;
-    ctx.shadowBlur = firing ? 24 : b.state === "charge" ? 15 : 6;
+    ctx.shadowBlur = this._blur(firing ? 24 : b.state === "charge" ? 15 : 6);
 
     // 向后伸出的两枚骨刺，先画，让炮身压住它们的根部。
     ctx.fillStyle = "#dfe9e0";
@@ -529,6 +614,24 @@ export class Renderer {
     ctx.restore();
   }
 
+  /* 取光束填充渐变：按 颜色|长度|宽度 缓存，避免每一帧为每条光束新建渐变。 */
+  _beamGradient(color, length) {
+    const key = `${color}|${length}`;
+    let g = this._gradCache.get(key);
+    if (!g) {
+      g = this.ctx.createLinearGradient(0, 0, length, 0);
+      g.addColorStop(0, color);
+      g.addColorStop(.12, color);
+      g.addColorStop(.72, "rgba(140,255,230,.34)");
+      g.addColorStop(1, "rgba(140,255,230,0)");
+      if (this._gradCache.size >= this._gradCacheMax) {
+        this._gradCache.delete(this._gradCache.keys().next().value);
+      }
+      this._gradCache.set(key, g);
+    }
+    return g;
+  }
+
   drawBeamBlast(b, alpha) {
     if (b.state !== "fire" && !(b.state === "fade" && b.resolved)) return;
     const ctx = this.ctx;
@@ -546,14 +649,9 @@ export class Renderer {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = alpha;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 26;
+    ctx.shadowBlur = this._blur(26);
 
-    const gradient = ctx.createLinearGradient(0, 0, length, 0);
-    gradient.addColorStop(0, color);
-    gradient.addColorStop(.12, color);
-    gradient.addColorStop(.72, "rgba(140,255,230,.34)");
-    gradient.addColorStop(1, "rgba(140,255,230,0)");
-    ctx.fillStyle = gradient;
+    ctx.fillStyle = this._beamGradient(color, length);
     ctx.fillRect(0, -width / 2, length, width);
 
     ctx.fillStyle = "#f4ffff";
@@ -585,29 +683,30 @@ export class Renderer {
     }
   }
 
-  drawSpear(s) {
+  /* 矛的位置用插值后的 ix/iy 绘制，避免每帧为每根矛展开临时对象。 */
+  drawSpear(s, ix, iy) {
     const ctx = this.ctx;
     // 矛的碰撞仍然用谱面里的 length；这里只放大视觉，让箭头在战斗框里更清楚。
     const visualLength = Math.max(68, s.length * 2);
     const headLength = Math.max(29, visualLength * .42);
     const headHalfWidth = 13.5;
-    const tailX = s.x - Math.cos(s.angle) * visualLength;
-    const tailY = s.y - Math.sin(s.angle) * visualLength;
-    const baseX = s.x - Math.cos(s.angle) * headLength;
-    const baseY = s.y - Math.sin(s.angle) * headLength;
+    const tailX = ix - Math.cos(s.angle) * visualLength;
+    const tailY = iy - Math.sin(s.angle) * visualLength;
+    const baseX = ix - Math.cos(s.angle) * headLength;
+    const baseY = iy - Math.sin(s.angle) * headLength;
     const nx = -Math.sin(s.angle);
     const ny = Math.cos(s.angle);
 
     ctx.save();
     if (s.kind === "reversal") {
       ctx.shadowColor = s.color;
-      ctx.shadowBlur = s.state === "turn" ? 14 : 8;
+      ctx.shadowBlur = this._blur(s.state === "turn" ? 14 : 8);
     }
     ctx.strokeStyle = "rgba(0,0,0,.78)";
     ctx.lineWidth = 12;
     ctx.beginPath();
     ctx.moveTo(tailX, tailY);
-    ctx.lineTo(s.x, s.y);
+    ctx.lineTo(ix, iy);
     ctx.stroke();
 
     ctx.strokeStyle = s.color;
@@ -623,7 +722,7 @@ export class Renderer {
     ctx.lineJoin = "miter";
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
+    ctx.moveTo(ix, iy);
     ctx.lineTo(baseX + nx * headHalfWidth, baseY + ny * headHalfWidth);
     ctx.lineTo(baseX - nx * headHalfWidth, baseY - ny * headHalfWidth);
     ctx.closePath();
@@ -669,11 +768,20 @@ export class Renderer {
     }
   }
 
+  /* 按文本对象缓存逐字拆行结果：visibleCount 不变就复用，不再每帧重复切分。 */
+  _linesFor(t) {
+    const entry = this._textLineCache.get(t);
+    if (entry && entry.count === t.visibleCount) return entry.lines;
+    const lines = splitVisibleLines(t.text, t.visibleCount);
+    this._textLineCache.set(t, { count: t.visibleCount, lines });
+    return lines;
+  }
+
   drawTexts(engine) {
     const ctx = this.ctx;
     for (const t of engine.texts) {
       if (!t.active || t.visibleCount <= 0) continue;
-      const lines = splitVisibleLines(t.text, t.visibleCount);
+      const lines = this._linesFor(t);
       if (!lines.length) continue;
       const size = t.size || 28;
       const lineHeight = size * 1.25;
@@ -704,6 +812,11 @@ export class Renderer {
   }
 
   drawParticles(engine) {
+    // 减弱动效时粒子属于纯运动反馈，直接跳过，不参与画面语义。
+    if (this._reduceMotion) {
+      this.ctx.globalAlpha = 1;
+      return;
+    }
     const ctx = this.ctx;
     for (const p of engine.particles) {
       const alpha = clamp(p.life / p.maxLife, 0, 1);
@@ -720,6 +833,12 @@ export class Renderer {
     const f = engine.frame;
     if (!f || f.w <= 0 || f.h <= 0) return;
     const ctx = this.ctx;
+    const a = engine.alpha ?? 0;
+    // 战斗框与矛位置都按上一帧→当前帧插值，避免提示线慢一帧。
+    const fx = lerp(f.px, f.x, a);
+    const fy = lerp(f.py, f.y, a);
+    const fw = lerp(f.pw, f.w, a);
+    const fh = lerp(f.ph, f.h, a);
     const cx = engine.soul.x;
     const cy = engine.soul.y;
     const radius = engine.shield.radius;
@@ -732,22 +851,24 @@ export class Renderer {
       } else if (s.state !== "approach") {
         continue;
       }
-      const dist = Math.hypot(s.x - cx, s.y - cy);
+      const ix = lerp(s.px, s.x, a);
+      const iy = lerp(s.py, s.y, a);
+      const dist = Math.hypot(ix - cx, iy - cy);
       const tth = (dist - radius) / Math.max(1, s.speed);
       if (tth <= 0 || tth > .6) continue;
-      list.push({ s, tth });
+      list.push({ s, ix, iy, tth });
     }
-    list.sort((a, b) => a.tth - b.tth);
+    list.sort((x, y) => x.tth - y.tth);
 
-    for (const { s, tth } of list.slice(0, 8)) {
-      const incoming = Math.atan2(s.y - cy, s.x - cx);
+    for (const { s, ix, iy, tth } of list.slice(0, 8)) {
+      const incoming = Math.atan2(iy - cy, ix - cx);
       const dx = Math.cos(incoming);
       const dy = Math.sin(incoming);
       let edge = Infinity;
-      if (dx > 1e-4) edge = Math.min(edge, (f.x + f.w - cx) / dx);
-      if (dx < -1e-4) edge = Math.min(edge, (f.x - cx) / dx);
-      if (dy > 1e-4) edge = Math.min(edge, (f.y + f.h - cy) / dy);
-      if (dy < -1e-4) edge = Math.min(edge, (f.y - cy) / dy);
+      if (dx > 1e-4) edge = Math.min(edge, (fx + fw - cx) / dx);
+      if (dx < -1e-4) edge = Math.min(edge, (fx - cx) / dx);
+      if (dy > 1e-4) edge = Math.min(edge, (fy + fh - cy) / dy);
+      if (dy < -1e-4) edge = Math.min(edge, (fy - cy) / dy);
       if (!Number.isFinite(edge) || edge <= 0) continue;
 
       const px = cx + dx * edge;
@@ -775,6 +896,7 @@ export class Renderer {
     const ctx = this.ctx;
     const fx = engine.fx || {};
     const reduce = !!engine.reducedMotion;
+    this._reduceMotion = reduce;
     this.drawBackground(engine);
 
     ctx.save();
@@ -793,7 +915,7 @@ export class Renderer {
     this.drawImages(engine);
 
     const s = engine.soul;
-    const a = engine.alpha;
+    const a = engine.alpha ?? 0;
     const sx = lerp(s.px, s.x, a);
     const sy = lerp(s.py, s.y, a);
 
@@ -808,16 +930,16 @@ export class Renderer {
     const blinking = engine.invincibleTimer > 0 && Math.floor(engine.time * 18) % 2 === 0;
     ctx.save();
     ctx.shadowColor = s.color;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = this._blur(18);
     drawPixelHeart(ctx, sx, sy, s.color, 3, blinking ? .26 : 1);
     ctx.restore();
 
     for (const spear of engine.spears) {
-      this.drawSpear({
-        ...spear,
-        x: lerp(spear.px, spear.x, a),
-        y: lerp(spear.py, spear.y, a)
-      });
+      this.drawSpear(
+        spear,
+        lerp(spear.px, spear.x, a),
+        lerp(spear.py, spear.y, a)
+      );
     }
 
     this.drawBeams(engine);

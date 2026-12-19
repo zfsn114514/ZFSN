@@ -3,6 +3,7 @@
 import { assertPlayable, DIRECTION_ANGLES, nearestDirection, RhythmEngine } from "../core/engine.js";
 import { Renderer } from "../core/renderer.js";
 import { createAudioContext, getSynthTrack, MusicPlayer, SynthSfx } from "../core/audio.js";
+import { isInteractiveElement, getFocusable, trapTabKey, createHudCache } from "./ui-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -65,7 +66,8 @@ const els = {
   loopEndOut: $("loop-end-out"),
   setLoopStart: $("set-loop-start"),
   jumpLoopStart: $("jump-loop-start"),
-  touch: $("touch-controls")
+  touch: $("touch-controls"),
+  hudStatus: $("hud-status")
 };
 
 const PRACTICE_SPEEDS = [1, .75, .5];
@@ -144,6 +146,10 @@ let loopStart = 0;
 let loopEnd = 0;      // 载入谱面后初始化为谱面时长
 let runStart = 0;     // 本轮从哪个谱面时间开始（练习中段开始）
 let practiceUsed = false; // 本轮是否用过练习功能；用过就不进榜、不覆盖最佳
+let lastFocused = null;   // 打开弹窗前的焦点元素，关闭时归还
+let activeDialog = null;  // 当前打开的遮罩对话框，用于焦点陷阱
+let resumePending = false; // 防止异步恢复期间重复点击导致起两条 rAF 循环
+const hudCache = createHudCache();
 const urlSfxCache = new Map();
 
 function loopActive() {
@@ -238,14 +244,36 @@ function formatTime(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/* 打开遮罩对话框：记录原焦点并把焦点移入；关闭时归还给原元素。 */
+function openDialog(overlay, focusEl) {
+  lastFocused = document.activeElement;
+  activeDialog = overlay;
+  overlay.hidden = false;
+  const focusable = getFocusable(overlay);
+  const target = focusEl || focusable[0];
+  if (target) target.focus();
+}
+
+function closeDialog(overlay) {
+  overlay.hidden = true;
+  activeDialog = null;
+  if (lastFocused && document.contains(lastFocused)) lastFocused.focus();
+}
+
+/* 只读状态区播报：只在 HP / 连击里程碑等关键变化时写一次，避免每帧刷屏。 */
+function announce(text) {
+  if (!els.hudStatus) return;
+  els.hudStatus.textContent = text;
+}
+
 function showError(message) {
   els.startOverlay.hidden = true;
   els.pauseOverlay.hidden = true;
   els.resultOverlay.hidden = true;
-  els.errorOverlay.hidden = false;
   els.errorText.textContent = message;
   if (els.pauseBtn) els.pauseBtn.disabled = true;
   document.title = "谱面错误 · 节拍护盾";
+  openDialog(els.errorOverlay, els.errorOverlay.querySelector("a[href]"));
 }
 
 function setDir(dir) {
@@ -308,12 +336,25 @@ function updateHud() {
   if (!engine) return;
   const h = engine.hud();
   const ratio = Math.max(0, Math.min(1, h.hp / h.maxHp));
-  els.hpBar.style.width = `${ratio * 100}%`;
-  els.hpBar.style.background = ratio <= .25 ? "var(--red)" : "var(--green)";
-  els.hpText.textContent = `${h.hp}/${h.maxHp}`;
-  els.score.textContent = String(h.score);
-  els.combo.textContent = String(h.combo);
-  if (els.accuracy) els.accuracy.textContent = `${Math.round(h.accuracy * 100)}%`;
+  const hpText = `${h.hp}/${h.maxHp}`;
+  const hpWidth = `${ratio * 100}%`;
+  const hpColor = ratio <= .25 ? "var(--red)" : "var(--green)";
+  const score = String(h.score);
+  const combo = String(h.combo);
+  const acc = `${Math.round(h.accuracy * 100)}%`;
+  // 缓存上次写入的值，仅在变化时更新 DOM，避免每帧重复回流。
+  if (hudCache.changed("hpText", hpText)) {
+    els.hpText.textContent = hpText;
+    announce(`HP ${hpText}`);
+  }
+  if (hudCache.changed("hpWidth", hpWidth)) els.hpBar.style.width = hpWidth;
+  if (hudCache.changed("hpColor", hpColor)) els.hpBar.style.background = hpColor;
+  if (hudCache.changed("score", score)) els.score.textContent = score;
+  if (hudCache.changed("combo", combo)) {
+    els.combo.textContent = combo;
+    if (h.combo > 0 && h.combo % 50 === 0) announce(`${h.combo} 连击`);
+  }
+  if (els.accuracy && hudCache.changed("acc", acc)) els.accuracy.textContent = acc;
 }
 
 function currentChartTime() {
@@ -323,6 +364,7 @@ function currentChartTime() {
 }
 
 function vibrate(pattern) {
+  if (settings.reduceMotion) return;
   try {
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       navigator.vibrate(pattern);
@@ -369,36 +411,39 @@ function handleEvents(events) {
 
 function loop(now) {
   if (!started) return;
+  // 暂停 / 结算后停止 rAF，不再空转重绘；恢复时由 resumeGame 重新起帧。
+  if (paused || finished) {
+    raf = 0;
+    return;
+  }
   const dt = Math.min(.05, Math.max(0, (now - lastFrame) / 1000));
   lastFrame = now;
 
-  if (!paused && !finished) {
-    if (SILENT || !music) silentTime += dt;
-    const chartTime = currentChartTime();
-    if (loopActive() && chartTime >= loopEnd) {
-      // 段落循环：回到 A 点重新热身，音频一起回到 A 点。
-      startRunAt(loopStart, { keepRaf: true });
-    } else {
-      // 音频缓冲可能比谱面 duration 短几毫秒；音乐结束后只依赖 music.time 会永远差最后一步，
-      // 表现为音乐停了、画面也停了，但结算页不出现。这里以“音频确实结束”为准补上最后一段。
-      const audioEnded = !SILENT && music && !music.playing &&
-        music.time >= music.duration - .01;
-      const chartDuration = Number(chart.meta.duration) || 0;
-      const remaining = Math.max(0, chartDuration - chartTime);
-      const t = audioEnded && remaining <= .5
-        ? Math.max(chartTime, chartDuration)
-        : Math.max(0, chartTime);
-      engine.advanceTo(t, inputState());
-      if (audioEnded && engine.status === "playing") {
-        engine.finish(engine.soul.hp > 0);
-      }
-      handleEvents(engine.drainEvents());
-      if (engine.status !== "playing" && !finished) {
-        finishRun(engine.result, engine.status === "cleared");
-      }
+  if (SILENT || !music) silentTime += dt;
+  const chartTime = currentChartTime();
+  if (loopActive() && chartTime >= loopEnd) {
+    // 段落循环：回到 A 点重新热身，音频一起回到 A 点。
+    startRunAt(loopStart, { keepRaf: true });
+  } else {
+    // 音频缓冲可能比谱面 duration 短几毫秒；音乐结束后只依赖 music.time 会永远差最后一步，
+    // 表现为音乐停了、画面也停了，但结算页不出现。这里以“音频确实结束”为准补上最后一段。
+    const audioEnded = !SILENT && music && !music.playing &&
+      music.time >= music.duration - .01;
+    const chartDuration = Number(chart.meta.duration) || 0;
+    const remaining = Math.max(0, chartDuration - chartTime);
+    const t = audioEnded && remaining <= .5
+      ? Math.max(chartTime, chartDuration)
+      : Math.max(0, chartTime);
+    engine.advanceTo(t, inputState());
+    if (audioEnded && engine.status === "playing") {
+      engine.finish(engine.soul.hp > 0);
     }
-    updateHud();
+    handleEvents(engine.drainEvents());
+    if (engine.status !== "playing" && !finished) {
+      finishRun(engine.result, engine.status === "cleared");
+    }
   }
+  updateHud();
 
   renderer.draw(engine);
   if (!finished) raf = requestAnimationFrame(loop);
@@ -421,6 +466,7 @@ function startRunAt(startAt = 0, { keepRaf = false } = {}) {
   pressedDirs.length = 0;
   touchDir = null;
   currentDir = "up";
+  hudCache.reset();
   engine = new RhythmEngine(chart);
   engine.shield.width = settings.shieldWidth * Math.PI / 180;
   engine.setParryEnabled(settings.parry);
@@ -431,6 +477,8 @@ function startRunAt(startAt = 0, { keepRaf = false } = {}) {
   els.pauseOverlay.hidden = true;
   els.resultOverlay.hidden = true;
   els.errorOverlay.hidden = true;
+  activeDialog = null;
+  lastFocused = null;
   if (els.pauseBtn) {
     els.pauseBtn.disabled = false;
     els.pauseBtn.textContent = "Ⅱ";
@@ -491,9 +539,11 @@ async function startWithAudio() {
     : "正在用 WebAudio 合成原创曲目…";
   try {
     if (!SILENT) {
-      await new Promise(requestAnimationFrame);
+      // iOS/Safari 要求在用户手势链路内解锁 AudioContext：先建上下文并同步 resume，
+      // 再等待 rAF，避免异步边界后被浏览器拦截。
       if (!audioCtx) audioCtx = createAudioContext();
       if (audioCtx.state === "suspended") await audioCtx.resume();
+      await new Promise(requestAnimationFrame);
       let buffer;
       try {
         els.startNote.textContent = chart.meta.audio?.kind === "url"
@@ -527,8 +577,9 @@ async function startWithAudio() {
 function pauseGame() {
   if (!started || paused || finished) return;
   paused = true;
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
   if (music) music.pause();
-  els.pauseOverlay.hidden = false;
+  openDialog(els.pauseOverlay, els.resume);
   if (els.pauseBtn) {
     els.pauseBtn.textContent = "▶";
     els.pauseBtn.setAttribute("aria-label", "继续");
@@ -538,12 +589,21 @@ function pauseGame() {
 }
 
 async function resumeGame() {
+  if (!paused || finished || resumePending) return;
+  resumePending = true;
+  try {
+    if (audioCtx?.state === "suspended") await audioCtx.resume();
+  } finally {
+    resumePending = false;
+  }
+  // 等待音频恢复期间可能已经被重新开始 / 结算，避免重复起帧。
   if (!paused || finished) return;
-  if (audioCtx?.state === "suspended") await audioCtx.resume();
   if (music) music.resume();
   paused = false;
-  els.pauseOverlay.hidden = true;
+  closeDialog(els.pauseOverlay);
   lastFrame = performance.now();
+  if (raf) cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(loop);
   if (els.pauseBtn) {
     els.pauseBtn.textContent = "Ⅱ";
     els.pauseBtn.setAttribute("aria-label", "暂停");
@@ -630,7 +690,7 @@ function finishRun(result, cleared) {
       `PERFECT ${grades.perfect} · GREAT ${grades.great} · GOOD ${grades.good} · BAD ${grades.bad}`
       + (beamBlocks > 0 ? ` · 吸收 ${beamBlocks}` : "");
   }
-  els.resultOverlay.hidden = false;
+  openDialog(els.resultOverlay, els.retry);
 
   /* 只有标准模式（且本轮没用练习功能）能上榜；其余模式仍可本地游玩和保存战绩卡。 */
   const practice = practiceActive();
@@ -665,6 +725,10 @@ function finishRun(result, cleared) {
 
 function restart() {
   if (!chart) return;
+  // 清掉对话框焦点陷阱状态，把焦点归还到开始前的元素，避免残留。
+  if (lastFocused && document.contains(lastFocused)) lastFocused.focus();
+  lastFocused = null;
+  activeDialog = null;
   if (audioCtx?.state === "suspended") audioCtx.resume();
   beginRun();
 }
@@ -733,6 +797,7 @@ async function boot() {
       ? `${beginLabel}（练习 ${PRACTICE_SPEED_LABEL[settings.practiceSpeed]}）`
       : beginLabel;
     els.begin.disabled = false;
+    els.begin.focus();
     document.title = `${chart.meta.title} · 节拍护盾`;
 
     window.zfsnRhythm = {
@@ -760,12 +825,15 @@ async function boot() {
 async function toggleFullscreen() {
   const target = els.stageFrame || document.documentElement;
   try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen();
+    const isFull = document.fullscreenElement || document.webkitFullscreenElement;
+    if (isFull) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
       return;
     }
-    if (target.requestFullscreen) {
-      await target.requestFullscreen();
+    const request = target.requestFullscreen || target.webkitRequestFullscreen;
+    if (request) {
+      await request.call(target);
       // 手机横屏需要全屏后才有权限；失败就保持当前方向。
       if (screen.orientation?.lock) {
         screen.orientation.lock("landscape").catch(() => {});
@@ -1007,7 +1075,19 @@ function bindEvents() {
 
   window.addEventListener("keydown", (e) => {
     if (e.defaultPrevented) return;
-    if (e.code === "Space" || e.code === "Escape") {
+    // 对话框内 Tab 焦点陷阱优先。
+    if (activeDialog && trapTabKey(e, activeDialog)) return;
+    // Esc 不参与原生控件操作，暂停面板里焦点停在按钮/滑块上时也应能继续游戏。
+    if (e.code === "Escape") {
+      if (!started || finished) return;
+      e.preventDefault();
+      if (paused) resumeGame();
+      else pauseGame();
+      return;
+    }
+    // 输入框 / 下拉 / 按钮等控件聚焦时，空格等快捷键不劫持，让原生操作生效。
+    if (isInteractiveElement(e.target)) return;
+    if (e.code === "Space") {
       if (!started || finished) return;
       e.preventDefault();
       if (paused) resumeGame();
@@ -1043,8 +1123,15 @@ function bindEvents() {
     }
   });
 
+  const releaseCanvasCapture = (e) => {
+    if (e && els.canvas.hasPointerCapture && els.canvas.hasPointerCapture(e.pointerId)) {
+      try { els.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+    }
+  };
   els.canvas.addEventListener("pointerdown", (e) => {
     if (!started || paused || finished || !engine) return;
+    // 自由旋转拖动瞄准：捕获指针后滑出画布也不丢瞄准，松手 / 取消再释放。
+    try { els.canvas.setPointerCapture(e.pointerId); } catch (_) { /* 部分浏览器不支持 */ }
     const rect = els.canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * chart.stage.width / rect.width;
     const y = (e.clientY - rect.top) * chart.stage.height / rect.height;
@@ -1069,25 +1156,45 @@ function bindEvents() {
     const y = (e.clientY - rect.top) * chart.stage.height / rect.height;
     pointerAngle = Math.atan2(y - engine.soul.y, x - engine.soul.x);
   }, { passive: true });
+  els.canvas.addEventListener("pointerup", releaseCanvasCapture);
+  els.canvas.addEventListener("pointercancel", releaseCanvasCapture);
 
   for (const button of els.touch.querySelectorAll("[data-dir]")) {
     const dir = button.dataset.dir;
-    const up = (e) => {
-      e.preventDefault();
+    let active = false;
+    const press = (e) => {
+      // 未开始 / 暂停 / 结算状态下忽略触控，避免残留方向输入。
+      if (!started || paused || finished) return;
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
       touchDir = dir;
       setDir(dir);
       if (engine) engine.registerPress(dir);
       button.classList.add("active");
+      active = true;
       if (settings.free) pointerAngle = DIR_ANGLE[dir];
     };
-    const down = () => {
+    const release = (e) => {
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
       button.classList.remove("active");
-      if (touchDir === dir) touchDir = null;
+      if (active && touchDir === dir) touchDir = null;
+      active = false;
     };
-    button.addEventListener("pointerdown", up);
-    button.addEventListener("pointerup", down);
-    button.addEventListener("pointercancel", down);
-    button.addEventListener("pointerleave", down);
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+    button.addEventListener("pointerleave", release);
+    // 键盘可达：Tab 聚焦后 Enter / 空格同样按下，松开复位。
+    button.addEventListener("keydown", (e) => {
+      if (e.code === "Enter" || e.code === "Space") {
+        e.preventDefault();
+        if (!active) press(e);
+      }
+    });
+    button.addEventListener("keyup", (e) => {
+      if (e.code === "Enter" || e.code === "Space") release(e);
+    });
+    button.addEventListener("contextmenu", (e) => e.preventDefault());
   }
 
   document.addEventListener("visibilitychange", () => {

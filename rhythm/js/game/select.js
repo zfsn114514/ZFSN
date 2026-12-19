@@ -1,6 +1,7 @@
 /* 选曲页。读取 rhythm/charts/index.json，支持键盘、鼠标、滚轮和试听。 */
 
 import { createAudioContext, getSynthTrack, MusicPlayer } from "../core/audio.js";
+import { isInteractiveElement } from "./ui-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -18,7 +19,8 @@ const els = {
   note: $("preview-note"),
   audioNote: $("audio-source-note"),
   scoreList: $("score-list"),
-  scoreNote: $("score-note")
+  scoreNote: $("score-note"),
+  scoreRetry: $("score-retry")
 };
 
 const state = {
@@ -28,6 +30,7 @@ const state = {
   music: null,
   previewing: false,
   previewTimer: 0,
+  previewSeq: 0,   // 试听请求序号：切歌 / 停止后旧请求回来直接丢弃，避免竞态播放旧曲
   wheelLock: 0,
   loading: false,
   audioInfo: new Map(),
@@ -77,9 +80,11 @@ function renderList() {
   state.charts.forEach((chart, i) => {
     const button = document.createElement("button");
     button.type = "button";
+    button.id = `song-option-${i}`;
     button.className = "song-item" + (i === state.index ? " selected" : "");
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", i === state.index ? "true" : "false");
+    button.tabIndex = i === state.index ? 0 : -1;
     button.dataset.index = String(i);
 
     const index = document.createElement("span");
@@ -138,6 +143,7 @@ async function refreshScores(chart) {
   const seq = ++state.scoreSeq;
   els.scoreList.innerHTML = '<li class="score-empty">正在读取排行榜…</li>';
   if (els.scoreNote) els.scoreNote.textContent = "…";
+  if (els.scoreRetry) els.scoreRetry.hidden = true;
   try {
     const res = await fetch(`/api/rhythm/scores?chart=${encodeURIComponent(chart.id)}&limit=5`, { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
@@ -169,12 +175,13 @@ async function refreshScores(chart) {
   } catch (err) {
     if (seq !== state.scoreSeq) return;
     console.warn("[rhythm] 排行榜不可用", err);
-    els.scoreList.innerHTML = '<li class="score-empty">排行榜维护中，稍后再来。</li>';
+    els.scoreList.innerHTML = '<li class="score-empty">排行榜暂时读不到，可点下方重试。</li>';
     if (els.scoreNote) els.scoreNote.textContent = "离线";
+    if (els.scoreRetry) els.scoreRetry.hidden = false;
   }
 }
 
-function select(index, { scroll = true } = {}) {
+function select(index, { scroll = true, focus = false } = {}) {
   if (!state.charts.length) return;
   const next = Math.max(0, Math.min(state.charts.length - 1, index));
   if (next !== state.index) stopPreview();
@@ -184,7 +191,12 @@ function select(index, { scroll = true } = {}) {
     const on = i === state.index;
     item.classList.toggle("selected", on);
     item.setAttribute("aria-selected", on ? "true" : "false");
-    if (on && scroll) item.scrollIntoView({ block: "nearest" });
+    item.tabIndex = on ? 0 : -1;
+    if (on) {
+      els.list.setAttribute("aria-activedescendant", item.id);
+      if (scroll) item.scrollIntoView({ block: "nearest" });
+      if (focus) item.focus();
+    }
   });
   updateDetail();
 }
@@ -226,6 +238,7 @@ async function previewBuffer(ctx, chart) {
 }
 
 function stopPreview() {
+  state.previewSeq++; // 作废在途的试听请求，防止旧曲回来接着播
   if (state.previewTimer) {
     clearTimeout(state.previewTimer);
     state.previewTimer = 0;
@@ -234,7 +247,10 @@ function stopPreview() {
     state.music.stop();
     state.music = null;
   }
+  state.loading = false;
   state.previewing = false;
+  // 切歌 / 停止时作废在途请求后，必须同步恢复按钮，避免 finally 跳过导致按钮永久禁用。
+  els.preview.disabled = false;
   els.preview.textContent = "试听 15 秒";
   if (state.charts.length) els.note.textContent = previewNoteFor(selectedChart());
 }
@@ -246,6 +262,7 @@ async function togglePreview() {
     stopPreview();
     return;
   }
+  const seq = ++state.previewSeq;
   state.loading = true;
   els.preview.disabled = true;
   els.preview.textContent = "载入中…";
@@ -253,6 +270,8 @@ async function togglePreview() {
   try {
     const ctx = await ensureAudio();
     const loaded = await previewBuffer(ctx, chart);
+    // 等待期间已切歌 / 停止：丢弃本次结果，不覆盖当前状态。
+    if (seq !== state.previewSeq) return;
     const start = Number.isFinite(chart.previewStart) ? chart.previewStart : Math.max(0, chart.duration * .25);
     state.music = new MusicPlayer(ctx, loaded.buffer, .6);
     state.music.play(start);
@@ -265,12 +284,15 @@ async function togglePreview() {
       if (state.previewing) stopPreview();
     }, 15000);
   } catch (e) {
+    if (seq !== state.previewSeq) return;
     console.error("[rhythm] 试听失败", e);
     stopPreview();
     els.note.textContent = "试听失败：" + (e.message || "浏览器不支持 WebAudio");
   } finally {
-    state.loading = false;
-    els.preview.disabled = false;
+    if (seq === state.previewSeq) {
+      state.loading = false;
+      els.preview.disabled = false;
+    }
   }
 }
 
@@ -284,20 +306,34 @@ function startGame() {
 function bindEvents() {
   els.preview.addEventListener("click", togglePreview);
   els.start.addEventListener("click", startGame);
+  if (els.scoreRetry) els.scoreRetry.addEventListener("click", () => {
+    const chart = selectedChart();
+    if (chart) refreshScores(chart);
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented) return;
+    // 原生控件（按钮 / 链接 / 输入框等）聚焦时让其默认行为优先，不劫持快捷键。
+    // 注意：歌曲列表容器与歌曲项本身带 tabindex / 是 button，但属于列表导航区域，
+    // 方向键、Enter、P、Esc 仍要生效，不能按交互控件一刀切忽略。
+    const inOption = typeof e.target.closest === "function" && e.target.closest(".song-item");
+    const inList = typeof e.target.closest === "function" && !!e.target.closest("#song-list");
+    const interactive = isInteractiveElement(e.target) && !inList;
     const key = e.key;
     if (key === "ArrowUp" || key === "ArrowDown") {
+      if (interactive) return;
       e.preventDefault();
-      select(state.index + (key === "ArrowDown" ? 1 : -1));
+      select(state.index + (key === "ArrowDown" ? 1 : -1), { focus: true });
       return;
     }
     if (key === "Enter") {
+      // 聚焦在其它按钮 / 链接上时走原生点击；聚焦歌曲列表 / 歌曲项则直接开局。
+      if (isInteractiveElement(e.target) && !inList) return;
       e.preventDefault();
       startGame();
       return;
     }
+    if (interactive) return;
     if (key === "Escape") {
       e.preventDefault();
       stopPreview();
@@ -320,6 +356,9 @@ function bindEvents() {
   }, { passive: false });
 
   window.addEventListener("pagehide", stopPreview);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopPreview();
+  });
 }
 
 async function boot() {

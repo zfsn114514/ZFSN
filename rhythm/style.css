@@ -25,6 +25,11 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{min-height:100%}
+/* 只读播报区：视觉隐藏，仅屏幕阅读器读取。 */
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
 body{
   margin:0;
   background:var(--bg);
@@ -37,6 +42,7 @@ body{
 }
 button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;user-select:none}
+button,a{touch-action:manipulation}
 a{color:inherit}
 ::selection{background:var(--green);color:#050508}
 
@@ -57,7 +63,8 @@ a{color:inherit}
   mix-blend-mode:overlay;
 }
 .shell,.play-shell{position:relative;z-index:2}
-.shell{max-width:1200px;margin:0 auto;padding:clamp(16px,3vw,42px) clamp(14px,3vw,34px) 30px}
+.shell{max-width:1200px;margin:0 auto;padding:clamp(16px,3vw,42px) clamp(14px,3vw,34px) calc(30px + env(safe-area-inset-bottom))}
+.topbar,.play-top{padding-top:env(safe-area-inset-top)}
 
 .topbar,.play-top{display:flex;align-items:center;gap:18px;justify-content:space-between}
 .back-link{
@@ -107,6 +114,7 @@ a{color:inherit}
   background:transparent;margin:0 0 5px;
 }
 .song-item:hover{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.04)}
+.song-item:focus-visible{border-color:var(--green);outline:2px solid var(--green);outline-offset:2px}
 .song-item.selected{background:var(--ink);color:#050508;border-color:var(--ink);box-shadow:3px 3px 0 #000}
 .song-item.selected .song-sub,.song-item.selected .song-index{color:#30343a}
 .song-index{font-size:11px;color:var(--dim);letter-spacing:.08em}
@@ -144,13 +152,15 @@ a{color:inherit}
 .detail-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.12);margin-top:18px;padding-top:10px;color:var(--dim);font-size:10px}
 .site-foot,.play-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:10px;letter-spacing:.04em;margin-top:24px}
 .foot-link{color:var(--dim);text-decoration:none;border-bottom:1px solid rgba(255,255,255,.2)}
-.foot-link:hover{color:var(--green);border-color:var(--green)}
+.foot-link:hover,.foot-link:focus-visible{color:var(--green);border-color:var(--green);outline:none}
+/* 表单控件键盘聚焦可见 */
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .noscript{position:fixed;inset:auto 16px 16px;padding:12px;border:2px solid var(--red);background:#111;z-index:20}
 
 /* ── 游戏页 ─────────────────────────────────────────────── */
 .play-page{overflow-x:hidden}
 .play-shell{
-  width:min(1200px,100%);margin:0 auto;padding:clamp(10px,2vw,24px) clamp(10px,2.6vw,30px) 18px;
+  width:min(1200px,100%);margin:0 auto;padding:clamp(10px,2vw,24px) clamp(10px,2.6vw,30px) calc(18px + env(safe-area-inset-bottom));
   min-height:100dvh;display:flex;flex-direction:column;
 }
 .play-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}
@@ -171,12 +181,16 @@ a{color:inherit}
 .hud-value{color:var(--ink);font-size:11px}
 .hud-stat b{color:var(--ink);font-weight:400;margin-left:3px}
 .pause-btn{
-  width:30px;height:26px;padding:0;border:1px solid rgba(255,255,255,.45);
-  background:#0b0b10;color:var(--ink);font:inherit;line-height:1;cursor:pointer;
+  min-width:40px;min-height:40px;padding:0 6px;border:1px solid rgba(255,255,255,.45);
+  background:#0b0b10;color:var(--ink);font:inherit;font-size:11px;line-height:1;cursor:pointer;
   box-shadow:2px 2px 0 #000;
 }
-.pause-btn:hover,.pause-btn:focus-visible{border-color:var(--ink);outline:none}
+.pause-btn:hover{border-color:var(--ink)}
+.pause-btn:focus-visible{border-color:var(--green);outline:2px solid var(--green);outline-offset:2px}
 .pause-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #000}
+@media (pointer:coarse){
+  .pause-btn{min-width:44px;min-height:44px}
+}
 .stage-frame{
   position:relative;isolation:isolate;margin:clamp(10px,2vh,22px) auto 0;
   width:min(100%,1040px,calc((100dvh - 250px) * 1.6));
@@ -257,11 +271,17 @@ a{color:inherit}
 .play-foot{margin-top:auto;padding-top:12px}
 
 /* 触屏方向盘：桌面隐藏，触摸设备显示 */
-.touch-controls{display:none;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:5px;margin:12px auto 0;justify-content:center;touch-action:none}
+.touch-controls{
+  display:none;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:5px;
+  margin:12px auto 0;justify-content:center;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
 .touch{
   display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.4);
   background:rgba(10,10,15,.82);color:var(--ink);font-size:17px;border-radius:2px;
+  min-width:44px;min-height:44px;
 }
+.touch:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .touch:active,.touch.active{background:var(--ink);color:#050508;border-color:var(--ink)}
 .touch.up{grid-area:1/2}
 .touch.left{grid-area:2/1}
@@ -321,6 +341,12 @@ a{color:inherit}
   border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:7px;margin-bottom:6px;
 }
 .scoreboard-head .dim{color:var(--dim);font-size:9px;letter-spacing:0;text-transform:none}
+.score-head-right{display:flex;align-items:center;gap:8px}
+.score-retry{
+  background:transparent;border:1px solid rgba(255,255,255,.35);color:var(--dim);
+  font:inherit;font-size:10px;padding:3px 8px;cursor:pointer;
+}
+.score-retry:hover,.score-retry:focus-visible{color:var(--ink);border-color:var(--ink);outline:none}
 .score-list{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 .score-list li{
   display:grid;grid-template-columns:20px minmax(0,1fr) auto auto auto;gap:7px;

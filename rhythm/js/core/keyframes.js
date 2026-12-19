@@ -62,15 +62,19 @@ function propertiesOf(key) {
  */
 export function sampleKeyframes(keys, time, fallback = {}) {
   if (!Array.isArray(keys) || keys.length === 0) return { ...fallback };
-  const first = keys[0];
-  if (time <= first.t) return { ...fallback, ...propertiesOf(first) };
-  const last = keys[keys.length - 1];
-  if (time >= last.t) return { ...fallback, ...propertiesOf(last) };
+  // 过滤掉非对象、时间为 NaN/非有限值的坏关键帧，避免直接访问 .t 崩溃。
+  const valid = keys.filter((k) => k !== null && typeof k === "object" &&
+    !Array.isArray(k) && Number.isFinite(k.t));
+  if (valid.length === 0) return { ...fallback };
+  const first = valid[0];
+  if (!(time > first.t)) return { ...fallback, ...propertiesOf(first) };
+  const last = valid[valid.length - 1];
+  if (!(time < last.t)) return { ...fallback, ...propertiesOf(last) };
 
   let i = 0;
-  while (i < keys.length - 1 && keys[i + 1].t <= time) i++;
-  const a = keys[i];
-  const b = keys[i + 1] || a;
+  while (i < valid.length - 1 && valid[i + 1].t <= time) i++;
+  const a = valid[i];
+  const b = valid[i + 1] || a;
   const span = b.t - a.t;
   const raw = span <= 0 ? 1 : (time - a.t) / span;
   const ease = EASING[a.ease] || EASING.linear;

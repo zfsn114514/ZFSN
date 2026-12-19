@@ -31,8 +31,31 @@ export class History {
     return JSON.parse(text);
   }
 
+  clear() {
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
+}
+
+/* 谱面 ID 规则：1~64 位小写字母 / 数字 / - / _，与 schema.js 保持一致。 */
+export const CHART_ID_RE = /^[a-z0-9][a-z0-9-_]{0,63}$/;
+
+export function isValidChartId(id) {
+  return typeof id === "string" && CHART_ID_RE.test(id);
+}
+
+/* 把用户输入清理成合法谱面 ID；清理后为空时回退到 chart。 */
+export function cleanChartId(raw) {
+  return String(raw ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    // schema 要求首字符必须是字母或数字：连字符与下划线开头都要去掉；尾部连字符一并清理
+    .replace(/^[^a-z0-9]+/, "")
+    .replace(/-+$/, "")
+    .slice(0, 64) || "chart";
 }
 
 const DB_NAME = "zfsn-rhythm-editor";

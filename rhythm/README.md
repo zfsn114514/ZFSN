@@ -24,6 +24,8 @@ P11 加入练习模式：暂停面板可以切 0.75x / 0.5x 变速、用 A–B �
 
 P12 补了三首 1–2 分钟的 Lv.5–7 原创完整曲，填平入门示例（Lv.1–4）与 Lv.10 之间的空档：`neon-pulse` 霓虹脉冲（Lv.5，128 BPM，82.5 秒，154 矛含 10 黄矛 + 6 光束）、`headwind-run` 逆风疾行（Lv.6，144 BPM，100 秒，201 矛含 16 黄矛 + 10 光束）、`dragonbone-storm` 龙骨风暴（Lv.7，160 BPM，108 秒，256 矛含 28 黄矛 + 13 光束）。三首都不是套用默认芯片曲，而是在 `js/core/audio.js` 新增 `audio.style` 合成风格：`neon`（F–G–Am–Em）、`drive`（Em–C–G–D）、`storm`（Dm–Bb–Gm–A），各有独立前奏 / 律动 / 间奏 / 高潮 / 尾奏编排，播放、试听、编辑器和波形预览共用同一套风格缓存；不写 `style` 的旧谱面音色不变。谱面由 `tools/dev/generate_rhythm_tracks.mjs` 生成，内置同拍冲突检查，`tests/rhythm-tracks.test.mjs` 用自动护盾机器人验证三首均可零受击 100% ACC 通关并拿到 S。
 
+P13 是一次全模块体验与稳定性审计：核心层修复长曲快进步数上限、热身段落残留状态/默认盾误格挡、一次精准输入被连续同方向矛复用、结算失败同帧重复扣血，以及合成曲异常参数与噪声缓冲复用；渲染器把静态背景/网格烘焙到离屏缓存、去掉逐帧临时对象并补全 `reducedMotion` 降级；选曲/游戏页补齐对话框语义与焦点陷阱、暂停时停帧、HUD 差异更新、触控守卫、指针捕获、试听竞态与键盘控件冲突；编辑器补上时间轴静态层缓存、波形高分屏清晰度、触控拖拽与分隔条键盘调节。新增 `tests/rhythm-audit-{core,renderer,ui,editor}.test.mjs` 覆盖以上回归。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -84,7 +86,7 @@ npx wrangler d1 execute zfsn-db --remote --file=./schema/0014_rhythm_scores_acc.
 ## 测试
 
 ```powershell
-node --test tests/rhythm-tracks.test.mjs tests/rhythm-practice.test.mjs tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
+node --test tests/rhythm-tracks.test.mjs tests/rhythm-practice.test.mjs tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs tests/rhythm-audit-core.test.mjs tests/rhythm-audit-renderer.test.mjs tests/rhythm-audit-ui.test.mjs tests/rhythm-audit-editor.test.mjs
 ```
 
 回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染；`rhythm-practice.test.mjs` 覆盖中段热身、反转矛状态一致性和 MusicPlayer 变速时钟；`rhythm-tracks.test.mjs` 覆盖 Lv.5–7 新曲索引、三套风格化合成曲和自动护盾零受击通关。新曲听感/难度若需调整，先改 `tools/dev/generate_rhythm_tracks.mjs`（谱面）或 `audio.js` 的 `STYLED_SYNTHS`（编曲），再运行 `node tools/dev/generate_rhythm_tracks.mjs` 重新生成三份 JSON。
@@ -107,6 +109,7 @@ rhythm/
   js/core/audio.js           原创合成曲、MusicPlayer、合成音效
   js/game/select.js          选曲交互、试听
   js/game/play.js            输入、音频时钟、暂停、HUD、结算
+  js/game/ui-helpers.js      交互控件判定、焦点陷阱、HUD 差异缓存
   js/editor/editor.js        编辑器主控、舞台/时间轴/属性面板
   js/editor/store.js         撤销重做、IndexedDB 自动保存、下载 JSON
   js/editor/waveform.js      解码音频、波形、BPM 网格、音频时钟
@@ -131,6 +134,10 @@ tests/rhythm-schema.test.mjs
 tests/rhythm-replay.test.mjs
 tests/rhythm-docs.test.mjs
 tests/rhythm-editor-store.test.mjs
+tests/rhythm-audit-core.test.mjs
+tests/rhythm-audit-renderer.test.mjs
+tests/rhythm-audit-ui.test.mjs
+tests/rhythm-audit-editor.test.mjs
 ```
 
 ## 音频和版权

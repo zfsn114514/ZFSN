@@ -37,6 +37,7 @@ export function countVisible(text, elapsed, charsPerSecond = 24, punctuationPaus
 
 export function splitVisibleLines(text, count) {
   const chars = Array.from(String(text ?? ""));
-  const visible = chars.slice(0, Math.max(0, Math.min(chars.length, count))).join("");
+  const n = Number.isFinite(count) ? Math.max(0, Math.min(chars.length, Math.round(count))) : 0;
+  const visible = chars.slice(0, n).join("");
   return visible.split("\n");
 }

@@ -10,8 +10,9 @@ export function formatTime(sec) {
 }
 
 export function extractPeaks(buffer, bins = 2400) {
-  const data = buffer.getChannelData(0);
+  const data = buffer?.getChannelData ? buffer.getChannelData(0) : null;
   const out = new Float32Array(bins * 2);
+  if (!data || !data.length) return out;
   const size = Math.max(1, Math.floor(data.length / bins));
   for (let i = 0; i < bins; i++) {
     let min = 1;
@@ -128,11 +129,24 @@ export function snapTime(t, bpm = 120, offset = 0, division = 1 / 4) {
 export function drawWaveform(canvas, opts = {}) {
   const {
     peaks = null, duration = 16, offset = 0, bpm = 120,
-    pxPerSec = 90, waveform = "synth", audioDuration = 0
+    pxPerSec = 90, waveform = "synth", audioDuration = 0,
+    width = 0, height = 0
   } = opts;
+  // 按设备像素比放大位图，避免高分屏上波形发虚；逻辑坐标仍用 CSS 像素。
+  // 位图放大后 DOM 属性 width 会跟着变大，必须把 CSS 宽度锁回逻辑宽度，
+  // 否则高分屏下画布会被按位图尺寸布局、横向时间映射全部错位。
+  const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+  const w = Math.max(1, width || canvas.clientWidth || canvas.width);
+  const h = Math.max(1, height || canvas.clientHeight || canvas.height);
+  const bw = Math.round(w * dpr);
+  const bh = Math.round(h * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
+  }
+  if (canvas.style) canvas.style.width = `${w}px`;
   const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#050509";
   ctx.fillRect(0, 0, w, h);

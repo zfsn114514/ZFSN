@@ -7,7 +7,7 @@
 <meta name="description" content="节拍护盾游戏画面：绿色心形、旋转护盾、普通矛与 HP 判定。">
 <meta name="theme-color" content="#07070b">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<link rel="stylesheet" href="/rhythm/style.css">
+<link rel="stylesheet" href="/rhythm/style.css?v=20261219a">
 </head>
 <body class="rhythm-page play-page">
 <div class="ambient" aria-hidden="true">
@@ -25,7 +25,7 @@
       <small id="play-meta">—</small>
       <span id="practice-badge" class="practice-badge" hidden>练习模式</span>
     </div>
-    <div class="play-hud" aria-live="polite">
+    <div class="play-hud">
       <div class="hud-hp">
         <span class="hud-label">HP</span>
         <div class="hp-track"><i id="hp-bar"></i></div>
@@ -36,15 +36,16 @@
       <div class="hud-stat">ACC <b id="accuracy">100%</b></div>
       <button id="fullscreen-btn" class="pause-btn" type="button" aria-label="全屏" title="全屏">全屏</button>
       <button id="pause-btn" class="pause-btn" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
+      <span id="hud-status" class="sr-only" role="status" aria-live="polite"></span>
     </div>
   </header>
 
   <div class="stage-frame" id="stage-frame">
-    <canvas id="stage" width="960" height="600" aria-label="节拍护盾战斗区域"></canvas>
+    <canvas id="stage" width="960" height="600" role="img" aria-label="节拍护盾战斗区域：绿色心形固定在中央，护盾随方向键旋转格挡来袭的矛"></canvas>
     <div id="game-hint" class="game-hint">方向键 / WASD 举盾 · 命中前再按一次同方向精准格挡 · 空格暂停</div>
     <div class="rotate-hint" aria-hidden="true">横屏 + 全屏体验更好</div>
 
-    <div id="start-overlay" class="overlay">
+    <div id="start-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div class="overlay-card">
         <p class="overlay-kicker">READY / 护盾待机</p>
         <h1 id="start-title">正在读取谱面…</h1>
@@ -57,10 +58,10 @@
       </div>
     </div>
 
-    <div id="pause-overlay" class="overlay" hidden>
+    <div id="pause-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="overlay-card pause-card">
         <p class="overlay-kicker">PAUSED / 暂停</p>
-        <h2>先喘口气</h2>
+        <h2 id="pause-title">先喘口气</h2>
         <div class="settings-grid">
           <label class="setting-row">
             <span>音量</span>
@@ -134,7 +135,7 @@
       </div>
     </div>
 
-    <div id="result-overlay" class="overlay" hidden>
+    <div id="result-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="overlay-card result-card">
         <p class="overlay-kicker">RESULT / 结算</p>
         <div id="result-rating" class="result-rating">S</div>
@@ -158,10 +159,10 @@
       </div>
     </div>
 
-    <div id="error-overlay" class="overlay" hidden>
+    <div id="error-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="error-title">
       <div class="overlay-card">
         <p class="overlay-kicker">ERROR / 谱面错误</p>
-        <h2>这份谱面播不了</h2>
+        <h2 id="error-title">这份谱面播不了</h2>
         <p id="error-text" class="error-text">—</p>
         <div class="overlay-actions"><a class="btn primary" href="/rhythm/">返回选曲</a></div>
       </div>

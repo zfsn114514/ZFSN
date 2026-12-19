@@ -98,6 +98,7 @@ export class RhythmEngine {
       }));
     this.spawned = new Set();
     this.events = [];
+    this.warming = false; // 热身快进期间为 true：不举盾格挡，只让攻击在无敌帧内穿过
 
     const soulDef = chart.components.find((c) => c.type === "soul");
     this.soulDef = soulDef;
@@ -445,7 +446,7 @@ export class RhythmEngine {
         px: def.from.x,
         py: def.from.y,
         angle,
-        speed: def.speed,
+        speed: Number.isFinite(def.speed) && def.speed > 0 ? def.speed : 400,
         length: def.length,
         color: def.color,
         damage: def.damage,
@@ -454,10 +455,10 @@ export class RhythmEngine {
         passed: false,
         triggered: false,
         timer: 0,
-        triggerDistance: def.triggerDistance,
-        pause: def.pause,
-        turnDuration: def.turnDuration,
-        turnDirection: def.turnDirection,
+        triggerDistance: Number.isFinite(def.triggerDistance) && def.triggerDistance > 0 ? def.triggerDistance : 150,
+        pause: Number.isFinite(def.pause) && def.pause >= 0 ? def.pause : .45,
+        turnDuration: Number.isFinite(def.turnDuration) && def.turnDuration > 0 ? def.turnDuration : .55,
+        turnDirection: def.turnDirection === -1 ? -1 : 1,
         orbitRadius: 0,
         orbitAngle: 0,
         turnFrom: 0,
@@ -532,7 +533,7 @@ export class RhythmEngine {
       if (!s.checked && d <= this.shield.radius) {
         s.checked = true;
         const incoming = Math.atan2(s.y - this.soul.y, s.x - this.soul.x);
-        if (s.blockable && this.shieldCovers(incoming)) {
+        if (!this.warming && s.blockable && this.shieldCovers(incoming)) {
           this.blockSpear(s, incoming);
           this.spears.splice(i, 1);
           continue;
@@ -576,7 +577,7 @@ export class RhythmEngine {
     if (!this.beamContainsSoul(b)) return false;
     const incoming = Math.atan2(b.y - this.soul.y, b.x - this.soul.x);
     b.resolved = true;
-    if (b.blockable && this.shieldCovers(incoming)) {
+    if (!this.warming && b.blockable && this.shieldCovers(incoming)) {
       b.blocked = true;
       b.state = "fade";
       b.timer = 0;
@@ -720,8 +721,12 @@ export class RhythmEngine {
         parried = true;
         grade = upgradeJudgement(grade);
         this.stats.parries++;
-      } else if (grade.id === "perfect") {
-        grade = JUDGEMENTS[1];
+        // 这次按键已被本次格挡消费，删掉后连续同方向的下一根矛不会复用同一次按压。
+        delete this.pressTimes[dir];
+      } else {
+        // 按压早已过期或不在窗口内，清掉旧记录，避免长期残留。
+        if (delta > PARRY_WINDOW) delete this.pressTimes[dir];
+        if (grade.id === "perfect") grade = JUDGEMENTS[1];
       }
     }
 
@@ -772,6 +777,8 @@ export class RhythmEngine {
   }
 
   damageSoul(x, y, damage, source = "spear") {
+    // 已经失败/结算后，同帧剩余的攻击不再重复扣血、不再抛特效。
+    if (this.status !== "playing") return;
     this.spawnSparks(x, y, "#ff4f68", source === "beam" ? 28 : 18);
     if (this.invincibleTimer > 0) {
       this.events.push({ type: "immune", x, y, source });
@@ -788,6 +795,7 @@ export class RhythmEngine {
   }
 
   spawnSparks(x, y, color, count) {
+    if (this.reducedMotion) return;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 40 + Math.random() * 160;
@@ -854,10 +862,15 @@ export class RhythmEngine {
     if (input) this.setInput(input);
     if (!Number.isFinite(targetTime)) return;
     const target = Math.max(0, targetTime);
-    let guard = 0;
-    while (this.time + STEP <= target + 1e-7 && guard++ < 20000) {
-      this.step(STEP);
-      if (this.status !== "playing") break;
+    if (target > this.time) {
+      // 按目标时间推算所需步数：长曲和热身快进都不会被固定步长上限截断。
+      // 再加一个安全上限，防止帧步长异常时进入死循环。
+      const maxSteps = Math.ceil((target - this.time) / STEP) + 2;
+      let guard = 0;
+      while (this.time + STEP <= target + 1e-7 && guard++ <= maxSteps) {
+        this.step(STEP);
+        if (this.status !== "playing") break;
+      }
     }
     this.alpha = this.status === "playing"
       ? clamp((target - this.time) / STEP, 0, 1)
@@ -879,10 +892,12 @@ export class RhythmEngine {
     const limit = Math.max(0, duration - STEP);
     const target = Math.max(this.time, Math.min(Number(targetTime) || 0, limit));
     if (target > this.time) {
-      const savedInvincible = this.invincibleTimer;
+      // 热身期间处于无敌帧，且不举盾：攻击在无敌帧内穿过，
+      // 避免默认朝上的盾把本该留给练习段的矛提前格挡移除。
+      this.warming = true;
       this.invincibleTimer = 1e9;
       this.advanceTo(target);
-      this.invincibleTimer = savedInvincible;
+      this.warming = false;
     }
     this.status = "playing";
     this.alpha = 0;
@@ -891,12 +906,19 @@ export class RhythmEngine {
     this.events.length = 0;
     this.judges.length = 0;
     this.particles.length = 0;
+    this.activeEffects.length = 0; // 清掉快进期间残留的震动/闪白/缩放等特效
     this.pressTimes = Object.create(null);
     this.skippedTexts = new Set();
     this.comboFlash = 0;
     this.hitFlash = 0;
     this.blockPulse = 0;
     this.invincibleTimer = 0;
+    for (const text of this.texts) {
+      text.active = false;
+      text.visibleCount = 0;
+      text.revealed = 0;
+    }
+    for (const im of this.images) im.active = false;
     this.updateTexts();
     this.events.length = 0;
   }

@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>谱面编辑器 · 节拍护盾</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="editor.css?v=20261213g">
+  <link rel="stylesheet" href="style.css?v=20261219a">
+  <link rel="stylesheet" href="editor.css?v=20261219a">
 </head>
 <body class="rhythm-page editor-page">
   <div class="ambient" aria-hidden="true">
@@ -23,7 +23,7 @@
         <b>ZFSN RHYTHM LAB</b>
         <span>/ CHART EDITOR</span>
         <span id="save-state" class="save-state">已自动保存</span>
-        <span id="editor-status" class="dim save-state"></span>
+        <span id="editor-status" class="dim save-state" aria-live="polite"></span>
       </div>
       <div class="editor-actions">
         <a id="admin-link" class="editor-link" href="../admin/" target="_blank" rel="noopener">管理员</a>
@@ -64,7 +64,7 @@
         </div>
         <div class="library-tip">提示：组件拖到舞台中央会落在鼠标位置；也可以直接点击按钮，按当前播放时间新建。</div>
       </aside>
-      <div class="editor-resizer vertical" data-resize="left" role="separator" aria-orientation="vertical" aria-label="调整组件库宽度" title="拖动调整组件库宽度，双击恢复默认布局"></div>
+      <div class="editor-resizer vertical" data-resize="left" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整组件库宽度" aria-valuemin="140" aria-valuemax="420" aria-valuenow="188" title="拖动调整组件库宽度，双击恢复默认布局；也可用左右方向键调整"></div>
 
       <section class="editor-center">
         <div class="editor-stage-panel">
@@ -73,7 +73,7 @@
             <span class="dim" title="拖动左右竖条调整宽度，拖动舞台底部横条调整高度；双击分隔条恢复默认">拖动侧边/底边调整预览</span>
           </div>
           <div class="stage-wrap" id="stage-wrap">
-            <canvas id="stage" width="960" height="600" aria-label="谱面舞台预览"></canvas>
+            <canvas id="stage" width="960" height="600" role="img" aria-label="谱面舞台预览"></canvas>
             <div id="stage-drop" class="stage-drop">松手添加组件</div>
           </div>
           <div class="stage-foot">
@@ -82,7 +82,7 @@
             <button id="act-del" class="pixel-btn tiny danger" type="button">删除选中</button>
             <button id="act-dup" class="pixel-btn tiny" type="button">复制选中</button>
           </div>
-          <div class="editor-resizer horizontal" data-resize="stage" role="separator" aria-orientation="horizontal" aria-label="调整预览窗口高度" title="上下拖动调整预览窗口高度，双击恢复默认布局"></div>
+          <div class="editor-resizer horizontal" data-resize="stage" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="调整预览窗口高度" aria-valuemin="240" aria-valuemax="900" aria-valuenow="600" title="上下拖动调整预览窗口高度，双击恢复默认布局；也可用上下方向键调整"></div>
         </div>
 
         <div class="editor-wave-panel">
@@ -94,9 +94,9 @@
             <span id="audio-name" class="dim audio-name">原创合成曲</span>
           </div>
           <div class="wave-scroll" id="wave-scroll">
-            <canvas id="wave" width="1200" height="150"></canvas>
+            <canvas id="wave" width="1200" height="150" role="img" aria-label="音频波形预览"></canvas>
           </div>
-          <div class="editor-resizer horizontal" data-resize="wave" role="separator" aria-orientation="horizontal" aria-label="调整波形高度" title="上下拖动调整波形高度，双击恢复默认布局"></div>
+          <div class="editor-resizer horizontal" data-resize="wave" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="调整波形高度" aria-valuemin="90" aria-valuemax="300" aria-valuenow="140" title="上下拖动调整波形高度，双击恢复默认布局；也可用上下方向键调整"></div>
         </div>
 
         <div class="transport">
@@ -111,7 +111,7 @@
           <button id="act-save" class="pixel-btn tiny" type="button">保存草稿</button>
         </div>
 
-        <div class="editor-resizer horizontal" data-resize="timeline" role="separator" aria-orientation="horizontal" aria-label="调整时间轴高度" title="上下拖动调整时间轴高度，双击恢复默认布局"></div>
+        <div class="editor-resizer horizontal" data-resize="timeline" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="调整时间轴高度" aria-valuemin="140" aria-valuemax="560" aria-valuenow="240" title="上下拖动调整时间轴高度，双击恢复默认布局；也可用上下方向键调整"></div>
 
         <div class="editor-timeline-panel">
           <div class="panel-head">
@@ -125,12 +125,12 @@
           <div class="timeline-body">
             <div id="timeline-labels" class="timeline-labels"></div>
             <div id="timeline-scroll" class="timeline-scroll">
-              <canvas id="timeline" width="1200" height="240"></canvas>
+              <canvas id="timeline" width="1200" height="240" role="img" aria-label="关键帧时间轴"></canvas>
             </div>
           </div>
         </div>
       </section>
-      <div class="editor-resizer vertical" data-resize="right" role="separator" aria-orientation="vertical" aria-label="调整属性栏宽度" title="拖动调整属性栏宽度，双击恢复默认布局"></div>
+      <div class="editor-resizer vertical" data-resize="right" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整属性栏宽度" aria-valuemin="220" aria-valuemax="520" aria-valuenow="292" title="拖动调整属性栏宽度，双击恢复默认布局；也可用左右方向键调整"></div>
 
       <aside class="editor-panel inspector-panel">
         <div class="panel-head"><span>属性</span><span id="inspector-kind" class="dim">未选择</span></div>
@@ -155,7 +155,7 @@
   <input id="audio-file" type="file" accept="audio/*" hidden>
   <input id="act-import" type="file" accept="application/json,.json" hidden>
 
-  <script type="module" src="./js/editor/editor.js?v=20261213h"></script>
+  <script type="module" src="./js/editor/editor.js?v=20261219a"></script>
 </body>
 </html>
 

@@ -3,7 +3,7 @@ import { RhythmEngine } from "../core/engine.js";
 import { normalizeChart, validateChart } from "../core/schema.js";
 import { sampleKeyframes, clamp } from "../core/keyframes.js";
 import { getSynthTrack } from "../core/audio.js";
-import { History, deepClone, loadAutosave, saveAutosave, downloadJson } from "./store.js";
+import { History, deepClone, loadAutosave, saveAutosave, downloadJson, cleanChartId } from "./store.js";
 import { AudioTransport, decodeAudioFile, extractPeaks, drawWaveform, formatTime, timeFromX, snapTime } from "./waveform.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,6 @@ function chartErrors(chart) {
 const els = {
   stage: $("stage"),
   stageWrap: $("stage-wrap"),
-  library: $("library"),
   wave: $("wave"),
   waveScroll: $("wave-scroll"),
   timeline: $("timeline"),
@@ -29,8 +28,7 @@ const els = {
   adminLink: $("admin-link"),
   duration: $("duration-readout"),
   title: $("chart-title"),
-  bpm: $("chart-bpm"),
-  playhead: null
+  bpm: $("chart-bpm")
 };
 
 const STEP = 1 / 120;
@@ -76,13 +74,15 @@ const state = {
   transport: null,
   transportSignature: "",
   saveTimer: 0,
+  saveSeq: 0, // 自动保存序号，避免迟到的旧请求覆盖最新状态
+  filterTimer: 0, // 时间轴筛选防抖句柄
   frame: 0,
   toastTimer: 0,
   draggingStage: null,
   draggingKeyframe: null,
-  dragBefore: null,
   scrollLock: false,
-  lastWaveKey: "",
+  timelineStatic: null, // 时间轴静态层离屏画布（网格/行/关键帧）
+  timelineStaticDirty: true,
   clipboard: null,
   quickSpearDir: 0
 };
@@ -158,6 +158,8 @@ function toast(message, kind = "", action = null) {
   if (!el) {
     el = document.createElement("div");
     el.className = "editor-toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
     document.body.appendChild(el);
   }
   el.textContent = message;
@@ -355,6 +357,7 @@ function markChanged({ history = true, before = null, rebuild = true, full = tru
     state.history.push(snap);
   }
   state.previewDirty = true;
+  state.timelineStaticDirty = true;
   scheduleSave();
   if (rebuild) ensurePreview(currentTime(), true);
   if (full) {
@@ -377,12 +380,17 @@ function apply(fn, opts = {}) {
 function scheduleSave() {
   if (els.saveState) els.saveState.textContent = "未保存…";
   clearTimeout(state.saveTimer);
+  const seq = ++state.saveSeq;
   state.saveTimer = setTimeout(async () => {
     try {
       await saveAutosave(state.chart);
+      // 迟到的旧请求不要覆盖最新的保存状态。
+      if (seq !== state.saveSeq) return;
       if (els.saveState) els.saveState.textContent = "已自动保存";
     } catch (err) {
+      if (seq !== state.saveSeq) return;
       if (els.saveState) els.saveState.textContent = "自动保存失败";
+      toast("自动保存失败，本地草稿可能未留存：" + err.message, "error");
       console.warn(err);
     }
   }, 250);
@@ -545,6 +553,7 @@ function select(kind, value, { additive = false } = {}) {
   renderInspector();
   renderTimelineLabels();
   scrollSelectedTimelineIntoView();
+  state.timelineStaticDirty = true;
   drawStageOverlay();
   drawTimeline();
   const kindLabel = $("inspector-kind");
@@ -769,7 +778,6 @@ els.stage.addEventListener("pointerdown", (e) => {
   if (!items.length) return;
   state.guides = [];
   state.draggingStage = { items, primary: comp, start: p, origin: JSON.stringify(state.chart), t: Number(currentTime().toFixed(3)) };
-  state.dragBefore = JSON.stringify(state.chart);
   els.stage.setPointerCapture?.(e.pointerId);
 });
 
@@ -824,12 +832,12 @@ for (const item of document.querySelectorAll("[data-add],[data-event]")) {
 els.stageWrap.addEventListener("dragover", (e) => {
   e.preventDefault();
   e.dataTransfer.dropEffect = "copy";
-  els.stageWrap.classList.add("drop-hot");
+  els.stageWrap.classList.add("drag-over");
 });
-els.stageWrap.addEventListener("dragleave", () => els.stageWrap.classList.remove("drop-hot"));
+els.stageWrap.addEventListener("dragleave", () => els.stageWrap.classList.remove("drag-over"));
 els.stageWrap.addEventListener("drop", (e) => {
   e.preventDefault();
-  els.stageWrap.classList.remove("drop-hot");
+  els.stageWrap.classList.remove("drag-over");
   const type = e.dataTransfer.getData("text/rhythm-type");
   if (!type) return;
   if (type.startsWith("fx:")) addEvent(type.slice(3));
@@ -939,7 +947,7 @@ function editableTarget(target) {
 }
 
 function uiControlTarget(target) {
-  return !!(target instanceof Element && target.closest("button,a,label"));
+  return !!(target instanceof Element && target.closest("button,a,label,select,input[type='checkbox'],input[type='radio'],input[type='range'],[role='button']"));
 }
 
 function shortcutStep(beats = 1) {
@@ -1023,17 +1031,9 @@ function waveWidth() {
   return Math.max(900, Math.ceil((Number(state.chart.meta.duration) + Number(state.chart.meta.offset || 0)) * state.pxPerSec));
 }
 
-function baseWaveKey() {
-  return `${state.chart.meta.duration}|${state.chart.meta.offset}|${state.pxPerSec}|${state.chart.meta.bpm}|${state.audioName}`;
-}
-
 function drawWaveformView() {
   const w = waveWidth();
   const h = 140;
-  if (els.wave.width !== w || els.wave.height !== h) {
-    els.wave.width = w;
-    els.wave.height = h;
-  }
   drawWaveform(els.wave, {
     peaks: state.peaks,
     duration: Number(state.chart.meta.duration) || 16,
@@ -1042,7 +1042,8 @@ function drawWaveformView() {
     pxPerSec: state.pxPerSec,
     waveform: state.chart.meta.audio?.waveform || "synth",
     audioDuration: state.audioBuffer?.duration || 0,
-    playhead: currentTime()
+    width: w,
+    height: h
   });
   updateTimeUI();
 }
@@ -1214,6 +1215,7 @@ els.wave.addEventListener("pointerdown", (e) => {
   const raw = timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec);
   const t = state.snap ? snapTime(raw, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4) : raw;
   setCurrentTime(t);
+  els.wave.setPointerCapture?.(e.pointerId);
   const move = (ev) => {
     const xx = ev.clientX - rect.left + els.waveScroll.scrollLeft;
     const rr = timeFromX(xx, Number(state.chart.meta.offset) || 0, state.pxPerSec);
@@ -1222,16 +1224,19 @@ els.wave.addEventListener("pointerdown", (e) => {
   const up = () => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
   };
+  const cancel = () => up();
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
 });
 
 els.wave.addEventListener("dblclick", (e) => {
   const rect = els.wave.getBoundingClientRect();
   const x = e.clientX - rect.left + els.waveScroll.scrollLeft;
   const raw = timeFromX(x, Number(state.chart.meta.offset) || 0, state.pxPerSec);
-  const t = snapTime(raw, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4);
+  const t = state.snap ? snapTime(raw, Number(state.chart.meta.bpm) || 120, Number(state.chart.meta.offset) || 0, 1 / 4) : raw;
   quickAddSpear(clamp(t, 0, Number(state.chart.meta.duration) || 16), e.altKey || e.shiftKey ? "reversal" : "normal");
 });
 
@@ -1257,7 +1262,18 @@ function renderTimelineLabels() {
       el.title = "全局事件";
       el.classList.add("event-row");
       if (state.selection?.type === "event") el.classList.add("active");
-      el.addEventListener("click", () => select("event", 0));
+      el.addEventListener("click", () => {
+        const events = state.chart.events || [];
+        if (!events.length) return;
+        // 选中离当前播放头最近的事件，避免永远点到第 0 个。
+        const t = currentTime();
+        let best = 0, bd = Infinity;
+        events.forEach((ev, i) => {
+          const d = Math.abs(Number(ev.t) - t);
+          if (d < bd) { bd = d; best = i; }
+        });
+        select("event", best);
+      });
     } else {
       el.textContent = `${row.c.type} · ${row.c.id}`;
       el.title = `${row.c.type} · ${row.c.id}`;
@@ -1286,17 +1302,16 @@ function timeToX(t) {
   return (t + (Number(state.chart.meta.offset) || 0)) * state.pxPerSec;
 }
 
-function drawTimeline() {
-  const { width, height } = timelineMetrics();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (els.timeline.width !== Math.round(width * dpr) || els.timeline.height !== Math.round(height * dpr)) {
-    els.timeline.width = Math.round(width * dpr);
-    els.timeline.height = Math.round(height * dpr);
-  }
-  els.timeline.style.width = `${width}px`;
-  els.timeline.style.height = `${height}px`;
-  const ctx = els.timeline.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+function ensureTimelineStatic(width, height, dpr) {
+  if (!state.timelineStatic) state.timelineStatic = document.createElement("canvas");
+  const bw = Math.round(width * dpr);
+  const bh = Math.round(height * dpr);
+  if (state.timelineStatic.width !== bw) state.timelineStatic.width = bw;
+  if (state.timelineStatic.height !== bh) state.timelineStatic.height = bh;
+  return state.timelineStatic;
+}
+
+function paintTimelineStatic(ctx, width, height) {
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#050509";
   ctx.fillRect(0, 0, width, height);
@@ -1342,6 +1357,30 @@ function drawTimeline() {
       drawEvents(ctx, y + rowHeight / 2);
     }
   });
+}
+
+function drawTimeline() {
+  const { width, height } = timelineMetrics();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (els.timeline.width !== Math.round(width * dpr) || els.timeline.height !== Math.round(height * dpr)) {
+    els.timeline.width = Math.round(width * dpr);
+    els.timeline.height = Math.round(height * dpr);
+  }
+  els.timeline.style.width = `${width}px`;
+  els.timeline.style.height = `${height}px`;
+
+  // 静态层（网格 / 行 / 关键帧）仅在谱面或选区变化时重绘；播放时只重绘播放头。
+  if (state.timelineStaticDirty || !state.timelineStatic) {
+    const sc = ensureTimelineStatic(width, height, dpr);
+    const sctx = sc.getContext("2d");
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintTimelineStatic(sctx, width, height);
+    state.timelineStaticDirty = false;
+  }
+  const ctx = els.timeline.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(state.timelineStatic, 0, 0, width, height);
 
   // playhead
   const px = Math.round(timeToX(currentTime())) + .5;
@@ -1421,6 +1460,7 @@ els.timeline.addEventListener("pointerdown", (e) => {
   if (best) {
     select("component", comp);
     state.selectedKeyframe = best;
+    state.timelineStaticDirty = true; // 选中态的关键帧菱形高亮画在静态层，需重绘
     state.draggingKeyframe = { type: "component", comp, k: best, before: JSON.stringify(state.chart) };
     els.timeline.setPointerCapture?.(e.pointerId);
     renderInspector();
@@ -1547,6 +1587,8 @@ function easePreview(ease) {
   cv.height = 120;
   cv.style.width = "100%";
   cv.style.height = "60px";
+  cv.setAttribute("role", "img");
+  cv.setAttribute("aria-label", "缓动曲线预览");
   const ctx = cv.getContext("2d");
   const w = cv.width, h = cv.height, pad = 12;
   ctx.fillStyle = "#07070c";
@@ -1838,7 +1880,7 @@ function renderComponentInspector(comp) {
       b.type = "button";
       b.textContent = `${Number(k.t).toFixed(2)}s${k.ease ? " · " + k.ease : ""}`;
       if (k === state.selectedKeyframe) b.classList.add("active");
-      b.addEventListener("click", () => { state.selectedKeyframe = k; renderInspector(); drawTimeline(); });
+      b.addEventListener("click", () => { state.selectedKeyframe = k; state.timelineStaticDirty = true; renderInspector(); drawTimeline(); });
       list.appendChild(b);
     });
     els.inspector.appendChild(list);
@@ -2029,7 +2071,7 @@ function renderMeta() {
   const m = state.chart.meta;
   field(els.meta, "标题", m.title, (v) => apply(() => { m.title = v || "未命名"; }), "text");
   field(els.meta, "作者", m.artist, (v) => apply(() => { m.artist = v; }), "text");
-  field(els.meta, "ID", m.id, (v) => apply(() => { m.id = String(v || "chart").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+/, "").slice(0, 64) || "chart"; }), "text");
+  field(els.meta, "ID", m.id, (v) => apply(() => { m.id = cleanChartId(v); }), "text");
   field(els.meta, "BPM", m.bpm, (v) => apply(() => { m.bpm = v; }), "number", { min: 20, max: 400 });
   field(els.meta, "偏移（秒）", m.offset, (v) => apply(() => { m.offset = v; }), "number", { step: .01 });
   field(els.meta, "时长（秒）", m.duration, (v) => {
@@ -2226,13 +2268,29 @@ function resetLayout(notify = true) {
   if (notify) toast("编辑器布局已恢复默认", "ok");
 }
 
+function currentLayoutValue(key) {
+  const root = layoutRoot();
+  const prop = layoutProp(key);
+  const v = root ? parseFloat(root.style.getPropertyValue(prop)) : NaN;
+  return Number.isFinite(v) ? v : LAYOUT_LIMITS[key][0];
+}
+
+function updateResizerAria(handle, key) {
+  const [min, max] = LAYOUT_LIMITS[key];
+  handle.setAttribute("aria-valuemin", String(min));
+  handle.setAttribute("aria-valuemax", String(max));
+  handle.setAttribute("aria-valuenow", String(Math.round(currentLayoutValue(key))));
+}
+
 function setupResizers() {
   document.querySelectorAll(".editor-resizer").forEach((handle) => {
     const key = handle.dataset.resize;
     if (!key || !LAYOUT_LIMITS[key]) return;
+    updateResizerAria(handle, key);
     handle.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      handle.setPointerCapture?.(e.pointerId);
       const startX = e.clientX;
       const startY = e.clientY;
       const startLeft = document.querySelector(".library-panel")?.getBoundingClientRect().width || 188;
@@ -2256,6 +2314,7 @@ function setupResizers() {
         moved = true;
         ev.preventDefault();
         setLayoutValue(key, next);
+        updateResizerAria(handle, key);
       };
       const end = () => {
         window.removeEventListener("pointermove", move);
@@ -2263,13 +2322,30 @@ function setupResizers() {
         window.removeEventListener("pointercancel", end);
         document.body.classList.remove("editor-resizing", "editor-resizing-row");
         handle.classList.remove("active");
-        if (moved) saveLayout();
+        if (moved) { saveLayout(); updateResizerAria(handle, key); }
       };
       window.addEventListener("pointermove", move, { passive: false });
       window.addEventListener("pointerup", end, { once: true });
       window.addEventListener("pointercancel", end, { once: true });
     });
     handle.addEventListener("dblclick", () => resetLayout());
+    // 键盘可达：竖条用左右方向键，横条用上下方向键；Home/End 回到最小/最大。
+    handle.addEventListener("keydown", (e) => {
+      const [min, max] = LAYOUT_LIMITS[key];
+      const step = 8;
+      const vertical = key === "left" || key === "right";
+      let next = null;
+      if (e.key === "ArrowLeft" && vertical) next = currentLayoutValue(key) - step;
+      else if (e.key === "ArrowRight" && vertical) next = currentLayoutValue(key) + step;
+      else if (e.key === "ArrowUp" && !vertical) next = currentLayoutValue(key) - step;
+      else if (e.key === "ArrowDown" && !vertical) next = currentLayoutValue(key) + step;
+      else if (e.key === "Home") next = min;
+      else if (e.key === "End") next = max;
+      if (next === null) return;
+      e.preventDefault();
+      setLayoutValue(key, next, true);
+      updateResizerAria(handle, key);
+    });
   });
   window.addEventListener("resize", () => {
     clearTimeout(layoutResizeTimer);
@@ -2303,19 +2379,29 @@ function bindActions() {
   $("act-rew")?.addEventListener("click", () => seekBy(-5));
   $("act-fwd")?.addEventListener("click", () => seekBy(5));
   $("act-snap")?.addEventListener("change", (e) => { state.snap = e.target.checked; });
+  let zoomFrame = 0;
   $("zoom-wave")?.addEventListener("input", (e) => {
     state.pxPerSec = Number(e.target.value);
-    drawWaveformView();
-    drawTimeline();
+    state.timelineStaticDirty = true;
+    if (zoomFrame) return;
+    zoomFrame = requestAnimationFrame(() => {
+      zoomFrame = 0;
+      drawWaveformView();
+      drawTimeline();
+    });
   });
   const timelineFilter = $("timeline-filter");
   if (timelineFilter) timelineFilter.value = state.timelineFilter;
   const applyTimelineFilter = () => {
     state.timelineFilter = timelineFilter ? timelineFilter.value.trim() : "";
+    state.timelineStaticDirty = true;
     renderTimelineLabels();
     drawTimeline();
   };
-  timelineFilter?.addEventListener("input", applyTimelineFilter);
+  timelineFilter?.addEventListener("input", () => {
+    clearTimeout(state.filterTimer);
+    state.filterTimer = setTimeout(applyTimelineFilter, 100);
+  });
   timelineFilter?.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     e.preventDefault();
@@ -2360,6 +2446,7 @@ function bindActions() {
       return;
     }
     if (e.altKey && !mod && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      if (uiControlTarget(e.target)) return;
       e.preventDefault();
       const step = e.shiftKey ? 10 : 1;
       nudgeSelectedComponents(
@@ -2369,15 +2456,24 @@ function bindActions() {
       return;
     }
     if (mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      if (uiControlTarget(e.target)) return;
       e.preventDefault();
       const comp = getSelectedComponent();
       if (comp) moveLayer(comp, e.key === "ArrowUp" ? 1 : -1);
       return;
     }
     if (e.key === "Escape") { select(null); return; }
-    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelected(); return; }
-    if (e.code === "Space") { e.preventDefault(); togglePlay(); return; }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      if (uiControlTarget(e.target)) return;
+      e.preventDefault(); deleteSelected(); return;
+    }
+    if (e.code === "Space") {
+      // 焦点在按钮 / 复选框 / 滑块等控件上时，保留浏览器默认的激活行为，避免空格误触发播放。
+      if (uiControlTarget(e.target)) return;
+      e.preventDefault(); togglePlay(); return;
+    }
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
+      if (uiControlTarget(e.target)) return;
       e.preventDefault();
       nudgeSelection(e.code === "BracketLeft" ? -1 : 1, { beats: e.shiftKey ? 4 : 1 });
       return;
@@ -2394,26 +2490,38 @@ function bindActions() {
       return;
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (uiControlTarget(e.target)) return;
       e.preventDefault();
       seekBy((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 5 : 1));
       return;
     }
-    if (e.code === "KeyG" && !mod && !e.altKey) { e.preventDefault(); toggleSnap(); return; }
+    if (e.code === "KeyG" && !mod && !e.altKey) {
+      if (uiControlTarget(e.target)) return;
+      e.preventDefault(); toggleSnap(); return;
+    }
     if (e.code === "Slash" && !mod && !e.altKey) {
+      if (uiControlTarget(e.target)) return;
       e.preventDefault();
       $("timeline-filter")?.focus();
       $("timeline-filter")?.select();
       return;
     }
-    if (e.code === "KeyN" && !mod && !e.altKey) { e.preventDefault(); quickAddSpear(snappedPlayhead(), e.shiftKey ? "reversal" : "normal"); return; }
+    if (e.code === "KeyN" && !mod && !e.altKey) {
+      if (uiControlTarget(e.target)) return;
+      e.preventDefault(); quickAddSpear(snappedPlayhead(), e.shiftKey ? "reversal" : "normal"); return;
+    }
     if (e.code === "KeyK" && !mod && !e.altKey) {
+      if (uiControlTarget(e.target)) return;
       e.preventDefault();
       const comp = getSelectedComponent();
       if (comp) addKeyframe(comp);
       else toast("先选中一个组件，再按 K 添加关键帧。", "error");
       return;
     }
-    if (e.code === "KeyB" && !mod && !e.altKey) { e.preventDefault(); addComponent("beam"); return; }
+    if (e.code === "KeyB" && !mod && !e.altKey) {
+      if (uiControlTarget(e.target)) return;
+      e.preventDefault(); addComponent("beam"); return;
+    }
   });
 }
 
@@ -2695,6 +2803,7 @@ function newDraft() {
 /* ---------- boot ---------- */
 
 function renderAll() {
+  state.timelineStaticDirty = true;
   updateActions();
   renderMeta();
   renderInspector();
