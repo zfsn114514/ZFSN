@@ -1,0 +1,374 @@
+// ZF ASMR · 拟声素材工具（#3 融合产物）
+// 自动生成：node tools/dev/build-asmr-samples.mjs —— 请勿手改；素材改动后重跑脚本。
+// 音频文件：asmr/audio/<category>/<tool>/<file>.mp3（AI 文生音频筛选入库，见 asmr/ATTRIBUTIONS.md）
+// 16 个工具：pleasure 掏耳朵 7 · bottle 水瓶 3 · nsfw 6（nsfw: true，亲密暗示向）
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+function resolveUrl(rel) {
+  return new URL(rel, import.meta.url).href;
+}
+
+/**
+ * 创建一个音频素材 ToolInstance。
+ *  · start() 异步解码并播放（首次加载后由引擎缓存）；loop 素材无缝循环，非 loop 素材保持按住会自动重播。
+ *  · stop() 约 30ms 淡出后停源；幂等，支持反复启停。
+ *  · setSpeed(0.5–1.5) 实时改 playbackRate；setVariant(id) 切到对应备选音色（播放中会立即切换）。
+ */
+function createSampleInstance(tool, env) {
+  const ctx = env.ctx;
+  const audio = tool.audio || {};
+  const defVariant = (tool.variants && tool.variants[0] && tool.variants[0].id) || 'a';
+  let variant = defVariant;
+  let speed = 1;
+  let started = false;
+  let disposed = false;
+  let current = null; // { src, gain }
+  let token = 0;
+  let replayTimer = null;
+
+  function clearReplay() {
+    if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
+  }
+
+  function teardownCurrent(fade) {
+    const cur = current;
+    current = null;
+    if (!cur) return;
+    try {
+      const t = ctx.currentTime;
+      if (fade) {
+        cur.gain.gain.cancelScheduledValues(t);
+        cur.gain.gain.setTargetAtTime(0, t, 0.01);
+        cur.src.stop(t + 0.05);
+      } else {
+        cur.src.stop();
+      }
+    } catch (_) { /* 已停止 */ }
+    const g = cur.gain;
+    setTimeout(() => { try { g.disconnect(); } catch (_) {} }, fade ? 120 : 0);
+  }
+
+  async function beginPlayback() {
+    const my = ++token;
+    const v = audio[variant] || audio[defVariant];
+    if (!v) return;
+    let buf;
+    try {
+      buf = await env.loadBuffer(resolveUrl(v.file));
+    } catch (err) {
+      console.warn('[asmr] sample load failed:', tool.id, err);
+      return;
+    }
+    if (disposed || !started || my !== token) return;
+    teardownCurrent(false);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = !!v.loop;
+    src.playbackRate.value = speed;
+    const gain = ctx.createGain();
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.02);
+    src.connect(gain);
+    gain.connect(env.input);
+    src.onended = () => {
+      try { gain.disconnect(); } catch (_) {}
+      if (!current || current.src !== src) return;
+      current = null;
+      // 非循环素材：仍处于按住状态 → 间隔一小段后自动重播，形成连续体验
+      if (started && !disposed && !v.loop) {
+        clearReplay();
+        replayTimer = setTimeout(() => {
+          replayTimer = null;
+          if (started && !disposed && !current) beginPlayback();
+        }, Math.round(260 / clamp(speed, 0.5, 1.5)));
+      }
+    };
+    try { src.start(t); } catch (err) { console.warn('[asmr] sample start failed:', tool.id, err); return; }
+    current = { src, gain };
+  }
+
+  return {
+    start() {
+      if (disposed || started) return;
+      started = true;
+      beginPlayback();
+    },
+    stop() {
+      if (!started) return;
+      started = false;
+      token++;
+      clearReplay();
+      teardownCurrent(true);
+    },
+    setSpeed(mult) {
+      speed = clamp(Number(mult) || 1, 0.5, 1.5);
+      if (current) {
+        try { current.src.playbackRate.value = speed; } catch (_) {}
+      }
+    },
+    setVariant(id) {
+      if (!id || !audio[id] || id === variant) return;
+      variant = id;
+      if (started && !disposed) {
+        token++;
+        clearReplay();
+        teardownCurrent(true);
+        beginPlayback();
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      started = false;
+      token++;
+      clearReplay();
+      teardownCurrent(false);
+    },
+  };
+}
+
+function makeSampleTool(spec) {
+  return {
+    id: spec.id,
+    name: spec.name,
+    category: spec.category,
+    icon: spec.icon,
+    kind: 'sample',
+    nsfw: !!spec.nsfw,
+    desc: spec.desc,
+    attribution: spec.attribution,
+    variants: spec.variants,
+    audio: spec.audio,
+    create(env) { return createSampleInstance(this, env); },
+  };
+}
+
+export const SAMPLE_TOOLS = [
+  makeSampleTool({
+    id: "ear-pick",
+    name: "耳勺",
+    category: "pleasure",
+    icon: "🥄",
+    nsfw: false,
+    desc: "金属耳勺轻刮耳道的细微沙沙与清脆刮擦声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"木质耳勺轻柔刮擦"}],
+    audio: {
+      "a": { file: "../audio/ear/ear_pick/ear_pick-01.mp3", loop: true },
+      "b": { file: "../audio/ear/ear_pick/ear_pick-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "ear-cotton",
+    name: "棉签",
+    category: "pleasure",
+    icon: "🧷",
+    nsfw: false,
+    desc: "棉签在耳边轻转、棉絮摩擦的柔软沙沙声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"棉签绕耳慢转"}],
+    audio: {
+      "a": { file: "../audio/ear/cotton_swab/cotton_swab-01.mp3", loop: true },
+      "b": { file: "../audio/ear/cotton_swab/cotton_swab-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "ear-feather",
+    name: "羽毛",
+    category: "pleasure",
+    icon: "🪶",
+    nsfw: false,
+    desc: "羽毛轻扫耳廓与面颊的细微风拂、羽絮沙沙声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"羽毛慢扫皮肤"}],
+    audio: {
+      "a": { file: "../audio/ear/feather/feather-01.mp3", loop: true },
+      "b": { file: "../audio/ear/feather/feather-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "ear-brush",
+    name: "刷子",
+    category: "pleasure",
+    icon: "🖌️",
+    nsfw: false,
+    desc: "小毛刷轻刷皮肤与耳廓的刷毛摩擦声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"小毛刷轻刷耳廓"}],
+    audio: {
+      "a": { file: "../audio/ear/brush/brush-01.mp3", loop: true },
+      "b": { file: "../audio/ear/brush/brush-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "ear-blow",
+    name: "吹气",
+    category: "pleasure",
+    icon: "💨",
+    nsfw: false,
+    desc: "对着麦克风/耳边轻轻吹气的柔和气流声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"带轻微呼吸起伏的备选气流"}],
+    audio: {
+      "a": { file: "../audio/ear/ear_blow/ear_blow-01.mp3", loop: true },
+      "b": { file: "../audio/ear/ear_blow/ear_blow-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "ear-tap",
+    name: "轻敲",
+    category: "pleasure",
+    icon: "👆",
+    nsfw: false,
+    desc: "指甲或手指轻轻敲击耳廓/耳麦的不规则轻柔敲击声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"更轻的指尖/木质敲击备选"}],
+    audio: {
+      "a": { file: "../audio/ear/ear_tap/ear_tap-01.mp3", loop: false },
+      "b": { file: "../audio/ear/ear_tap/ear_tap-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "ear-whisper",
+    name: "耳语",
+    category: "pleasure",
+    icon: "🤫",
+    nsfw: false,
+    desc: "贴近耳朵的轻柔气声低语，词句含糊不可辨",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"短语感更强的备选耳语"}],
+    audio: {
+      "a": { file: "../audio/ear/ear_whisper/ear_whisper-01.mp3", loop: true },
+      "b": { file: "../audio/ear/ear_whisper/ear_whisper-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "water-pour",
+    name: "倒水",
+    category: "bottle",
+    icon: "🫗",
+    nsfw: false,
+    desc: "往玻璃杯或水瓶中注水的清脆水流声，渐强的连续流水与轻微水花。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/water/water_pour/water_pour-01.mp3", loop: false },
+      "b": { file: "../audio/water/water_pour/water_pour-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "bottle-glug",
+    name: "水瓶咕嘟",
+    category: "bottle",
+    icon: "🍶",
+    nsfw: false,
+    desc: "倒置水瓶口咕嘟冒泡、低沉吞咽式的循环水声，带空气回泡。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/water/water_glug/water_glug-01.mp3", loop: true },
+      "b": { file: "../audio/water/water_glug/water_glug-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "bottle-stir",
+    name: "搅拌",
+    category: "bottle",
+    icon: "🌀",
+    nsfw: false,
+    desc: "用吸管或勺子在瓶中搅动清水的连续搅动声，液体沿瓶壁回旋并伴轻微气泡。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/water/water_stir/water_stir-01.mp3", loop: true },
+      "b": { file: "../audio/water/water_stir/water_stir-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-whisper",
+    name: "耳语",
+    category: "nsfw",
+    icon: "🫦",
+    nsfw: true,
+    desc: "贴近耳边的亲密低语与气声呢喃，内容不可辨，单次触发。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_whisper/nsfw_whisper-01.mp3", loop: false },
+      "b": { file: "../audio/nsfw/nsfw_whisper/nsfw_whisper-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-breath",
+    name: "呼吸",
+    category: "nsfw",
+    icon: "😮‍💨",
+    nsfw: true,
+    desc: "耳边轻柔均匀的呼吸声，节奏平稳，可循环播放。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_breath/nsfw_breath-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_breath/nsfw_breath-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-blow",
+    name: "吹气",
+    category: "nsfw",
+    icon: "🌬️",
+    nsfw: true,
+    desc: "贴近耳边与颈侧的轻柔暖气流，暧昧克制，单次触发。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_blow/nsfw_blow-01.mp3", loop: false },
+      "b": { file: "../audio/nsfw/nsfw_blow/nsfw_blow-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-kiss",
+    name: "轻吻",
+    category: "nsfw",
+    icon: "😘",
+    nsfw: true,
+    desc: "嘴唇轻触脸颊/耳畔的轻柔亲吻声，一两下，克制不露骨。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_kiss/nsfw_kiss-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-heartbeat",
+    name: "心跳",
+    category: "nsfw",
+    icon: "💓",
+    nsfw: true,
+    desc: "贴耳的稳定低频心跳声，可循环。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_heartbeat/nsfw_heartbeat-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-sheets",
+    name: "床单摩擦",
+    category: "nsfw",
+    icon: "🛏️",
+    nsfw: true,
+    desc: "身体翻动带动床单被褥的布料摩擦沙沙声，可循环。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_sheets/nsfw_sheets-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_sheets/nsfw_sheets-02.mp3", loop: true },
+    },
+  }),
+];
+
+export default SAMPLE_TOOLS;

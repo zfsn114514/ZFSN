@@ -1,0 +1,114 @@
+/* ZF ASMR #3 融合产物浏览器复验：16 个拟声素材工具加载、解码播放、变体切换、调速、分类归属。
+ * 运行：node --no-warnings tests/asmr/sample-tools.cdp.mjs
+ * 前置：静态服务器 http://127.0.0.1:8931 已在仓库根目录启动（node tools/dev/static-server.mjs 8931）。
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, page } from '../../tools/dev/cdp.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const BASE = process.env.ASMR_TEST_BASE || 'http://127.0.0.1:8931';
+const SHOTS = path.join(ROOT, 'tools/dev/_shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const EXPECT = {
+  pleasure: ['ear-pick', 'ear-cotton', 'ear-feather', 'ear-brush', 'ear-blow', 'ear-tap', 'ear-whisper'],
+  bottle: ['water-pour', 'bottle-glug', 'bottle-stir'],
+  nsfw: ['nsfw-whisper', 'nsfw-breath', 'nsfw-blow', 'nsfw-kiss', 'nsfw-heartbeat', 'nsfw-sheets'],
+};
+
+const browser = await launch({ port: 10100 + Math.floor(Math.random() * 80) });
+let failed = false;
+try {
+  const tab = await page(browser, BASE + '/asmr/', { waitMs: 2200 });
+  const evalJs = (s) => tab.evaluate(s);
+
+  // ── 1. 工具清单与分类 ───────────────────────────────────────────
+  const info = await evalJs(`(function(){var a=window.__asmr;var by={};a.state.cats.forEach(function(c){by[c.id]=c.tools.map(function(t){return t.id})});
+    return {total:a.tools.length, ids:a.tools.map(function(t){return t.id}), by:by,
+      nsfwFlags:a.tools.filter(function(t){return t.nsfw}).map(function(t){return t.id})};})()`);
+  const sampleIds = [...EXPECT.pleasure, ...EXPECT.bottle, ...EXPECT.nsfw];
+  for (const id of sampleIds) assert.ok(info.ids.includes(id), `缺少素材工具 ${id}`);
+  console.log('  init:', JSON.stringify({ total: info.total, pleasure: info.by.pleasure?.length, bottle: info.by.bottle?.length, nsfw: info.by.nsfw?.length }));
+  assert.deepEqual(info.by.pleasure, EXPECT.pleasure, 'pleasure 分类 7 工具');
+  assert.deepEqual(info.by.bottle, EXPECT.bottle, 'bottle 分类 3 工具');
+  assert.deepEqual(info.by.nsfw, EXPECT.nsfw, 'nsfw 分类 6 工具');
+  assert.deepEqual([...info.nsfwFlags].sort(), [...EXPECT.nsfw].sort(), 'nsfw 工具必须带 nsfw:true');
+
+  // ── 2. 分类面板渲染 + 截图 ──────────────────────────────────────
+  await evalJs(`document.querySelector('.tool-cat[data-cat="pleasure"]').click()`);
+  await wait(300);
+  const cards = await evalJs(`[].map.call(document.querySelectorAll('.tool-panel .tool-card'),function(c){return c.dataset.id})`);
+  assert.deepEqual(cards, EXPECT.pleasure, '掏耳朵面板应渲染 7 张卡片');
+  await tab.screenshot(path.join(SHOTS, 'asmr-sample-pleasure.png'));
+
+  // ── 3. 放置耳勺 → 解码播放 ──────────────────────────────────────
+  await evalJs(`performance.clearResourceTimings && performance.clearResourceTimings()`);
+  const placed = await evalJs(`(function(){var a=window.__asmr;var h=a.placeTool('ear-pick',0.5,0.5,{on:true,volume:0.8});
+    window.__sampleHandle=h;return {uid:h.uid, n:a.state.placed.length};})()`);
+  console.log('  placed:', JSON.stringify(placed));
+  assert.ok(placed.uid && placed.n >= 1, '耳勺应放置成功');
+  await wait(1600);
+  const play = await evalJs(`(async function(){var a=window.__asmr;var item=a.state.placed.find(function(p){return p.uid===window.__sampleHandle.uid});
+    var bufs=[];for (var ent of a.engine._buffers.entries()) { var b=null;try{b=await ent[1];}catch(e){}
+      bufs.push({url:ent[0].split('/').slice(-3).join('/'), dur:b?Math.round(b.duration*100)/100:0, ch:b?b.numberOfChannels:0, sr:b?b.sampleRate:0}); }
+    return {playing:item.chain.playing, chainVol:item.chain.volume, variant:item.chain.variant, ctx:a.engine.ctx.state, bufs:bufs};})()`);
+  console.log('  play:', JSON.stringify(play));
+  assert.equal(play.playing, true, '素材工具应在播放');
+  assert.equal(play.ctx, 'running', 'AudioContext 应处于 running');
+  assert.ok(play.bufs.length === 1 && /ear_pick-01\.mp3$/.test(play.bufs[0].url) && play.bufs[0].dur > 3, '主素材 ear_pick-01.mp3 应成功解码且时长>3s');
+  assert.equal(play.variant, 'a', '默认变体 a');
+
+  // ── 4. 切换变体 b → 解码 02 文件 ─────────────────────────────────
+  await evalJs(`window.__sampleHandle.setVariant('b')`);
+  await wait(1600);
+  const v2 = await evalJs(`(async function(){var a=window.__asmr;var item=a.state.placed.find(function(p){return p.uid===window.__sampleHandle.uid});
+    var bufs=[];for (var ent of a.engine._buffers.entries()) { var b=null;try{b=await ent[1];}catch(e){}
+      bufs.push({url:ent[0].split('/').pop(), dur:b?Math.round(b.duration*100)/100:0}); }
+    return {variant:item.chain.variant, playing:item.chain.playing, bufs:bufs};})()`);
+  console.log('  variant b:', JSON.stringify(v2));
+  assert.equal(v2.variant, 'b');
+  assert.equal(v2.playing, true, '切换变体后仍应播放');
+  assert.ok(v2.bufs.some((b) => /ear_pick-02\.mp3$/.test(b.url) && b.dur > 3), '备选 ear_pick-02.mp3 应成功解码');
+
+  // ── 5. 调速 + 关闭 ──────────────────────────────────────────────
+  await evalJs(`window.__sampleHandle.setSpeed(1.35)`);
+  await wait(200);
+  await evalJs(`window.__sampleHandle.setOn(false)`);
+  await wait(300);
+  const after = await evalJs(`(function(){var a=window.__asmr;var item=a.state.placed.find(function(p){return p.uid===window.__sampleHandle.uid});
+    return {playing:item.chain.playing, on:item.on, speed:item.chain.speed};})()`);
+  console.log('  after off:', JSON.stringify(after));
+  assert.equal(after.playing, false, '关闭后应停止播放');
+  assert.equal(after.on, false);
+  assert.equal(after.speed, 1.35);
+
+  // ── 6. 其他分类素材能解码（抽样：nsfw-kiss、bottle-glug 各一秒内解码）──
+  const others = await evalJs(`(function(){var a=window.__asmr;a.clearPlaced();
+    var h1=a.placeTool('bottle-glug',0.4,0.5,{on:true,volume:0.5});
+    var h2=a.placeTool('nsfw-kiss',0.6,0.5,{on:true,volume:0.5});
+    window.__h2=[h1,h2];return {n:a.state.placed.length};})()`);
+  assert.equal(others.n, 2);
+  await wait(1500);
+  const otherRes = await evalJs(`(async function(){var a=window.__asmr;var names=[];
+    for (var ent of a.engine._buffers.entries()) { var b=null;try{b=await ent[1];}catch(e){}
+      names.push(ent[0].split('/').pop()+\":\"+(b?Math.round(b.duration*100)/100:0)); }
+    return {playing:a.state.placed.map(function(p){return p.chain.playing}), names:names};})()`);
+  console.log('  others:', JSON.stringify(otherRes));
+  assert.ok(otherRes.playing.every(Boolean));
+  assert.ok(otherRes.names.some((n) => /^water_glug-01\.mp3:/.test(n) && !/:0$/.test(n)), '水瓶咕嘟主文件应成功解码');
+  assert.ok(otherRes.names.some((n) => /^nsfw_kiss-01\.mp3:/.test(n) && !/:0$/.test(n)), '轻吻主文件应成功解码');
+
+  await evalJs(`window.__asmr.clearPlaced()`);
+  await wait(200);
+  console.log('sample-tools.cdp: ok');
+} catch (err) {
+  failed = true;
+  console.error('sample-tools.cdp FAILED:', err);
+} finally {
+  await browser.close?.().catch(() => {});
+  if (failed) process.exit(1);
+}

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#07070b" />
+  <title>ZF ASMR · 沉浸式声音工作台 — ZFSN</title>
+  <meta name="description" content="ZF ASMR：自然雨雷、拟声素材与场景叠加的沉浸式 ASMR 工具台，支持单人 / AI 偏好模式 / 多人房间。" />
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="css/asmr.css" />
+</head>
+<body>
+  <div class="asmr-bg" aria-hidden="true">
+    <div class="asmr-bg__grid"></div>
+    <div class="asmr-bg__glow asmr-bg__glow--a"></div>
+    <div class="asmr-bg__glow asmr-bg__glow--b"></div>
+    <div class="asmr-bg__scan"></div>
+  </div>
+
+  <div class="asmr-app" id="app">
+    <!-- ══ 左侧房间栏 ══ -->
+    <aside class="asmr-side" aria-label="房间列表">
+      <a class="brand" href="/" title="返回 ZFSN 主页">
+        <span class="brand__mark" aria-hidden="true">ZF</span>
+        <span class="brand__text">
+          <span class="brand__eyebrow">ZFSN // ASMR LAB</span>
+          <span class="brand__title">ZF <em>ASMR</em></span>
+        </span>
+      </a>
+
+      <div class="side__label">
+        <span>房间</span>
+        <span class="side__count">ROOMS</span>
+      </div>
+
+      <div class="room-list" id="room-list">
+        <button type="button" class="room-item is-active" data-room="single" id="room-single">
+          <span class="room-item__ico" aria-hidden="true">🎧</span>
+          <span class="room-item__txt"><b>单人</b><small>自由取用 · 专注沉浸</small></span>
+          <span class="room-item__tag">SOLO</span>
+        </button>
+        <button type="button" class="room-item" data-room="ai" id="room-ai">
+          <span class="room-item__ico" aria-hidden="true">🤖</span>
+          <span class="room-item__txt"><b>AI</b><small>偏好驱动的自动方案</small></span>
+          <span class="room-item__tag">AI</span>
+        </button>
+        <button type="button" class="room-item" data-room="multi" id="room-multi">
+          <span class="room-item__ico" aria-hidden="true">👥</span>
+          <span class="room-item__txt"><b>多人在线房间</b><small>创建 / 加入 · 作者听者同听</small></span>
+          <span class="room-item__tag">LIVE</span>
+        </button>
+        <!-- 多人公开房间列表由 rooms 模块注入到下方 -->
+        <div class="room-online" id="room-online" aria-live="polite"></div>
+      </div>
+
+      <div class="side__tips" aria-label="操作提示">
+        <div class="side__tips-title">操作</div>
+        <ul>
+          <li><kbd>左键</kbd> 按住使用 / 松开停止</li>
+          <li><kbd>右键</kbd> 放置到该位置（自动开启）</li>
+          <li><kbd>左键</kbd> 已放置 = 开关 · <kbd>右键</kbd> = 拿起</li>
+          <li><kbd>滚轮</kbd> 调手里 / 悬停工具速度 0.5–1.5x</li>
+          <li><kbd>⚙</kbd> 音量 · 速度 · 变体</li>
+          <li><kbd>触屏</kbd> 长按 = 右键</li>
+        </ul>
+      </div>
+
+      <div class="side__foot">
+        <a class="side-link" href="/">← 返回 ZFSN 主页</a>
+      </div>
+    </aside>
+
+    <!-- ══ 主舞台 ══ -->
+    <main class="asmr-stage" id="stage">
+      <!-- 场景背景层（#4 场景系统接管，未加载时显示占位） -->
+      <div class="scene-layer" id="scene-layer" aria-hidden="true">
+        <div class="scene-ph" id="scene-placeholder">
+          <span class="scene-ph__k">SCENE // 场景占位</span>
+          <span class="scene-ph__s">场景系统接入后：白天 / 黑夜 × 晴 · 雨 · 雷雨 · 雪</span>
+        </div>
+      </div>
+      <canvas class="scene-fx" id="scene-fx" aria-hidden="true"></canvas>
+      <div class="flash" id="flash" aria-hidden="true"></div>
+
+      <!-- 顶部状态栏 -->
+      <header class="stage-top">
+        <div class="status">
+          <span class="status__dot" id="status-dot" aria-hidden="true"></span>
+          <span class="status__text" id="status-text">点击下方工具开始</span>
+        </div>
+        <div class="stage-top__actions">
+          <button type="button" class="tbtn" id="btn-master" title="调节总输出音量">
+            <span class="tbtn__ico" aria-hidden="true">🔉</span><span>总音量</span><b id="master-val">85%</b>
+          </button>
+          <button type="button" class="tbtn" id="btn-devices" title="选择输出扬声器与输入麦克风">
+            <span class="tbtn__ico" aria-hidden="true">🎚</span><span>设备</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 工作区 -->
+      <section class="workspace" id="workspace" aria-label="ASMR 工作区">
+        <div class="workspace__hint" id="workspace-hint">左键按住使用 · 右键放置 · 滚轮调速 · 点击左右耳调接收音量</div>
+
+        <!-- 中央大耳麦 -->
+        <div class="headset" id="headset">
+          <svg class="headset__svg" viewBox="0 0 460 380" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="hsBand" x1="70" y1="80" x2="390" y2="280" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ff3b5c" />
+                <stop offset=".5" stop-color="#ffb3c1" />
+                <stop offset="1" stop-color="#ff3b5c" />
+              </linearGradient>
+              <linearGradient id="hsCup" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#23232f" />
+                <stop offset="1" stop-color="#0d0d14" />
+              </linearGradient>
+              <filter id="hsGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="9" result="b" />
+                <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+            </defs>
+            <!-- 头梁 -->
+            <path d="M78 258 C 78 74, 382 74, 382 258" stroke="#181822" stroke-width="34" stroke-linecap="round" />
+            <path d="M78 258 C 78 74, 382 74, 382 258" stroke="url(#hsBand)" stroke-width="7" stroke-linecap="round" filter="url(#hsGlow)" opacity=".9" />
+            <!-- 内侧弧 -->
+            <path d="M120 250 C 120 126, 340 126, 340 250" stroke="#2a2a3a" stroke-width="2" stroke-dasharray="3 7" opacity=".8" />
+            <!-- 左耳罩 -->
+            <rect x="34" y="196" width="92" height="150" rx="40" fill="url(#hsCup)" stroke="#2e2e40" stroke-width="2" />
+            <rect x="48" y="214" width="64" height="114" rx="30" fill="#0b0b12" stroke="#ff3b5c" stroke-opacity=".55" stroke-width="1.5" />
+            <!-- 右耳罩 -->
+            <rect x="334" y="196" width="92" height="150" rx="40" fill="url(#hsCup)" stroke="#2e2e40" stroke-width="2" />
+            <rect x="348" y="214" width="64" height="114" rx="30" fill="#0b0b12" stroke="#ff3b5c" stroke-opacity=".55" stroke-width="1.5" />
+            <!-- 中心标识 -->
+            <circle cx="230" cy="238" r="46" stroke="#ff3b5c" stroke-opacity=".35" stroke-width="1.2" stroke-dasharray="4 6" />
+            <text x="230" y="236" text-anchor="middle" fill="#ff7a90" font-size="19" font-weight="700" letter-spacing="4" font-family="ui-monospace, Consolas, monospace">ZF</text>
+            <text x="230" y="258" text-anchor="middle" fill="#8a8aa3" font-size="11" letter-spacing="5" font-family="ui-monospace, Consolas, monospace">ASMR</text>
+          </svg>
+
+          <button type="button" class="ear-pad ear-pad--left" id="ear-left" aria-label="左耳接收音量">
+            <span class="ear-pad__k">L</span>
+            <span class="ear-pad__v" id="ear-left-val">100%</span>
+            <span class="ear-pad__bar" aria-hidden="true"></span>
+            <span class="ear-pad__hint">左耳接收音量</span>
+          </button>
+          <button type="button" class="ear-pad ear-pad--right" id="ear-right" aria-label="右耳接收音量">
+            <span class="ear-pad__k">R</span>
+            <span class="ear-pad__v" id="ear-right-val">100%</span>
+            <span class="ear-pad__bar" aria-hidden="true"></span>
+            <span class="ear-pad__hint">右耳接收音量</span>
+          </button>
+          <div class="headset__caption">ZF · HEADPHONE — 点击左耳 / 右耳调接收音量</div>
+        </div>
+
+        <!-- 已放置工具层 -->
+        <div class="placed-layer" id="placed-layer"></div>
+      </section>
+
+      <!-- 底部工具栏 -->
+      <footer class="toolbar" id="toolbar" aria-label="工具工具栏">
+        <div class="tool-cats" id="tool-cats" role="tablist" aria-label="工具分类"></div>
+        <div class="tool-panel" id="tool-panel" aria-live="polite"></div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 拿着工具的跟随幽灵 -->
+  <div class="held-ghost" id="held-ghost" hidden>
+    <span class="held-ghost__icon" id="held-icon" aria-hidden="true">🌧</span>
+    <span class="held-ghost__name" id="held-name"></span>
+    <button type="button" class="held-ghost__badge" id="held-badge" title="音量 / 速度 / 变体" aria-label="当前工具设置">⚙</button>
+    <span class="held-ghost__hint">左键按住使用 · 右键放置</span>
+  </div>
+
+  <!-- 通用弹窗 -->
+  <div class="popover" id="popover" role="dialog" aria-modal="false" hidden></div>
+
+  <!-- 设备面板 -->
+  <div class="modal" id="device-modal" hidden>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="device-title">
+      <div class="modal__head">
+        <h3 id="device-title">🎚 音频设备</h3>
+        <button type="button" class="modal__x" data-close aria-label="关闭">✕</button>
+      </div>
+      <div class="modal__body">
+        <label class="dev-row">
+          <span>输出扬声器</span>
+          <select id="dev-output" aria-label="输出扬声器"></select>
+        </label>
+        <label class="dev-row">
+          <span>输入麦克风</span>
+          <select id="dev-input" aria-label="输入麦克风"></select>
+        </label>
+        <p class="dev-note" id="dev-note">输出切换依赖浏览器 AudioContext.setSinkId（Chrome / Edge 110+）。</p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--ghost" id="dev-refresh">刷新设备 / 授权麦克风</button>
+        <button type="button" class="btn" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 18+ 确认 -->
+  <div class="modal" id="nsfw-modal" hidden>
+    <div class="modal__card modal__card--warn" role="dialog" aria-modal="true" aria-labelledby="nsfw-title">
+      <div class="modal__head">
+        <h3 id="nsfw-title">🔞 18+ 内容确认</h3>
+      </div>
+      <div class="modal__body">
+        <p class="nsfw-text">NSFW 分类仅包含<strong>亲密暗示向</strong>的耳语、呼吸、轻吻、心跳、床单摩擦等声音，不含任何露骨色情内容。<br />请确认你已年满 18 周岁，并自愿进入该分类。</p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--ghost" id="nsfw-cancel">取消</button>
+        <button type="button" class="btn btn--danger" id="nsfw-ok">我已满 18 岁，进入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

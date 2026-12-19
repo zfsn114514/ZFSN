@@ -246,6 +246,23 @@
 /board/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# ── ZF ASMR（/asmr/）──────────────────────────────────────────
+# 目录入口要显式声明 charset（/asmr/ 不等于 /asmr/index.html；后者由 /*.html 覆盖，别重复写 Content-Type）。
+/asmr
+  Content-Type: text/html; charset=utf-8
+
+/asmr/
+  Content-Type: text/html; charset=utf-8
+
+# 场景底图 12 张（<period>-<weather>.webp）：不常改名，缓存 30 天。
+/asmr/scenes/*.webp
+  Cache-Control: public, max-age=2592000
+
+# 拟声音频（/asmr/audio/<category>/<tool>/<file>.mp3）：文件名不带哈希，缓存 7 天。
+# ⚠ `*` 不跨 `/`，所以按实际层级写（audio/ear/ear_pick/xxx.mp3 是 3 段）。
+/asmr/audio/*/*/*.mp3
+  Cache-Control: public, max-age=604800
+
 
 
 

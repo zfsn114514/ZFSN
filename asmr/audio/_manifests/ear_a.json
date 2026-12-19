@@ -1,0 +1,130 @@
+{
+  "worker": "ear_a",
+  "generatedAt": "2026-12-19T18:42:11+08:00",
+  "tools": [
+    {
+      "id": "ear_pick",
+      "category": "ear",
+      "name_zh": "耳勺",
+      "description": "金属耳勺轻刮耳道的细微沙沙与清脆刮擦声",
+      "files": [
+        "ear/ear_pick/ear_pick-01.mp3",
+        "ear/ear_pick/ear_pick-02.mp3"
+      ],
+      "primary": "ear/ear_pick/ear_pick-01.mp3",
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR ear picking, close-up binaural microphone, a small metal ear curette gently scraping inside the ear canal, subtle fine scratching and crisp scraping sounds, very close dry recording, no music, no narration, no voices, no background hum, 6 seconds",
+      "candidates_generated": 3,
+      "selected_reason": "三段候选中该版本全程连续、无 -35dB 以下静音低谷，刮擦瞬态清晰、底噪小；裁掉安静开头后做 0.35s 交叉淡化无缝循环与短淡入淡出。",
+      "variants": [
+        {
+          "file": "ear/ear_pick/ear_pick-02.mp3",
+          "loop": true,
+          "duration_sec": 5.5,
+          "size_bytes": 55685,
+          "note": "木质耳勺轻柔刮擦的备选，整体更轻"
+        }
+      ]
+    },
+    {
+      "id": "cotton_swab",
+      "category": "ear",
+      "name_zh": "棉签",
+      "description": "棉签在耳边轻转、棉絮摩擦的柔软沙沙声",
+      "files": [
+        "ear/cotton_swab/cotton_swab-01.mp3",
+        "ear/cotton_swab/cotton_swab-02.mp3"
+      ],
+      "primary": "ear/cotton_swab/cotton_swab-01.mp3",
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR cotton swab rubbing, close-up binaural microphone, a cotton bud softly rotating and brushing around the ear, soft fluffy swish and fine frictional rustling, intimate dry recording, no music, no narration, no voices, no background hum, 6 seconds",
+      "candidates_generated": 3,
+      "selected_reason": "棉絮摩擦柔软连续、无静音缺口，电平适中、瞬态自然；另一候选整体偏响，留作备选。",
+      "variants": [
+        {
+          "file": "ear/cotton_swab/cotton_swab-02.mp3",
+          "loop": true,
+          "duration_sec": 5.5,
+          "size_bytes": 55685,
+          "note": "棉签绕耳慢转的备选，响度偏高"
+        }
+      ]
+    },
+    {
+      "id": "feather",
+      "category": "ear",
+      "name_zh": "羽毛",
+      "description": "羽毛轻扫耳廓与面颊的细微风拂、羽絮沙沙声",
+      "files": [
+        "ear/feather/feather-01.mp3",
+        "ear/feather/feather-02.mp3"
+      ],
+      "primary": "ear/feather/feather-01.mp3",
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR feather brushing near the ear, close-up binaural microphone, a soft feather slowly sweeping over the ear and cheek, delicate airy rustling and light wispy frictional sounds, dry intimate recording, no music, no narration, no voices, no background hum, 6 seconds",
+      "candidates_generated": 3,
+      "selected_reason": "拂扫动作自然、瞬态清楚、无持续垫音；裁掉偏安静的开头后做无缝循环；另一候选电平偏高，留作备选。",
+      "variants": [
+        {
+          "file": "ear/feather/feather-02.mp3",
+          "loop": true,
+          "duration_sec": 5.5,
+          "size_bytes": 55685,
+          "note": "羽毛慢扫皮肤的备选，响度偏高"
+        }
+      ]
+    },
+    {
+      "id": "brush",
+      "category": "ear",
+      "name_zh": "刷子",
+      "description": "小毛刷轻刷皮肤与耳廓的刷毛摩擦声",
+      "files": [
+        "ear/brush/brush-01.mp3",
+        "ear/brush/brush-02.mp3"
+      ],
+      "primary": "ear/brush/brush-01.mp3",
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural ASMR, a makeup brush or soft hair brush lightly flicking beside the ear, fine bristle rustle and gentle repeated brushing strokes, dry isolated recording, no music, no talking, no ambient noise, 6 seconds",
+      "candidates_generated": 3,
+      "selected_reason": "刷毛摩擦均匀连续、低频不突兀，无音乐与人声；已做交叉淡化无缝循环；另一候选偏厚重，留作备选。",
+      "variants": [
+        {
+          "file": "ear/brush/brush-02.mp3",
+          "loop": true,
+          "duration_sec": 5.5,
+          "size_bytes": 55685,
+          "note": "小毛刷轻刷耳廓的备选，低频更重"
+        }
+      ]
+    }
+  ]
+}

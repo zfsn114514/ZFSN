@@ -1,0 +1,71 @@
+{
+  "worker": "nsfw_b",
+  "generatedAt": "2026-12-19T18:30:53+08:00",
+  "tools": [
+    {
+      "id": "nsfw_kiss",
+      "category": "nsfw",
+      "name_zh": "轻吻",
+      "description": "嘴唇轻触脸颊/耳畔的轻柔亲吻声，一两下，克制不露骨。",
+      "files": [
+        "nsfw/nsfw_kiss/nsfw_kiss-01.mp3"
+      ],
+      "primary": "nsfw/nsfw_kiss/nsfw_kiss-01.mp3",
+      "loop": false,
+      "duration_sec": 3.79,
+      "size_bytes": 31148,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural microphone dry recording, no music, no narration, no room tone. Two gentle short light kisses pressed near the ear, lips softly touching, quiet smacking lips twice, modest affectionate sound, intimate but discreet, crisp close microphone.",
+      "candidates_generated": 3,
+      "selected_reason": "包络为离散短促的亲吻瞬态，间歇底噪小，无持续音乐或旁白；其余候选要么带连续呼吸/环境底噪，要么声压过弱。"
+    },
+    {
+      "id": "nsfw_heartbeat",
+      "category": "nsfw",
+      "name_zh": "心跳",
+      "description": "贴耳的稳定低频心跳声，可循环。",
+      "files": [
+        "nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3",
+        "nsfw/nsfw_heartbeat/nsfw_heartbeat-02.mp3"
+      ],
+      "primary": "nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3",
+      "loop": true,
+      "duration_sec": 7.9,
+      "size_bytes": 79964,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural dry recording, no music, no narration, no background noise. A slow steady muffled heartbeat pressed against the ear: rhythmic soft low thump-thump, lub-dub twice per cycle, gentle and regular, warm body sound, clean close microphone, loopable rhythm.",
+      "candidates_generated": 3,
+      "selected_reason": "搏动节律最规整（约每 1.15s 一个 lub-dub），搏动间隙干净，以低频为主，无音乐与人声；备选节律略密。"
+    },
+    {
+      "id": "nsfw_sheets",
+      "category": "nsfw",
+      "name_zh": "床单摩擦",
+      "description": "身体翻动带动床单被褥的布料摩擦沙沙声，可循环。",
+      "files": [
+        "nsfw/nsfw_sheets/nsfw_sheets-01.mp3",
+        "nsfw/nsfw_sheets/nsfw_sheets-02.mp3"
+      ],
+      "primary": "nsfw/nsfw_sheets/nsfw_sheets-01.mp3",
+      "loop": true,
+      "duration_sec": 8.0,
+      "size_bytes": 81044,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural dry recording, no music, no narration, no ambient noise. Bedsheet rustling and fabric friction from a gentle body turning on the bed: soft swishing crinkling cloth sounds, light continuous movement, quiet cotton sheet texture, clean close microphone, loopable.",
+      "candidates_generated": 3,
+      "selected_reason": "布料摩擦连续均匀、高频摩擦质感明显，无持续低频嗡鸣；备选整体声压略高、低频占比稍大。"
+    }
+  ]
+}

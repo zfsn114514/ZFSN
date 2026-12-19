@@ -1,0 +1,467 @@
+{
+  "version": 1,
+  "generatedBy": "tools/dev/build-asmr-samples.mjs",
+  "base": "/asmr/audio/",
+  "license": "AI-generated",
+  "totalTools": 16,
+  "totalBytes": 0,
+  "tools": [
+    {
+      "id": "ear-pick",
+      "name": "耳勺",
+      "category": "pleasure",
+      "icon": "🥄",
+      "nsfw": false,
+      "desc": "金属耳勺轻刮耳道的细微沙沙与清脆刮擦声",
+      "loop": true,
+      "duration": 5.5,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/ear_pick/ear_pick-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "木质耳勺轻柔刮擦",
+          "src": "/asmr/audio/ear/ear_pick/ear_pick-02.mp3",
+          "loop": true,
+          "note": "木质耳勺轻柔刮擦的备选，整体更轻"
+        }
+      ]
+    },
+    {
+      "id": "ear-cotton",
+      "name": "棉签",
+      "category": "pleasure",
+      "icon": "🧷",
+      "nsfw": false,
+      "desc": "棉签在耳边轻转、棉絮摩擦的柔软沙沙声",
+      "loop": true,
+      "duration": 5.5,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/cotton_swab/cotton_swab-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "棉签绕耳慢转",
+          "src": "/asmr/audio/ear/cotton_swab/cotton_swab-02.mp3",
+          "loop": true,
+          "note": "棉签绕耳慢转的备选，响度偏高"
+        }
+      ]
+    },
+    {
+      "id": "ear-feather",
+      "name": "羽毛",
+      "category": "pleasure",
+      "icon": "🪶",
+      "nsfw": false,
+      "desc": "羽毛轻扫耳廓与面颊的细微风拂、羽絮沙沙声",
+      "loop": true,
+      "duration": 5.5,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/feather/feather-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "羽毛慢扫皮肤",
+          "src": "/asmr/audio/ear/feather/feather-02.mp3",
+          "loop": true,
+          "note": "羽毛慢扫皮肤的备选，响度偏高"
+        }
+      ]
+    },
+    {
+      "id": "ear-brush",
+      "name": "刷子",
+      "category": "pleasure",
+      "icon": "🖌️",
+      "nsfw": false,
+      "desc": "小毛刷轻刷皮肤与耳廓的刷毛摩擦声",
+      "loop": true,
+      "duration": 5.5,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/brush/brush-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "小毛刷轻刷耳廓",
+          "src": "/asmr/audio/ear/brush/brush-02.mp3",
+          "loop": true,
+          "note": "小毛刷轻刷耳廓的备选，低频更重"
+        }
+      ]
+    },
+    {
+      "id": "ear-blow",
+      "name": "吹气",
+      "category": "pleasure",
+      "icon": "💨",
+      "nsfw": false,
+      "desc": "对着麦克风/耳边轻轻吹气的柔和气流声",
+      "loop": true,
+      "duration": 8.35,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/ear_blow/ear_blow-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "带轻微呼吸起伏的备选气流",
+          "src": "/asmr/audio/ear/ear_blow/ear_blow-02.mp3",
+          "loop": true,
+          "note": "带轻微呼吸起伏的备选气流"
+        }
+      ]
+    },
+    {
+      "id": "ear-tap",
+      "name": "轻敲",
+      "category": "pleasure",
+      "icon": "👆",
+      "nsfw": false,
+      "desc": "指甲或手指轻轻敲击耳廓/耳麦的不规则轻柔敲击声",
+      "loop": false,
+      "duration": 6.7,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/ear_tap/ear_tap-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "更轻的指尖/木质敲击备选",
+          "src": "/asmr/audio/ear/ear_tap/ear_tap-02.mp3",
+          "loop": false,
+          "note": "更轻的指尖/木质敲击备选"
+        }
+      ]
+    },
+    {
+      "id": "ear-whisper",
+      "name": "耳语",
+      "category": "pleasure",
+      "icon": "🤫",
+      "nsfw": false,
+      "desc": "贴近耳朵的轻柔气声低语，词句含糊不可辨",
+      "loop": true,
+      "duration": 8.35,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/ear/ear_whisper/ear_whisper-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "短语感更强的备选耳语",
+          "src": "/asmr/audio/ear/ear_whisper/ear_whisper-02.mp3",
+          "loop": true,
+          "note": "短语感更强的备选耳语"
+        }
+      ]
+    },
+    {
+      "id": "water-pour",
+      "name": "倒水",
+      "category": "bottle",
+      "icon": "🫗",
+      "nsfw": false,
+      "desc": "往玻璃杯或水瓶中注水的清脆水流声，渐强的连续流水与轻微水花。",
+      "loop": false,
+      "duration": 6.98,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/water_pour/water_pour-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/water/water_pour/water_pour-02.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "bottle-glug",
+      "name": "水瓶咕嘟",
+      "category": "bottle",
+      "icon": "🍶",
+      "nsfw": false,
+      "desc": "倒置水瓶口咕嘟冒泡、低沉吞咽式的循环水声，带空气回泡。",
+      "loop": true,
+      "duration": 7.5,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/water_glug/water_glug-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/water/water_glug/water_glug-02.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "bottle-stir",
+      "name": "搅拌",
+      "category": "bottle",
+      "icon": "🌀",
+      "nsfw": false,
+      "desc": "用吸管或勺子在瓶中搅动清水的连续搅动声，液体沿瓶壁回旋并伴轻微气泡。",
+      "loop": true,
+      "duration": 7.22,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/water_stir/water_stir-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/water/water_stir/water_stir-02.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "nsfw-whisper",
+      "name": "耳语",
+      "category": "nsfw",
+      "icon": "🫦",
+      "nsfw": true,
+      "desc": "贴近耳边的亲密低语与气声呢喃，内容不可辨，单次触发。",
+      "loop": false,
+      "duration": 6.88,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/nsfw/nsfw_whisper/nsfw_whisper-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/nsfw/nsfw_whisper/nsfw_whisper-02.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "nsfw-breath",
+      "name": "呼吸",
+      "category": "nsfw",
+      "icon": "😮‍💨",
+      "nsfw": true,
+      "desc": "耳边轻柔均匀的呼吸声，节奏平稳，可循环播放。",
+      "loop": true,
+      "duration": 10,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/nsfw/nsfw_breath/nsfw_breath-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/nsfw/nsfw_breath/nsfw_breath-02.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "nsfw-blow",
+      "name": "吹气",
+      "category": "nsfw",
+      "icon": "🌬️",
+      "nsfw": true,
+      "desc": "贴近耳边与颈侧的轻柔暖气流，暧昧克制，单次触发。",
+      "loop": false,
+      "duration": 7.43,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/nsfw/nsfw_blow/nsfw_blow-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/nsfw/nsfw_blow/nsfw_blow-02.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "nsfw-kiss",
+      "name": "轻吻",
+      "category": "nsfw",
+      "icon": "😘",
+      "nsfw": true,
+      "desc": "嘴唇轻触脸颊/耳畔的轻柔亲吻声，一两下，克制不露骨。",
+      "loop": false,
+      "duration": 3.79,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/nsfw/nsfw_kiss/nsfw_kiss-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "nsfw-heartbeat",
+      "name": "心跳",
+      "category": "nsfw",
+      "icon": "💓",
+      "nsfw": true,
+      "desc": "贴耳的稳定低频心跳声，可循环。",
+      "loop": true,
+      "duration": 7.9,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/nsfw/nsfw_heartbeat/nsfw_heartbeat-02.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "nsfw-sheets",
+      "name": "床单摩擦",
+      "category": "nsfw",
+      "icon": "🛏️",
+      "nsfw": true,
+      "desc": "身体翻动带动床单被褥的布料摩擦沙沙声，可循环。",
+      "loop": true,
+      "duration": 8,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/nsfw/nsfw_sheets/nsfw_sheets-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/nsfw/nsfw_sheets/nsfw_sheets-02.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    }
+  ]
+}

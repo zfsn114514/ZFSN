@@ -1,0 +1,72 @@
+{
+  "worker": "nsfw_a",
+  "generatedAt": "2026-12-19T18:33:49+08:00",
+  "tools": [
+    {
+      "id": "nsfw_whisper",
+      "category": "nsfw",
+      "name_zh": "耳语",
+      "description": "贴近耳边的亲密低语与气声呢喃，内容不可辨，单次触发。",
+      "files": [
+        "nsfw/nsfw_whisper/nsfw_whisper-01.mp3",
+        "nsfw/nsfw_whisper/nsfw_whisper-02.mp3"
+      ],
+      "primary": "nsfw/nsfw_whisper/nsfw_whisper-01.mp3",
+      "loop": false,
+      "duration_sec": 6.88,
+      "size_bytes": 69530,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural ASMR: a gentle whispered sigh and near-ear murmur, airy and restrained, unclear soft syllables, dry clean recording, absolute silence around, no music, no voiceover, no room tone, about 7 seconds.",
+      "candidates_generated": 3,
+      "selected_reason": "三个候选中底噪干净、音量适中（mean -22.7dB），尾部静音已裁剪，气声呢喃清晰，无音乐、无人声旁白。"
+    },
+    {
+      "id": "nsfw_breath",
+      "category": "nsfw",
+      "name_zh": "呼吸",
+      "description": "耳边轻柔均匀的呼吸声，节奏平稳，可循环播放。",
+      "files": [
+        "nsfw/nsfw_breath/nsfw_breath-01.mp3",
+        "nsfw/nsfw_breath/nsfw_breath-02.mp3"
+      ],
+      "primary": "nsfw/nsfw_breath/nsfw_breath-01.mp3",
+      "loop": true,
+      "duration_sec": 10.0,
+      "size_bytes": 100615,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording: gentle slow even breathing right next to the microphone, calm in-and-out breaths, natural rhythm, dry recording, close to ear, no music, no narration, no background noise, no music bed, pure breathing sound, loopable, about 10 seconds.",
+      "candidates_generated": 3,
+      "selected_reason": "10 秒匀速呼吸、全程无断点静音，音量平稳适合循环，已做首尾交叉淡化保证无缝。"
+    },
+    {
+      "id": "nsfw_blow",
+      "category": "nsfw",
+      "name_zh": "吹气",
+      "description": "贴近耳边与颈侧的轻柔暖气流，暧昧克制，单次触发。",
+      "files": [
+        "nsfw/nsfw_blow/nsfw_blow-01.mp3",
+        "nsfw/nsfw_blow/nsfw_blow-02.mp3"
+      ],
+      "primary": "nsfw/nsfw_blow/nsfw_blow-01.mp3",
+      "loop": false,
+      "duration_sec": 7.43,
+      "size_bytes": 75015,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording: a soft warm gentle breath blowing near the ear, smooth airy airflow against the microphone, restrained and calm, close microphone, dry recording, no music, no narration, no background noise, pure airflow, about 7 seconds.",
+      "candidates_generated": 3,
+      "selected_reason": "单段连续轻柔气流，头尾静音已裁剪，无多余间歇，氛围暧昧克制。"
+    }
+  ]
+}

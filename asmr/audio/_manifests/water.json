@@ -1,0 +1,72 @@
+{
+  "worker": "water",
+  "generatedAt": "2026-12-19T18:37:32+08:00",
+  "tools": [
+    {
+      "id": "water_pour",
+      "category": "water",
+      "name_zh": "倒水",
+      "description": "往玻璃杯或水瓶中注水的清脆水流声，渐强的连续流水与轻微水花。",
+      "files": [
+        "water/water_pour/water_pour-01.mp3",
+        "water/water_pour/water_pour-02.mp3"
+      ],
+      "primary": "water/water_pour/water_pour-01.mp3",
+      "loop": false,
+      "duration_sec": 6.98,
+      "size_bytes": 84716,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound, no music, no narration, no background noise. Pouring fresh water from a pitcher into a clear glass bottle: a smooth continuous water stream, crisp rising flow sound, faint bubbles and soft splashing at the end, ASMR water pouring.",
+      "candidates_generated": 3,
+      "selected_reason": "三段候选频谱均为宽带水流、无音乐谐波；01 全程连续无静音间隙，电平均衡，注水纹理最贴合，故为主用；02 作备选。"
+    },
+    {
+      "id": "water_glug",
+      "category": "water",
+      "name_zh": "水瓶咕嘟",
+      "description": "倒置水瓶口咕嘟冒泡、低沉吞咽式的循环水声，带空气回泡。",
+      "files": [
+        "water/water_glug/water_glug-01.mp3",
+        "water/water_glug/water_glug-02.mp3"
+      ],
+      "primary": "water/water_glug/water_glug-01.mp3",
+      "loop": true,
+      "duration_sec": 7.5,
+      "size_bytes": 91196,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Intimate binaural close microphone ASMR, clean dry recording, no music, no narration. Gulping and bubbling water inside a bottle: deep swallowing-style glug sounds, occasional bubble bursts, low gurgle around the bottle mouth, plain field recording, loopable water sound effect.",
+      "candidates_generated": 4,
+      "selected_reason": "候选中 01 首尾电平最接近（循环接缝最平稳），低频咕嘟与气泡纹理清晰；02 节奏均匀作备选；其余候选首尾电平差过大或偏宽带流水，未采用。"
+    },
+    {
+      "id": "water_stir",
+      "category": "water",
+      "name_zh": "搅拌",
+      "description": "用吸管或勺子在瓶中搅动清水的连续搅动声，液体沿瓶壁回旋并伴轻微气泡。",
+      "files": [
+        "water/water_stir/water_stir-01.mp3",
+        "water/water_stir/water_stir-02.mp3"
+      ],
+      "primary": "water/water_stir/water_stir-01.mp3",
+      "loop": true,
+      "duration_sec": 7.22,
+      "size_bytes": 87740,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Intimate binaural close microphone ASMR, clean dry recording, no music, no narration. A spoon swirling in a glass bottle of water: water sloshing, gentle circular liquid motion, soft swish and gurgle, occasional tiny contact sound, plain ASMR stirring water sound effect.",
+      "candidates_generated": 4,
+      "selected_reason": "01 搅动回旋纹理连续、电平充足，频谱无音乐谐波；02 取自长素材的平稳段落，音量偏轻作备选；其余候选含明显静音间隙或过于安静，未采用。"
+    }
+  ]
+}

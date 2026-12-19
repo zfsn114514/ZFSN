@@ -107,6 +107,10 @@ run_worker_first = [
   "/fnf",
   "/fnf/",
   "/fnf/index.html",
+  # ZF ASMR：独立 /asmr/ 页面，进白名单享受 workers.dev → 规范域名 301
+  "/asmr",
+  "/asmr/",
+  "/asmr/index.html",
 ]
 
 # 图片长缓存写在仓库根目录的 `_headers` 里，不在这里、也不在 src/index.js
@@ -161,6 +165,17 @@ class_name = "GameMatchDO"
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["GameMatchDO"]
+
+# ══ ZF ASMR：多人房间 Durable Object（房间信令 + 大厅目录 + 空房 alarm 清理）══════
+# 每个房间一个实例；固定名为 lobby 的实例集中维护公开房间目录。
+# 空房 10 分钟由 DO alarm 自动关闭并从列表移除（工单 #7）。
+[[durable_objects.bindings]]
+name = "ASMR_ROOM"
+class_name = "AsmrRoomDO"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["AsmrRoomDO"]
 
 [vars]
 # PBKDF2 迭代次数（SHA-512）。

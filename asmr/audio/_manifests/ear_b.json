@@ -1,0 +1,99 @@
+{
+  "worker": "ear_b",
+  "generatedAt": "2026-12-19T18:34:43+08:00",
+  "tools": [
+    {
+      "id": "ear_blow",
+      "category": "ear",
+      "name_zh": "吹气",
+      "description": "对着麦克风/耳边轻轻吹气的柔和气流声",
+      "files": [
+        "ear/ear_blow/ear_blow-01.mp3",
+        "ear/ear_blow/ear_blow-02.mp3"
+      ],
+      "primary": "ear/ear_blow/ear_blow-01.mp3",
+      "loop": true,
+      "duration_sec": 8.35,
+      "size_bytes": 100981,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close-up ASMR ear blowing sound: a smooth low-pressure air stream blowing steadily and softly into an ear-level microphone, airy breath noise like a fan right beside the ear, no music, no talking, no voice words, dry recording, minimal reverb, very quiet room.",
+      "candidates_generated": 3,
+      "selected_reason": "三段候选中气流最持续均匀，频谱无音乐谐波与可辨人声，底噪平稳；首尾交叉淡化后可无缝循环。",
+      "variants": [
+        {
+          "file": "ear/ear_blow/ear_blow-02.mp3",
+          "loop": true,
+          "duration_sec": 7.35,
+          "size_bytes": 89069,
+          "note": "带轻微呼吸起伏的备选气流"
+        }
+      ]
+    },
+    {
+      "id": "ear_tap",
+      "category": "ear",
+      "name_zh": "轻敲",
+      "description": "指甲或手指轻轻敲击耳廓/耳麦的不规则轻柔敲击声",
+      "files": [
+        "ear/ear_tap/ear_tap-01.mp3",
+        "ear/ear_tap/ear_tap-02.mp3"
+      ],
+      "primary": "ear/ear_tap/ear_tap-01.mp3",
+      "loop": false,
+      "duration_sec": 6.7,
+      "size_bytes": 81232,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural microphone, dry intimate recording, no music, no speech, no narration. Gentle fingertip and fingernail taps on the outer ear and an earphone shell, soft irregular tapping rhythm, quiet calm room, minimal reverb, no background noise.",
+      "candidates_generated": 3,
+      "selected_reason": "敲击节奏不规则，低频指节 thud 与高频指甲 click 清晰，无音乐与人声；属离散触发片段，不做循环。",
+      "variants": [
+        {
+          "file": "ear/ear_tap/ear_tap-02.mp3",
+          "loop": false,
+          "duration_sec": 6.7,
+          "size_bytes": 81232,
+          "note": "更轻的指尖/木质敲击备选"
+        }
+      ]
+    },
+    {
+      "id": "ear_whisper",
+      "category": "ear",
+      "name_zh": "耳语",
+      "description": "贴近耳朵的轻柔气声低语，词句含糊不可辨",
+      "files": [
+        "ear/ear_whisper/ear_whisper-01.mp3",
+        "ear/ear_whisper/ear_whisper-02.mp3"
+      ],
+      "primary": "ear/ear_whisper/ear_whisper-01.mp3",
+      "loop": true,
+      "duration_sec": 8.35,
+      "size_bytes": 100981,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Wordless soft whisper ASMR: gentle breathing and faint breathy vocal murmurs close to a binaural microphone, vague unintelligible airy murmurs, no words, no sentences, no music, no talking aloud, quiet room, dry close recording.",
+      "candidates_generated": 3,
+      "selected_reason": "气声主导、词句含糊不可辨，贴近耳麦；频谱无音乐线条与清晰语句，-01 做可循环的柔和低语。",
+      "variants": [
+        {
+          "file": "ear/ear_whisper/ear_whisper-02.mp3",
+          "loop": false,
+          "duration_sec": 8.0,
+          "size_bytes": 96906,
+          "note": "短语感更强的备选耳语"
+        }
+      ]
+    }
+  ]
+}

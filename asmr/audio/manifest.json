@@ -1,0 +1,475 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-19T18:43:04+08:00",
+  "base": "asmr/audio/",
+  "categories": {
+    "ear": [
+      "ear_pick",
+      "cotton_swab",
+      "feather",
+      "brush",
+      "ear_blow",
+      "ear_tap",
+      "ear_whisper"
+    ],
+    "water": [
+      "water_pour",
+      "water_glug",
+      "water_stir"
+    ],
+    "nsfw": [
+      "nsfw_whisper",
+      "nsfw_breath",
+      "nsfw_blow",
+      "nsfw_kiss",
+      "nsfw_heartbeat",
+      "nsfw_sheets"
+    ]
+  },
+  "tools": [
+    {
+      "id": "ear_pick",
+      "category": "ear",
+      "name_zh": "耳勺",
+      "description": "金属耳勺轻刮耳道的细微沙沙与清脆刮擦声",
+      "primary": "ear/ear_pick/ear_pick-01.mp3",
+      "files": [
+        {
+          "path": "ear/ear_pick/ear_pick-01.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        },
+        {
+          "path": "ear/ear_pick/ear_pick-02.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        }
+      ],
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR ear picking, close-up binaural microphone, a small metal ear curette gently scraping inside the ear canal, subtle fine scratching and crisp scraping sounds, very close dry recording, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "cotton_swab",
+      "category": "ear",
+      "name_zh": "棉签",
+      "description": "棉签在耳边轻转、棉絮摩擦的柔软沙沙声",
+      "primary": "ear/cotton_swab/cotton_swab-01.mp3",
+      "files": [
+        {
+          "path": "ear/cotton_swab/cotton_swab-01.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        },
+        {
+          "path": "ear/cotton_swab/cotton_swab-02.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        }
+      ],
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR cotton swab rubbing, close-up binaural microphone, a cotton bud softly rotating and brushing around the ear, soft fluffy swish and fine frictional rustling, intimate dry recording, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "feather",
+      "category": "ear",
+      "name_zh": "羽毛",
+      "description": "羽毛轻扫耳廓与面颊的细微风拂、羽絮沙沙声",
+      "primary": "ear/feather/feather-01.mp3",
+      "files": [
+        {
+          "path": "ear/feather/feather-01.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        },
+        {
+          "path": "ear/feather/feather-02.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        }
+      ],
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR feather brushing near the ear, close-up binaural microphone, a soft feather slowly sweeping over the ear and cheek, delicate airy rustling and light wispy frictional sounds, dry intimate recording, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "brush",
+      "category": "ear",
+      "name_zh": "刷子",
+      "description": "小毛刷轻刷皮肤与耳廓的刷毛摩擦声",
+      "primary": "ear/brush/brush-01.mp3",
+      "files": [
+        {
+          "path": "ear/brush/brush-01.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        },
+        {
+          "path": "ear/brush/brush-02.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
+        }
+      ],
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural ASMR, a makeup brush or soft hair brush lightly flicking beside the ear, fine bristle rustle and gentle repeated brushing strokes, dry isolated recording, no music, no talking, no ambient noise, 6 seconds"
+    },
+    {
+      "id": "ear_blow",
+      "category": "ear",
+      "name_zh": "吹气",
+      "description": "对着麦克风/耳边轻轻吹气的柔和气流声",
+      "primary": "ear/ear_blow/ear_blow-01.mp3",
+      "files": [
+        {
+          "path": "ear/ear_blow/ear_blow-01.mp3",
+          "bytes": 100981,
+          "duration_sec": 8.35
+        },
+        {
+          "path": "ear/ear_blow/ear_blow-02.mp3",
+          "bytes": 89069,
+          "duration_sec": 7.35
+        }
+      ],
+      "loop": true,
+      "duration_sec": 8.35,
+      "size_bytes": 100981,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close-up ASMR ear blowing sound: a smooth low-pressure air stream blowing steadily and softly into an ear-level microphone, airy breath noise like a fan right beside the ear, no music, no talking, no voice words, dry recording, minimal reverb, very quiet room."
+    },
+    {
+      "id": "ear_tap",
+      "category": "ear",
+      "name_zh": "轻敲",
+      "description": "指甲或手指轻轻敲击耳廓/耳麦的不规则轻柔敲击声",
+      "primary": "ear/ear_tap/ear_tap-01.mp3",
+      "files": [
+        {
+          "path": "ear/ear_tap/ear_tap-01.mp3",
+          "bytes": 81232,
+          "duration_sec": 6.7
+        },
+        {
+          "path": "ear/ear_tap/ear_tap-02.mp3",
+          "bytes": 81232,
+          "duration_sec": 6.7
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.7,
+      "size_bytes": 81232,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural microphone, dry intimate recording, no music, no speech, no narration. Gentle fingertip and fingernail taps on the outer ear and an earphone shell, soft irregular tapping rhythm, quiet calm room, minimal reverb, no background noise."
+    },
+    {
+      "id": "ear_whisper",
+      "category": "ear",
+      "name_zh": "耳语",
+      "description": "贴近耳朵的轻柔气声低语，词句含糊不可辨",
+      "primary": "ear/ear_whisper/ear_whisper-01.mp3",
+      "files": [
+        {
+          "path": "ear/ear_whisper/ear_whisper-01.mp3",
+          "bytes": 100981,
+          "duration_sec": 8.35
+        },
+        {
+          "path": "ear/ear_whisper/ear_whisper-02.mp3",
+          "bytes": 96906,
+          "duration_sec": 8.0
+        }
+      ],
+      "loop": true,
+      "duration_sec": 8.35,
+      "size_bytes": 100981,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Wordless soft whisper ASMR: gentle breathing and faint breathy vocal murmurs close to a binaural microphone, vague unintelligible airy murmurs, no words, no sentences, no music, no talking aloud, quiet room, dry close recording."
+    },
+    {
+      "id": "water_pour",
+      "category": "water",
+      "name_zh": "倒水",
+      "description": "往玻璃杯或水瓶中注水的清脆水流声，渐强的连续流水与轻微水花。",
+      "primary": "water/water_pour/water_pour-01.mp3",
+      "files": [
+        {
+          "path": "water/water_pour/water_pour-01.mp3",
+          "bytes": 84716,
+          "duration_sec": 6.98
+        },
+        {
+          "path": "water/water_pour/water_pour-02.mp3",
+          "bytes": 93788,
+          "duration_sec": 7.72
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.98,
+      "size_bytes": 84716,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound, no music, no narration, no background noise. Pouring fresh water from a pitcher into a clear glass bottle: a smooth continuous water stream, crisp rising flow sound, faint bubbles and soft splashing at the end, ASMR water pouring."
+    },
+    {
+      "id": "water_glug",
+      "category": "water",
+      "name_zh": "水瓶咕嘟",
+      "description": "倒置水瓶口咕嘟冒泡、低沉吞咽式的循环水声，带空气回泡。",
+      "primary": "water/water_glug/water_glug-01.mp3",
+      "files": [
+        {
+          "path": "water/water_glug/water_glug-01.mp3",
+          "bytes": 91196,
+          "duration_sec": 7.5
+        },
+        {
+          "path": "water/water_glug/water_glug-02.mp3",
+          "bytes": 90332,
+          "duration_sec": 7.42
+        }
+      ],
+      "loop": true,
+      "duration_sec": 7.5,
+      "size_bytes": 91196,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Intimate binaural close microphone ASMR, clean dry recording, no music, no narration. Gulping and bubbling water inside a bottle: deep swallowing-style glug sounds, occasional bubble bursts, low gurgle around the bottle mouth, plain field recording, loopable water sound effect."
+    },
+    {
+      "id": "water_stir",
+      "category": "water",
+      "name_zh": "搅拌",
+      "description": "用吸管或勺子在瓶中搅动清水的连续搅动声，液体沿瓶壁回旋并伴轻微气泡。",
+      "primary": "water/water_stir/water_stir-01.mp3",
+      "files": [
+        {
+          "path": "water/water_stir/water_stir-01.mp3",
+          "bytes": 87740,
+          "duration_sec": 7.22
+        },
+        {
+          "path": "water/water_stir/water_stir-02.mp3",
+          "bytes": 91196,
+          "duration_sec": 7.5
+        }
+      ],
+      "loop": true,
+      "duration_sec": 7.22,
+      "size_bytes": 87740,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Intimate binaural close microphone ASMR, clean dry recording, no music, no narration. A spoon swirling in a glass bottle of water: water sloshing, gentle circular liquid motion, soft swish and gurgle, occasional tiny contact sound, plain ASMR stirring water sound effect."
+    },
+    {
+      "id": "nsfw_whisper",
+      "category": "nsfw",
+      "name_zh": "耳语",
+      "description": "贴近耳边的亲密低语与气声呢喃，内容不可辨，单次触发。",
+      "primary": "nsfw/nsfw_whisper/nsfw_whisper-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_whisper/nsfw_whisper-01.mp3",
+          "bytes": 69530,
+          "duration_sec": 6.88
+        },
+        {
+          "path": "nsfw/nsfw_whisper/nsfw_whisper-02.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.0
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.88,
+      "size_bytes": 69530,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural ASMR: a gentle whispered sigh and near-ear murmur, airy and restrained, unclear soft syllables, dry clean recording, absolute silence around, no music, no voiceover, no room tone, about 7 seconds."
+    },
+    {
+      "id": "nsfw_breath",
+      "category": "nsfw",
+      "name_zh": "呼吸",
+      "description": "耳边轻柔均匀的呼吸声，节奏平稳，可循环播放。",
+      "primary": "nsfw/nsfw_breath/nsfw_breath-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_breath/nsfw_breath-01.mp3",
+          "bytes": 100615,
+          "duration_sec": 10.0
+        },
+        {
+          "path": "nsfw/nsfw_breath/nsfw_breath-02.mp3",
+          "bytes": 90689,
+          "duration_sec": 9.0
+        }
+      ],
+      "loop": true,
+      "duration_sec": 10.0,
+      "size_bytes": 100615,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording: gentle slow even breathing right next to the microphone, calm in-and-out breaths, natural rhythm, dry recording, close to ear, no music, no narration, no background noise, no music bed, pure breathing sound, loopable, about 10 seconds."
+    },
+    {
+      "id": "nsfw_blow",
+      "category": "nsfw",
+      "name_zh": "吹气",
+      "description": "贴近耳边与颈侧的轻柔暖气流，暧昧克制，单次触发。",
+      "primary": "nsfw/nsfw_blow/nsfw_blow-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_blow/nsfw_blow-01.mp3",
+          "bytes": 75015,
+          "duration_sec": 7.43
+        },
+        {
+          "path": "nsfw/nsfw_blow/nsfw_blow-02.mp3",
+          "bytes": 58558,
+          "duration_sec": 5.78
+        }
+      ],
+      "loop": false,
+      "duration_sec": 7.43,
+      "size_bytes": 75015,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording: a soft warm gentle breath blowing near the ear, smooth airy airflow against the microphone, restrained and calm, close microphone, dry recording, no music, no narration, no background noise, pure airflow, about 7 seconds."
+    },
+    {
+      "id": "nsfw_kiss",
+      "category": "nsfw",
+      "name_zh": "轻吻",
+      "description": "嘴唇轻触脸颊/耳畔的轻柔亲吻声，一两下，克制不露骨。",
+      "primary": "nsfw/nsfw_kiss/nsfw_kiss-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_kiss/nsfw_kiss-01.mp3",
+          "bytes": 31148,
+          "duration_sec": 3.79
+        }
+      ],
+      "loop": false,
+      "duration_sec": 3.79,
+      "size_bytes": 31148,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural microphone dry recording, no music, no narration, no room tone. Two gentle short light kisses pressed near the ear, lips softly touching, quiet smacking lips twice, modest affectionate sound, intimate but discreet, crisp close microphone."
+    },
+    {
+      "id": "nsfw_heartbeat",
+      "category": "nsfw",
+      "name_zh": "心跳",
+      "description": "贴耳的稳定低频心跳声，可循环。",
+      "primary": "nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3",
+          "bytes": 79964,
+          "duration_sec": 7.9
+        },
+        {
+          "path": "nsfw/nsfw_heartbeat/nsfw_heartbeat-02.mp3",
+          "bytes": 80324,
+          "duration_sec": 7.94
+        }
+      ],
+      "loop": true,
+      "duration_sec": 7.9,
+      "size_bytes": 79964,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural dry recording, no music, no narration, no background noise. A slow steady muffled heartbeat pressed against the ear: rhythmic soft low thump-thump, lub-dub twice per cycle, gentle and regular, warm body sound, clean close microphone, loopable rhythm."
+    },
+    {
+      "id": "nsfw_sheets",
+      "category": "nsfw",
+      "name_zh": "床单摩擦",
+      "description": "身体翻动带动床单被褥的布料摩擦沙沙声，可循环。",
+      "primary": "nsfw/nsfw_sheets/nsfw_sheets-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_sheets/nsfw_sheets-01.mp3",
+          "bytes": 81044,
+          "duration_sec": 8.0
+        },
+        {
+          "path": "nsfw/nsfw_sheets/nsfw_sheets-02.mp3",
+          "bytes": 81044,
+          "duration_sec": 8.0
+        }
+      ],
+      "loop": true,
+      "duration_sec": 8.0,
+      "size_bytes": 81044,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural dry recording, no music, no narration, no ambient noise. Bedsheet rustling and fabric friction from a gentle body turning on the bed: soft swishing crinkling cloth sounds, light continuous movement, quiet cotton sheet texture, clean close microphone, loopable."
+    }
+  ],
+  "credits": []
+}

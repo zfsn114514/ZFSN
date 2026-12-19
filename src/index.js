@@ -24,10 +24,15 @@ import { verifyRoomTicket, publicUser } from "./voice-core.js";
 import { handleGalleryAPI, photoAccessible } from "./gallery.js";
 import { handleSiteAvatarsAPI } from "./site-avatars.js";
 import { handleGameAPI } from "./games.js";
+// ZF ASMR 多人房间（#7）：独立模块、独立路由前缀，未命中返回 null。
+import { handleAsmrAPI } from "./asmr-room.js";
+// ZF ASMR 音频上传与归类（#6）：未命中返回 null，交回 #7 路由。
+import { handleAsmrMedia } from "./asmr-media.js";
 // Durable Object 必须由 Worker 入口模块导出，wrangler.toml 才能绑定 class_name。
 export { VoiceRoomDO } from "./voice-room.js";
 export { BoardDO } from "./board.js";
 export { GameMatchDO } from "./game-match.js";
+export { AsmrRoomDO } from "./asmr-room.js";
 
 /* ── 常量（与旧后端保持一致，避免前端行为突变）───────────────── */
 const MAX_NAME = 24;
@@ -539,6 +544,12 @@ const worker = {
         /* 游戏战绩 / PK：打字和扫雷共用一套身份与榜单；未命中返回 null。 */
         const gameRes = await handleGameAPI(request, env, ctx, url);
         if (gameRes) return gameRes;
+        /* ZF ASMR 多人房间：目录 / 创建 / WebSocket 加入 / 踢人 / 关闭（#7）。 */
+        const asmrRes = await handleAsmrAPI(request, env, ctx, url);
+        if (asmrRes) return asmrRes;
+        /* ZF ASMR 音频上传 / 归类（#6）：库、我的上传、文件、管理接口；未命中返回 null。 */
+        const asmrMediaRes = await handleAsmrMedia(request, env, ctx, url);
+        if (asmrMediaRes) return asmrMediaRes;
         /* 公共画板：一块板、所有人共享。WebSocket 升级后交给 BoardDO，
            增量补丁在那里合并并广播给其他在线的人。 */
         if (p === "/api/board/ws") {

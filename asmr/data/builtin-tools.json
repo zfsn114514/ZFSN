@@ -1,0 +1,37 @@
+{
+  "tools": [
+    { "id": "rain-light", "name": "小雨", "category": "weather", "icon": "🌦" },
+    { "id": "rain-mid", "name": "中雨", "category": "weather", "icon": "🌧" },
+    { "id": "rain-heavy", "name": "大雨", "category": "weather", "icon": "🌧" },
+    { "id": "eaves-drip", "name": "屋檐滴水", "category": "weather", "icon": "💧" },
+    { "id": "thunder", "name": "雷声", "category": "weather", "icon": "⛈" },
+    { "id": "thunderstorm", "name": "雷雨", "category": "weather", "icon": "⛈" },
+
+    { "id": "wind", "name": "风", "category": "nature", "icon": "🌬" },
+    { "id": "waves", "name": "海浪", "category": "nature", "icon": "🌊" },
+    { "id": "birds", "name": "鸟鸣", "category": "nature", "icon": "🐦" },
+    { "id": "crickets", "name": "虫鸣", "category": "nature", "icon": "🦗" },
+    { "id": "snow-calm", "name": "雪 / 静风", "category": "nature", "icon": "❄️" },
+
+    { "id": "ear-pick", "name": "耳勺", "category": "pleasure", "icon": "👂" },
+    { "id": "ear-cotton", "name": "棉签", "category": "pleasure", "icon": "🧻" },
+    { "id": "ear-feather", "name": "羽毛", "category": "pleasure", "icon": "🪶" },
+    { "id": "ear-brush", "name": "刷子", "category": "pleasure", "icon": "🖌" },
+    { "id": "ear-blow", "name": "吹气", "category": "pleasure", "icon": "💨" },
+    { "id": "ear-tap", "name": "轻敲", "category": "pleasure", "icon": "👆" },
+    { "id": "ear-whisper", "name": "耳语", "category": "pleasure", "icon": "🤫" },
+
+    { "id": "water-pour", "name": "倒水", "category": "bottle", "icon": "🚰" },
+    { "id": "bottle-glug", "name": "水瓶咕嘟", "category": "bottle", "icon": "🍶" },
+    { "id": "bottle-stir", "name": "搅拌", "category": "bottle", "icon": "🥄" },
+
+    { "id": "nsfw-whisper", "name": "耳语", "category": "nsfw", "icon": "🤫" },
+    { "id": "nsfw-breath", "name": "呼吸", "category": "nsfw", "icon": "💨" },
+    { "id": "nsfw-blow", "name": "吹气", "category": "nsfw", "icon": "💋" },
+    { "id": "nsfw-kiss", "name": "轻吻", "category": "nsfw", "icon": "💋" },
+    { "id": "nsfw-heartbeat", "name": "心跳", "category": "nsfw", "icon": "❤️" },
+    { "id": "nsfw-sheets", "name": "床单摩擦", "category": "nsfw", "icon": "🛏" },
+
+    { "id": "speaker", "name": "小音箱", "category": "device", "icon": "🔊" }
+  ]
+}
