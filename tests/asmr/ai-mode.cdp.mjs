@@ -18,6 +18,8 @@ const browser = await launch({ port: 9910 + Math.floor(Math.random() * 80) });
 let failed = false;
 try {
   const tab = await page(browser, BASE + '/asmr/', { waitMs: 2200 });
+  await tab.evaluate('localStorage.setItem("zfsn:asmr:onboarding:v1","1");var om=document.getElementById("onboarding-modal");if(om)om.hidden=true;');
+  await wait(80);
   const evalJs = (s) => tab.evaluate(s);
   const call = (method, params = {}) => tab.call(method, params);
 

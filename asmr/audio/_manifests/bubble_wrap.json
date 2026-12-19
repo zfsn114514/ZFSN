@@ -1,0 +1,28 @@
+{
+  "worker": "bubble_wrap",
+  "generatedAt": "2026-12-19T20:54:20+08:00",
+  "tools": [
+    {
+      "id": "bubble_wrap",
+      "category": "trigger",
+      "name_zh": "气泡纸",
+      "description": "按压、捏破气泡纸泡泡的清脆爆裂声，连续多粒、带轻微薄膜摩擦与气压释放声。",
+      "files": [
+        "trigger/bubble_wrap/bubble_wrap-01.mp3",
+        "trigger/bubble_wrap/bubble_wrap-02.mp3"
+      ],
+      "primary": "trigger/bubble_wrap/bubble_wrap-01.mp3",
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 85148,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural microphone, dry intimate recording, no music, no narration, no background hum. Popping bubble wrap bubbles one by one: crisp sharp plastic pop sounds, individual bubbles burst in sequence with soft pressure release, small plastic crinkle between pops, realistic ASMR bubble wrap popping sound.",
+      "candidates_generated": 3,
+      "selected_reason": "01 爆点密集、瞬态清脆、电平充足，频谱为短促宽带爆裂且无音乐谐波；02 取自另一候选的爆裂簇作备选；余下候选偏安静且长静音间隙过多，未采用。"
+    }
+  ]
+}

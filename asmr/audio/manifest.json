@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-19T20:11:23+08:00",
+  "generatedAt": "2026-12-19T21:15:52+08:00",
   "base": "asmr/audio/",
   "categories": {
     "ear": [
@@ -30,17 +30,29 @@
       "nsfw_heartbeat",
       "nsfw_sheets"
     ],
-    "tactile": [
+    "trigger": [
       "bubble_wrap",
       "page_turn",
-      "hair_comb",
-      "scalp",
       "glass_tap",
-      "wood_tap",
+      "wood_tap"
+    ],
+    "hair": [
+      "hair_comb",
+      "scalp_massage"
+    ],
+    "tactile": [
       "paper_tear",
       "spoon_clink",
       "hair_clipper",
       "keyboard_typing"
+    ],
+    "whisper": [
+      "whisper_soft",
+      "whisper_lullaby",
+      "whisper_close",
+      "whisper_dual",
+      "whisper_breathy",
+      "whisper_en"
     ]
   },
   "tools": [
@@ -489,161 +501,171 @@
     },
     {
       "id": "bubble_wrap",
-      "category": "tactile",
+      "category": "trigger",
       "name_zh": "气泡纸",
-      "description": "薄气泡膜上小气泡逐个捏破的轻脆爆响，连续多粒、带轻柔气压释放。",
-      "primary": "tactile/bubble_wrap/bubble_wrap-01.mp3",
+      "description": "按压、捏破气泡纸泡泡的清脆爆裂声，连续多粒、带轻微薄膜摩擦与气压释放声。",
+      "primary": "trigger/bubble_wrap/bubble_wrap-01.mp3",
       "files": [
         {
-          "path": "tactile/bubble_wrap/bubble_wrap-01.mp3",
-          "bytes": 60648,
-          "duration_sec": 6.03
+          "path": "trigger/bubble_wrap/bubble_wrap-01.mp3",
+          "bytes": 85148,
+          "duration_sec": 7.0
         },
         {
-          "path": "tactile/bubble_wrap/bubble_wrap-02.mp3",
-          "bytes": 57513,
-          "duration_sec": 5.72
+          "path": "trigger/bubble_wrap/bubble_wrap-02.mp3",
+          "bytes": 85148,
+          "duration_sec": 7.0
         }
       ],
       "loop": false,
-      "duration_sec": 6.03,
-      "size_bytes": 60648,
+      "duration_sec": 7.0,
+      "size_bytes": 85148,
       "format": "mp3",
       "source": "ai",
       "license": "AI-generated",
       "attribution": null,
       "source_url": null,
-      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Popping small bubbles in a thin bubble wrap sheet: a series of light, crisp, short plastic pop sounds, continuous numerous tiny bubbles popped one by one with fingers, soft airy crackle between pops, gentle finger pressure. no music, no narration, no voices, no background hum, 6 seconds"
+      "prompt": "ASMR close-up binaural microphone, dry intimate recording, no music, no narration, no background hum. Popping bubble wrap bubbles one by one: crisp sharp plastic pop sounds, individual bubbles burst in sequence with soft pressure release, small plastic crinkle between pops, realistic ASMR bubble wrap popping sound."
     },
     {
       "id": "page_turn",
-      "category": "tactile",
+      "category": "trigger",
       "name_zh": "翻书",
-      "description": "纸质书页逐页翻动的沙沙摩擦声，薄纸滑过、纸边轻触的干燥脆响。",
-      "primary": "tactile/page_turn/page_turn-01.mp3",
+      "description": "翻动书页的纸张沙沙摩擦声，近距干声，单次触发。",
+      "primary": "trigger/page_turn/page_turn-01.mp3",
       "files": [
         {
-          "path": "tactile/page_turn/page_turn-01.mp3",
-          "bytes": 60648,
-          "duration_sec": 6.03
+          "path": "trigger/page_turn/page_turn-01.mp3",
+          "bytes": 70575,
+          "duration_sec": 7.0
         },
         {
-          "path": "tactile/page_turn/page_turn-02.mp3",
-          "bytes": 60126,
-          "duration_sec": 5.98
+          "path": "trigger/page_turn/page_turn-02.mp3",
+          "bytes": 90689,
+          "duration_sec": 9.0
         }
       ],
       "loop": false,
-      "duration_sec": 6.03,
-      "size_bytes": 60648,
+      "duration_sec": 7.0,
+      "size_bytes": 70575,
       "format": "mp3",
       "source": "ai",
       "license": "AI-generated",
       "attribution": null,
       "source_url": null,
-      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Turning pages of a plain paper book: soft paper rustle, thin sheets sliding and flipping one after another, gentle dry crackle of paper brushing paper, light finger contact along the page edges, relaxed slow page turns. no music, no narration, no voices, no background hum, 6 seconds"
+      "prompt": "Close binaural ASMR: soft paper page flipping while browsing a book, gentle rustle and sweep of sheets, dry clean recording, silence around, no music, no voiceover, no room tone, about 7 seconds."
     },
     {
       "id": "hair_comb",
-      "category": "tactile",
+      "category": "hair",
       "name_zh": "梳头",
-      "description": "细齿梳从发根到发梢梳理头发的细腻摩擦声，齿间发丝顺滑掠过。",
-      "primary": "tactile/hair_comb/hair_comb-01.mp3",
+      "description": "梳子/发梳梳过头发的顺滑沙沙与发丝摩擦声",
+      "primary": "hair/hair_comb/hair_comb-01.mp3",
       "files": [
         {
-          "path": "tactile/hair_comb/hair_comb-01.mp3",
-          "bytes": 60648,
-          "duration_sec": 6.03
+          "path": "hair/hair_comb/hair_comb-01.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
         },
         {
-          "path": "tactile/hair_comb/hair_comb-02.mp3",
-          "bytes": 60648,
-          "duration_sec": 6.03
+          "path": "hair/hair_comb/hair_comb-02.mp3",
+          "bytes": 55685,
+          "duration_sec": 5.5
         }
       ],
-      "loop": false,
-      "duration_sec": 6.03,
-      "size_bytes": 60648,
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
       "format": "mp3",
       "source": "ai",
       "license": "AI-generated",
       "attribution": null,
       "source_url": null,
-      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Brushing long hair with a fine-tooth plastic comb: delicate hair strands slipping through fine comb teeth, soft friction and gentle scraping from root to tip, smooth continuous brushing strokes, faint hair rustle along the comb path. no music, no narration, no voices, no background hum, 6 seconds"
+      "prompt": "Close binaural ASMR, a soft bristle hair brush gently sweeping over hair, delicate bristle friction and repeated smooth brushing strokes, fluffy strand rustling, dry intimate recording, no music, no talking, no ambient noise, 6 seconds"
     },
     {
-      "id": "scalp",
-      "category": "tactile",
-      "name_zh": "头皮",
-      "description": "指腹在干燥发丝与头皮上轻柔抓挠按摩，细腻的干燥摩擦沙沙声",
-      "primary": "tactile/scalp/scalp-01.mp3",
+      "id": "scalp_massage",
+      "category": "hair",
+      "name_zh": "头皮按摩",
+      "description": "指腹在头皮上缓慢打圈按摩并轻抓头皮的柔和沙沙摩擦声，近距干声、放松自然，无音乐无旁白。",
+      "primary": "hair/scalp_massage/scalp_massage-01.mp3",
       "files": [
         {
-          "path": "tactile/scalp/scalp-01.mp3",
+          "path": "hair/scalp_massage/scalp_massage-01.mp3",
+          "bytes": 70575,
+          "duration_sec": 7.0
+        },
+        {
+          "path": "hair/scalp_massage/scalp_massage-02.mp3",
           "bytes": 60648,
-          "duration_sec": 6.03
+          "duration_sec": 6.0
         }
       ],
       "loop": false,
-      "duration_sec": 6.03,
-      "size_bytes": 60648,
+      "duration_sec": 7.0,
+      "size_bytes": 70575,
       "format": "mp3",
       "source": "ai",
       "license": "AI-generated",
       "attribution": null,
       "source_url": null,
-      "prompt": "ASMR close-up dry scalp massage and scratching: soft fingertips gently rubbing and scratching short dry hair on the scalp, delicate fine dry rustle and light friction sounds, slow soothing strokes, no water, no shampoo, close binaural recording, minimal reverb, no music, no narration, no voices, no background hum, 6 seconds"
+      "prompt": "ASMR close-up binaural recording, dry and intimate, clean field recording, no music, no narration, no background noise. Fingertips gently massaging a scalp in slow circular motions: soft rhythmic rubbing of fingertips over hair and skin, faint smooth scratching on the scalp, gentle relaxed circular massage texture, plain ASMR scalp massage sound effect, continuous steady motion."
     },
     {
       "id": "glass_tap",
-      "category": "tactile",
-      "name_zh": "玻璃敲击",
-      "description": "指甲或小勺轻敲玻璃杯壁，清脆明亮并带自然余韵的叮声",
-      "primary": "tactile/glass_tap/glass_tap-01.mp3",
+      "category": "trigger",
+      "name_zh": "玻璃轻敲",
+      "description": "指甲/小勺/指节轻敲玻璃杯或玻璃瓶的清脆玻璃叮当声，带短促余韵。",
+      "primary": "trigger/glass_tap/glass_tap-01.mp3",
       "files": [
         {
-          "path": "tactile/glass_tap/glass_tap-01.mp3",
-          "bytes": 60648,
-          "duration_sec": 6.03
+          "path": "trigger/glass_tap/glass_tap-01.mp3",
+          "bytes": 60164,
+          "duration_sec": 5.94
         },
         {
-          "path": "tactile/glass_tap/glass_tap-02.mp3",
-          "bytes": 60648,
-          "duration_sec": 6.03
+          "path": "trigger/glass_tap/glass_tap-02.mp3",
+          "bytes": 40364,
+          "duration_sec": 3.94
         }
       ],
       "loop": false,
-      "duration_sec": 6.03,
-      "size_bytes": 60648,
+      "duration_sec": 5.94,
+      "size_bytes": 60164,
       "format": "mp3",
       "source": "ai",
       "license": "AI-generated",
       "attribution": null,
       "source_url": null,
-      "prompt": "ASMR close-up glass tapping: fingernails and a small spoon gently tapping the thin wall of a clear drinking glass, crisp bright high-pitched ding with natural ringing resonance, intimate dry recording, quiet room, no music, no narration, no voices, no background hum, 6 seconds"
+      "prompt": "Fingernail lightly tapping the side of a clear glass bottle, bright high glass ping, short ringing sustain after each tap, close dry binaural ASMR recording, no music, no narration, no background noise, clean crisp trigger sounds."
     },
     {
       "id": "wood_tap",
-      "category": "tactile",
-      "name_zh": "木质敲击",
-      "description": "指甲与指节轻敲实木桌面或木盒，温润短促的木质感敲击",
-      "primary": "tactile/wood_tap/wood_tap-01.mp3",
+      "category": "trigger",
+      "name_zh": "木质轻敲",
+      "description": "指节/指甲轻敲实木桌面或木块的清脆木质敲击声，近距干声、间隔自然",
+      "primary": "trigger/wood_tap/wood_tap-01.mp3",
       "files": [
         {
-          "path": "tactile/wood_tap/wood_tap-01.mp3",
-          "bytes": 60126,
-          "duration_sec": 5.98
+          "path": "trigger/wood_tap/wood_tap-01.mp3",
+          "bytes": 95652,
+          "duration_sec": 7.91
+        },
+        {
+          "path": "trigger/wood_tap/wood_tap-02.mp3",
+          "bytes": 78724,
+          "duration_sec": 6.48
         }
       ],
       "loop": false,
-      "duration_sec": 5.98,
-      "size_bytes": 60126,
+      "duration_sec": 7.91,
+      "size_bytes": 95652,
       "format": "mp3",
       "source": "ai",
       "license": "AI-generated",
       "attribution": null,
       "source_url": null,
-      "prompt": "ASMR close-up wood tapping: fingernails and knuckles gently tapping a solid wooden tabletop or wooden box, warm short wooden taps with a soft thock, slightly irregular calm rhythm, dry intimate recording, minimal reverb, quiet room, no music, no narration, no voices, no background hum, 6 seconds"
+      "prompt": "Gentle knuckle and fingertip tapping on a solid wooden tabletop close to a binaural microphone, warm woody knocking resonance, natural irregular intervals, close-up dry recording, no music, no narration, no speech, quiet room, minimal reverb, no background noise."
     },
     {
       "id": "ice_clink",
@@ -851,6 +873,174 @@
       "attribution": null,
       "source_url": null,
       "prompt": "ASMR close-up binaural recording, clean dry sound, espresso machine brewing: steady soft pump hum, gentle steam hiss and rhythmic coffee dripping into a cup, even continuous texture, loopable, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "whisper_soft",
+      "category": "whisper",
+      "name_zh": "温柔耳语",
+      "description": "贴近耳边的温柔轻语，平静治愈的轻声气声氛围，词句含糊不可辨",
+      "primary": "whisper/whisper_soft/whisper_soft-01.mp3",
+      "files": [
+        {
+          "path": "whisper/whisper_soft/whisper_soft-01.mp3",
+          "bytes": 58820,
+          "duration_sec": 5.8
+        },
+        {
+          "path": "whisper/whisper_soft/whisper_soft-02.mp3",
+          "bytes": 51766,
+          "duration_sec": 5.1
+        }
+      ],
+      "loop": false,
+      "duration_sec": 5.8,
+      "size_bytes": 58820,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close-up binaural ASMR, a quiet gentle voice whispering soothing soft syllables right next to the ear, calm tender warm tone, airy breathy murmurs mostly unintelligible, dry close recording, no music, no narration, no voices raised, no background noise, 6 seconds"
+    },
+    {
+      "id": "whisper_lullaby",
+      "category": "whisper",
+      "name_zh": "晚安哄睡耳语",
+      "description": "耳边轻声道晚安、哄睡的温柔安抚低语，节奏缓慢，不露骨不色情",
+      "primary": "whisper/whisper_lullaby/whisper_lullaby-01.mp3",
+      "files": [
+        {
+          "path": "whisper/whisper_lullaby/whisper_lullaby-01.mp3",
+          "bytes": 92830,
+          "duration_sec": 7.66
+        },
+        {
+          "path": "whisper/whisper_lullaby/whisper_lullaby-02.mp3",
+          "bytes": 78724,
+          "duration_sec": 6.48
+        }
+      ],
+      "loop": false,
+      "duration_sec": 7.66,
+      "size_bytes": 92830,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Whispered lullaby goodnight: soft breathy bedtime murmurs and gentle good-night wishes right beside the ear, slow sleepy soothing voice, warm intimate close recording, no music, no narration, no sexual content, minimal reverb, quiet room."
+    },
+    {
+      "id": "whisper_close",
+      "category": "whisper",
+      "name_zh": "贴耳低语",
+      "description": "嘴唇贴近麦克风/耳畔的超近距离气声低语，私密柔和、气息感明显，不含露骨或色情内容。",
+      "primary": "whisper/whisper_close/whisper_close-01.mp3",
+      "files": [
+        {
+          "path": "whisper/whisper_close/whisper_close-01.mp3",
+          "bytes": 85148,
+          "duration_sec": 7.0
+        },
+        {
+          "path": "whisper/whisper_close/whisper_close-02.mp3",
+          "bytes": 85580,
+          "duration_sec": 7.04
+        }
+      ],
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 85148,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close-ear whispering ASMR, dry intimate recording, lips brushing the microphone capsule, breathy soft hush, quiet relaxed murmuring, gentle sustained breath sounds near the ear, binaural closeness, plain field recording, no music, no voiceover, no sexual content."
+    },
+    {
+      "id": "whisper_dual",
+      "category": "whisper",
+      "name_zh": "左右耳交替耳语",
+      "description": "耳语在左右耳之间交替、环绕移动，双声道立体声 ASMR，温和不露骨。",
+      "primary": "whisper/whisper_dual/whisper_dual-01.mp3",
+      "files": [
+        {
+          "path": "whisper/whisper_dual/whisper_dual-01.mp3",
+          "bytes": 72768,
+          "duration_sec": 6.0
+        },
+        {
+          "path": "whisper/whisper_dual/whisper_dual-02.mp3",
+          "bytes": 89069,
+          "duration_sec": 7.36
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.0,
+      "size_bytes": 72768,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Dual ear whisper ASMR: gentle airy whispers panning between left and right channels, two short turns on each side, stereo separation, close microphone, dry recording, no music, no narration, absolute silence, about 6 seconds."
+    },
+    {
+      "id": "whisper_breathy",
+      "category": "whisper",
+      "name_zh": "气声耳语",
+      "description": "以气声、气息为主的轻耳语，词句几乎听不清，柔和气流与轻微气声发音混合，放松不露骨。",
+      "primary": "whisper/whisper_breathy/whisper_breathy-01.mp3",
+      "files": [
+        {
+          "path": "whisper/whisper_breathy/whisper_breathy-01.mp3",
+          "bytes": 79244,
+          "duration_sec": 7.82
+        },
+        {
+          "path": "whisper/whisper_breathy/whisper_breathy-02.mp3",
+          "bytes": 85724,
+          "duration_sec": 8.48
+        }
+      ],
+      "loop": true,
+      "duration_sec": 7.82,
+      "size_bytes": 79244,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural dry recording, no music, no narration, no background noise. A soft breathy airy whisper near the ear: mostly gentle airflow and faint whispery voice, words almost unintelligible, calm and relaxing, quiet intimate atmosphere, clean close microphone, non-sexual."
+    },
+    {
+      "id": "whisper_en",
+      "category": "whisper",
+      "name_zh": "英文耳语",
+      "description": "贴近耳边的英文轻声耳语，温柔安抚的治愈系短句，慢速气声、放松自然，无音乐无旁白，内容清新不露骨。",
+      "primary": "whisper/whisper_en/whisper_en-01.mp3",
+      "files": [
+        {
+          "path": "whisper/whisper_en/whisper_en-01.mp3",
+          "bytes": 70575,
+          "duration_sec": 7.0
+        },
+        {
+          "path": "whisper/whisper_en/whisper_en-02.mp3",
+          "bytes": 70575,
+          "duration_sec": 7.0
+        }
+      ],
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 70575,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural whisper recording, dry and intimate, no music, no background noise. A soft gentle voice whispers short soothing healing English phrases slowly right near the ear: relax, you're doing great, sweet dreams, take a deep breath, it's okay, good night. Breath-focused, warm encouraging calm tone, slow pace, faint mouth sounds, plain ASMR English whisper, non-explicit, no sexual content."
     }
   ],
   "credits": []

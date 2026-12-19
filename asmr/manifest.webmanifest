@@ -1,0 +1,36 @@
+{
+  "id": "/asmr/",
+  "name": "ZF ASMR · 沉浸式声音工作台",
+  "short_name": "ZF ASMR",
+  "description": "ZF ASMR：自然雨雷、拟声素材与场景叠加的沉浸式 ASMR 工具台，支持安装到桌面并离线使用单机模式。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/asmr/",
+  "scope": "/asmr/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#07070b",
+  "theme_color": "#07070b",
+  "categories": ["entertainment", "lifestyle", "music"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

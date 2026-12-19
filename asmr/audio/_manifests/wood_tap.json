@@ -1,0 +1,37 @@
+{
+  "worker": "wood_tap",
+  "generatedAt": "2026-12-19T20:53:52+08:00",
+  "tools": [
+    {
+      "id": "wood_tap",
+      "category": "trigger",
+      "name_zh": "木质轻敲",
+      "description": "指节/指甲轻敲实木桌面或木块的清脆木质敲击声，近距干声、间隔自然",
+      "files": [
+        "trigger/wood_tap/wood_tap-01.mp3",
+        "trigger/wood_tap/wood_tap-02.mp3"
+      ],
+      "primary": "trigger/wood_tap/wood_tap-01.mp3",
+      "loop": false,
+      "duration_sec": 7.91,
+      "size_bytes": 95652,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Gentle knuckle and fingertip tapping on a solid wooden tabletop close to a binaural microphone, warm woody knocking resonance, natural irregular intervals, close-up dry recording, no music, no narration, no speech, quiet room, minimal reverb, no background noise.",
+      "candidates_generated": 4,
+      "selected_reason": "木质低频 thud 与高频指甲/指节 click 清晰，间隔自然不规则；频谱无音乐谐波与人声结构，属离散触发片段，不做循环。",
+      "variants": [
+        {
+          "file": "trigger/wood_tap/wood_tap-02.mp3",
+          "loop": false,
+          "duration_sec": 6.48,
+          "size_bytes": 78724,
+          "note": "更短促清脆的木质敲击备选"
+        }
+      ]
+    }
+  ]
+}

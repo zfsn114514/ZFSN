@@ -1,6 +1,8 @@
 // ZF ASMR #5 · AI 偏好模式（纯前端本地规划，不调用 LLM / 后端）
-// 对接：main.js 调用 initAiMode(appApi)，返回 { open(), close() }。
+// 对接：main.js 调用 initAiMode(appApi)，返回 { open(), close(), getPrefs(), openWithPrefs() }。
 // 规划器 buildPlan(prefs, tools, seed) 为纯函数，可独立单测。
+
+import { normalizeAiPrefs } from './presets.js';
 
 const STORE_KEY = 'zfsn:asmr:ai:v1';
 const END_FADE_SEC = 6;        // 到点后最后 6 秒线性淡出
@@ -31,17 +33,21 @@ const DUR_SEC = { 10: 600, 20: 1200, 30: 1800, 60: 3600 };
 // 目的 → 分类 / 工具 id 打分权重
 const PURPOSE_SCORE = {
   sleep: {
-    cat: { weather: 1, nature: 1, pleasure: 1, fire: 1, flow: 1 },
+    cat: { weather: 1, nature: 1, pleasure: 1, whisper: 2, fire: 1, flow: 1 },
     id: {
       'rain-light': 3, 'snow-calm': 3, wind: 2, 'ear-whisper': 3, 'ear-feather': 3, 'ear-blow': 2, 'ear-cotton': 2,
       'eaves-drip': 2, 'ear-brush': 2, waves: 1,
+      'whisper-soft': 3, 'whisper-lullaby': 4, 'whisper-close': 2, 'whisper-dual': 2, 'whisper-breathy': 3, 'whisper-en': 2,
+      'whisper-random': 3,
       'fireplace': 3, 'campfire': 2, 'stream': 2, 'roof-rain': 2, 'frogs': 1, 'wind-chimes': 1, 'waterfall': 1,
       'cat-purr': 3, 'umbrella-rain': 2, 'rain-drop': 2, 'cicadas': 1,
     },
   },
   relax: {
-    cat: { nature: 1, weather: 1, bottle: 1, fire: 1, flow: 1, tactile: 1 },
+    cat: { nature: 1, weather: 1, bottle: 1, fire: 1, flow: 1, tactile: 1, whisper: 2 },
     id: {
+      'ear-whisper': 2, 'whisper-soft': 3, 'whisper-lullaby': 2, 'whisper-close': 2, 'whisper-dual': 2,
+      'whisper-breathy': 3, 'whisper-en': 2, 'whisper-random': 3,
       waves: 3, birds: 3, 'water-pour': 2, wind: 2, 'rain-light': 2, crickets: 1, 'bottle-glug': 1,
       'campfire': 3, 'stream': 3, 'wind-chimes': 3, 'fireplace': 2, 'waterfall': 2, 'frogs': 1, 'roof-rain': 2,
       'car-rain': 2, 'sparkling': 2, 'ice-clink': 1, 'page-turn': 1, 'hair-comb': 2, 'scalp': 2, 'bubble-wrap': 1,
@@ -60,8 +66,10 @@ const PURPOSE_SCORE = {
     },
   },
   unwind: {
-    cat: { weather: 1, bottle: 1, pleasure: 1, tactile: 1, fire: 1, flow: 1 },
+    cat: { weather: 1, bottle: 1, pleasure: 1, tactile: 1, whisper: 1, fire: 1, flow: 1 },
     id: {
+      'ear-whisper': 2, 'whisper-soft': 2, 'whisper-close': 2, 'whisper-dual': 2, 'whisper-breathy': 2, 'whisper-en': 1,
+      'whisper-random': 3,
       'rain-heavy': 3, thunder: 3, thunderstorm: 3, 'water-pour': 2, 'bottle-glug': 2, 'ear-tap': 3, 'eaves-drip': 2,
       'campfire': 3, 'fireplace': 3, 'bubble-wrap': 3, 'glass-tap': 2, 'wood-tap': 2, 'ice-clink': 2,
       'sparkling': 2, 'distant-rumble': 2, 'car-rain': 2, 'roof-rain': 1, 'hair-comb': 2, 'scalp': 1, 'straw': 1,
@@ -327,7 +335,7 @@ export function initAiMode(api) {
     const def = { purpose: 'relax', intensity: 'medium', duration: '20', ear: 'both', prefer: [], avoid: [] };
     try {
       const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (raw && typeof raw === 'object') return { ...def, ...raw, prefer: raw.prefer || [], avoid: raw.avoid || [] };
+      if (raw && typeof raw === 'object') return normalizeAiPrefs(raw) || def;
     } catch { /* 忽略损坏缓存 */ }
     return def;
   }
@@ -567,12 +575,12 @@ export function initAiMode(api) {
       .map((c) => ({ id: c.id, label: c.name, nsfw: !!c.nsfw, icon: c.icon }));
   }
 
-  function openModal() {
+  function openModal(useCurrent = false) {
     ensureStyle();
     ensurePanel();
     state = 'choosing';
     savedEar = { L: api.prefs.ear.L, R: api.prefs.ear.R };
-    sel = loadStored();
+    if (!useCurrent) sel = loadStored();
 
     if (!modalEl) {
       modalEl = document.createElement('div');
@@ -621,6 +629,7 @@ export function initAiMode(api) {
           </section>`;
         }).join('')}
         <div class="ai-modal__foot">
+          <button type="button" class="ai-btn" data-act="save-preset">💾 存为预设</button>
           <button type="button" class="ai-btn" data-act="cancel">取消</button>
           <button type="button" class="ai-btn ai-btn--primary" data-act="start">开始 AI 模式</button>
         </div>
@@ -631,8 +640,21 @@ export function initAiMode(api) {
     });
     modalEl.querySelector('[data-act="cancel"]').addEventListener('click', cancelModal);
     modalEl.querySelector('[data-act="start"]').addEventListener('click', startFromModal);
+    modalEl.querySelector('[data-act="save-preset"]').addEventListener('click', savePresetFromModal);
     refreshChips();
     modalEl.hidden = false;
+  }
+
+  function savePresetFromModal() {
+    const p = normalizeAiPrefs(sel);
+    if (!p) { api.showToast('偏好无效，无法保存', 1600); return; }
+    persist();
+    if (typeof api.saveAiPreset === 'function') {
+      const res = api.saveAiPreset(p);
+      api.showToast(res ? '已保存 AI 偏好预设，可在「预设」中查看' : '预设保存失败', 2000);
+    } else {
+      api.showToast('当前版本不支持保存 AI 预设', 1600);
+    }
   }
 
   function onChipClick(chip) {
@@ -728,7 +750,23 @@ export function initAiMode(api) {
     stop();
   }
 
+  /** 当前 AI 偏好（用于保存为预设） */
+  function getPrefs() {
+    return normalizeAiPrefs(sel) || { purpose: 'relax', intensity: 'medium', duration: '20', ear: 'both', prefer: [], avoid: [] };
+  }
+
+  /** 应用保存的 AI 偏好：写入本地并打开已预填的 AI 偏好弹窗，由用户确认开始 */
+  function openWithPrefs(prefs) {
+    const p = normalizeAiPrefs(prefs);
+    if (!p) return false;
+    if (state === 'running' || state === 'paused' || state === 'ending') stop();
+    sel = p;
+    persist();
+    openModal(true);
+    return true;
+  }
+
   ensureStyle();
 
-  return { open, close };
+  return { open, close, getPrefs, openWithPrefs };
 }

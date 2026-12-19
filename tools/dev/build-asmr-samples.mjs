@@ -33,6 +33,7 @@ const MAP = {
   page_turn: { id: 'page-turn', cat: 'tactile', icon: '📖' },
   hair_comb: { id: 'hair-comb', cat: 'tactile', icon: '💇' },
   scalp: { id: 'scalp', cat: 'tactile', icon: '💆' },
+  scalp_massage: { id: 'scalp', cat: 'tactile', icon: '💆' },
   glass_tap: { id: 'glass-tap', cat: 'tactile', icon: '🥃' },
   wood_tap: { id: 'wood-tap', cat: 'tactile', icon: '🪑' },
   ice_clink: { id: 'ice-clink', cat: 'bottle', icon: '🧊' },
@@ -45,6 +46,13 @@ const MAP = {
   hair_clipper: { id: 'hair-clipper', cat: 'tactile', icon: '💈' },
   tea_pour: { id: 'tea-pour', cat: 'bottle', icon: '🍵' },
   coffee_machine: { id: 'coffee-machine', cat: 'bottle', icon: '☕' },
+  // 耳语素材扩展：whisper 分类（非露骨）
+  whisper_soft: { id: 'whisper-soft', cat: 'whisper', icon: '💬' },
+  whisper_lullaby: { id: 'whisper-lullaby', cat: 'whisper', icon: '🌙' },
+  whisper_close: { id: 'whisper-close', cat: 'whisper', icon: '👂' },
+  whisper_dual: { id: 'whisper-dual', cat: 'whisper', icon: '🔁' },
+  whisper_breathy: { id: 'whisper-breathy', cat: 'whisper', icon: '🌬️' },
+  whisper_en: { id: 'whisper-en', cat: 'whisper', icon: '🔤' },
 };
 
 // 契约固定中文名（与 CONTRACT.md §4 一致，扩充工具沿用同名规则）
@@ -54,10 +62,12 @@ const NAMES = {
   'water-pour': '倒水', 'bottle-glug': '水瓶咕嘟', 'bottle-stir': '搅拌',
   'nsfw-whisper': '耳语', 'nsfw-breath': '呼吸', 'nsfw-blow': '吹气',
   'nsfw-kiss': '轻吻', 'nsfw-heartbeat': '心跳', 'nsfw-sheets': '床单摩擦',
-  'bubble-wrap': '气泡纸', 'page-turn': '翻书', 'hair-comb': '梳头', 'scalp': '头皮',
-  'glass-tap': '玻璃敲击', 'wood-tap': '木质敲击', 'ice-clink': '冰块', 'sparkling': '气泡水', 'straw': '吸管',
+  'bubble-wrap': '气泡纸', 'page-turn': '翻书', 'hair-comb': '梳头', 'scalp': '头皮按摩',
+  'glass-tap': '玻璃轻敲', 'wood-tap': '木质轻敲', 'ice-clink': '冰块', 'sparkling': '气泡水', 'straw': '吸管',
   'paper-tear': '撕纸', 'spoon-clink': '金属勺轻碰', 'keyboard-typing': '键盘打字', 'hair-clipper': '理发推子',
   'tea-pour': '倒茶', 'coffee-machine': '咖啡机',
+  'whisper-soft': '温柔耳语', 'whisper-lullaby': '晚安哄睡耳语', 'whisper-close': '贴耳低语',
+  'whisper-dual': '左右耳交替耳语', 'whisper-breathy': '气声耳语', 'whisper-en': '英文耳语',
 };
 
 // 读取分片 manifest 里的备选说明（note）

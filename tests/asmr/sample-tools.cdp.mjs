@@ -1,4 +1,4 @@
-/* ZF ASMR 拟声素材工具浏览器复验（31 个：原有 16 + 扩充 15）：加载、解码播放、变体切换、调速、分类归属。
+/* ZF ASMR 拟声素材工具浏览器复验（37 个：原有 16 + 扩充 15 + 耳语 6）：加载、解码播放、变体切换、调速、分类归属。
  * 运行：node --no-warnings tests/asmr/sample-tools.cdp.mjs
  * 前置：静态服务器 http://127.0.0.1:8931 已在仓库根目录启动（node tools/dev/static-server.mjs 8931）。
  */
@@ -18,6 +18,7 @@ const EXPECT = {
   pleasure: ['ear-pick', 'ear-cotton', 'ear-feather', 'ear-brush', 'ear-blow', 'ear-tap', 'ear-whisper'],
   bottle: ['water-pour', 'bottle-glug', 'bottle-stir', 'ice-clink', 'sparkling', 'straw', 'tea-pour', 'coffee-machine'],
   tactile: ['bubble-wrap', 'page-turn', 'hair-comb', 'scalp', 'glass-tap', 'wood-tap', 'paper-tear', 'spoon-clink', 'hair-clipper', 'keyboard-typing'],
+  whisper: ['whisper-soft', 'whisper-lullaby', 'whisper-close', 'whisper-dual', 'whisper-breathy', 'whisper-en', 'whisper-random'],
   nsfw: ['nsfw-whisper', 'nsfw-breath', 'nsfw-blow', 'nsfw-kiss', 'nsfw-heartbeat', 'nsfw-sheets'],
 };
 
@@ -25,21 +26,24 @@ const browser = await launch({ port: 10100 + Math.floor(Math.random() * 80) });
 let failed = false;
 try {
   const tab = await page(browser, BASE + '/asmr/', { waitMs: 2200 });
+  await tab.evaluate('localStorage.setItem("zfsn:asmr:onboarding:v1","1");var om=document.getElementById("onboarding-modal");if(om)om.hidden=true;');
+  await wait(80);
   const evalJs = (s) => tab.evaluate(s);
 
   // ── 1. 工具清单与分类 ───────────────────────────────────────────
   const info = await evalJs(`(function(){var a=window.__asmr;var by={};a.state.cats.forEach(function(c){by[c.id]=c.tools.map(function(t){return t.id})});
     return {total:a.tools.length, ids:a.tools.map(function(t){return t.id}), by:by,
       nsfwFlags:a.tools.filter(function(t){return t.nsfw}).map(function(t){return t.id})};})()`);
-  const sampleIds = [...EXPECT.pleasure, ...EXPECT.bottle, ...EXPECT.tactile, ...EXPECT.nsfw];
+  const sampleIds = [...EXPECT.pleasure, ...EXPECT.bottle, ...EXPECT.tactile, ...EXPECT.whisper, ...EXPECT.nsfw];
   for (const id of sampleIds) assert.ok(info.ids.includes(id), `缺少素材工具 ${id}`);
   console.log('  init:', JSON.stringify({ total: info.total, pleasure: info.by.pleasure?.length, bottle: info.by.bottle?.length, tactile: info.by.tactile?.length, nsfw: info.by.nsfw?.length }));
   assert.deepEqual(info.by.pleasure, EXPECT.pleasure, 'pleasure 分类 7 工具');
   assert.deepEqual(info.by.bottle, EXPECT.bottle, 'bottle 分类 8 工具（3 原有 + 冰块 / 气泡水 / 吸管 + 倒茶 / 咖啡机）');
   assert.deepEqual(info.by.tactile, EXPECT.tactile, 'tactile 分类 10 工具（6 + 撕纸 / 金属勺轻碰 / 键盘打字 / 理发推子）');
+  assert.deepEqual(info.by.whisper, EXPECT.whisper, 'whisper 分类 7 工具（6 新耳语 + 随机耳语）');
   assert.deepEqual(info.by.nsfw, EXPECT.nsfw, 'nsfw 分类 6 工具');
   assert.deepEqual([...info.nsfwFlags].sort(), [...EXPECT.nsfw].sort(), 'nsfw 工具必须带 nsfw:true');
-  assert.equal(info.total, 56, '内置工具总数应为 56（24 合成 + 31 素材 + 小音箱）');
+  assert.equal(info.total, 63, '内置工具总数应为 63（24 合成 + 37 素材 + 随机耳语 + 小音箱）');
 
   // ── 2. 分类面板渲染 + 截图 ──────────────────────────────────────
   await evalJs(`document.querySelector('.tool-cat[data-cat="pleasure"]').click()`);

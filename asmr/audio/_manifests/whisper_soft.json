@@ -1,0 +1,37 @@
+{
+  "worker": "whisper_soft",
+  "generatedAt": "2026-12-19T21:15:20+08:00",
+  "tools": [
+    {
+      "id": "whisper_soft",
+      "category": "whisper",
+      "name_zh": "温柔耳语",
+      "description": "贴近耳边的温柔轻语，平静治愈的轻声气声氛围，词句含糊不可辨",
+      "files": [
+        "whisper/whisper_soft/whisper_soft-01.mp3",
+        "whisper/whisper_soft/whisper_soft-02.mp3"
+      ],
+      "primary": "whisper/whisper_soft/whisper_soft-01.mp3",
+      "loop": false,
+      "duration_sec": 5.8,
+      "size_bytes": 58820,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close-up binaural ASMR, a quiet gentle voice whispering soothing soft syllables right next to the ear, calm tender warm tone, airy breathy murmurs mostly unintelligible, dry close recording, no music, no narration, no voices raised, no background noise, 6 seconds",
+      "candidates_generated": 4,
+      "selected_reason": "4 个候选中该版本电平起伏自然、气声柔和；ASR 转写未识别出清晰词句，无露骨或性暗示内容。属耳边低语的单次氛围片段，语句间有自然停顿，首尾不做无缝循环，loop=false。",
+      "variants": [
+        {
+          "file": "whisper/whisper_soft/whisper_soft-02.mp3",
+          "loop": false,
+          "duration_sec": 5.1,
+          "size_bytes": 51766,
+          "note": "更平稳的低柔气声备选，ASR 同样未识别出清晰词句"
+        }
+      ]
+    }
+  ]
+}

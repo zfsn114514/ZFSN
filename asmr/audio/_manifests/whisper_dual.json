@@ -1,0 +1,28 @@
+{
+  "worker": "whisper_dual",
+  "generatedAt": "2026-12-19T21:10:17+08:00",
+  "tools": [
+    {
+      "id": "whisper_dual",
+      "category": "whisper",
+      "name_zh": "左右耳交替耳语",
+      "description": "耳语在左右耳之间交替、环绕移动，双声道立体声 ASMR，温和不露骨。",
+      "files": [
+        "whisper/whisper_dual/whisper_dual-01.mp3",
+        "whisper/whisper_dual/whisper_dual-02.mp3"
+      ],
+      "primary": "whisper/whisper_dual/whisper_dual-01.mp3",
+      "loop": false,
+      "duration_sec": 6.0,
+      "size_bytes": 72768,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Dual ear whisper ASMR: gentle airy whispers panning between left and right channels, two short turns on each side, stereo separation, close microphone, dry recording, no music, no narration, absolute silence, about 6 seconds.",
+      "candidates_generated": 4,
+      "selected_reason": "4 个候选中唯一多次左右耳交替（R-L-R-L），双声道电平平衡；频谱为宽带气声、无音乐伴奏；保留立体声未强制单声道；首尾静音已裁剪并加短淡入淡出；首尾无法无缝衔接，故 loop=false。"
+    }
+  ]
+}

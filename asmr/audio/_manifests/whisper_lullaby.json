@@ -1,0 +1,37 @@
+{
+  "worker": "whisper_lullaby",
+  "generatedAt": "2026-12-19T21:10:45+08:00",
+  "tools": [
+    {
+      "id": "whisper_lullaby",
+      "category": "whisper",
+      "name_zh": "晚安哄睡耳语",
+      "description": "耳边轻声道晚安、哄睡的温柔安抚低语，节奏缓慢，不露骨不色情",
+      "files": [
+        "whisper/whisper_lullaby/whisper_lullaby-01.mp3",
+        "whisper/whisper_lullaby/whisper_lullaby-02.mp3"
+      ],
+      "primary": "whisper/whisper_lullaby/whisper_lullaby-01.mp3",
+      "loop": false,
+      "duration_sec": 7.66,
+      "size_bytes": 92830,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Whispered lullaby goodnight: soft breathy bedtime murmurs and gentle good-night wishes right beside the ear, slow sleepy soothing voice, warm intimate close recording, no music, no narration, no sexual content, minimal reverb, quiet room.",
+      "candidates_generated": 4,
+      "selected_reason": "轻柔缓慢的晚安安抚低语，气声主导、节奏温柔；频谱无音乐线条与刺耳爆发，属短语式触发片段，首尾不做循环衔接。",
+      "variants": [
+        {
+          "file": "whisper/whisper_lullaby/whisper_lullaby-02.mp3",
+          "loop": false,
+          "duration_sec": 6.48,
+          "size_bytes": 78724,
+          "note": "更轻柔低音量的晚安耳语备选"
+        }
+      ]
+    }
+  ]
+}

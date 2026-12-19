@@ -1,0 +1,28 @@
+{
+  "worker": "glass_tap",
+  "generatedAt": "2026-12-19T20:54:50+08:00",
+  "tools": [
+    {
+      "id": "glass_tap",
+      "category": "trigger",
+      "name_zh": "玻璃轻敲",
+      "description": "指甲/小勺/指节轻敲玻璃杯或玻璃瓶的清脆玻璃叮当声，带短促余韵。",
+      "files": [
+        "trigger/glass_tap/glass_tap-01.mp3",
+        "trigger/glass_tap/glass_tap-02.mp3"
+      ],
+      "primary": "trigger/glass_tap/glass_tap-01.mp3",
+      "loop": false,
+      "duration_sec": 5.94,
+      "size_bytes": 60164,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Fingernail lightly tapping the side of a clear glass bottle, bright high glass ping, short ringing sustain after each tap, close dry binaural ASMR recording, no music, no narration, no background noise, clean crisp trigger sounds.",
+      "candidates_generated": 4,
+      "selected_reason": "高频占比最高（hi/lo≈1.19），敲击瞬态清脆、余韵短，敲击间隙底噪干净，无音乐与人声；备选高频占比次之、整体声压略低。"
+    }
+  ]
+}

@@ -94,6 +94,7 @@ export async function initRooms(opts = {}) {
   let current = null; // 会话对象，见 joinRoom
   let pollTimer = null;
   let snapshotTimer = null;
+  let authorSync = null;
   let modalOpen = false;
 
   const notify = (msg) => {
@@ -462,24 +463,52 @@ export async function initRooms(opts = {}) {
   }
 
   function stopAuthorSnapshot() {
-    if (snapshotTimer) { clearInterval(snapshotTimer); snapshotTimer = null; }
+    if (snapshotTimer) { clearTimeout(snapshotTimer); snapshotTimer = null; }
+    if (authorSync) {
+      const { onDirty } = authorSync;
+      if (onDirty) {
+        try { window.removeEventListener("asmr:state-dirty", onDirty); } catch (_) {}
+        try { window.removeEventListener("asmr:scene-change", onDirty); } catch (_) {}
+      }
+      authorSync = null;
+    }
   }
 
-  /** 作者角色：定时把本地场景 / 工具状态 diff 后广播给其他成员。 */
+  /** 立刻把当前作者状态通过 WebSocket 广播（仅状态有变化时发送） */
+  function flushAuthorState() {
+    if (!authorSync) return false;
+    const { session } = authorSync;
+    if (!session || current !== session || session.role !== "author" ||
+        !session.ws || session.ws.readyState !== 1) return false;
+    const snap = collectAuthorState();
+    if (!snap) return false;
+    const json = JSON.stringify(snap);
+    if (json === authorSync.lastJson) return false;
+    authorSync.lastJson = json;
+    try {
+      session.ws.send(JSON.stringify({ t: "author_state", state: snap }));
+      return true;
+    } catch (_) { return false; }
+  }
+
+  /** 状态变更事件 → 60ms 合并节流后经 WebSocket 实时广播（不再 1.2s 轮询 diff） */
+  function scheduleAuthorState(delay = 60) {
+    if (!authorSync || snapshotTimer) return;
+    snapshotTimer = setTimeout(() => {
+      snapshotTimer = null;
+      flushAuthorState();
+    }, Math.max(0, delay));
+  }
+
+  /** 作者角色：监听本地混音状态变化并实时广播场景 / 工具状态。 */
   function startAuthorSnapshot(session) {
     stopAuthorSnapshot();
-    let lastJson = "";
-    snapshotTimer = setInterval(() => {
-      if (!current || current !== session || session.role !== "author" ||
-          !session.ws || session.ws.readyState !== 1) return;
-      const snap = collectAuthorState();
-      if (!snap) return;
-      const json = JSON.stringify(snap);
-      if (json === lastJson) return;
-      lastJson = json;
-      try { session.ws.send(JSON.stringify({ t: "author_state", state: snap })); }
-      catch (_) {}
-    }, 1200);
+    const onDirty = () => scheduleAuthorState(60);
+    authorSync = { session, lastJson: "", onDirty };
+    window.addEventListener("asmr:state-dirty", onDirty);
+    window.addEventListener("asmr:scene-change", onDirty);
+    // 进入作者 / 重连后立即发一次当前状态，后续完全由状态变更事件驱动
+    flushAuthorState();
   }
 
   /** 角色变化：成为作者 → 停远端回放、推本地混音、解锁；变成听者 → 停推流、锁定只读。 */
@@ -653,6 +682,17 @@ export async function initRooms(opts = {}) {
         }
       });
       head.appendChild(take);
+    } else if (current.role === "author") {
+      const presetBtn = document.createElement("button");
+      presetBtn.className = "asmr-room-btn asmr-room-preset-btn";
+      presetBtn.textContent = "📦 套用预设";
+      presetBtn.title = "把预设套用到当前房间混音（会实时同步给所有听者）";
+      presetBtn.addEventListener("click", () => {
+        const appApi = getApi();
+        if (appApi && typeof appApi.openPresets === "function") appApi.openPresets();
+        else notify("预设功能尚未加载");
+      });
+      head.appendChild(presetBtn);
     }
 
     const leave = document.createElement("button");

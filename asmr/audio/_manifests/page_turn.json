@@ -1,0 +1,28 @@
+{
+  "worker": "page_turn",
+  "generatedAt": "2026-12-19T20:52:42+08:00",
+  "tools": [
+    {
+      "id": "page_turn",
+      "category": "trigger",
+      "name_zh": "翻书",
+      "description": "翻动书页的纸张沙沙摩擦声，近距干声，单次触发。",
+      "files": [
+        "trigger/page_turn/page_turn-01.mp3",
+        "trigger/page_turn/page_turn-02.mp3"
+      ],
+      "primary": "trigger/page_turn/page_turn-01.mp3",
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 70575,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural ASMR: soft paper page flipping while browsing a book, gentle rustle and sweep of sheets, dry clean recording, silence around, no music, no voiceover, no room tone, about 7 seconds.",
+      "candidates_generated": 4,
+      "selected_reason": "4 个候选中活跃度最高，连续翻页沙沙声无长间歇；频谱为宽带纸声、无音乐伴奏；首尾静音已裁剪，加短淡入淡出。"
+    }
+  ]
+}

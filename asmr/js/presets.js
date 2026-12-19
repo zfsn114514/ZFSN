@@ -3,10 +3,17 @@
 
 export const PRESET_STORAGE_KEY = 'zfsn:asmr:presets:v1';
 export const PRESET_SHARE_PREFIX = 'ZFASMR1.';
+export const PRESET_QUERY_PARAM = 'preset';
 export const PRESET_VERSION = 1;
 export const MAX_PRESETS = 60;
 export const MAX_PLACED = 64;
 export const PRESET_NAME_MAX = 40;
+
+const AI_PURPOSES = ['sleep', 'relax', 'focus', 'unwind'];
+const AI_INTENSITIES = ['soft', 'medium', 'strong'];
+const AI_DURATIONS = ['10', '20', '30', '60', 'unlimited'];
+const AI_EARS = ['L', 'R', 'both'];
+const AI_CHIP_MAX = 24;
 
 const SPEED_MIN = 0.5;
 const SPEED_MAX = 1.5;
@@ -52,6 +59,32 @@ export function normalizePlacedItem(raw) {
   };
 }
 
+/** 归一化 AI 模式偏好（目的 / 强度 / 时长 / 耳侧 / 偏好分类 / 避开分类） */
+export function normalizeAiPrefs(raw) {
+  let o = raw;
+  if (Array.isArray(raw)) {
+    const [purpose, intensity, duration, ear, prefer, avoid] = raw;
+    o = { purpose, intensity, duration, ear, prefer, avoid };
+  }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const purpose = AI_PURPOSES.includes(o.purpose) ? o.purpose : 'relax';
+  const intensity = AI_INTENSITIES.includes(o.intensity) ? o.intensity : 'medium';
+  const duration = AI_DURATIONS.includes(String(o.duration)) ? String(o.duration) : '20';
+  const ear = AI_EARS.includes(o.ear) ? o.ear : 'both';
+  const cleanList = (arr) => {
+    const out = [];
+    for (const x of Array.isArray(arr) ? arr : []) {
+      const id = String(x ?? '').trim();
+      if (TOOL_ID_RE.test(id) && !out.includes(id)) out.push(id);
+      if (out.length >= AI_CHIP_MAX) break;
+    }
+    return out;
+  };
+  const prefer = cleanList(o.prefer);
+  const avoid = cleanList(o.avoid).filter((id) => !prefer.includes(id));
+  return { purpose, intensity, duration, ear, prefer, avoid };
+}
+
 /** 归一化完整预设（verbose / compact 均可） */
 export function normalizePreset(raw, opts = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -76,7 +109,10 @@ export function normalizePreset(raw, opts = {}) {
     const n = normalizePlacedItem(item);
     if (n) placed.push(n);
   }
-  return { v: PRESET_VERSION, name, createdAt, scene, amb, ear, master, placed };
+  const ai = normalizeAiPrefs(raw.ai ?? raw.aiPrefs ?? null);
+  const out = { v: PRESET_VERSION, name, createdAt, scene, amb, ear, master, placed };
+  if (ai) out.ai = ai;
+  return out;
 }
 
 function bytesToB64Url(bytes) {
@@ -109,8 +145,53 @@ export function encodeShareCode(preset) {
       it.toolId, round(it.x, 3), round(it.y, 3), it.on ? 1 : 0, round(it.volume, 2), round(it.speed, 2), it.variant || '',
     ]),
   };
+  if (p.ai) compact.ai = [p.ai.purpose, p.ai.intensity, p.ai.duration, p.ai.ear, p.ai.prefer, p.ai.avoid];
   const json = JSON.stringify(compact);
   return PRESET_SHARE_PREFIX + bytesToB64Url(new TextEncoder().encode(json));
+}
+
+/** 生成预设分享链接：<当前页面>?preset=<ZFASMR1.…>（保留其它查询参数） */
+export function buildShareUrl(presetOrCode, baseUrl = globalThis.location?.href || 'https://www.zfsnnb.dpdns.org/asmr/') {
+  const code = typeof presetOrCode === 'string' && presetOrCode.startsWith(PRESET_SHARE_PREFIX)
+    ? presetOrCode
+    : encodeShareCode(presetOrCode);
+  try {
+    const u = new URL(baseUrl);
+    u.searchParams.set(PRESET_QUERY_PARAM, code);
+    u.hash = '';
+    return u.toString();
+  } catch {
+    const clean = String(baseUrl).split('#')[0];
+    return clean + (clean.includes('?') ? '&' : '?') + PRESET_QUERY_PARAM + '=' + encodeURIComponent(code);
+  }
+}
+
+/** 从链接 / 文本中提取分享码：支持完整 URL、?preset= / #preset=、纯分享码、完整 JSON */
+export function extractShareCode(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (s.startsWith('{') || s.toUpperCase().startsWith(PRESET_SHARE_PREFIX)) return s;
+  // 可能是 URL 或带查询串的链接
+  try {
+    const u = new URL(s, 'https://www.zfsnnb.dpdns.org/asmr/');
+    const q = u.searchParams.get(PRESET_QUERY_PARAM);
+    if (q) return q.trim();
+    if (u.hash) {
+      const h = u.hash.replace(/^#/, '');
+      if (h.toUpperCase().startsWith(PRESET_SHARE_PREFIX)) return h;
+      const hp = new URLSearchParams(h);
+      const hq = hp.get(PRESET_QUERY_PARAM);
+      if (hq) return hq.trim();
+    }
+  } catch { /* 非 URL，按原样返回 */ }
+  return s;
+}
+
+/** 从页面地址栏读取预设分享码（?preset= 或 #preset=） */
+export function readPresetCodeFromHref(href = globalThis.location?.href || '') {
+  if (!href) return '';
+  const code = extractShareCode(href);
+  return code && code !== String(href).trim() && (code.toUpperCase().startsWith(PRESET_SHARE_PREFIX) || code.startsWith('{')) ? code : '';
 }
 
 /** 解析分享码（也接受完整预设 JSON），失败抛出带中文说明的错误 */

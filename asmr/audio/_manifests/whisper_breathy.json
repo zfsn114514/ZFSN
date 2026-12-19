@@ -1,0 +1,28 @@
+{
+  "worker": "whisper_breathy",
+  "generatedAt": "2026-12-19T21:12:06+08:00",
+  "tools": [
+    {
+      "id": "whisper_breathy",
+      "category": "whisper",
+      "name_zh": "气声耳语",
+      "description": "以气声、气息为主的轻耳语，词句几乎听不清，柔和气流与轻微气声发音混合，放松不露骨。",
+      "files": [
+        "whisper/whisper_breathy/whisper_breathy-01.mp3",
+        "whisper/whisper_breathy/whisper_breathy-02.mp3"
+      ],
+      "primary": "whisper/whisper_breathy/whisper_breathy-01.mp3",
+      "loop": true,
+      "duration_sec": 7.82,
+      "size_bytes": 79244,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural dry recording, no music, no narration, no background noise. A soft breathy airy whisper near the ear: mostly gentle airflow and faint whispery voice, words almost unintelligible, calm and relaxing, quiet intimate atmosphere, clean close microphone, non-sexual.",
+      "candidates_generated": 4,
+      "selected_reason": "连续气声纹理均匀、中高频气息感最好，首尾经 0.6s 交叉淡化平滑衔接，无明显接缝；备选纹理连续但尾部声压略高；其余候选前段偏静音或起伏不均。"
+    }
+  ]
+}

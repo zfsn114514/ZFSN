@@ -1,0 +1,37 @@
+{
+  "worker": "hair_comb",
+  "generatedAt": "2026-12-19T20:55:14+08:00",
+  "tools": [
+    {
+      "id": "hair_comb",
+      "category": "hair",
+      "name_zh": "梳头",
+      "description": "梳子/发梳梳过头发的顺滑沙沙与发丝摩擦声",
+      "files": [
+        "hair/hair_comb/hair_comb-01.mp3",
+        "hair/hair_comb/hair_comb-02.mp3"
+      ],
+      "primary": "hair/hair_comb/hair_comb-01.mp3",
+      "loop": true,
+      "duration_sec": 5.5,
+      "size_bytes": 55685,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural ASMR, a soft bristle hair brush gently sweeping over hair, delicate bristle friction and repeated smooth brushing strokes, fluffy strand rustling, dry intimate recording, no music, no talking, no ambient noise, 6 seconds",
+      "candidates_generated": 4,
+      "selected_reason": "4 个候选中该版本逐秒电平最均匀、高频发丝摩擦清晰，无 -35dB 以下静音低谷与持续垫音；梳发纹理连续可重复，裁掉安静开头后做 0.35s 交叉淡化无缝循环，故 loop=true。",
+      "variants": [
+        {
+          "file": "hair/hair_comb/hair_comb-02.mp3",
+          "loop": true,
+          "duration_sec": 5.5,
+          "size_bytes": 55685,
+          "note": "塑料梳梳发、梳发起伏更明显的备选"
+        }
+      ]
+    }
+  ]
+}

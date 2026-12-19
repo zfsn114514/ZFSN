@@ -213,6 +213,8 @@ export class AudioEngine {
     this.micOwners = new Set();
     this._buffers = new Map();
     this._micAcquiring = null;
+    this.transportPaused = false;
+    this._transportTimer = null;
   }
 
   /** 创建 AudioContext 与总音频总线（幂等） */
@@ -302,8 +304,88 @@ export class AudioEngine {
 
   setMasterVolume(v) {
     this.masterVolume = clamp(v, 0, 1.5);
-    if (!this.ctx) return;
+    if (!this.ctx || this.transportPaused) return;
     try { this.master.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.02); } catch { this.master.gain.value = this.masterVolume; }
+  }
+
+  /* ── 全局播放 / 暂停（睡眠定时、锁屏媒体控制、空格快捷键共用）────── */
+  /** 按音频时钟预约渐弱：delaySec 秒后开始，在 fadeSec 秒内线性淡出到 0 */
+  scheduleOutputFade(delaySec = 0, fadeSec = 5) {
+    this.ensure();
+    const ctx = this.ctx;
+    const g = this.master.gain;
+    const now = ctx.currentTime;
+    const cur = this.transportPaused ? 0 : this.masterVolume;
+    const d = Math.max(0, Number(delaySec) || 0);
+    const f = Math.max(0.05, Number(fadeSec) || 5);
+    try {
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(cur, now);
+      g.setValueAtTime(cur, now + d);
+      g.linearRampToValueAtTime(0.0001, now + d + f);
+    } catch { /* 忽略个别实现限制 */ }
+  }
+
+  /** 取消已预约的渐弱并恢复当前总音量 */
+  cancelOutputFade() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    try {
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(this.transportPaused ? 0 : this.masterVolume, now, 0.03);
+    } catch {}
+  }
+
+  /** 全局暂停：淡出后挂起 AudioContext（保留工具与场景状态，恢复时继续） */
+  pauseTransport({ fadeSec = 0.06, alreadyFaded = false } = {}) {
+    if (!this.ctx) return;
+    if (this.transportPaused) return;
+    this.transportPaused = true;
+    if (this._transportTimer) { clearTimeout(this._transportTimer); this._transportTimer = null; }
+    const ctx = this.ctx;
+    if (alreadyFaded) {
+      try { this.master.gain.cancelScheduledValues(ctx.currentTime); this.master.gain.setValueAtTime(0, ctx.currentTime); } catch {}
+    } else {
+      try {
+        const g = this.master.gain;
+        const now = ctx.currentTime;
+        const cur = g.value;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(cur, now);
+        g.linearRampToValueAtTime(0, now + Math.max(0.01, Number(fadeSec) || 0.06));
+      } catch { try { this.master.gain.value = 0; } catch {} }
+    }
+    const wait = alreadyFaded ? 10 : Math.round(Math.max(0.01, Number(fadeSec) || 0.06) * 1000) + 20;
+    this._transportTimer = setTimeout(() => {
+      this._transportTimer = null;
+      if (this.transportPaused && this.ctx && this.ctx.state === 'running') {
+        try { this.ctx.suspend().catch(() => {}); } catch {}
+      }
+      this._emitTransport();
+    }, wait);
+    this._emitTransport();
+  }
+
+  /** 恢复全局播放（睡眠定时结束后、系统媒体播放键、空格快捷键） */
+  resumeTransport() {
+    this.ensure();
+    if (this._transportTimer) { clearTimeout(this._transportTimer); this._transportTimer = null; }
+    const wasPaused = this.transportPaused;
+    this.transportPaused = false;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    try {
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(this.masterVolume, now, 0.02);
+    } catch { try { this.master.gain.value = this.masterVolume; } catch {} }
+    try { if (ctx.state !== 'running') ctx.resume().catch(() => {}); } catch {}
+    if (wasPaused) this._emitTransport();
+  }
+
+  _emitTransport() {
+    try {
+      window.dispatchEvent(new CustomEvent('asmr:transport-state', { detail: { paused: !!this.transportPaused } }));
+    } catch {}
   }
 
   /** 切换输出扬声器（Chrome/Edge 支持 AudioContext.setSinkId） */

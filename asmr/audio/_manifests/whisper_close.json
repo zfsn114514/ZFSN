@@ -1,0 +1,28 @@
+{
+  "worker": "whisper_close",
+  "generatedAt": "2026-12-19T21:09:34+08:00",
+  "tools": [
+    {
+      "id": "whisper_close",
+      "category": "whisper",
+      "name_zh": "贴耳低语",
+      "description": "嘴唇贴近麦克风/耳畔的超近距离气声低语，私密柔和、气息感明显，不含露骨或色情内容。",
+      "files": [
+        "whisper/whisper_close/whisper_close-01.mp3",
+        "whisper/whisper_close/whisper_close-02.mp3"
+      ],
+      "primary": "whisper/whisper_close/whisper_close-01.mp3",
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 85148,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close-ear whispering ASMR, dry intimate recording, lips brushing the microphone capsule, breathy soft hush, quiet relaxed murmuring, gentle sustained breath sounds near the ear, binaural closeness, plain field recording, no music, no voiceover, no sexual content.",
+      "candidates_generated": 3,
+      "selected_reason": "01 气声连续均匀、贴近感强、电平充足，频谱为宽带气息伴轻柔语声起伏、无音乐谐波；02 取自另一候选的低语段作备选；余下候选偏安静且含长停顿，未采用。低语按自然语句停顿，首尾不宜平滑衔接，故设为单次触发 loop=false。"
+    }
+  ]
+}

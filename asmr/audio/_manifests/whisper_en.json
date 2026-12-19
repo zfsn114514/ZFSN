@@ -1,0 +1,28 @@
+{
+  "worker": "whisper_en",
+  "generatedAt": "2026-12-19T21:11:55+08:00",
+  "tools": [
+    {
+      "id": "whisper_en",
+      "category": "whisper",
+      "name_zh": "英文耳语",
+      "description": "贴近耳边的英文轻声耳语，温柔安抚的治愈系短句，慢速气声、放松自然，无音乐无旁白，内容清新不露骨。",
+      "files": [
+        "whisper/whisper_en/whisper_en-01.mp3",
+        "whisper/whisper_en/whisper_en-02.mp3"
+      ],
+      "primary": "whisper/whisper_en/whisper_en-01.mp3",
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 70575,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural whisper recording, dry and intimate, no music, no background noise. A soft gentle voice whispers short soothing healing English phrases slowly right near the ear: relax, you're doing great, sweet dreams, take a deep breath, it's okay, good night. Breath-focused, warm encouraging calm tone, slow pace, faint mouth sounds, plain ASMR English whisper, non-explicit, no sexual content.",
+      "candidates_generated": 4,
+      "selected_reason": "4 段候选频谱均为近耳英文低语语音突发、气声纹理，未见音乐持续谐波与人声演唱。01 语句节奏清晰、电平最均衡（mean -28.1dB，max -9.9dB），治愈系短句最贴合，定为主用；02 取自长素材平稳段落（mean -31.2dB）作备选。03 时长偏短且整体偏轻，04 语句稀疏、电平偏弱，均未采用。首尾电平差约 14dB、句子离散，直接循环接缝可闻，故 loop=false。"
+    }
+  ]
+}

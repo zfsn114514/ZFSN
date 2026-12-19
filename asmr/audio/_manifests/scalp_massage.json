@@ -1,0 +1,28 @@
+{
+  "worker": "scalp_massage",
+  "generatedAt": "2026-12-19T20:59:02+08:00",
+  "tools": [
+    {
+      "id": "scalp_massage",
+      "category": "hair",
+      "name_zh": "头皮按摩",
+      "description": "指腹在头皮上缓慢打圈按摩并轻抓头皮的柔和沙沙摩擦声，近距干声、放松自然，无音乐无旁白。",
+      "files": [
+        "hair/scalp_massage/scalp_massage-01.mp3",
+        "hair/scalp_massage/scalp_massage-02.mp3"
+      ],
+      "primary": "hair/scalp_massage/scalp_massage-01.mp3",
+      "loop": false,
+      "duration_sec": 7.0,
+      "size_bytes": 70575,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate, clean field recording, no music, no narration, no background noise. Fingertips gently massaging a scalp in slow circular motions: soft rhythmic rubbing of fingertips over hair and skin, faint smooth scratching on the scalp, gentle relaxed circular massage texture, plain ASMR scalp massage sound effect, continuous steady motion.",
+      "candidates_generated": 4,
+      "selected_reason": "4 段候选频谱均为宽带摩擦/抓挠纹理，未见音乐持续谐波与人声共振峰。01 全程连续无静音间隙、电平最均衡（mean -25.7dB，max -6.6dB），打圈按摩与轻抓沙沙声最贴合，定为主用；02 取自长素材平稳段落（mean -24.5dB）作备选。03 中段约 8-20s 有明显能量衰减，04 整体偏弱，均未采用。首尾电平差约 3dB 且含瞬时抓挠声，直接循环接缝可闻，故 loop=false。"
+    }
+  ]
+}

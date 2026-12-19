@@ -18,6 +18,8 @@ const browser = await launch({ port: 9900 + Math.floor(Math.random() * 80) });
 let failed = false;
 try {
   const tab = await page(browser, BASE + '/asmr/', { waitMs: 2200 });
+  await tab.evaluate('localStorage.setItem("zfsn:asmr:onboarding:v1","1");var om=document.getElementById("onboarding-modal");if(om)om.hidden=true;');
+  await wait(80);
 
   async function call(method, params = {}) { return tab.call(method, params); }
   async function rect(sel) {
@@ -445,7 +447,7 @@ try {
   await wait(280);
   const share = await evalJs(`(function(){var o=document.getElementById('preset-share-out');return {code:o.value, len:o.value.length};})()`);
   console.log('  preset share:', JSON.stringify({ len: share.len, head: share.code.slice(0, 12) }));
-  assert.ok(share.code.startsWith('ZFASMR1.') && share.len > 60 && share.len < 900, '应生成 ZFASMR1. 分享码');
+  assert.ok(share.code.includes('?preset=ZFASMR1.') && share.len > 60 && share.len < 1000, '应生成带 ?preset=ZFASMR1. 的分享链接');
   // 导入分享码 → 自动重命名
   const codeLiteral = JSON.stringify(share.code);
   await evalJs(`(function(){var i=document.getElementById('preset-import');i.value=${codeLiteral};document.getElementById('preset-import-btn').click();})()`);

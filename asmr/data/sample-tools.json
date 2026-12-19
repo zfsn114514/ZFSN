@@ -3,8 +3,8 @@
   "generatedBy": "tools/dev/build-asmr-samples.mjs",
   "base": "/asmr/audio/",
   "license": "AI-generated",
-  "totalTools": 31,
-  "totalBytes": 3491561,
+  "totalTools": 37,
+  "totalBytes": 4659140,
   "tools": [
     {
       "id": "ear-pick",
@@ -469,9 +469,9 @@
       "category": "tactile",
       "icon": "💭",
       "nsfw": false,
-      "desc": "薄气泡膜上小气泡逐个捏破的轻脆爆响，连续多粒、带轻柔气压释放。",
+      "desc": "按压、捏破气泡纸泡泡的清脆爆裂声，连续多粒、带轻微薄膜摩擦与气压释放声。",
       "loop": false,
-      "duration": 6.03,
+      "duration": 7,
       "license": "AI-generated",
       "source": "ai",
       "attribution": null,
@@ -479,16 +479,16 @@
         {
           "id": "a",
           "name": "标准",
-          "src": "/asmr/audio/tactile/bubble_wrap/bubble_wrap-01.mp3",
+          "src": "/asmr/audio/trigger/bubble_wrap/bubble_wrap-01.mp3",
           "loop": false,
           "note": ""
         },
         {
           "id": "b",
-          "name": "大气泡/大颗粒气泡膜捏破",
-          "src": "/asmr/audio/tactile/bubble_wrap/bubble_wrap-02.mp3",
+          "name": "备选",
+          "src": "/asmr/audio/trigger/bubble_wrap/bubble_wrap-02.mp3",
           "loop": false,
-          "note": "大气泡/大颗粒气泡膜捏破的备选，爆响更低沉厚重"
+          "note": ""
         }
       ]
     },
@@ -498,9 +498,9 @@
       "category": "tactile",
       "icon": "📖",
       "nsfw": false,
-      "desc": "纸质书页逐页翻动的沙沙摩擦声，薄纸滑过、纸边轻触的干燥脆响。",
+      "desc": "翻动书页的纸张沙沙摩擦声，近距干声，单次触发。",
       "loop": false,
-      "duration": 6.03,
+      "duration": 7,
       "license": "AI-generated",
       "source": "ai",
       "attribution": null,
@@ -508,16 +508,16 @@
         {
           "id": "a",
           "name": "标准",
-          "src": "/asmr/audio/tactile/page_turn/page_turn-01.mp3",
+          "src": "/asmr/audio/trigger/page_turn/page_turn-01.mp3",
           "loop": false,
           "note": ""
         },
         {
           "id": "b",
-          "name": "厚杂志/铜版纸快速翻页",
-          "src": "/asmr/audio/tactile/page_turn/page_turn-02.mp3",
+          "name": "备选",
+          "src": "/asmr/audio/trigger/page_turn/page_turn-02.mp3",
           "loop": false,
-          "note": "厚杂志/铜版纸快速翻页的备选，翻页更顺滑急促"
+          "note": ""
         }
       ]
     },
@@ -527,9 +527,9 @@
       "category": "tactile",
       "icon": "💇",
       "nsfw": false,
-      "desc": "细齿梳从发根到发梢梳理头发的细腻摩擦声，齿间发丝顺滑掠过。",
-      "loop": false,
-      "duration": 6.03,
+      "desc": "梳子/发梳梳过头发的顺滑沙沙与发丝摩擦声",
+      "loop": true,
+      "duration": 5.5,
       "license": "AI-generated",
       "source": "ai",
       "attribution": null,
@@ -537,28 +537,28 @@
         {
           "id": "a",
           "name": "标准",
-          "src": "/asmr/audio/tactile/hair_comb/hair_comb-01.mp3",
-          "loop": false,
+          "src": "/asmr/audio/hair/hair_comb/hair_comb-01.mp3",
+          "loop": true,
           "note": ""
         },
         {
           "id": "b",
-          "name": "木梳/宽齿梳轻柔梳头",
-          "src": "/asmr/audio/tactile/hair_comb/hair_comb-02.mp3",
-          "loop": false,
-          "note": "木梳/宽齿梳轻柔梳头的备选，质感更沉更柔"
+          "name": "塑料梳梳发、梳发起伏更明",
+          "src": "/asmr/audio/hair/hair_comb/hair_comb-02.mp3",
+          "loop": true,
+          "note": "塑料梳梳发、梳发起伏更明显的备选"
         }
       ]
     },
     {
       "id": "scalp",
-      "name": "头皮",
+      "name": "头皮按摩",
       "category": "tactile",
       "icon": "💆",
       "nsfw": false,
-      "desc": "指腹在干燥发丝与头皮上轻柔抓挠按摩，细腻的干燥摩擦沙沙声",
+      "desc": "指腹在头皮上缓慢打圈按摩并轻抓头皮的柔和沙沙摩擦声，近距干声、放松自然，无音乐无旁白。",
       "loop": false,
-      "duration": 6.03,
+      "duration": 7,
       "license": "AI-generated",
       "source": "ai",
       "attribution": null,
@@ -566,7 +566,14 @@
         {
           "id": "a",
           "name": "标准",
-          "src": "/asmr/audio/tactile/scalp/scalp-01.mp3",
+          "src": "/asmr/audio/hair/scalp_massage/scalp_massage-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/hair/scalp_massage/scalp_massage-02.mp3",
           "loop": false,
           "note": ""
         }
@@ -574,13 +581,13 @@
     },
     {
       "id": "glass-tap",
-      "name": "玻璃敲击",
+      "name": "玻璃轻敲",
       "category": "tactile",
       "icon": "🥃",
       "nsfw": false,
-      "desc": "指甲或小勺轻敲玻璃杯壁，清脆明亮并带自然余韵的叮声",
+      "desc": "指甲/小勺/指节轻敲玻璃杯或玻璃瓶的清脆玻璃叮当声，带短促余韵。",
       "loop": false,
-      "duration": 6.03,
+      "duration": 5.94,
       "license": "AI-generated",
       "source": "ai",
       "attribution": null,
@@ -588,28 +595,28 @@
         {
           "id": "a",
           "name": "标准",
-          "src": "/asmr/audio/tactile/glass_tap/glass_tap-01.mp3",
+          "src": "/asmr/audio/trigger/glass_tap/glass_tap-01.mp3",
           "loop": false,
           "note": ""
         },
         {
           "id": "b",
-          "name": "厚玻璃瓶",
-          "src": "/asmr/audio/tactile/glass_tap/glass_tap-02.mp3",
+          "name": "备选",
+          "src": "/asmr/audio/trigger/glass_tap/glass_tap-02.mp3",
           "loop": false,
-          "note": "厚玻璃瓶的备选"
+          "note": ""
         }
       ]
     },
     {
       "id": "wood-tap",
-      "name": "木质敲击",
+      "name": "木质轻敲",
       "category": "tactile",
       "icon": "🪑",
       "nsfw": false,
-      "desc": "指甲与指节轻敲实木桌面或木盒，温润短促的木质感敲击",
+      "desc": "指节/指甲轻敲实木桌面或木块的清脆木质敲击声，近距干声、间隔自然",
       "loop": false,
-      "duration": 5.98,
+      "duration": 7.91,
       "license": "AI-generated",
       "source": "ai",
       "attribution": null,
@@ -617,9 +624,16 @@
         {
           "id": "a",
           "name": "标准",
-          "src": "/asmr/audio/tactile/wood_tap/wood_tap-01.mp3",
+          "src": "/asmr/audio/trigger/wood_tap/wood_tap-01.mp3",
           "loop": false,
           "note": ""
+        },
+        {
+          "id": "b",
+          "name": "更短促清脆的木质敲击备选",
+          "src": "/asmr/audio/trigger/wood_tap/wood_tap-02.mp3",
+          "loop": false,
+          "note": "更短促清脆的木质敲击备选"
         }
       ]
     },
@@ -817,6 +831,180 @@
           "name": "标准",
           "src": "/asmr/audio/water/coffee_machine/coffee_machine-01.mp3",
           "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "whisper-soft",
+      "name": "温柔耳语",
+      "category": "whisper",
+      "icon": "💬",
+      "nsfw": false,
+      "desc": "贴近耳边的温柔轻语，平静治愈的轻声气声氛围，词句含糊不可辨",
+      "loop": false,
+      "duration": 5.8,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/whisper/whisper_soft/whisper_soft-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "更平稳的低柔气声备选",
+          "src": "/asmr/audio/whisper/whisper_soft/whisper_soft-02.mp3",
+          "loop": false,
+          "note": "更平稳的低柔气声备选，ASR 同样未识别出清晰词句"
+        }
+      ]
+    },
+    {
+      "id": "whisper-lullaby",
+      "name": "晚安哄睡耳语",
+      "category": "whisper",
+      "icon": "🌙",
+      "nsfw": false,
+      "desc": "耳边轻声道晚安、哄睡的温柔安抚低语，节奏缓慢，不露骨不色情",
+      "loop": false,
+      "duration": 7.66,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/whisper/whisper_lullaby/whisper_lullaby-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "更轻柔低音量的晚安耳语备",
+          "src": "/asmr/audio/whisper/whisper_lullaby/whisper_lullaby-02.mp3",
+          "loop": false,
+          "note": "更轻柔低音量的晚安耳语备选"
+        }
+      ]
+    },
+    {
+      "id": "whisper-close",
+      "name": "贴耳低语",
+      "category": "whisper",
+      "icon": "👂",
+      "nsfw": false,
+      "desc": "嘴唇贴近麦克风/耳畔的超近距离气声低语，私密柔和、气息感明显，不含露骨或色情内容。",
+      "loop": false,
+      "duration": 7,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/whisper/whisper_close/whisper_close-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/whisper/whisper_close/whisper_close-02.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "whisper-dual",
+      "name": "左右耳交替耳语",
+      "category": "whisper",
+      "icon": "🔁",
+      "nsfw": false,
+      "desc": "耳语在左右耳之间交替、环绕移动，双声道立体声 ASMR，温和不露骨。",
+      "loop": false,
+      "duration": 6,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/whisper/whisper_dual/whisper_dual-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/whisper/whisper_dual/whisper_dual-02.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "whisper-breathy",
+      "name": "气声耳语",
+      "category": "whisper",
+      "icon": "🌬️",
+      "nsfw": false,
+      "desc": "以气声、气息为主的轻耳语，词句几乎听不清，柔和气流与轻微气声发音混合，放松不露骨。",
+      "loop": true,
+      "duration": 7.82,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/whisper/whisper_breathy/whisper_breathy-01.mp3",
+          "loop": true,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/whisper/whisper_breathy/whisper_breathy-02.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "whisper-en",
+      "name": "英文耳语",
+      "category": "whisper",
+      "icon": "🔤",
+      "nsfw": false,
+      "desc": "贴近耳边的英文轻声耳语，温柔安抚的治愈系短句，慢速气声、放松自然，无音乐无旁白，内容清新不露骨。",
+      "loop": false,
+      "duration": 7,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/whisper/whisper_en/whisper_en-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "备选",
+          "src": "/asmr/audio/whisper/whisper_en/whisper_en-02.mp3",
+          "loop": false,
           "note": ""
         }
       ]

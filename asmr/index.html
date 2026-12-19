@@ -4,10 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#07070b" />
+  <meta name="application-name" content="ZF ASMR" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ZF ASMR" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <title>ZF ASMR · 沉浸式声音工作台 — ZFSN</title>
   <meta name="description" content="ZF ASMR：自然雨雷、拟声素材与场景叠加的沉浸式 ASMR 工具台，支持单人 / AI 偏好模式 / 多人房间。" />
   <link rel="icon" href="/favicon-32.png" sizes="32x32" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png" />
   <link rel="stylesheet" href="css/asmr.css" />
 </head>
 <body>
@@ -21,13 +28,18 @@
   <div class="asmr-app" id="app">
     <!-- ══ 左侧房间栏 ══ -->
     <aside class="asmr-side" aria-label="房间列表">
-      <a class="brand" href="/" title="返回 ZFSN 主页">
-        <span class="brand__mark" aria-hidden="true">ZF</span>
-        <span class="brand__text">
-          <span class="brand__eyebrow">ZFSN // ASMR LAB</span>
-          <span class="brand__title">ZF <em>ASMR</em></span>
-        </span>
-      </a>
+      <div class="side__bar">
+        <a class="brand" href="/" title="返回 ZFSN 主页">
+          <span class="brand__mark" aria-hidden="true">ZF</span>
+          <span class="brand__text">
+            <span class="brand__eyebrow">ZFSN // ASMR LAB</span>
+            <span class="brand__title">ZF <em>ASMR</em></span>
+          </span>
+        </a>
+        <button type="button" class="room-drawer-btn" id="btn-room-drawer" aria-label="打开房间列表" aria-controls="room-list" aria-expanded="false" title="房间列表">
+          <span aria-hidden="true">☰</span><span>房间</span>
+        </button>
+      </div>
 
       <div class="side__label">
         <span>房间</span>
@@ -63,13 +75,20 @@
           <li><kbd>滚轮</kbd> 调手里 / 悬停工具速度 0.5–1.5x</li>
           <li><kbd>⚙</kbd> 音量 · 速度 · 变体</li>
           <li><kbd>触屏</kbd> 长按 = 右键</li>
+          <li><kbd>空格</kbd> 暂停 / 继续 · <kbd>Esc</kbd> 放回手持</li>
+          <li><kbd>1–9</kbd> 切分类 · <kbd>?</kbd> 引导与快捷键</li>
         </ul>
       </div>
 
       <div class="side__foot">
+        <div class="side__guide-row">
+          <button type="button" class="side-guide-btn" id="btn-drawer-onboard">🧭 新手引导</button>
+          <button type="button" class="side-guide-btn" id="btn-drawer-shortcuts">⌨ 快捷键</button>
+        </div>
         <a class="side-link" href="/">← 返回 ZFSN 主页</a>
       </div>
     </aside>
+    <div class="room-drawer-backdrop" id="room-drawer-backdrop" aria-hidden="true"></div>
 
     <!-- ══ 主舞台 ══ -->
     <main class="asmr-stage" id="stage">
@@ -81,7 +100,21 @@
         </div>
       </div>
       <canvas class="scene-fx" id="scene-fx" aria-hidden="true"></canvas>
+      <div class="scene-atmo" id="scene-atmo" aria-hidden="true">
+        <div class="scene-atmo__fog scene-atmo__fog--a"></div>
+        <div class="scene-atmo__fog scene-atmo__fog--b"></div>
+        <div class="scene-atmo__rays"></div>
+        <div class="scene-atmo__vignette"></div>
+        <div class="scene-atmo__grain"></div>
+      </div>
+      <div class="scene-transition" id="scene-transition" aria-hidden="true"></div>
       <div class="flash" id="flash" aria-hidden="true"></div>
+      <div class="scene-badge" id="scene-badge" aria-live="polite">
+        <span class="scene-badge__dot" aria-hidden="true"></span>
+        <span id="scene-badge-name">ZF ASMR</span>
+        <small id="scene-badge-meta">沉浸舞台</small>
+      </div>
+      <div class="sleep-dim" id="sleep-dim" aria-hidden="true"></div>
 
       <!-- 顶部状态栏 -->
       <header class="stage-top">
@@ -90,8 +123,20 @@
           <span class="status__text" id="status-text">点击下方工具开始</span>
         </div>
         <div class="stage-top__actions">
-          <button type="button" class="tbtn" id="btn-presets" title="混音预设：保存 / 应用 / 重命名 / 分享码">
+          <button type="button" class="tbtn tbtn--zen" id="btn-zen" title="纯享模式：隐藏界面，只留场景与耳麦（Z / Esc 退出）">
+            <span class="tbtn__ico" aria-hidden="true">🌌</span><span>纯享</span>
+          </button>
+          <button type="button" class="tbtn tbtn--icon" id="btn-fullscreen" title="全屏沉浸" aria-pressed="false">
+            <span class="tbtn__ico" aria-hidden="true">⛶</span><span>全屏</span>
+          </button>
+          <button type="button" class="tbtn" id="btn-presets" title="混音预设：保存 / 应用 / AI 偏好 / 链接分享">
             <span class="tbtn__ico" aria-hidden="true">📦</span><span>预设</span>
+          </button>
+          <button type="button" class="tbtn" id="btn-sleep" title="睡眠定时：15 / 30 / 60 分钟或自定义" aria-pressed="false">
+            <span class="tbtn__ico" aria-hidden="true">🌙</span><span>睡眠</span><b id="sleep-val" hidden></b>
+          </button>
+          <button type="button" class="tbtn is-on" id="btn-viz" title="声景可视化：开（雨丝 / 光晕 / 声像律动）" aria-pressed="true">
+            <span class="tbtn__ico" aria-hidden="true">✨</span><span>声景</span>
           </button>
           <button type="button" class="tbtn" id="btn-master" title="调节总输出音量">
             <span class="tbtn__ico" aria-hidden="true">🔉</span><span>总音量</span><b id="master-val">85%</b>
@@ -99,11 +144,15 @@
           <button type="button" class="tbtn" id="btn-devices" title="选择输出扬声器与输入麦克风">
             <span class="tbtn__ico" aria-hidden="true">🎚</span><span>设备</span>
           </button>
+          <button type="button" class="tbtn tbtn--help" id="btn-help" title="新手引导与快捷键（?）">
+            <span class="tbtn__ico" aria-hidden="true">❔</span><span>引导</span>
+          </button>
         </div>
       </header>
 
       <!-- 工作区 -->
       <section class="workspace" id="workspace" aria-label="ASMR 工作区">
+        <canvas class="viz-canvas" id="viz-canvas" aria-hidden="true" hidden></canvas>
         <div class="workspace__hint" id="workspace-hint">左键按住使用 · 右键放置 · 滚轮调速 · 点击左右耳调接收音量</div>
 
         <!-- 中央大耳麦 -->
@@ -140,17 +189,34 @@
             <text x="230" y="236" text-anchor="middle" fill="#ff7a90" font-size="19" font-weight="700" letter-spacing="4" font-family="ui-monospace, Consolas, monospace">ZF</text>
             <text x="230" y="258" text-anchor="middle" fill="#8a8aa3" font-size="11" letter-spacing="5" font-family="ui-monospace, Consolas, monospace">ASMR</text>
           </svg>
+          <svg class="headset__ring" viewBox="0 0 460 380" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="hsRing" x1="60" y1="40" x2="400" y2="360" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="var(--accent, #ff3b5c)" />
+                <stop offset=".52" stop-color="var(--accent-soft, #ffb3c1)" />
+                <stop offset="1" stop-color="var(--accent-2, #8b6cff)" />
+              </linearGradient>
+            </defs>
+            <circle class="hs-ring__track" cx="230" cy="224" r="186" />
+            <circle class="hs-ring__lvl" id="headset-ring-lvl" cx="230" cy="224" r="186" stroke="url(#hsRing)" />
+            <circle class="hs-ring__breath" cx="230" cy="224" r="164" />
+            <g id="headset-bars" class="hs-bars"></g>
+          </svg>
 
           <button type="button" class="ear-pad ear-pad--left" id="ear-left" aria-label="左耳接收音量">
+            <span class="ear-pad__aura" aria-hidden="true"></span>
             <span class="ear-pad__k">L</span>
             <span class="ear-pad__v" id="ear-left-val">100%</span>
             <span class="ear-pad__bar" aria-hidden="true"></span>
+            <span class="ear-pad__meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
             <span class="ear-pad__hint">左耳接收音量</span>
           </button>
           <button type="button" class="ear-pad ear-pad--right" id="ear-right" aria-label="右耳接收音量">
+            <span class="ear-pad__aura" aria-hidden="true"></span>
             <span class="ear-pad__k">R</span>
             <span class="ear-pad__v" id="ear-right-val">100%</span>
             <span class="ear-pad__bar" aria-hidden="true"></span>
+            <span class="ear-pad__meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
             <span class="ear-pad__hint">右耳接收音量</span>
           </button>
           <div class="headset__caption">ZF · HEADPHONE — 点击左耳 / 右耳调接收音量</div>
@@ -167,6 +233,23 @@
       </footer>
     </main>
   </div>
+
+  <!-- 纯享模式出口 / 睡眠月亮倒计时环 / 滚轮速度表 / 拖影层 -->
+  <button type="button" class="zen-exit" id="zen-exit" hidden title="退出纯享模式（Esc）">✕ 退出纯享</button>
+  <button type="button" class="sleep-moon" id="sleep-moon" hidden title="睡眠定时中，点击修改或取消" aria-label="睡眠定时倒计时">
+    <svg class="sleep-moon__svg" viewBox="0 0 64 64" aria-hidden="true">
+      <circle class="sleep-moon__track" cx="32" cy="32" r="27" />
+      <circle class="sleep-moon__prog" id="sleep-moon-prog" cx="32" cy="32" r="27" />
+    </svg>
+    <span class="sleep-moon__ico" aria-hidden="true">🌙</span>
+    <b class="sleep-moon__time" id="sleep-moon-time">15:00</b>
+  </button>
+  <div class="speed-dial" id="speed-dial" aria-hidden="true" hidden>
+    <div class="speed-dial__ring"><span class="speed-dial__needle" aria-hidden="true"></span></div>
+    <b id="speed-dial-val">100%</b>
+    <small>SPEED</small>
+  </div>
+  <div class="ghost-trail-layer" id="ghost-trail-layer" aria-hidden="true"></div>
 
   <!-- 拿着工具的跟随幽灵 -->
   <div class="held-ghost" id="held-ghost" hidden>
@@ -232,14 +315,14 @@
           <input type="text" id="preset-name" maxlength="40" placeholder="给当前混音起个名字（留空自动命名）" aria-label="预设名称" autocomplete="off" />
           <button type="button" class="btn" id="preset-save">保存当前混音</button>
         </div>
-        <p class="dev-note">保存当前场景、已放置工具的位置 / 开关 / 音量 / 速度、左右耳接收音量、总音量与环境底噪；可一键应用、重命名、删除，或生成分享码发给朋友导入。</p>
+        <p class="dev-note">保存当前场景、已放置工具的位置 / 开关 / 音量 / 速度、左右耳接收音量、总音量与环境底噪；可一键应用、重命名、删除，或生成「分享链接」发给朋友，对方打开即自动导入并应用。AI 偏好在 AI 弹窗里可「存为预设」。</p>
         <div class="preset-list" id="preset-list" aria-live="polite"></div>
         <div class="preset-share">
           <div class="preset-share__row">
-            <input type="text" id="preset-import" placeholder="粘贴分享码（ZFASMR1.…）后点导入" aria-label="导入分享码" autocomplete="off" />
-            <button type="button" class="btn btn--ghost" id="preset-import-btn">导入分享码</button>
+            <input type="text" id="preset-import" placeholder="粘贴分享链接或分享码（ZFASMR1.…）" aria-label="导入分享链接" autocomplete="off" />
+            <button type="button" class="btn btn--ghost" id="preset-import-btn">导入预设</button>
           </div>
-          <textarea id="preset-share-out" rows="2" readonly placeholder="点击某个预设的「分享码」后在这里显示，可手动复制" aria-label="分享码输出"></textarea>
+          <textarea id="preset-share-out" rows="2" readonly placeholder="点击某个预设的「分享链接」后在这里显示链接，可手动复制；打开链接自动导入并应用" aria-label="分享链接输出"></textarea>
         </div>
       </div>
       <div class="modal__foot">
@@ -264,9 +347,60 @@
     </div>
   </div>
 
+  <!-- 新手引导（首次进入自动弹出，可随时在右上角「引导」或按 ? 重看） -->
+  <div class="modal" id="onboarding-modal" hidden>
+    <div class="modal__card modal__card--wide onboard-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <div class="modal__head">
+        <h3 id="onboarding-title">🧭 欢迎使用 ZF ASMR</h3>
+        <button type="button" class="modal__x" id="onboarding-skip" aria-label="跳过引导">✕</button>
+      </div>
+      <div class="modal__body">
+        <div class="onboard-dots" aria-hidden="true"><span class="onboard-dot is-on"></span><span class="onboard-dot"></span><span class="onboard-dot"></span></div>
+        <section class="onboard-step" data-step="0">
+          <div class="onboard-ico" aria-hidden="true">🖱️</div>
+          <h4>第 1 步 · 拿取与使用</h4>
+          <p>点击下方工具卡片拿取工具（会跟随光标），在工作区<strong>左键按住使用</strong>、松开停止；触屏用户点击卡片后<strong>按住屏幕</strong>即可使用。</p>
+          <p class="onboard-sub">工具栏左侧 ⭐收藏 / 🕘最近 可快速找到常用与刚用过的工具。</p>
+        </section>
+        <section class="onboard-step" data-step="1" hidden>
+          <div class="onboard-ico" aria-hidden="true">🎯</div>
+          <h4>第 2 步 · 放置与调速</h4>
+          <p>拿着工具时在工作区<strong>右键放置</strong>，工具会常驻发声；放置位置越靠左 / 右，声像越偏左 / 右。左键点已放置工具可开关，右键可拿回；触屏长按 = 右键。</p>
+          <p class="onboard-sub"><strong>滚轮</strong>调节手里、悬停已放置工具或工具卡片的速度（0.5–1.5x）；点 ⚙ 调音量 / 速度 / 变体。</p>
+        </section>
+        <section class="onboard-step" data-step="2" hidden>
+          <div class="onboard-ico" aria-hidden="true">⌨️</div>
+          <h4>第 3 步 · 调音、锁屏与快捷键</h4>
+          <p>点耳麦左右耳调接收音量，顶部可切预设、睡眠定时、声景可视化与总音量。睡眠定时到点会渐弱淡出并暂停；手机锁屏 / 切后台可继续播放并支持系统媒体控制。</p>
+          <div class="onboard-keys">
+            <span><kbd>空格</kbd> 暂停 / 继续</span>
+            <span><kbd>Esc</kbd> 关闭弹窗 / 放回手持工具</span>
+            <span><kbd>1–9</kbd> 切换分类</span>
+            <span><kbd>?</kbd> 重看引导与快捷键</span>
+            <span><kbd>滚轮</kbd> 调速</span>
+            <span><kbd>右键</kbd> 放置 / 拿起</span>
+          </div>
+        </section>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--ghost" id="onboarding-prev">跳过</button>
+        <button type="button" class="btn btn--primary" id="onboarding-next">下一步</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script>
+    // PWA：注册 Service Worker（作用域 /asmr/，离线缓存由 sw.js 负责；不缓存 /api/*）
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function (err) {
+        console.warn('[asmr] Service Worker 注册失败', err);
+      });
+    }
+  </script>
   <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/pwa.js"></script>
 </body>
 </html>

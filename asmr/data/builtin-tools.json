@@ -1,68 +1,382 @@
 {
   "tools": [
-    { "id": "rain-light", "name": "小雨", "category": "weather", "icon": "🌦" },
-    { "id": "rain-mid", "name": "中雨", "category": "weather", "icon": "🌧" },
-    { "id": "rain-heavy", "name": "大雨", "category": "weather", "icon": "🌧" },
-    { "id": "eaves-drip", "name": "屋檐滴水", "category": "weather", "icon": "💧" },
-    { "id": "thunder", "name": "雷声", "category": "weather", "icon": "⛈" },
-    { "id": "thunderstorm", "name": "雷雨", "category": "weather", "icon": "⛈" },
-    { "id": "roof-rain", "name": "屋顶雨", "category": "weather", "icon": "🏠" },
-    { "id": "car-rain", "name": "车窗雨", "category": "weather", "icon": "🚗" },
-    { "id": "distant-rumble", "name": "远处闷雷", "category": "weather", "icon": "🌩" },
-    { "id": "umbrella-rain", "name": "伞上雨", "category": "weather", "icon": "☔" },
-    { "id": "rain-drop", "name": "雨滴入水", "category": "weather", "icon": "💧" },
-
-    { "id": "wind", "name": "风", "category": "nature", "icon": "🌬" },
-    { "id": "waves", "name": "海浪", "category": "nature", "icon": "🌊" },
-    { "id": "birds", "name": "鸟鸣", "category": "nature", "icon": "🐦" },
-    { "id": "crickets", "name": "虫鸣", "category": "nature", "icon": "🦗" },
-    { "id": "snow-calm", "name": "雪 / 静风", "category": "nature", "icon": "❄️" },
-    { "id": "wind-chimes", "name": "风铃", "category": "nature", "icon": "🎐" },
-    { "id": "frogs", "name": "蛙鸣", "category": "nature", "icon": "🐸" },
-    { "id": "cicadas", "name": "蝉鸣", "category": "nature", "icon": "🌳" },
-    { "id": "cat-purr", "name": "猫呼噜", "category": "nature", "icon": "🐱" },
-
-    { "id": "campfire", "name": "篝火", "category": "fire", "icon": "🔥" },
-    { "id": "fireplace", "name": "壁炉", "category": "fire", "icon": "🪵" },
-
-    { "id": "stream", "name": "溪流", "category": "flow", "icon": "🏞" },
-    { "id": "waterfall", "name": "瀑布", "category": "flow", "icon": "💦" },
-
-    { "id": "ear-pick", "name": "耳勺", "category": "pleasure", "icon": "👂" },
-    { "id": "ear-cotton", "name": "棉签", "category": "pleasure", "icon": "🧻" },
-    { "id": "ear-feather", "name": "羽毛", "category": "pleasure", "icon": "🪶" },
-    { "id": "ear-brush", "name": "刷子", "category": "pleasure", "icon": "🖌" },
-    { "id": "ear-blow", "name": "吹气", "category": "pleasure", "icon": "💨" },
-    { "id": "ear-tap", "name": "轻敲", "category": "pleasure", "icon": "👆" },
-    { "id": "ear-whisper", "name": "耳语", "category": "pleasure", "icon": "🤫" },
-
-    { "id": "water-pour", "name": "倒水", "category": "bottle", "icon": "🚰" },
-    { "id": "bottle-glug", "name": "水瓶咕嘟", "category": "bottle", "icon": "🍶" },
-    { "id": "bottle-stir", "name": "搅拌", "category": "bottle", "icon": "🥄" },
-    { "id": "ice-clink", "name": "冰块", "category": "bottle", "icon": "🧊" },
-    { "id": "sparkling", "name": "气泡水", "category": "bottle", "icon": "💦" },
-    { "id": "straw", "name": "吸管", "category": "bottle", "icon": "🥤" },
-    { "id": "tea-pour", "name": "倒茶", "category": "bottle", "icon": "🍵" },
-    { "id": "coffee-machine", "name": "咖啡机", "category": "bottle", "icon": "☕" },
-
-    { "id": "bubble-wrap", "name": "气泡纸", "category": "tactile", "icon": "💭" },
-    { "id": "page-turn", "name": "翻书", "category": "tactile", "icon": "📖" },
-    { "id": "hair-comb", "name": "梳头", "category": "tactile", "icon": "💇" },
-    { "id": "scalp", "name": "头皮", "category": "tactile", "icon": "💆" },
-    { "id": "glass-tap", "name": "玻璃敲击", "category": "tactile", "icon": "🥃" },
-    { "id": "wood-tap", "name": "木质敲击", "category": "tactile", "icon": "🪑" },
-    { "id": "paper-tear", "name": "撕纸", "category": "tactile", "icon": "📄" },
-    { "id": "spoon-clink", "name": "金属勺轻碰", "category": "tactile", "icon": "🥄" },
-    { "id": "keyboard-typing", "name": "键盘打字", "category": "tactile", "icon": "⌨️" },
-    { "id": "hair-clipper", "name": "理发推子", "category": "tactile", "icon": "💈" },
-
-    { "id": "nsfw-whisper", "name": "耳语", "category": "nsfw", "icon": "🤫" },
-    { "id": "nsfw-breath", "name": "呼吸", "category": "nsfw", "icon": "💨" },
-    { "id": "nsfw-blow", "name": "吹气", "category": "nsfw", "icon": "💋" },
-    { "id": "nsfw-kiss", "name": "轻吻", "category": "nsfw", "icon": "💋" },
-    { "id": "nsfw-heartbeat", "name": "心跳", "category": "nsfw", "icon": "❤️" },
-    { "id": "nsfw-sheets", "name": "床单摩擦", "category": "nsfw", "icon": "🛏" },
-
-    { "id": "speaker", "name": "小音箱", "category": "device", "icon": "🔊" }
+    {
+      "id": "rain-light",
+      "name": "小雨",
+      "category": "weather",
+      "icon": "🌦"
+    },
+    {
+      "id": "rain-mid",
+      "name": "中雨",
+      "category": "weather",
+      "icon": "🌧"
+    },
+    {
+      "id": "rain-heavy",
+      "name": "大雨",
+      "category": "weather",
+      "icon": "🌧"
+    },
+    {
+      "id": "eaves-drip",
+      "name": "屋檐滴水",
+      "category": "weather",
+      "icon": "💧"
+    },
+    {
+      "id": "thunder",
+      "name": "雷声",
+      "category": "weather",
+      "icon": "⛈"
+    },
+    {
+      "id": "thunderstorm",
+      "name": "雷雨",
+      "category": "weather",
+      "icon": "⛈"
+    },
+    {
+      "id": "roof-rain",
+      "name": "屋顶雨",
+      "category": "weather",
+      "icon": "🏠"
+    },
+    {
+      "id": "car-rain",
+      "name": "车窗雨",
+      "category": "weather",
+      "icon": "🚗"
+    },
+    {
+      "id": "distant-rumble",
+      "name": "远处闷雷",
+      "category": "weather",
+      "icon": "🌩"
+    },
+    {
+      "id": "umbrella-rain",
+      "name": "伞上雨",
+      "category": "weather",
+      "icon": "☔"
+    },
+    {
+      "id": "rain-drop",
+      "name": "雨滴入水",
+      "category": "weather",
+      "icon": "💧"
+    },
+    {
+      "id": "wind",
+      "name": "风",
+      "category": "nature",
+      "icon": "🌬"
+    },
+    {
+      "id": "waves",
+      "name": "海浪",
+      "category": "nature",
+      "icon": "🌊"
+    },
+    {
+      "id": "birds",
+      "name": "鸟鸣",
+      "category": "nature",
+      "icon": "🐦"
+    },
+    {
+      "id": "crickets",
+      "name": "虫鸣",
+      "category": "nature",
+      "icon": "🦗"
+    },
+    {
+      "id": "snow-calm",
+      "name": "雪 / 静风",
+      "category": "nature",
+      "icon": "❄️"
+    },
+    {
+      "id": "wind-chimes",
+      "name": "风铃",
+      "category": "nature",
+      "icon": "🎐"
+    },
+    {
+      "id": "frogs",
+      "name": "蛙鸣",
+      "category": "nature",
+      "icon": "🐸"
+    },
+    {
+      "id": "cicadas",
+      "name": "蝉鸣",
+      "category": "nature",
+      "icon": "🌳"
+    },
+    {
+      "id": "cat-purr",
+      "name": "猫呼噜",
+      "category": "nature",
+      "icon": "🐱"
+    },
+    {
+      "id": "campfire",
+      "name": "篝火",
+      "category": "fire",
+      "icon": "🔥"
+    },
+    {
+      "id": "fireplace",
+      "name": "壁炉",
+      "category": "fire",
+      "icon": "🪵"
+    },
+    {
+      "id": "stream",
+      "name": "溪流",
+      "category": "flow",
+      "icon": "🏞"
+    },
+    {
+      "id": "waterfall",
+      "name": "瀑布",
+      "category": "flow",
+      "icon": "💦"
+    },
+    {
+      "id": "ear-pick",
+      "name": "耳勺",
+      "category": "pleasure",
+      "icon": "👂"
+    },
+    {
+      "id": "ear-cotton",
+      "name": "棉签",
+      "category": "pleasure",
+      "icon": "🧻"
+    },
+    {
+      "id": "ear-feather",
+      "name": "羽毛",
+      "category": "pleasure",
+      "icon": "🪶"
+    },
+    {
+      "id": "ear-brush",
+      "name": "刷子",
+      "category": "pleasure",
+      "icon": "🖌"
+    },
+    {
+      "id": "ear-blow",
+      "name": "吹气",
+      "category": "pleasure",
+      "icon": "💨"
+    },
+    {
+      "id": "ear-tap",
+      "name": "轻敲",
+      "category": "pleasure",
+      "icon": "👆"
+    },
+    {
+      "id": "ear-whisper",
+      "name": "耳语",
+      "category": "pleasure",
+      "icon": "🤫"
+    },
+    {
+      "id": "water-pour",
+      "name": "倒水",
+      "category": "bottle",
+      "icon": "🚰"
+    },
+    {
+      "id": "bottle-glug",
+      "name": "水瓶咕嘟",
+      "category": "bottle",
+      "icon": "🍶"
+    },
+    {
+      "id": "bottle-stir",
+      "name": "搅拌",
+      "category": "bottle",
+      "icon": "🥄"
+    },
+    {
+      "id": "ice-clink",
+      "name": "冰块",
+      "category": "bottle",
+      "icon": "🧊"
+    },
+    {
+      "id": "sparkling",
+      "name": "气泡水",
+      "category": "bottle",
+      "icon": "💦"
+    },
+    {
+      "id": "straw",
+      "name": "吸管",
+      "category": "bottle",
+      "icon": "🥤"
+    },
+    {
+      "id": "tea-pour",
+      "name": "倒茶",
+      "category": "bottle",
+      "icon": "🍵"
+    },
+    {
+      "id": "coffee-machine",
+      "name": "咖啡机",
+      "category": "bottle",
+      "icon": "☕"
+    },
+    {
+      "id": "bubble-wrap",
+      "name": "气泡纸",
+      "category": "tactile",
+      "icon": "💭"
+    },
+    {
+      "id": "page-turn",
+      "name": "翻书",
+      "category": "tactile",
+      "icon": "📖"
+    },
+    {
+      "id": "hair-comb",
+      "name": "梳头",
+      "category": "tactile",
+      "icon": "💇"
+    },
+    {
+      "id": "scalp",
+      "name": "头皮按摩",
+      "category": "tactile",
+      "icon": "💆"
+    },
+    {
+      "id": "glass-tap",
+      "name": "玻璃轻敲",
+      "category": "tactile",
+      "icon": "🥃"
+    },
+    {
+      "id": "wood-tap",
+      "name": "木质轻敲",
+      "category": "tactile",
+      "icon": "🪑"
+    },
+    {
+      "id": "paper-tear",
+      "name": "撕纸",
+      "category": "tactile",
+      "icon": "📄"
+    },
+    {
+      "id": "spoon-clink",
+      "name": "金属勺轻碰",
+      "category": "tactile",
+      "icon": "🥄"
+    },
+    {
+      "id": "keyboard-typing",
+      "name": "键盘打字",
+      "category": "tactile",
+      "icon": "⌨️"
+    },
+    {
+      "id": "hair-clipper",
+      "name": "理发推子",
+      "category": "tactile",
+      "icon": "💈"
+    },
+    {
+      "id": "nsfw-whisper",
+      "name": "耳语",
+      "category": "nsfw",
+      "icon": "🤫"
+    },
+    {
+      "id": "nsfw-breath",
+      "name": "呼吸",
+      "category": "nsfw",
+      "icon": "💨"
+    },
+    {
+      "id": "nsfw-blow",
+      "name": "吹气",
+      "category": "nsfw",
+      "icon": "💋"
+    },
+    {
+      "id": "nsfw-kiss",
+      "name": "轻吻",
+      "category": "nsfw",
+      "icon": "💋"
+    },
+    {
+      "id": "nsfw-heartbeat",
+      "name": "心跳",
+      "category": "nsfw",
+      "icon": "❤️"
+    },
+    {
+      "id": "nsfw-sheets",
+      "name": "床单摩擦",
+      "category": "nsfw",
+      "icon": "🛏"
+    },
+    {
+      "id": "whisper-soft",
+      "name": "温柔耳语",
+      "category": "whisper",
+      "icon": "💬"
+    },
+    {
+      "id": "whisper-lullaby",
+      "name": "晚安哄睡耳语",
+      "category": "whisper",
+      "icon": "🌙"
+    },
+    {
+      "id": "whisper-close",
+      "name": "贴耳低语",
+      "category": "whisper",
+      "icon": "👂"
+    },
+    {
+      "id": "whisper-dual",
+      "name": "左右耳交替耳语",
+      "category": "whisper",
+      "icon": "🔁"
+    },
+    {
+      "id": "whisper-breathy",
+      "name": "气声耳语",
+      "category": "whisper",
+      "icon": "🌬️"
+    },
+    {
+      "id": "whisper-en",
+      "name": "英文耳语",
+      "category": "whisper",
+      "icon": "🔤"
+    },
+    {
+      "id": "whisper-random",
+      "name": "随机耳语",
+      "category": "whisper",
+      "icon": "🎲"
+    },
+    {
+      "id": "speaker",
+      "name": "小音箱",
+      "category": "device",
+      "icon": "🔊"
+    }
   ]
 }
