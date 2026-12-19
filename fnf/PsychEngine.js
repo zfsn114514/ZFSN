@@ -914,7 +914,7 @@ ApplicationMain.main = function() {
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
 	ManifestResources.init(config);
-	app.meta.h["build"] = "12";
+	app.meta.h["build"] = "13";
 	app.meta.h["company"] = "ShadowMario";
 	app.meta.h["file"] = "PsychEngine";
 	app.meta.h["name"] = "Friday Night Funkin': Psych Engine";
@@ -106025,7 +106025,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 607925;
+	this.version = 657577;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -163070,6 +163070,10 @@ var states_PlayState = function(TransIn,TransOut) {
 	this.ratingName = "?";
 	this.lastBeatHit = -1;
 	this.lastStepHit = -1;
+	this.touchOverlay = null;
+	this.touchReleased = [false,false,false,false];
+	this.touchPressed = [false,false,false,false];
+	this.touchHeld = [false,false,false,false];
 	this.strumsBlocked = [];
 	this.showRating = true;
 	this.showComboNum = true;
@@ -163601,6 +163605,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 			}
 			return { song : states_PlayState.SONG.song, isStoryMode : states_PlayState.isStoryMode, storyPlaylist : states_PlayState.storyPlaylist, storyDifficulty : states_PlayState.storyDifficulty, storyWeek : states_PlayState.storyWeek, health : debugSelf.health, score : debugSelf.songScore, misses : debugSelf.songMisses, position : backend_Conductor.songPosition, paused : debugSelf.paused, inCutscene : debugSelf.inCutscene, endingSong : debugSelf.endingSong, cpuControlled : debugSelf.cpuControlled, state : stateName, notes : list};
 		}};
+		this.setupTouchControls();
 		this.noteGroup.add(this.grpNoteSplashes);
 		this.camFollow = new flixel_FlxObject(0,0,1,1);
 		this.camFollow.setPosition(camPos.x,camPos.y);
@@ -163836,7 +163841,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 			spr.set_y(spr.y + (newText.get_height() + 2));
 		});
 		this.luaDebugGroup.add(newText);
-		haxe_Log.trace(text,{ fileName : "source/states/PlayState.hx", lineNumber : 769, className : "states.PlayState", methodName : "addTextToDebug"});
+		haxe_Log.trace(text,{ fileName : "source/states/PlayState.hx", lineNumber : 770, className : "states.PlayState", methodName : "addTextToDebug"});
 	}
 	,reloadHealthBarColors: function() {
 		var tmp = this.healthBar;
@@ -164889,7 +164894,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		}
 		if(!backend_ClientPrefs.data.noReset && this.get_controls().get_RESET() && this.canReset && !this.inCutscene && this.startedCountdown && !this.endingSong) {
 			this.set_health(0);
-			haxe_Log.trace("RESET = True",{ fileName : "source/states/PlayState.hx", lineNumber : 1812, className : "states.PlayState", methodName : "update"});
+			haxe_Log.trace("RESET = True",{ fileName : "source/states/PlayState.hx", lineNumber : 1813, className : "states.PlayState", methodName : "update"});
 		}
 		this.doDeathCheck();
 		if(this.unspawnNotes[0] != null) {
@@ -164913,6 +164918,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		if(this.generatedMusic) {
 			if(!this.inCutscene) {
 				if(!this.cpuControlled) {
+					this.touchCheck();
 					this.keysCheck();
 				} else {
 					this.playerDance();
@@ -165540,12 +165546,12 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 					var hideChars = new EReg("[.,'\"%?!]","");
 					var path = invalidChars.split(StringTools.replace(fileSuffix," ","-")).join("-");
 					var difficulty = hideChars.split(path).join("").toLowerCase();
-					haxe_Log.trace("LOADING NEXT SONG",{ fileName : "source/states/PlayState.hx", lineNumber : 2467, className : "states.PlayState", methodName : "endSong"});
+					haxe_Log.trace("LOADING NEXT SONG",{ fileName : "source/states/PlayState.hx", lineNumber : 2473, className : "states.PlayState", methodName : "endSong"});
 					var path = states_PlayState.storyPlaylist[0];
 					var invalidChars = new EReg("[~&\\\\;:<>#]","");
 					var hideChars = new EReg("[.,'\"%?!]","");
 					var path1 = invalidChars.split(StringTools.replace(path," ","-")).join("-");
-					haxe_Log.trace(hideChars.split(path1).join("").toLowerCase() + difficulty,{ fileName : "source/states/PlayState.hx", lineNumber : 2468, className : "states.PlayState", methodName : "endSong"});
+					haxe_Log.trace(hideChars.split(path1).join("").toLowerCase() + difficulty,{ fileName : "source/states/PlayState.hx", lineNumber : 2474, className : "states.PlayState", methodName : "endSong"});
 					flixel_addons_transition_FlxTransitionableState.skipNextTransIn = true;
 					flixel_addons_transition_FlxTransitionableState.skipNextTransOut = true;
 					states_PlayState.prevCamFollow = this.camFollow;
@@ -165555,7 +165561,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 					backend_MusicBeatState.switchState(states_LoadingState.getNextState(new states_PlayState(),false));
 				}
 			} else {
-				haxe_Log.trace("WENT BACK TO FREEPLAY??",{ fileName : "source/states/PlayState.hx", lineNumber : 2482, className : "states.PlayState", methodName : "endSong"});
+				haxe_Log.trace("WENT BACK TO FREEPLAY??",{ fileName : "source/states/PlayState.hx", lineNumber : 2488, className : "states.PlayState", methodName : "endSong"});
 				backend_Mods.loadTopMod();
 				backend_MusicBeatState.switchState(new states_FreeplayState());
 				var tmp = flixel_FlxG.sound;
@@ -165755,6 +165761,129 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		}, startDelay : backend_Conductor.crochet * 0.002 / this.playbackRate});
 	}
 	,strumsBlocked: null
+	,touchHeld: null
+	,touchPressed: null
+	,touchReleased: null
+	,touchOverlay: null
+	,bindTouchButton: function(btn,idx) {
+		var self = this;
+		btn.addEventListener("pointerdown",function(e) {
+			e.preventDefault();
+			try {
+				btn.setPointerCapture(e.pointerId);
+			} catch( _g ) {
+				haxe_NativeStackTrace.lastError = _g;
+			}
+			self.touchHeld[idx] = true;
+			self.touchPressed[idx] = true;
+		});
+		var releaseFn = function(e) {
+			if(self.touchHeld[idx]) {
+				self.touchHeld[idx] = false;
+				self.touchReleased[idx] = true;
+			}
+		};
+		btn.addEventListener("pointerup",releaseFn);
+		btn.addEventListener("pointercancel",releaseFn);
+		btn.addEventListener("lostpointercapture",releaseFn);
+	}
+	,setupTouchControls: function() {
+		var doc = window.document;
+		var old = doc.getElementById("fnf-web-touch");
+		if(old != null && old.parentNode != null) {
+			old.parentNode.removeChild(old);
+		}
+		this.touchHeld = [false,false,false,false];
+		this.touchPressed = [false,false,false,false];
+		this.touchReleased = [false,false,false,false];
+		var style = doc.createElement("style");
+		style.id = "fnf-web-touch-style";
+		style.textContent = ".fnf-touch-controls{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));z-index:99999;pointer-events:none;}" + ".fnf-touch-controls button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:22vw;max-width:96px;height:64px;border-radius:14px;border:2px solid rgba(255,255,255,.42);background:rgba(10,10,18,.38);color:rgba(255,255,255,.92);font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);}" + ".fnf-touch-controls button:active{background:rgba(255,45,63,.55);}" + "@media (pointer:coarse),(hover:none){.fnf-touch-controls{display:flex;}}" + "body.fnf-force-touch .fnf-touch-controls{display:flex;}";
+		var oldStyle = doc.getElementById("fnf-web-touch-style");
+		if(oldStyle != null && oldStyle.parentNode != null) {
+			oldStyle.parentNode.removeChild(oldStyle);
+		}
+		doc.head.appendChild(style);
+		var wrap = doc.createElement("div");
+		wrap.id = "fnf-web-touch";
+		wrap.className = "fnf-touch-controls";
+		var labels_0 = "◀";
+		var labels_1 = "▼";
+		var labels_2 = "▲";
+		var labels_3 = "▶";
+		var btn = doc.createElement("button");
+		btn.type = "button";
+		btn.setAttribute("data-note","0");
+		btn.setAttribute("aria-label","note " + 0);
+		btn.textContent = labels_0;
+		wrap.appendChild(btn);
+		this.bindTouchButton(btn,0);
+		var btn = doc.createElement("button");
+		btn.type = "button";
+		btn.setAttribute("data-note","1");
+		btn.setAttribute("aria-label","note " + 1);
+		btn.textContent = labels_1;
+		wrap.appendChild(btn);
+		this.bindTouchButton(btn,1);
+		var btn = doc.createElement("button");
+		btn.type = "button";
+		btn.setAttribute("data-note","2");
+		btn.setAttribute("aria-label","note " + 2);
+		btn.textContent = labels_2;
+		wrap.appendChild(btn);
+		this.bindTouchButton(btn,2);
+		var btn = doc.createElement("button");
+		btn.type = "button";
+		btn.setAttribute("data-note","3");
+		btn.setAttribute("aria-label","note " + 3);
+		btn.textContent = labels_3;
+		wrap.appendChild(btn);
+		this.bindTouchButton(btn,3);
+		doc.body.appendChild(wrap);
+		this.touchOverlay = wrap;
+	}
+	,touchCheck: function() {
+		if(this.touchPressed[0]) {
+			this.touchPressed[0] = false;
+			this.keyPressed(0);
+		}
+		if(this.touchReleased[0]) {
+			this.touchReleased[0] = false;
+			this.keyReleased(0);
+		}
+		if(this.touchPressed[1]) {
+			this.touchPressed[1] = false;
+			this.keyPressed(1);
+		}
+		if(this.touchReleased[1]) {
+			this.touchReleased[1] = false;
+			this.keyReleased(1);
+		}
+		if(this.touchPressed[2]) {
+			this.touchPressed[2] = false;
+			this.keyPressed(2);
+		}
+		if(this.touchReleased[2]) {
+			this.touchReleased[2] = false;
+			this.keyReleased(2);
+		}
+		if(this.touchPressed[3]) {
+			this.touchPressed[3] = false;
+			this.keyPressed(3);
+		}
+		if(this.touchReleased[3]) {
+			this.touchReleased[3] = false;
+			this.keyReleased(3);
+		}
+	}
+	,destroyTouchControls: function() {
+		var doc = window.document;
+		var old = doc.getElementById("fnf-web-touch");
+		if(old != null && old.parentNode != null) {
+			old.parentNode.removeChild(old);
+		}
+		this.touchOverlay = null;
+	}
 	,onKeyPress: function(event) {
 		var eventKey = event.keyCode;
 		var key = states_PlayState.getKeyFromEvent(this.keysArray,eventKey);
@@ -165846,11 +165975,15 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		var pressArray = [];
 		var releaseArray = [];
 		var _g = 0;
-		var _g1 = this.keysArray;
-		while(_g < _g1.length) {
-			var key = _g1[_g];
-			++_g;
-			holdArray.push(this.get_controls().pressed(key));
+		var _g1 = this.keysArray.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var key = this.keysArray[i];
+			var held = this.get_controls().pressed(key);
+			if(i < this.touchHeld.length && this.touchHeld[i]) {
+				held = true;
+			}
+			holdArray.push(held);
 			if(this.get_controls().controllerMode) {
 				pressArray.push(this.get_controls().justPressed(key));
 				releaseArray.push(this.get_controls().justReleased(key));
@@ -166165,6 +166298,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		psychlua_FunkinLua.customFunctions.h = Object.create(null);
 		openfl_Lib.get_current().stage.removeEventListener("keyDown",$bind(this,this.onKeyPress));
 		openfl_Lib.get_current().stage.removeEventListener("keyUp",$bind(this,this.onKeyRelease));
+		this.destroyTouchControls();
 		flixel_FlxG.animationTimeScale = 1;
 		if(flixel_FlxG.sound.music != null) {
 			flixel_FlxG.sound.music.set_pitch(1);
@@ -167346,6 +167480,17 @@ states_TitleState.prototype = $extend(backend_MusicBeatState.prototype,{
 		}
 		var _this = flixel_FlxG.keys.justPressed;
 		var pressedEnter = _this.keyManager.checkStatusUnsafe(13,_this.status) || this.get_controls().get_ACCEPT();
+		if(flixel_FlxG.touches != null) {
+			var _g = 0;
+			var _g1 = flixel_FlxG.touches.list;
+			while(_g < _g1.length) {
+				var touch = _g1[_g];
+				++_g;
+				if(touch.input.current == 2) {
+					pressedEnter = true;
+				}
+			}
+		}
 		var gamepad = flixel_FlxG.gamepads.lastActive;
 		if(gamepad != null) {
 			var _this = gamepad.justPressed;
