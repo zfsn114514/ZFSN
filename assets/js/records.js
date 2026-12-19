@@ -49,6 +49,42 @@
     }
   }
 
+  function gameBack(game) {
+    if (game === 'minesweeper') return { href: '/minesweeper/', label: '← 扫雷' };
+    return { href: '/typing/', label: '← 打字练习' };
+  }
+
+  function syncLoginNext() {
+    var login = $('rc-login');
+    if (!login) return;
+    try {
+      var u = new URL(login.getAttribute('href') || '/voice/login/?next=/records/', location.origin);
+      u.searchParams.set('next', location.pathname + location.search);
+      login.href = u.pathname + u.search;
+    } catch (_) {}
+  }
+
+  function syncLocationState(writeUrl) {
+    var back = $('rc-back');
+    if (back) {
+      var info = gameBack(state.game);
+      back.href = info.href;
+      back.textContent = info.label;
+    }
+    if (writeUrl) {
+      try {
+        var url = new URL(location.href);
+        url.searchParams.set('game', state.game);
+        if (state.game === 'minesweeper') url.searchParams.delete('mode');
+        else url.searchParams.delete('difficulty');
+        if (location.pathname + location.search !== url.pathname + url.search) {
+          history.replaceState(null, '', url.pathname + url.search + url.hash);
+        }
+      } catch (_) {}
+    }
+    syncLoginNext();
+  }
+
   function renderTabs() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-game]'), function (b) {
       b.setAttribute('aria-selected', String(b.dataset.game === state.game));
@@ -172,12 +208,14 @@
   function boot() {
     var qg = new URLSearchParams(location.search).get('game');
     if (qg === 'typing' || qg === 'minesweeper') state.game = qg;
+    syncLocationState(false);
     renderTabs();
     buildFilters();
     fetchJSON('/api/games/session').then(function (r) {
       var d = r.data || {};
       if (r.status !== 200 || !d.ok || !d.loggedIn) {
         if (d.loginUrl && $('rc-login')) $('rc-login').href = d.loginUrl;
+        syncLoginNext();
         showGate('这个页面需要登录 ZF 语音才能查看');
         return;
       }
@@ -194,6 +232,7 @@
         state.game = b.dataset.game;
         state.mode = '';
         state.difficulty = '';
+        syncLocationState(true);
         renderTabs();
         buildFilters();
         load();

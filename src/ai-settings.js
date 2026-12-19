@@ -161,11 +161,48 @@ export async function handleAISiteAction(request, env, url) {
   const action = String(request.headers.get(AI_ACTION_HEADER) || "");
   const mLike = p.match(/^\/api\/ai-action\/works\/([A-Za-z0-9]{8,32})\/like$/);
   const mComment = p.match(/^\/api\/ai-action\/works\/([A-Za-z0-9]{8,32})\/comments$/);
-  if (!(mLike || mComment)) return null;
+  const mCategory = p.match(/^\/api\/ai-action\/works\/([A-Za-z0-9]{8,32})\/category$/);
+  const mList = p === "/api/ai-action/works/list";
+  if (!(mLike || mComment || mCategory || mList)) return null;
 
+  /* 管理员 AI 工具用：列出全部作品（含私密）供分类前查看真实 ID 与已有分类。 */
+  if (mList) {
+    if (request.method.toUpperCase() !== "POST") return L.fail("不支持的方法", 405);
+    const rs = await env.DB.prepare(
+      "SELECT w.*, " +
+      "  (SELECT COUNT(*) FROM likes l WHERE l.work_id = w.id) AS like_count, " +
+      "  (SELECT COUNT(*) FROM comments c WHERE c.work_id = w.id) AS comment_count " +
+      "FROM works w ORDER BY w.ord ASC, w.ts DESC"
+    ).all();
+    const parseList = (raw) => {
+      try { const v = JSON.parse(raw || "[]"); return Array.isArray(v) ? v : []; } catch (_) { return []; }
+    };
+    const items = (rs.results || []).map((r) => ({
+      id: r.id, title: r.title, desc: r.descr || "", link: r.link || "", cover: r.cover || "",
+      tag: r.tag || "", images: parseList(r.images), video: r.video || "", files: parseList(r.files),
+      order: Number(r.ord) || 0, ts: Number(r.ts), time: r.time || "",
+      private: Number(r.private) ? 1 : 0,
+      likes: Number(r.like_count) || 0, comments: Number(r.comment_count) || 0
+    }));
+    return L.ok({ count: items.length, items });
+  }
+
+  if (request.method.toUpperCase() !== "POST") return L.fail("不支持的方法", 405);
   let body;
   try { body = await L.readJSON(request, 4096); } catch (_) { return L.fail("请求体格式错误", 400); }
-  const workId = (mLike || mComment)[1];
+  const workId = (mLike || mComment || mCategory)[1];
+
+  /* 管理员 AI 对话给作品分类：只改单个「分类标签」tag，其他字段不动。 */
+  if (mCategory) {
+    const rawTag = body.tag !== undefined ? body.tag : body.category;
+    const tag = L.clean(rawTag, 24);
+    if (!tag) return L.fail("分类标签不能为空（最多 24 字）", 400);
+    const row = await env.DB.prepare("SELECT id, tag FROM works WHERE id = ?").bind(workId).first();
+    if (!row) return L.fail("作品不存在", 404);
+    await env.DB.prepare("UPDATE works SET tag = ?, updated_at = ? WHERE id = ?")
+      .bind(tag, L.stamp(L.now(), env.TZ_OFFSET), workId).run();
+    return L.ok({ item: { id: workId, tag, previousTag: row.tag || "" } });
+  }
 
   const aiIp = "ai:" + String(env.AI_BRIDGE_SECRET).slice(-8);
   if (mLike) {
@@ -205,7 +242,7 @@ export async function handleAISiteAction(request, env, url) {
   return L.ok({ item: { id, workId, name, text, avatar, source: "ai", time: L.stamp(ts, "0") } });
 }
 
-async function gatewayCall(env, settings, pathname, method, body) {
+async function gatewayCall(env, settings, pathname, method, body, timeoutMs) {
   const hub = normalizeHubUrl(settings.hubUrl || "");
   if (!hub) throw new Error("还没填「本地 AI 网关地址」，先保存地址再来管理人格");
   const secret = String(env.AI_BRIDGE_SECRET || "");
@@ -220,7 +257,7 @@ async function gatewayCall(env, settings, pathname, method, body) {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(12000)
+      signal: AbortSignal.timeout(Number(timeoutMs) || 12000)
     });
   } catch (e) {
     const hint = /^http:\/\/(127\.|localhost|\[::1\])/i.test(hub)
@@ -318,6 +355,7 @@ export async function handleAISettings(request, env, ctx, url) {
   const ip = L.clientIP(request);
   const personaOne = p.match(/^\/api\/admin\/ai-personas\/([^/]+)$/);
   const chatOne = p.match(/^\/api\/admin\/ai-conversations\/([a-f0-9]{16,32})$/);
+  const improveWork = p === "/api/admin/works/improve";
 
   /* ── 公开只读：AI Hub 前端获取管理员配置的网关入口，不返回 Key ── */
   if (p === "/api/ai/hub-config" && m === "GET") {
@@ -343,8 +381,34 @@ export async function handleAISettings(request, env, ctx, url) {
     });
   }
 
-  if (p !== "/api/admin/ai-settings" && p !== "/api/admin/ai-settings/models" && p !== "/api/admin/ai-personas" && p !== "/api/admin/ai-conversations" && !personaOne && !chatOne) return null;
+  if (p !== "/api/admin/ai-settings" && p !== "/api/admin/ai-settings/models" && p !== "/api/admin/ai-personas" && p !== "/api/admin/ai-conversations" && !personaOne && !chatOne && !improveWork) return null;
   if (!(await L.checkToken(env, L.adminTokenOf(request)))) return L.fail("未登录或会话已过期", 401);
+
+  /* ── 后台作品编辑：AI 改进标题/分类/Markdown 正文（转发到本地网关） ── */
+  if (improveWork) {
+    if (m !== "POST") return L.fail("不支持的方法", 405);
+    let body;
+    try { body = await L.readJSON(request, 300 * 1024); } catch (_) { return L.fail("请求体格式错误", 400); }
+    const input = body && typeof body === "object" ? body : {};
+    const payload = {
+      title: L.clean(input.title, 60),
+      tag: L.clean(input.tag, 24),
+      desc: L.clean(input.desc, 50000),
+      images: Array.isArray(input.images)
+        ? input.images.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 500)).slice(0, 12)
+        : []
+    };
+    if (!payload.title && !payload.desc && !payload.images.length) {
+      return L.fail("请先填写标题、正文或上传图片，再让 AI 改进", 400);
+    }
+    const settings = await readAISettings(env);
+    try {
+      const data = await gatewayCall(env, settings, "/api/admin/works/improve", "POST", payload, 120000);
+      return L.ok({ item: data && data.item ? data.item : data });
+    } catch (e) {
+      return L.fail((e && e.message) || "AI 改进失败", 502);
+    }
+  }
 
   if (p === "/api/admin/ai-settings" && m === "GET") {
     const s = await readAISettings(env);

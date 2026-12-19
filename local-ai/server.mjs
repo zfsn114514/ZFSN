@@ -47,6 +47,17 @@ if(!db.prepare("SELECT v FROM meta WHERE k='personas_seeded'").get()){
  }
  db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('personas_seeded','1')").run();
 }
+/* 新工具上线迁移：已有「AI 点赞/评论作品」权限的人格自动补上「AI 作品分类」，只补一次，之后仍以后台勾选为准。 */
+if(!db.prepare("SELECT v FROM meta WHERE k='classify_tool_added'").get()){
+ for(const row of db.prepare('SELECT id,tool_permissions FROM personas').all()){
+  const perms=parseJsonArray(row.tool_permissions);
+  if((perms.includes('site_like_work')||perms.includes('site_comment_work'))&&!perms.includes('site_classify_work')){
+   perms.push('site_classify_work');
+   db.prepare('UPDATE personas SET tool_permissions=? WHERE id=?').run(JSON.stringify(perms),row.id);
+  }
+ }
+ db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('classify_tool_added','1')").run();
+}
 
 /* ══ 表情包索引 ═══════════════════════════════════════════════════
    config.stickerDirs 指向本机表情包目录（可多个），递归索引所有子目录，
@@ -150,8 +161,10 @@ const toolDefinitions=[
  {type:'function',function:{name:'site_overview',description:'One-call digest of the personal website: total published works, latest works and latest guestbook messages, suitable for summarizing the whole site content.',parameters:{type:'object',properties:{},required:[]}}},
  {type:'function',function:{name:'site_read_page',description:'Fetch a page on the personal website and return its readable text (scripts/styles removed). Only same-site paths such as / or /llms.txt are allowed. Use it to summarize a page.',parameters:{type:'object',properties:{path:{type:'string',description:'Same-site path or full URL on the configured site origin.'}},required:['path']}}},
  {type:'function',function:{name:'site_like_work',description:'Admin-only action: like one or more published works. First call site_list_works with the admin\'s vague description and choose matching candidates; if the admin says "这些/那几个/两个/几个" works, you may like multiple candidates in separate tool calls. Never invent a work_id; skip a candidate when its title/description does not match.',parameters:{type:'object',properties:{work_id:{type:'string'}},required:['work_id']}}},
- {type:'function',function:{name:'site_comment_work',description:'Admin-only action: post a comment on one or more published works. The displayed name is the current persona name, not the chat participant name. First call site_list_works to identify candidates; a request like "给那两个作品评论" means call this once per matched work. Keep each comment concise and natural, tailored to that work. Never invent a work_id.',parameters:{type:'object',properties:{work_id:{type:'string'},text:{type:'string',description:'Comment text, max 300 Chinese characters.'}},required:['work_id','text']}}}
+ {type:'function',function:{name:'site_comment_work',description:'Admin-only action: post a comment on one or more published works. The displayed name is the current persona name, not the chat participant name. First call site_list_works to identify candidates; a request like "给那两个作品评论" means call this once per matched work. Keep each comment concise and natural, tailored to that work. Never invent a work_id.',parameters:{type:'object',properties:{work_id:{type:'string'},text:{type:'string',description:'Comment text, max 300 Chinese characters.'}},required:['work_id','text']}}},
+ {type:'function',function:{name:'site_classify_work',description:'Admin-only action: set the single category tag (分类标签) of a work. First call site_list_works to find the real work_id and existing categories. When the admin gives an explicit instruction (for example "把 A 归到 OC"), call this directly; when the request is vague or asks for a batch proposal (for example "帮我给这些作品分类"), do NOT call this tool yet — first reply with a list of work -> suggested category + short reason and wait for the admin to confirm. Prefer reusing existing categories; tag must be 1-24 characters. Never invent a work_id.',parameters:{type:'object',properties:{work_id:{type:'string'},tag:{type:'string',description:'Single category tag, 1-24 characters; reuse an existing category when possible.'}},required:['work_id','tag']}}}
 ];
+const ADMIN_ONLY_TOOLS=new Set(['site_like_work','site_comment_work','site_classify_work']);
 /* 站内内容读取：直接调用站点公开接口，只取公开数据，不带 IP / 地理位置等访客隐私。 */
 function siteBase(){return String(config.siteOrigin||'').replace(/\/+$/,'');}
 async function siteGetJson(path,timeoutMs){
@@ -204,19 +217,28 @@ async function toolResult(name,args,user,emit,settings,persona){
   const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/comments',{name:author,text,persona_id:personaId,avatar});
   return {action:'comment',work_id:id,author,comment:(data.item||{}).text||text,comment_id:(data.item||{}).id||'',avatar:data.item&&data.item.avatar||avatar,source:'ai'};
  }
+ if(name==='site_classify_work'){
+  if(user.role!=='admin')throw Error('只有管理员可以让 AI 给作品分类');
+  const id=String(args.work_id||'').trim();if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
+  const tag=String(args.tag!==undefined?args.tag:args.category||'').replace(/[\u0000-\u001f\u007f]/g,'').trim();
+  if(!tag)throw Error('分类标签不能为空');if(tag.length>24)throw Error('分类标签不能超过 24 个字');
+  const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/category',{tag});
+  const item=(data&&data.item)||{};
+  return {action:'classify',work_id:id,tag:item.tag||tag,previous_tag:item.previousTag||'',source:'ai'};
+ }
  if(name==='site_list_works'){
   const limit=Math.min(Math.max(Number(args.limit)||10,1),30);
   const raw=String(args.query||'').trim();
   const q=raw.toLowerCase();
-  const data=await siteGetJson('/api/works');
-  let items=(Array.isArray(data.items)?data.items:[]).map(w=>({id:w.id,title:w.title,desc:String(w.desc||'').slice(0,300),tag:w.tag||'',time:w.time||'',likes:Number(w.like_count)||0,comments:Number(w.comment_count)||0,images:(w.images||[]).length,video:w.video?'有视频':'',url:siteUrl('/#work/'+w.id)}));
+  const data=user.role==='admin'?await siteAction('/api/ai-action/works/list',{}):await siteGetJson('/api/works');
+  let items=(Array.isArray(data.items)?data.items:[]).map(w=>({id:w.id,title:w.title,desc:String(w.desc||'').slice(0,300),tag:w.tag||'',private:Number(w.private)?1:0,time:w.time||'',likes:Number(w.likes!==undefined?w.likes:w.like_count)||0,comments:Number(w.comments!==undefined?w.comments:w.comment_count)||0,images:(w.images||[]).length,video:w.video?'有视频':'',url:siteUrl('/#work/'+w.id)}));
   if(q){
    const terms=q.split(/[\s,，、;；/]+/).map(t=>t.trim()).filter(Boolean).slice(0,8);
    const scored=items.map(x=>{const text=(x.title+' '+x.desc+' '+x.tag).toLowerCase();let score=0;for(const t of terms){if(!t)continue;if(text.includes(t))score+=3;else{const alt=t.length>1?t.slice(0,Math.max(2,Math.floor(t.length*0.6))):'';if(alt&&text.includes(alt))score+=1;}}return {...x,score};});
    const hits=scored.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
    items=hits.length?hits:scored;
   }
-  return {site:siteUrl('/'),total:items.length,works:items.slice(0,limit),hint:'模糊描述要先从候选里挑标题/简介/标签最匹配的作品；想了解单件再调用 site_get_work，点赞或评论必须使用上面返回的真实 id。'};
+  return {site:siteUrl('/'),total:items.length,works:items.slice(0,limit),hint:'模糊描述要先从候选里挑标题/简介/标签最匹配的作品；想了解单件再调用 site_get_work，点赞、评论或分类必须使用上面返回的真实 id。'};
  }
  if(name==='site_get_work'){
   const id=String(args.work_id||'').trim();
@@ -415,6 +437,107 @@ async function describeImages(settings,images,signal){
  return String(message.content||'').trim();
 }
 
+/* ══ 后台作品编辑：AI 改进 ═════════════════════════════════════════
+   后台发布作品页调用：读取当前标题/分类/正文 + 已上传图片（可选 VLM），
+   返回改进后的 {title, tag, desc}。正文强制使用 Markdown + 小卡片语法。 */
+function cleanWorkText(v,max){
+ return String(v==null?'':v).replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'').trim().slice(0,max);
+}
+function extractJsonObject(text){
+ let s=String(text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+ try{const v=JSON.parse(s);if(v&&typeof v==='object'&&!Array.isArray(v))return v;}catch(_){}
+ const a=s.indexOf('{'),b=s.lastIndexOf('}');
+ if(a>=0&&b>a){try{const v=JSON.parse(s.slice(a,b+1));if(v&&typeof v==='object'&&!Array.isArray(v))return v;}catch(_){}}
+ throw Error('AI 返回内容不是有效 JSON，请重试');
+}
+async function fetchWorkImages(paths){
+ const base=siteBase();if(!base)return [];
+ let baseOrigin;try{baseOrigin=new URL(base).origin;}catch{return [];}
+ const out=[];let total=0;
+ for(const raw of paths.slice(0,12)){
+  if(out.length>=3)break;
+  const s=String(raw||'').trim();if(!s)continue;
+  const target=/^https?:\/\//i.test(s)?s:siteUrl('/'+s.replace(/^\/+/,''));
+  let u;try{u=new URL(target);}catch{continue;}
+  if(u.origin!==baseOrigin)continue;
+  try{
+   const res=await fetch(u.href,{signal:AbortSignal.timeout(12000)});
+   if(!res.ok)continue;
+   const type=String(res.headers.get('content-type')||'').toLowerCase();
+   const mime=type.startsWith('image/png')?'image/png':(type.startsWith('image/jpeg')||type.startsWith('image/jpg'))?'image/jpeg':type.startsWith('image/webp')?'image/webp':'';
+   if(!mime)continue;
+   const len=Number(res.headers.get('content-length')||0);if(len&&len>4*1024*1024)continue;
+   const buf=Buffer.from(await res.arrayBuffer());
+   if(!buf.length||buf.length>4*1024*1024||total+buf.length>8*1024*1024)continue;
+   total+=buf.length;out.push({mime,bytes:buf});
+  }catch(_){}
+ }
+ return out;
+}
+async function callWorkLLM(settings,prompt,system){
+ const model=settings.llmModel,signal=AbortSignal.timeout(75000);
+ if(settings.provider==='ollama'){
+  const res=await fetch(settings.baseUrl+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal,body:JSON.stringify({model,stream:false,think:false,format:'json',messages:[{role:'system',content:system},{role:'user',content:prompt}],options:{temperature:0.65}})});
+  if(!res.ok){const t=await res.text().catch(()=>'');throw Error('LLM 上游 HTTP '+res.status+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,160):''));}
+  const data=await res.json();return String((data.message&&data.message.content)||'').trim();
+ }
+ const headers={'content-type':'application/json'};if(settings.apiKey)headers.authorization='Bearer '+settings.apiKey;
+ const res=await fetch(settings.baseUrl+'/chat/completions',{method:'POST',headers,signal,body:JSON.stringify({model,stream:false,messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:0.65,max_tokens:3500})});
+ if(!res.ok){const t=await res.text().catch(()=>'');throw Error('LLM 上游 HTTP '+res.status+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,160):''));}
+ const data=await res.json(),choice=(data.choices&&data.choices[0])||{},message=choice.message||{};
+ return String(message.content||'').trim();
+}
+async function improveWorkCopy(body){
+ const settings=requireProvider(await getSettings());
+ const title=cleanWorkText(body&&body.title,60),tag=cleanWorkText(body&&body.tag,24),desc=cleanWorkText(body&&body.desc,50000);
+ const images=Array.isArray(body&&body.images)?body.images.filter(x=>typeof x==='string').slice(0,12):[];
+ if(!title&&!desc&&!images.length)throw Error('请先填写标题、正文或上传图片，再让 AI 改进');
+ let existingTags=[];
+ try{const data=await siteAction('/api/ai-action/works/list',{});const tags=(Array.isArray(data.items)?data.items:[]).map(w=>String(w.tag||'').trim()).filter(Boolean);existingTags=[...new Set(tags)].slice(0,40);}catch(_){}
+ let visionNote='',usedVision=false;
+ if(images.length&&settings.vlmModel){
+  try{const imgs=await fetchWorkImages(images);if(imgs.length){visionNote=await describeImages(settings,imgs,AbortSignal.timeout(45000));usedVision=!!visionNote;}}catch(e){console.error('[local-ai] improve vision failed:',e.message);}
+ }
+ const system='你是 ZFSN 网站的作品编辑助手，只输出严格 JSON，不要输出 Markdown 代码围栏或解释文字。';
+ const prompt=[
+  '请根据下面这份作品草稿，帮站长改进作品展示内容。',
+  '',
+  '【当前草稿】',
+  '标题：'+(title||'（未填写）'),
+  '分类标签：'+(tag||'（未填写）'),
+  '正文：'+(desc?('\n'+desc):'（未填写）'),
+  '现有分类标签（优先复用）：'+(existingTags.length?existingTags.join('、'):'（暂无）'),
+  visionNote?('图片内容理解（来自 VLM）：\n'+visionNote):'（没有可用的图片理解结果）',
+  '',
+  '【输出要求】',
+  '1. 只输出一个 JSON 对象：{"title":"...","tag":"...","desc":"..."}，不要其他文字。',
+  '2. title：不超过 60 字，准确、有吸引力，不夸大、不编造。',
+  '3. tag：单个分类标签，不超过 24 字；优先从「现有分类标签」里选最合适的，确实都不合适才新建简短分类。',
+  '4. desc：使用规范 Markdown（## 标题、列表、表格、步骤等按需），并必须根据真实内容自然使用 1~3 张信息小卡片。卡片必须严格使用以下语法：',
+  ':::card[类型] 卡片标题',
+  '卡片内容（支持 Markdown 列表/表格/代码等）',
+  ':::',
+  '卡片类型只能从这些里选：info（作品介绍）、tip（实用提示）、warning（注意事项）、download（下载资源）、specs（参数配置）、steps（操作步骤）、code（代码示例）、links（相关链接）。',
+  '5. 只根据当前草稿和图片可见内容改写，保留原稿真实信息；不要编造未提供的参数、版本、功能、下载地址或外部链接；没有合适内容就少用或不用某类卡片，但至少保留 1 张与内容匹配的卡片。',
+  '6. 若原正文为空，请根据标题、分类和图片写一段完整、自然、篇幅适中的作品介绍。'
+ ].join('\n');
+ const raw=await callWorkLLM(settings,prompt,system);
+ const obj=extractJsonObject(raw);
+ const nextTitle=cleanWorkText(obj.title!==undefined?obj.title:title,60)||title;
+ const nextTag=cleanWorkText(obj.tag!==undefined?obj.tag:tag,24)||tag;
+ let nextDesc=String(obj.desc==null?'':obj.desc).replace(/\r\n?/g,'\n').trim();
+ if(!nextDesc)throw Error('AI 没有返回有效的作品正文，请重试');
+ if(nextDesc.length>50000)nextDesc=nextDesc.slice(0,50000);
+ if(!/:::card\[(?:info|tip|warning|download|specs|steps|code|links)\][ \t]+[^\r\n]*\r?\n[\s\S]*?^:::/m.test(nextDesc)){
+  const card=['','',':::card[info] 作品速览'];
+  if(nextTitle)card.push('- **标题**：'+nextTitle);
+  if(nextTag)card.push('- **分类**：'+nextTag);
+  card.push(':::');
+  nextDesc=(nextDesc+'\n'+card.join('\n')).trim();
+ }
+ return {title:nextTitle,tag:nextTag,desc:nextDesc,usedVision};
+}
+
 /* ══ 人格管理 ════════════════════════════════════════════════════
    两个入口等价：AI Hub 里登录的管理员会话，或站点后台经 Cloudflare
    Worker 代理、带 bridgeSecret 的服务端请求（浏览器拿不到密钥）。
@@ -599,6 +722,11 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
  if(req.method==='GET'&&url.pathname==='/api/session'){const u=session(req);return u?json(res,200,{ok:true,authenticated:true,user:{id:u.id,name:u.name,role:u.role,username:u.username||''}}):json(res,401,{error:'需要登录'});}
  if(url.pathname==='/api/admin/personas'||url.pathname.startsWith('/api/admin/personas/'))return handlePersonaAdmin(req,res,url);
  if(url.pathname==='/api/admin/conversations'||url.pathname.startsWith('/api/admin/conversations/'))return handleAdminConversations(req,res,url);
+ if(req.method==='POST'&&url.pathname==='/api/admin/works/improve'){
+  if(!bridgeOk(req))return json(res,403,{error:'需要管理员权限'});
+  try{const body=await readJson(req);const item=await improveWorkCopy(body);return json(res,200,{ok:true,item});}
+  catch(e){console.error('[local-ai] improve work failed',e.message);return json(res,400,{error:e.message||'AI 改进失败'});}
+ }
  const u=session(req);if(!u)return json(res,401,{error:'需要登录'});
  if(req.method==='GET'&&url.pathname==='/api/personas')return json(res,200,{personas:db.prepare('SELECT id,name,description,model,avatar FROM personas WHERE public=1 AND enabled=1').all()});
  if(req.method==='GET'&&url.pathname==='/api/system/status'){const s=await getSettings();return json(res,200,{provider:s.provider,llmModel:s.llmModel||null,vlmModel:s.vlmModel||null,settingsError:settingsError||null,imageRoots:(config.imageDirs||[]).length,stickerDirs:stickerRoots.length,indexedStickers:db.prepare('SELECT COUNT(*) AS n FROM stickers').get().n});}
@@ -738,12 +866,12 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        if(vision){meta.vision=vision;db.prepare('UPDATE messages SET meta=? WHERE id=?').run(JSON.stringify(meta),userMsg.id);emit('vision',{summary:vision});}
      }
      const perms=JSON.parse(persona.tool_permissions||'[]');
-     const tools=toolDefinitions.filter(t=>perms.includes(t.function.name));
+     const tools=toolDefinitions.filter(t=>perms.includes(t.function.name)&&(u.role==='admin'||!ADMIN_ONLY_TOOLS.has(t.function.name)));
      const stickerNote=sticker?`[用户发送了表情包：${sticker.name}]`:'';
      const baseContent=[content,stickerNote].filter(Boolean).join('\n\n')||(images.length?'请分析这些图片。':'');
      const userContentForModel=vision?baseContent+'\n\n[附图理解]\n'+vision:baseContent;
-     const siteActionTools=tools.filter(t=>['site_like_work','site_comment_work'].includes(t.function.name));
- const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+(siteActionTools.length?'\n\n管理员站点操作：只有当前对话者是管理员并明确要求点赞/评论作品时，才使用 site_like_work / site_comment_work。先根据模糊描述调用 site_list_works 检索候选，按标题、简介、标签匹配程度自行选择最符合的作品；管理员说“这些、那两个、几个、相关的”时，可以对多个匹配作品分别点赞或评论，但不要编造作品 ID，也不要给明显不匹配的作品操作。评论公开署名固定显示为当前人格名「'+String(persona.name||'AI')+'」，不要写成访客名字；评论要自然简短，不要重复点赞或刷屏。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
+     const siteActionTools=tools.filter(t=>ADMIN_ONLY_TOOLS.has(t.function.name));
+ const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+(siteActionTools.length?'\n\n管理员站点操作：只有当前对话者是管理员并明确要求时，才使用站点写工具。点赞用 site_like_work，评论用 site_comment_work，分类用 site_classify_work。先根据模糊描述调用 site_list_works 检索候选，按标题、简介、标签匹配程度自行选择最符合的作品；管理员说“这些、那两个、几个、相关的”时，可以对多个匹配作品分别操作，但不要编造作品 ID，也不要给明显不匹配的作品操作。分类规则：每次只设置单个分类标签（1~24 字），优先复用作品列表里已有的分类；管理员明确要求把某些作品归到某分类时，直接调用 site_classify_work；如果管理员只是说“帮我分类 / 整理一下”这类模糊或批量请求，先不要改库，先在回复里列出「作品 → 建议分类 + 简短理由」等管理员确认后再调用。评论公开署名固定显示为当前人格名「'+String(persona.name||'AI')+'」，不要写成访客名字；评论要自然简短，不要重复点赞或刷屏。':'')+(tools.some(t=>t.function.name.startsWith('site_'))?'\n\n作品文案格式：当管理员让你优化、改写或撰写作品标题、分类、正文/介绍时，正文必须使用规范 Markdown，并视内容自然使用 1~3 张信息小卡片，卡片语法严格为：\n:::card[info|tip|warning|download|specs|steps|code|links] 卡片标题\n卡片内容\n:::\n按真实内容从 info/tip/warning/download/specs/steps/code/links 中选择合适类型，不要为凑卡片编造不存在的参数、下载链接或功能。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
      const messages=[{role:'system',content:systemText}];
      if(summary&&history.length<allRows.length)messages.push({role:'system',content:'【此前对话摘要（更早的消息已压缩，仅供参考）】\n'+summary});
      for(const row of history){

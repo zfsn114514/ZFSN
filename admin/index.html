@@ -266,6 +266,16 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 .btn.danger{background:rgba(255,45,74,.1);border-color:rgba(255,45,74,.32);color:#ff8a9c}
 .btn.danger:hover{background:rgba(255,45,74,.2);color:#fff}
 .btn.sm{padding:7px 13px;font-size:11px;border-radius:8px}
+.editor-heading .editor-ai-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.editor-heading .editor-ai-tools>span{font-size:11px;color:var(--muted)}
+#w-ai-improve{border-color:rgba(255,45,74,.45);background:rgba(255,45,74,.12);color:#ff9bad;font-weight:600}
+#w-ai-improve:hover{background:rgba(255,45,74,.22);color:#fff;border-color:rgba(255,45,74,.75)}
+#w-ai-improve:disabled,#w-ai-undo:disabled{opacity:.55;cursor:wait;transform:none}
+#w-ai-undo[hidden]{display:none}
+.editor-ai-status{margin-top:8px;font-size:11.5px;line-height:1.6;color:#ff9bad}
+.editor-ai-status.ok{color:#7ee787}
+.editor-ai-status.bad{color:#ff8a8a}
+.editor-ai-status[hidden]{display:none}
 
 /* 表单卡 */
 .form{
@@ -813,11 +823,11 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.0ebbb177.js"></script>
-<script src="../assets/js/appearance.bfe45fed.js"></script>
+<script src="../assets/js/site-settings-browser.f8e83e10.js"></script>
+<script src="../assets/js/appearance.45b46df6.js"></script>
 <script src="../assets/js/block/textures.js?v=20261213c"></script>
 <script src="../assets/js/block/sfx.js?v=20261213c"></script>
-<script src="../assets/js/block/theme.js?v=20261213d"></script>
+<script src="../assets/js/block/theme.js?v=20261213o"></script>
 <link rel="stylesheet" href="../assets/css/appearance-admin.ef9641b3.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.601f4b1f.css">
 <link rel="stylesheet" href="../assets/css/admin-studio-v2.css?v=20261213">
@@ -972,7 +982,14 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
           </div>
         </div>
         <div class="fld">
-          <div class="editor-heading"><label for="w-desc">作品正文</label><span>Markdown 编辑器</span></div>
+          <div class="editor-heading">
+            <label for="w-desc">作品正文</label>
+            <div class="editor-ai-tools">
+              <span>Markdown 编辑器</span>
+              <button type="button" class="btn sm" id="w-ai-improve">✦ AI 改进</button>
+              <button type="button" class="btn sm" id="w-ai-undo" hidden>撤销 AI 改进</button>
+            </div>
+          </div>
           <div class="work-editor" id="work-editor" data-mode="split">
             <div class="editor-bar">
               <div class="editor-formats" aria-label="排版工具">
@@ -1001,6 +1018,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
             </div>
             <div class="editor-footer"><span id="w-editor-status" role="status">支持 Markdown · 卡片可在正文中自由组合</span><span id="w-word-count">0 / 50000</span></div>
           </div>
+          <div class="editor-ai-status" id="w-ai-status" role="status" aria-live="polite" hidden></div>
         </div>
         <div class="fld">
           <label>作品图片（可多张）</label>
@@ -3290,9 +3308,87 @@ function updateWorkPreview(){
 }
 $("#w-desc").addEventListener("input", updateWorkPreview);
 
+function setAIWorkStatus(msg, kind){
+  var el = $("#w-ai-status");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.className = "editor-ai-status" + (kind ? " " + kind : "");
+  el.hidden = !msg;
+}
+var AI_WORK_SNAPSHOT = null;
+var AI_WORK_SEQ = 0;
+function resetAIWorkState(){
+  AI_WORK_SEQ++;
+  AI_WORK_SNAPSHOT = null;
+  var undo = $("#w-ai-undo");
+  if (undo) undo.hidden = true;
+  var btn = $("#w-ai-improve");
+  if (btn){ btn.disabled = false; btn.textContent = "✦ AI 改进"; }
+  setAIWorkStatus("", "");
+}
+function fillWorkDraft(item){
+  if (!item) return;
+  if (typeof item.title === "string"){
+    $("#w-title").value = item.title;
+    $("#w-title").dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (typeof item.tag === "string"){
+    $("#w-tag").value = item.tag;
+    $("#w-tag").dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (typeof item.desc === "string"){
+    $("#w-desc").value = item.desc;
+    $("#w-desc").dispatchEvent(new Event("input"));
+  }
+}
+$("#w-ai-improve").addEventListener("click", function(){
+  var btn = $("#w-ai-improve"), undo = $("#w-ai-undo");
+  var payload = {
+    title: $("#w-title").value.trim(),
+    tag: $("#w-tag").value.trim(),
+    desc: $("#w-desc").value,
+    images: IMGS.slice()
+  };
+  if (!payload.title && !payload.desc.trim() && !payload.images.length){
+    setAIWorkStatus("请先填写标题、正文或上传图片，再让 AI 改进。", "bad");
+    return;
+  }
+  var before = AI_WORK_SNAPSHOT || { title: $("#w-title").value, tag: $("#w-tag").value, desc: $("#w-desc").value };
+  var seq = ++AI_WORK_SEQ;
+  btn.disabled = true;
+  if (undo) undo.disabled = true;
+  btn.textContent = "AI 改进中…";
+  setAIWorkStatus("AI 正在结合标题、正文、分类和已上传图片优化，请稍候…", "");
+  api("/api/admin/works/improve", { method: "POST", body: JSON.stringify(payload) }).then(function(d){
+    if (seq !== AI_WORK_SEQ) return;
+    var item = d && d.item;
+    if (!item || typeof item.desc !== "string") throw new Error("AI 返回内容不完整");
+    AI_WORK_SNAPSHOT = before;
+    fillWorkDraft(item);
+    setAIWorkStatus((item.usedVision ? "已结合图片内容改进" : "已改进") + "标题、分类和正文，请检查后再保存。", "ok");
+    if (undo) undo.hidden = false;
+  }).catch(function(e){
+    if (seq !== AI_WORK_SEQ) return;
+    setAIWorkStatus("AI 改进失败：" + (e.message || "未知错误"), "bad");
+  }).then(function(){
+    if (seq !== AI_WORK_SEQ) return;
+    btn.disabled = false;
+    btn.textContent = "✦ AI 改进";
+    if (undo) undo.disabled = false;
+  });
+});
+$("#w-ai-undo").addEventListener("click", function(){
+  if (!AI_WORK_SNAPSHOT) return;
+  fillWorkDraft(AI_WORK_SNAPSHOT);
+  AI_WORK_SNAPSHOT = null;
+  $("#w-ai-undo").hidden = true;
+  setAIWorkStatus("已恢复 AI 改进前的内容。", "ok");
+});
+
 
 function openWorkForm(item){
   if (studio) studio.beforeOpen();
+  resetAIWorkState();
   PENDING_MEDIA_DELETE = [];
   editingId = item ? item.id : null;
   $("#work-form-title").textContent = item && item.id ? "编辑作品" : "添加新作品";
@@ -3343,6 +3439,7 @@ function openWorkForm(item){
 $("#add-work").addEventListener("click", function(){ openWorkForm(null); });
 $("#w-cancel").addEventListener("click", function(){
   if(studio) studio.saveDraft();
+  resetAIWorkState();
   $("#work-form").classList.add("hide");
   editingId = null;
   PENDING_MEDIA_DELETE = [];
@@ -3380,6 +3477,7 @@ $("#w-save").addEventListener("click", function(){
     var stale = PENDING_MEDIA_DELETE.slice();
     PENDING_MEDIA_DELETE = [];
     stale.forEach(cleanupMediaQuiet);
+    resetAIWorkState();
     $("#work-form").classList.add("hide");
     editingId = null;
     loadWorks();
@@ -4850,14 +4948,15 @@ var TOOL_ZH = {
   site_overview: { name: "站点内容总览", desc: "汇总作品与留言，便于总结整站内容" },
   site_read_page: { name: "读取网页正文", desc: "抓取站内页面文字交给模型总结" },
   site_like_work: { name: "AI 点赞作品", desc: "管理员明确要求时，AI 给公开作品点赞" },
-  site_comment_work: { name: "AI 评论作品", desc: "管理员明确要求时，AI 以人格名给作品评论" }
+  site_comment_work: { name: "AI 评论作品", desc: "管理员明确要求时，AI 以人格名给作品评论" },
+  site_classify_work: { name: "AI 作品分类", desc: "管理员明确要求时，AI 给作品设置分类标签" }
 };
 /* 「站内内容读取」作为一个独立技能：一个开关同时授权作品、留言、页面总结等 5 个工具。 */
 var SITE_GROUP = {
   key: "site_content",
   name: "站内内容读取",
   desc: "允许 AI 浏览作品、读取留言、总结站内页面",
-  tools: ["site_list_works", "site_get_work", "site_list_messages", "site_overview", "site_read_page", "site_like_work", "site_comment_work"]
+  tools: ["site_list_works", "site_get_work", "site_list_messages", "site_overview", "site_read_page", "site_like_work", "site_comment_work", "site_classify_work"]
 };
 function renderToolChecks(selected){
   var box = $("#pf-tools");
