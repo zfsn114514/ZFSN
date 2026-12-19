@@ -38,6 +38,22 @@
 .gallery-photo-meta small{display:block;margin-top:2px;color:rgba(255,255,255,.7)}
 .gallery-empty{padding:42px 18px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--muted)}
 
+/* 仅读屏可见：骨架屏加载时保留 role=status 的可访问文字 */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* 骨架屏：配色跟随主题变量，暗色与浅色主题都自然 */
+.g-skel{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.g-skel-cover{position:relative;aspect-ratio:4/3;background:var(--surface2);overflow:hidden}
+.g-skel-cover::before{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(128,128,128,.10) 50%,transparent 70%);
+  background-size:200% 100%;animation:g-skel-sheen 1.3s ease-in-out infinite;
+}
+.g-skel-body{padding:13px 14px 14px;display:grid;gap:9px}
+.g-skel-line{height:11px;border-radius:6px;background:var(--surface2)}
+.g-skel-w70{width:70%}.g-skel-w40{width:40%}
+@keyframes g-skel-sheen{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
 /* 照片视图外层只是普通块容器。
    以前 #gallery-photos 自己就带着 .gallery-photo-grid（display:grid），
    而 JS 又往里面塞了「返回按钮 + 内层网格」两个子元素，
@@ -518,4 +534,6 @@ body.glb-open{overflow:hidden}
   }
   .gallery-folder:hover,.gallery-photo:hover img,.gallery-folder:hover .gallery-folder-cover img{transform:none!important}
   .glb-mask{animation:none}
+  .g-skel-cover::before{animation:none}
 }
+html[data-motion=off] .g-skel-cover::before{animation:none}

@@ -955,6 +955,26 @@
     }
   };
 
+  /** 封面 / 海报 / 缩略图加载失败时的兜底（全局暴露，HTML onerror 属性调用）。
+   *  做法：给 img 的父容器加 `.cover-fb`，隐藏破图图标；容器比例沿用各卡片
+   *  自身的 aspect-ratio，不塌陷；占位文字取自 img 的 data-fb-label
+   *  （Steam/Xbox 取游戏名前两字，B站取「B站视频」）。幂等：第二次失败不再处理。 */
+  window.__zfsnCoverFallback = function(img){
+    if (!img || img.__coverFb) return;
+    img.__coverFb = 1;
+    var box = img.parentElement;
+    if (!box) return;
+    box.classList.add("cover-fb");
+    img.style.display = "none";
+    var label = box.querySelector(".cover-fb-label");
+    if (!label) {
+      label = document.createElement("span");
+      label.className = "cover-fb-label";
+      box.appendChild(label);
+    }
+    label.textContent = img.getAttribute("data-fb-label") || "";
+  };
+
   /** Resolve Worker/KV media paths against the selected API origin.
    * API responses may contain root-relative, relative or already absolute URLs.
    */
@@ -2206,17 +2226,60 @@
 
   /* Lightbox */
   var lb = $("#lb"), lbImg = lb.querySelector("img"), lbCap = lb.querySelector(".cap");
+  var lbClose = lb.querySelector(".close"), lbLastFocus = null;
+
+  /* .close 是 span：补齐可聚焦/可触发语义，键盘 Enter/Space 可关闭 */
+  lbClose.setAttribute("tabindex", "0");
+  lbClose.setAttribute("role", "button");
+  lb.setAttribute("aria-hidden", "true");
+
+  function lbFocusables(){
+    return Array.prototype.slice.call(lb.querySelectorAll(
+      'button:not([hidden]):not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    ));
+  }
+
   function openLB(src, cap){
+    lbLastFocus = document.activeElement;
     lbImg.src = src; lbImg.alt = cap ? (cap + " 大图") : "作品大图预览";
     lbCap.textContent = cap || "";
-    lb.classList.add("on"); document.body.classList.add("locked");
+    lb.classList.add("on");
+    lb.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+    lbClose.focus();
   }
+
   function closeLB(){
-    lb.classList.remove("on"); document.body.classList.remove("locked");
+    lb.classList.remove("on");
+    lb.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("locked");
+    if (lbLastFocus && lbLastFocus.focus && document.contains(lbLastFocus)){
+      try { lbLastFocus.focus({ preventScroll: true }); } catch (err) { lbLastFocus.focus(); }
+    }
+    lbLastFocus = null;
   }
+
   lb.addEventListener("click", function(e){ if (e.target !== lbImg) closeLB(); });
-  lb.querySelector(".close").addEventListener("click", closeLB);
-  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeLB(); });
+  lbClose.addEventListener("click", closeLB);
+  lbClose.addEventListener("keydown", function(e){
+    if (e.key === "Enter" || e.key === " "){ e.preventDefault(); closeLB(); }
+  });
+  /* 焦点陷阱：Tab / Shift+Tab 在灯箱内循环；ESC 仅在实际打开时触发关闭 */
+  lb.addEventListener("keydown", function(e){
+    if (!lb.classList.contains("on")) return;
+    if (e.key === "Escape"){ e.preventDefault(); closeLB(); return; }
+    if (e.key !== "Tab") return;
+    var f = lbFocusables();
+    if (!f.length){ e.preventDefault(); return; }
+    var idx = f.indexOf(document.activeElement);
+    idx = e.shiftKey ? (idx <= 0 ? f.length - 1 : idx - 1)
+                     : (idx === f.length - 1 || idx < 0 ? 0 : idx + 1);
+    f[idx].focus();
+    e.preventDefault();
+  });
+  document.addEventListener("keydown", function(e){
+    if (lb.classList.contains("on") && e.key === "Escape") closeLB();
+  });
 
   /* ═══ Steam 数据 ═══ */
   var sgrid = $("#sgrid"), scount = $("#steam-count");
@@ -2284,7 +2347,8 @@
     a.innerHTML =
       '<div class="cover">' +
         '<img src="' + esc(g.cover || coverUrl(g.appid)) + '" alt="' + esc(g.name) + ' 的游戏封面" loading="lazy" ' +
-        'onerror="this.style.visibility=\'hidden\'">' +
+        'data-fb-label="' + esc((g.name || "S").slice(0, 2)) + '" ' +
+        'onerror="__zfsnCoverFallback(this)">' +
         '<span class="rank">#' + (idx >= 0 ? idx + 1 : "—") + '</span>' +
         (g.family ? '<span class="fam" title="来自 Steam 家庭共享（不是自己购买的）">家庭</span>' : '') +
       '</div>' +
@@ -2390,7 +2454,8 @@
       a.target = "_blank"; a.rel = "noopener";
       a.innerHTML =
         '<img src="' + esc(g.cover || coverUrl(g.appid)) + '" alt="' + esc(g.name) + ' 的游戏封面" loading="lazy" ' +
-        'onerror="this.style.visibility=\'hidden\'">' +
+        'data-fb-label="' + esc((g.name || "S").slice(0, 2)) + '" ' +
+        'onerror="__zfsnCoverFallback(this)">' +
         '<div class="rm"><div class="rn" title="' + esc(g.name) + '">' + esc(g.name) + '</div>' +
         '<div class="rt">' + esc(g.playtime2w || "") + '</div></div>';
       rgrid.appendChild(a);
@@ -2587,7 +2652,7 @@
     a.target = "_blank"; a.rel = "noopener";
 
     var thumb = v.cover
-      ? '<img src="' + esc(v.cover) + '" alt="' + esc(v.title || "B站视频") + ' 的视频封面" loading="lazy" onerror="this.style.display=\'none\'">'
+      ? '<img src="' + esc(v.cover) + '" alt="' + esc(v.title || "B站视频") + ' 的视频封面" loading="lazy" data-fb-label="B站视频" onerror="__zfsnCoverFallback(this)">'
       : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(0,174,236,.18),rgba(4,4,8,1));font-size:11px;letter-spacing:.2em;color:#5a6a78;text-transform:uppercase">bilibili</div>';
 
     // 时长角标
@@ -2801,7 +2866,7 @@
       var achTot = Number(g.achievements_total) || 0;
 
       var poster = g.cover
-        ? '<img src="' + esc(g.cover) + '" alt="' + esc(g.name) + ' 的游戏封面" loading="lazy" onerror="this.style.display=\'none\'">'
+        ? '<img src="' + esc(g.cover) + '" alt="' + esc(g.name) + ' 的游戏封面" loading="lazy" data-fb-label="' + esc((g.name || "X").slice(0, 2)) + '" onerror="__zfsnCoverFallback(this)">'
         : '<div class="xph">' + esc((g.name || "X").slice(0, 2)) + '</div>';
 
       a.innerHTML =

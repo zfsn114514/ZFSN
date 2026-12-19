@@ -133,6 +133,7 @@
     comboPop: $('#ty-combo-pop'), custom: $('#ty-custom'), customText: $('#ty-custom-text'),
     soundBtn: $('#ty-sound'), fxBtn: $('#ty-fx-toggle'),
     toast: $('#ty-toast'), articles: $('#ty-articles'), customFile: $('#ty-custom-file'),
+    emptyHint: $('#ty-empty-hint'),
     bgRow: $('#ty-bg-row'), fontRow: $('#ty-font-row'), fontVal: $('#ty-font-val'),
     modeCustom: $('#ty-mode-custom'), stylePanel: $('#ty-style'),
     pkPanel: $('#ty-pk-panel'), pkStatus: $('#ty-pk-status'), pkMode: $('#ty-pk-mode'),
@@ -153,6 +154,9 @@
   var startAt = 0, endAt = 0, pausedAt = 0, elapsedMs = 0;
   var customTokens = [];
   var customIdx = 0;
+  function customTextIsEmpty() { return !String(els.customText.value || '').trim(); }
+  /* 文章模式既无预设文章也无自定义文本：舞台给占位提示，而不是空白或兜底词 */
+  function customEmpty() { return mode === 'custom' && !customTokens.length && customTextIsEmpty(); }
   var sentenceQueue = [];
   var zhSentenceQueue = [];
   var zhSentencePos = 0;
@@ -662,9 +666,20 @@
     els.lines.scrollTop = 0;
     clearStage();
 
+    if (els.emptyHint) els.emptyHint.hidden = true;
+
     // PK 只打服务端下发的固定内容，不再本地续词。
     if (pk.active && pk.content && pk.content.tokens) {
       appendTokens(pk.content.tokens);
+      updateHud(true);
+      moveCaret();
+      focusInput();
+      return;
+    }
+
+    /* 文章模式没有可用内容：占位提示，不渲染兜底词 */
+    if (customEmpty()) {
+      if (els.emptyHint) els.emptyHint.hidden = false;
       updateHud(true);
       moveCaret();
       focusInput();
@@ -933,6 +948,12 @@
       b.addEventListener('click', function () { useArticle(i); savePref(); });
       els.articles.appendChild(b);
     });
+    if (!ARTICLES.length) {
+      var hint = document.createElement('div');
+      hint.className = 'ty-empty-hint inline';
+      hint.textContent = '暂无可用文章，可在下方粘贴自定义文本。';
+      els.articles.appendChild(hint);
+    }
   }
 
   function applyCustomText() {

@@ -321,3 +321,78 @@ body{height:100%;overflow:hidden}
   #ai-hub .send-button{min-height:33px;padding:6px 13px;font-size:11px}
 }
 
+/* ── 附件上传失败态：描边/文字走 --hub-* 变量，浅色主题下由覆盖块接管 ── */
+#ai-hub .attachment-chip.is-error{border-color:var(--hub-danger);background:rgba(200,69,92,.06)}
+#ai-hub .attachment-chip.is-error .attachment-name{color:var(--hub-danger)}
+#ai-hub .attachment-retry{flex:0 0 auto;padding:3px 9px;border:1px solid var(--hub-line2);border-radius:7px;background:var(--hub-surface2);color:var(--hub-danger);font-size:10px;cursor:pointer}
+#ai-hub .attachment-retry:hover{border-color:var(--hub-danger)}
+#ai-hub .attachment-retry:disabled{opacity:.55;cursor:default}
+
+/* ══════════════════════════════════════════════════════════════════
+   跟随主站主题：sakura 浅色覆盖
+   不加载主站主题 CSS（sakura.css 强依赖主站 DOM），只在本文件内调色。
+   未设置 data-theme 时保持上面的深色默认，视觉完全不变。
+   ══════════════════════════════════════════════════════════════════ */
+html[data-theme="sakura"]{color-scheme:light}
+html[data-theme="sakura"] body{background:#fff7fa;color-scheme:light}
+html[data-theme="sakura"] #ai-hub{
+  --hub-bg:#fff7fa;
+  --hub-panel:#ffffff;
+  --hub-surface:rgba(255,255,255,.78);
+  --hub-surface2:rgba(255,255,255,.92);
+  --hub-line:#f4dde6;
+  --hub-line2:#ecc7d7;
+  --hub-text:#5a4a52;
+  --hub-muted:#7d6d76;
+  --hub-accent:#d76d99;
+  --hub-accent2:#e8749f;
+  --hub-warn:#b9822f;
+  --hub-danger:#c8455c;
+}
+html[data-theme="sakura"] #ai-hub .sidebar{background:var(--hub-panel);border-right:1px solid var(--hub-line)}
+html[data-theme="sakura"] #ai-hub .topbar{background:rgba(255,255,255,.72);border-bottom:1px solid var(--hub-line)}
+html[data-theme="sakura"] #ai-hub .message-content{background:#ffffff;border-color:var(--hub-line);box-shadow:0 6px 18px rgba(206,146,172,.12)}
+html[data-theme="sakura"] #ai-hub .message.user .message-content{background:linear-gradient(135deg,#fdeef4,#fbd9e6);border-color:var(--hub-line2)}
+html[data-theme="sakura"] #ai-hub .composer-wrap{background:linear-gradient(180deg,rgba(255,247,250,.6),#fff7fa 30%)}
+html[data-theme="sakura"] #ai-hub .composer{background:#ffffff;border-color:var(--hub-line2);box-shadow:0 14px 40px rgba(206,146,172,.16),inset 0 1px 0 rgba(255,255,255,.6)}
+html[data-theme="sakura"] #ai-hub .composer:focus-within{border-color:var(--hub-accent2);box-shadow:0 14px 40px rgba(206,146,172,.16),0 0 0 3px rgba(232,116,159,.14)}
+html[data-theme="sakura"] #ai-hub .composer textarea{color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .composer textarea::placeholder{color:#a99aa2}
+html[data-theme="sakura"] #ai-hub .sticker-panel{background:#ffffff}
+html[data-theme="sakura"] #ai-hub .sticker-item{background:var(--hub-surface)}
+html[data-theme="sakura"] #ai-hub .sticker-search{background:var(--hub-surface);color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .toast{background:#fffafc;border-color:var(--hub-line2);color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .attachment-chip{background:#ffffff}
+html[data-theme="sakura"] #ai-hub .conv-actions{background:#ffffff}
+html[data-theme="sakura"] #ai-hub .conv-action{background:#fdf1f5;color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .conv-rename{background:#ffffff;color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .welcome h2{background:none;color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .welcome-symbol{background:linear-gradient(150deg,rgba(232,116,159,.14),rgba(232,116,159,.05));color:var(--hub-accent)}
+html[data-theme="sakura"] #ai-hub .welcome-copy,
+html[data-theme="sakura"] #ai-hub .welcome-hint,
+html[data-theme="sakura"] #ai-hub .top-title .eyebrow,
+html[data-theme="sakura"] #ai-hub .brand small,
+html[data-theme="sakura"] #ai-hub .section-title,
+html[data-theme="sakura"] #ai-hub .persona-entry-name,
+html[data-theme="sakura"] #ai-hub .identity-copy b,
+html[data-theme="sakura"] #ai-hub .identity-copy small,
+html[data-theme="sakura"] #ai-hub .service-status,
+html[data-theme="sakura"] #ai-hub .home-link,
+html[data-theme="sakura"] #ai-hub .side-model,
+html[data-theme="sakura"] #ai-hub .lock-note{color:var(--hub-muted)}
+html[data-theme="sakura"] #ai-hub .persona-chip{color:var(--hub-accent)}
+html[data-theme="sakura"] #ai-hub .side-entry{background:var(--hub-surface);border-color:var(--hub-line)}
+html[data-theme="sakura"] #ai-hub .side-entry:hover{background:var(--hub-surface2)}
+html[data-theme="sakura"] #ai-hub .message-body code{background:#fdeef4;border-color:var(--hub-line);color:#8a4a62}
+html[data-theme="sakura"] #ai-hub .message-body pre{background:#fff6f9;border-color:var(--hub-line)}
+html[data-theme="sakura"] #ai-hub .message-body blockquote{color:var(--hub-muted);border-left-color:var(--hub-accent2)}
+html[data-theme="sakura"] #ai-hub .message-body a{color:var(--hub-accent)}
+html[data-theme="sakura"] #ai-hub .message-body th{background:#fdeef4}
+html[data-theme="sakura"] #ai-hub .message-attachments img{background:#fff6f9}
+html[data-theme="sakura"] #ai-hub .vision-note{background:#fdeef4;color:var(--hub-muted)}
+html[data-theme="sakura"] #ai-hub .drop-overlay{background:rgba(255,250,252,.96);color:var(--hub-text)}
+html[data-theme="sakura"] #ai-hub .attach-button,
+html[data-theme="sakura"] #ai-hub .composer-tools .sticker-toggle{color:var(--hub-muted);background:var(--hub-surface)}
+html[data-theme="sakura"] #ai-hub .attach-button:hover,
+html[data-theme="sakura"] #ai-hub .composer-tools .sticker-toggle:hover{background:var(--hub-surface2);color:var(--hub-text)}
+

@@ -2497,3 +2497,18 @@ a.tool { text-decoration: none; }
   .ms-pk .modal__actions .btn { flex: 1 1 140px; }
 }
 
+/* 触屏：把可点区域放大到 ≥40px，不影响桌面鼠标端（置于末尾以覆盖尾部基础规则） */
+@media (pointer: coarse) {
+  .tool { height: 42px; min-width: 42px; }
+  .tool--icon { width: 42px; }
+  .restart { width: 42px; height: 42px; }
+  .diff button { min-height: 40px; }
+  .btn { height: 42px; }
+  .result__save .btn--small { height: 42px; }
+  .modal__close { width: 42px; height: 42px; }
+  .stepper button { width: 40px; height: 40px; }
+  .stepper input { height: 40px; }
+  .result__save label { min-height: 40px; padding: 8px 0; }
+  .result__save input { width: 18px; height: 18px; }
+}
+

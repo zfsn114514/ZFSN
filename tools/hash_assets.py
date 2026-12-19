@@ -273,7 +273,14 @@ def build_headers_block(plan):
         "# `public, max-age=0, must-revalidate`，也就是每次回源协商。",
         "# 新加脚本/样式后请填进 hash_assets.py 顶部的 ASSETS 列表再跑一次。",
     ]
+    # Workers 静态资源 _headers 规则总上限 100 条（超了整份 _headers 会被判无效导致部署失败）。
+    # site-settings-browser.js 由各页面 HTML 直接 <script> 引用、流量小，不占长缓存规则名额，
+    # 其余 27 条保持原样。2026-12-19：上游 560e6c9 手工删掉这条才把总数压到 100；
+    # 这里同步跳过，避免每次重跑脚本又把它加回第 101 条。
+    skip = {"assets/js/site-settings-browser.js"}
     for rel, newrel, h in plan:
+        if rel in skip:
+            continue
         lines.append("")
         lines.append("/" + newrel)
         lines.append("  Cache-Control: public, max-age=31536000, immutable")

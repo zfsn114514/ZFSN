@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   var state = { game: 'typing', period: 'all', mode: '', difficulty: '', records: [], matches: [] };
+  /* 重试动作：默认重走 load()；会话检查失败后可被替换成重新走初始化流程 */
+  var retryAction = load;
   var MODE_LABEL = {
     pinyin: '中文单词', 'zh-words': '中文单词', 'zh-sentence': '中文单句',
     words: '英文单词', 'en-words': '英文单词', sentence: '英文单句', 'en-sentence': '英文单句'
@@ -208,7 +210,7 @@
       b.type = 'button';
       b.className = 'rc-btn primary';
       b.textContent = '重试';
-      b.addEventListener('click', load);
+      b.addEventListener('click', function () { retryAction(); });
       e.appendChild(b);
       t.appendChild(e);
     }
@@ -260,27 +262,53 @@
     if (p && msg) p.textContent = msg + '。登录 ZF 语音后，公开榜与 PK 都会使用这个身份。';
   }
 
+  /* 临时失败（网络 / 5xx / 超时）：展示错误态 + 重试，不落到登录门 */
+  function showContentError(msg) {
+    var gate = $('rc-gate'), content = $('rc-content');
+    if (gate) gate.hidden = true;
+    if (content) content.hidden = false;
+    renderError(msg);
+  }
+
+  function bootSession() {
+    setStatus('正在检查登录状态…');
+    fetchJSON('/api/games/session').then(function (r) {
+      var d = r.data || {};
+      if (r.status === 401) {
+        showGate(d.error || '这个页面需要登录 ZF 语音才能查看');
+        return;
+      }
+      /* 200 但未登录 / 未 ok：保持登录门语义 */
+      if (r.status === 200 && d.ok && d.loggedIn) {
+        renderUser(d.user);
+        $('rc-gate').hidden = true;
+        $('rc-content').hidden = false;
+        retryAction = load;
+        load();
+        return;
+      }
+      if (r.status === 200) {
+        if (d.loginUrl && $('rc-login')) $('rc-login').href = d.loginUrl;
+        syncLoginNext();
+        showGate('这个页面需要登录 ZF 语音才能查看');
+        return;
+      }
+      /* 5xx / 网关错误等临时失败：抛错进 catch，走错误态 + 重试，不落登录门 */
+      throw new Error('HTTP ' + r.status);
+    }).catch(function () {
+      retryAction = bootSession;
+      setStatus('暂时无法连接战绩服务');
+      showContentError('网络连接失败，战绩服务暂时不可用。请检查网络后点击重试。');
+    });
+  }
+
   function boot() {
     var qg = new URLSearchParams(location.search).get('game');
     if (qg === 'typing' || qg === 'minesweeper') state.game = qg;
     syncLocationState(false);
     renderTabs();
     buildFilters();
-    fetchJSON('/api/games/session').then(function (r) {
-      var d = r.data || {};
-      if (r.status !== 200 || !d.ok || !d.loggedIn) {
-        if (d.loginUrl && $('rc-login')) $('rc-login').href = d.loginUrl;
-        syncLoginNext();
-        showGate('这个页面需要登录 ZF 语音才能查看');
-        return;
-      }
-      renderUser(d.user);
-      $('rc-gate').hidden = true;
-      $('rc-content').hidden = false;
-      load();
-    }).catch(function () {
-      showGate('无法连接战绩服务');
-    });
+    bootSession();
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-game]'), function (b) {
       b.addEventListener('click', function () {

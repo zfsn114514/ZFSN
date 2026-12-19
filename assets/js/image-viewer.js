@@ -41,6 +41,13 @@
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+  /* 容器内当前可聚焦元素（按钮/链接/表单/显式 tabindex），隐藏或禁用的不计入 */
+  function focusables(root) {
+    return Array.prototype.slice.call(root.querySelectorAll(
+      'button:not([hidden]):not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )).filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
+  }
+
   function normalize(items) {
     var out = [];
     (Array.isArray(items) ? items : [items]).forEach(function (it) {
@@ -313,6 +320,18 @@
     mask.querySelector("[data-ziv-zout]").addEventListener("click", function () { zoomTo(S.view.scale / ZOOM_STEP); });
     mask.querySelector("[data-ziv-close]").addEventListener("click", function () { close(); });
 
+    /* 焦点陷阱：Tab / Shift+Tab 在查看器遮罩内循环，焦点不跑到背景页面 */
+    mask.addEventListener("keydown", function (e) {
+      if (!S.open || e.key !== "Tab") return;
+      var f = focusables(mask);
+      if (!f.length) { e.preventDefault(); return; }
+      var idx = f.indexOf(document.activeElement);
+      idx = e.shiftKey ? (idx <= 0 ? f.length - 1 : idx - 1)
+                       : (idx === f.length - 1 || idx < 0 ? 0 : idx + 1);
+      f[idx].focus();
+      e.preventDefault();
+    });
+
     /* 点图片外的空白关闭 */
     mask.addEventListener("click", function (e) {
       if (S.suppressClick) { S.suppressClick = false; return; }
@@ -355,7 +374,12 @@
     };
     document.addEventListener("keydown", S.onKey, true);
 
-    try { S.el.focus({ preventScroll: true }); } catch (err) { try { S.el.focus(); } catch (err2) {} }
+    var f0 = focusables(S.el);
+    if (f0.length) {
+      try { f0[0].focus({ preventScroll: true }); } catch (err) { f0[0].focus(); }
+    } else {
+      try { S.el.focus({ preventScroll: true }); } catch (err) { try { S.el.focus(); } catch (err2) {} }
+    }
   }
 
   function close(silent) {

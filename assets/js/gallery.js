@@ -6,6 +6,7 @@
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
   var state = {
     categories: [],
     folders: [],
@@ -311,6 +312,18 @@
     return bits.join(" · ");
   }
 
+  /* 骨架屏：首屏加载且尚无数据时占位；shimmer 动画在 reduced-motion / motion=off 下关闭 */
+  function skeletonHtml() {
+    var cards = [];
+    for (var i = 0; i < 7; i++) {
+      cards.push('<div class="g-skel" aria-hidden="true">' +
+        '<div class="g-skel-cover"></div>' +
+        '<div class="g-skel-body"><div class="g-skel-line g-skel-w70"></div>' +
+        '<div class="g-skel-line g-skel-w40"></div></div></div>');
+    }
+    return cards.join("");
+  }
+
   function renderBrowse() {
     var box = $("#gallery-folders");
     var photosBox = $("#gallery-photos");
@@ -344,10 +357,12 @@
     var showNew = !!state.admin && !state.activeFolder;
     var busy = state.loading && !items.length;
     var failed = !busy && !!state.loadError && !items.length && !locked && !showNew;
-    empty.hidden = items.length > 0 || locked || showNew || busy || failed;
+    empty.classList.remove("sr-only");
+    empty.hidden = items.length > 0 || locked || showNew || failed;
     if (busy) {
       empty.textContent = "正在加载相册…";
-      box.innerHTML = "";
+      empty.classList.add("sr-only");
+      box.innerHTML = skeletonHtml();
       return;
     }
     if (failed) {
@@ -1422,19 +1437,56 @@
   function bindEvents() {
     var modal = $("#gallery-modal");
     var open = $("#gallery-admin-open");
+    var close = $("#gallery-close");
+    var adminOpener = null;
+    var adminKeyHandler = null;
+
+    function closeAdminModal() {
+      if (!modal) return;
+      modal.hidden = true;
+      if (adminKeyHandler) {
+        document.removeEventListener("keydown", adminKeyHandler);
+        adminKeyHandler = null;
+      }
+      if (adminOpener && typeof adminOpener.focus === "function") {
+        try { adminOpener.focus(); } catch (_) {}
+      }
+      adminOpener = null;
+    }
+
     if (open) open.addEventListener("click", async function () {
       if (!state.admin) { location.href = "/admin/"; return; }
+      adminOpener = document.activeElement;
       modal.hidden = false;
       state.adminParent = state.activeFolder || "";
       state.uploadFolder = "";
       resetFolderEditor();
       switchAdminTab("folders");
+
+      /* 焦点陷阱：Tab/Shift+Tab 限制在弹窗内；ESC 关闭并把焦点归还触发按钮。
+         删除二选一确认框打开时优先让它接管，ESC 不关主弹窗。 */
+      adminKeyHandler = function (e) {
+        if (modal.hidden) return;
+        if (document.querySelector(".gallery-confirm-mask")) return;
+        if (e.key === "Escape") { e.preventDefault(); closeAdminModal(); return; }
+        if (e.key !== "Tab") return;
+        var focusables = modal.querySelectorAll(FOCUSABLE);
+        if (!focusables.length) return;
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      };
+      document.addEventListener("keydown", adminKeyHandler);
+
+      /* 焦点移入：优先关闭按钮，否则弹窗内第一个可聚焦控件 */
+      var target = close || modal.querySelector(FOCUSABLE);
+      if (target) target.focus();
+
       await Promise.all([loadCategories(), loadFolders(true), loadAdminCategories()]);
       loadAdminBrowse(state.adminParent).catch(function (e) { toast(e.message || "管理列表加载失败", true); });
     });
-    var close = $("#gallery-close");
-    if (close) close.addEventListener("click", function () { modal.hidden = true; });
-    if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) modal.hidden = true; });
+    if (close) close.addEventListener("click", closeAdminModal);
+    if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) closeAdminModal(); });
 
     $$(".gallery-admin-tabs button").forEach(function (btn) {
       btn.addEventListener("click", function () { switchAdminTab(btn.dataset.gtab); });

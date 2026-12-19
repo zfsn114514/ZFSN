@@ -136,12 +136,62 @@
   ['sidebar','sidebar-open','sidebar-close','sidebar-scrim','conversation-list','history-state','persona-list','persona-state','identity-state','identity-dot','user-info','service-status','service-label','welcome','messages','inline-error','message-input','send-button','stop-button','input-note','composer-hint','file-input','attachment-strip','composer-wrap','drop-overlay','toast','persona-chip','ai-connect'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
-  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, busy: { connect: false, newChat: false, bootstrap: false } };
+  var state = { online: false, authenticated: false, session: null, hubConfig: null, personaId: null, personaName: '', personaAvatar: '', personas: [], conversationId: null, conversations: [], files: [], controller: null, generating: false, sending: false, sidebarReturnFocus: null, toastTimer: null, retry: null, busy: { connect: false, newChat: false, bootstrap: false } };
   var objectUrls = new Set();
   var MAX_FILES = 8, MAX_SIZE = 8 * 1024 * 1024;
   /* 对话附件只支持图片：本地服务会把图片交给 VLM 转成文字摘要后再对话，
      PDF/文本没有对应通道，传上去也只会 415，所以前端提前拦住。 */
   var ALLOWED_IMAGE = /^image\/(png|jpeg|webp)$/;
+
+  /* ── 跟随主站外观 ────────────────────────────────────────────────
+     独立页面不加载主站 appearance.js，这里只读同源访客偏好：
+       1) localStorage `zfsn_visitor_theme_v1`（手动选择，优先）；
+       2) 站点默认外观缓存 `zfsn_site_appearance_v1`；
+       3) 异步问一次 /api/appearance，失败静默回退深色默认。
+     只在 <html> 上落 data-theme 与 --hub-* 强调/底色，不加载主站主题 CSS。 */
+  var THEME_PREF_KEY = 'zfsn_visitor_theme_v1';
+  var THEME_SITE_CACHE_KEY = 'zfsn_site_appearance_v1';
+  var KNOWN_THEMES = ['classic', 'cyberpunk', 'nightcity', 'deepdive', 'eldenring', 'blockcraft', 'galaxy', 'sakura'];
+  function readStorage(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+  function themeFromStorage() {
+    var pref = readStorage(THEME_PREF_KEY);
+    if (KNOWN_THEMES.indexOf(pref) >= 0) return { theme: pref, accent: null, background: null };
+    try {
+      var cached = JSON.parse(readStorage(THEME_SITE_CACHE_KEY) || 'null');
+      if (cached && KNOWN_THEMES.indexOf(cached.theme) >= 0) {
+        return { theme: cached.theme, accent: cached.accent, background: cached.background };
+      }
+    } catch (_) {}
+    return null;
+  }
+  function applyHubTheme(theme, accent, background) {
+    if (KNOWN_THEMES.indexOf(theme) < 0) return;
+    var root = document.documentElement;
+    root.dataset.theme = theme;
+    if (accent && /^#[0-9a-f]{6}$/i.test(accent)) root.style.setProperty('--hub-accent', accent);
+    if (background && /^#[0-9a-f]{6}$/i.test(background)) root.style.setProperty('--hub-bg', background);
+  }
+  function bootstrapHubTheme() {
+    var initial = themeFromStorage();
+    if (initial) applyHubTheme(initial.theme, initial.accent, initial.background);
+    fetch('/api/appearance', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (data) {
+        if (!data || !data.settings) return;
+        var settings = data.settings;
+        try { localStorage.setItem(THEME_SITE_CACHE_KEY, JSON.stringify(settings)); } catch (_) {}
+        var pref = readStorage(THEME_PREF_KEY);
+        if (KNOWN_THEMES.indexOf(pref) >= 0) { applyHubTheme(pref, null, null); return; }
+        applyHubTheme(settings.theme, settings.accent, settings.background);
+      })
+      .catch(function () { /* 离线或接口失败：保留本地兜底，维持当前深色外观 */ });
+    window.addEventListener('storage', function (event) {
+      if (event.key !== THEME_PREF_KEY && event.key !== null) return;
+      var next = event.newValue;
+      if (KNOWN_THEMES.indexOf(next) >= 0) applyHubTheme(next, null, null);
+      else document.documentElement.removeAttribute('data-theme');
+    });
+  }
 
   function setService(label, mode, detail) {
     if (el['service-label']) el['service-label'].textContent = label;
@@ -157,7 +207,23 @@
     el['inline-error'].textContent = message;
     el['inline-error'].hidden = false;
   }
-  function clearError() { el['inline-error'].textContent = ''; el['inline-error'].hidden = true; }
+  /* 发送失败一键重试：横幅上的「重试发送」按钮，键盘可聚焦。
+     state.retry 保存失败上下文：
+       · stage='stream'：userBubble 已追加，重试只重跑 streamAssistant，不重复加 user 气泡；
+       · stage='upload'：失败发生在附件上传阶段，重试重新走上传 + 发送。 */
+  function clearRetryButton() {
+    var old = el['inline-error'].querySelector('.retry-send');
+    if (old) old.remove();
+  }
+  function showRetryButton(label) {
+    clearRetryButton();
+    var btn = button(label, 'retry-send');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', '重试发送');
+    btn.addEventListener('click', onRetrySend);
+    el['inline-error'].appendChild(btn);
+  }
+  function clearError() { el['inline-error'].textContent = ''; el['inline-error'].hidden = true; state.retry = null; }
   function toast(message) {
     el.toast.textContent = message; el.toast.hidden = false;
     clearTimeout(state.toastTimer);
@@ -729,28 +795,40 @@
     }
     if (el['stop-button']) el['stop-button'].hidden = !state.generating;
   }
-  async function uploadPendingFiles() {
+  async function uploadItem(item) {
+    item.uploadState = 'uploading'; renderAttachments();
+    try {
+      var result = await API.upload(item.file, state.controller && state.controller.signal);
+      if (!result || !result.file || typeof result.file.id !== 'string') throw new Error('上传响应缺少文件 ID');
+      item.remote = { file_id: result.file.id, id: result.file.id, name: result.file.name, mime: result.file.mime, size: result.file.size, url: '/api/files/' + result.file.id + '?download=1' };
+      item.uploaded = true; item.uploadState = 'done';
+      renderAttachments();
+      return item.remote;
+    } catch (error) {
+      item.uploadState = 'error'; renderAttachments();
+      throw new Error('附件「' + item.file.name + '」上传失败：' + error.message);
+    }
+  }
+  async function uploadPendingFiles(files) {
+    var list = files || state.files;
     var uploaded = [];
-    for (var i = 0; i < state.files.length; i++) {
-      var item = state.files[i];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
       if (item.uploaded && item.remote) { uploaded.push(item.remote); continue; }
-      item.uploadState = 'uploading'; renderAttachments();
-      try {
-        var result = await API.upload(item.file, state.controller && state.controller.signal);
-        if (!result || !result.file || typeof result.file.id !== 'string') throw new Error('上传响应缺少文件 ID');
-        item.remote = { file_id: result.file.id, id: result.file.id, name: result.file.name, mime: result.file.mime, size: result.file.size, url: '/api/files/' + result.file.id + '?download=1' };
-        item.uploaded = true; item.uploadState = 'done'; uploaded.push(item.remote);
-        renderAttachments();
-      } catch (error) {
-        item.uploadState = 'error'; renderAttachments();
-        throw new Error('附件「' + item.file.name + '」上传失败：' + error.message);
-      }
+      uploaded.push(await uploadItem(item));
     }
     return uploaded;
+  }
+  /* 单个附件失败后的独立重试：只重传该文件，更新 uploading/done/error 状态。 */
+  async function retryUploadItem(item) {
+    if (!item || item.uploadState === 'uploading') return;
+    try { await uploadItem(item); } catch (_) { /* 状态已标 error，chip 上保留重试入口 */ }
+    updateComposer();
   }
   async function sendMessage() {
     if (!state.online || !state.authenticated || !state.conversationId || state.generating || state.sending || modelUnavailable()) return;
     var content = el['message-input'].value.trim(); if (!content && !state.files.length) return;
+    clearError();
     state.sending = true; state.controller = new AbortController();
     updateComposer();
     var uploaded = [];
@@ -758,7 +836,10 @@
     try {
       if (pendingFiles.length) uploaded = await uploadPendingFiles();
     } catch (error) {
-      showError(error.message); state.controller = null; state.sending = false; updateComposer(); return;
+      showError(error.message);
+      state.retry = { stage: 'upload', files: pendingFiles, content: content };
+      showRetryButton('重试发送');
+      state.controller = null; state.sending = false; updateComposer(); return;
     }
     var userContent = content;
     /* 消息一旦提交就先清掉草稿和附件，避免流还没结束时再次回车，把同一批图片重复发出。 */
@@ -767,6 +848,46 @@
     /* 发出就翻到底：新气泡 + 附件图列表本身有高度，图加载完还要再贴一次。 */
     stickToBottom();
     await streamAssistant(userBubble, { content: userContent, persona_id: state.personaId, attachments: uploaded });
+    state.sending = false;
+  }
+
+  /* 失败横幅「重试发送」入口：不重复追加 user 气泡；重试期间禁用按钮防连点。 */
+  async function onRetrySend() {
+    if (state.generating || state.sending) return;
+    if (!state.retry) return;
+    var ctx = state.retry;
+    var btn = el['inline-error'].querySelector('.retry-send');
+    /* 重试开始：隐藏旧横幅与按钮，保留本轮失败上下文；新一轮失败会重新落地。 */
+    clearError();
+    if (btn) { btn.disabled = true; btn.textContent = '重试中…'; }
+    if (ctx.stage === 'upload') {
+      await resendFromUpload(ctx);
+    } else {
+      state.controller = new AbortController();
+      await streamAssistant(ctx.userBubble, ctx.payload);
+    }
+    /* 重试结束（无论成败）恢复按钮；新一轮失败会重写 state.retry 与文案。 */
+    if (btn) { btn.disabled = false; btn.textContent = '重试发送'; }
+  }
+  /* 上传阶段失败后的重发：重新上传附件，成功后再追加 user 气泡并流回复。 */
+  async function resendFromUpload(ctx) {
+    state.sending = true; state.controller = new AbortController();
+    updateComposer();
+    var uploaded = [];
+    try {
+      uploaded = await uploadPendingFiles(ctx.files);
+    } catch (error) {
+      showError(error.message);
+      state.retry = ctx;
+      showRetryButton('重试发送');
+      state.controller = null; state.sending = false; updateComposer();
+      return;
+    }
+    el['message-input'].value = ''; autoGrowInput(); clearAttachments();
+    var userBubble = appendMessage('user', ctx.content || '（图片）', null, uploaded);
+    clearError();
+    stickToBottom();
+    await streamAssistant(userBubble, { content: ctx.content, persona_id: state.personaId, attachments: uploaded });
     state.sending = false;
   }
 
@@ -869,6 +990,8 @@
         else {
           showError((anyText ? '连接中断，已保留已收到的部分内容。' : '发送失败：') + (error.message || '连接中断') + '。可以再发一次。');
           if (!anyText && !hasMedia) bubbles.forEach(function (item) { if (item.article.parentNode) item.article.remove(); });
+          state.retry = { stage: 'stream', userBubble: userBubble, payload: payload };
+          showRetryButton('重试发送');
         }
       } else if (!anyText && !hasMedia) {
         bubbles.forEach(function (item) { if (item.article.parentNode) item.article.remove(); });
@@ -980,12 +1103,18 @@
   function renderAttachments() {
     el['attachment-strip'].replaceChildren(); el['attachment-strip'].hidden = !state.files.length;
     state.files.forEach(function (item) {
-      var chip = document.createElement('div'); chip.className = 'attachment-chip';
+      var chip = document.createElement('div'); chip.className = 'attachment-chip' + (item.uploadState === 'error' ? ' is-error' : '');
       if (item.url) { var img = document.createElement('img'); img.src = item.url; img.alt = ''; chip.appendChild(img); }
       else { var icon = document.createElement('span'); icon.className = 'file-icon'; icon.textContent = '▤'; chip.appendChild(icon); }
       var name = document.createElement('span'); name.className = 'attachment-name'; name.textContent = item.file.name + ' · ' + formatSize(item.file.size); chip.appendChild(name);
       var status = document.createElement('span'); status.className = 'attachment-status'; status.textContent = item.uploadState === 'uploading' ? '上传中…' : item.uploadState === 'done' ? '已准备' : item.uploadState === 'error' ? '上传失败' : '待发送时上传'; chip.appendChild(status);
       var remove = button('×', 'attachment-remove'); remove.setAttribute('aria-label', '移除 ' + item.file.name); remove.addEventListener('click', function () { removeFile(item.id); }); chip.appendChild(remove);
+      if (item.uploadState === 'error') {
+        var retry = button('重试', 'attachment-retry');
+        retry.setAttribute('aria-label', '重试上传 ' + item.file.name);
+        retry.addEventListener('click', function () { retryUploadItem(item); });
+        chip.appendChild(retry);
+      }
       el['attachment-strip'].appendChild(chip);
     });
   }
@@ -1121,5 +1250,6 @@
   /* 表情包面板入口按钮是运行时建出来的，这里先挂上。 */
   try { buildStickerPanel(); } catch (err) { console.warn('[ai-hub] panel init failed', err); }
   /* 把恢复出来的地址回填到输入框，否则用户看不到当前连的是哪台服务。 */
+  bootstrapHubTheme();
   updateComposer(); bootstrap();
 })();
