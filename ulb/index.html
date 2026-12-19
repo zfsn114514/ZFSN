@@ -135,13 +135,17 @@ kbd{
   pointer-events:none;
 }
 #topbar{
-  position:absolute;top:8px;right:10px;display:flex;gap:8px;z-index:6;
+  position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;display:flex;gap:8px;z-index:6;
 }
 #topbar button{
   background:rgba(0,0,0,.6);border:1px solid #333;color:#bbb;font:inherit;
   font-size:12px;padding:3px 9px;border-radius:3px;cursor:pointer;
 }
 #topbar button:hover{color:#fff;border-color:#666}
+#topbar button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+@media (pointer:coarse){
+  #topbar button{min-width:40px;min-height:40px;font-size:14px}
+}
 
 /* 触屏设备不显示键盘提示；矮视口（手机横屏）整体压缩 */
 @media (pointer: coarse){
@@ -155,19 +159,26 @@ kbd{
   .badge{display:none}
   #topbar button{font-size:11px;padding:2px 7px}
 }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="cv" width="640" height="480" aria-label="弹幕战斗画面"></canvas>
+  <canvas id="cv" width="640" height="480" role="img" aria-label="弹幕战斗画面"></canvas>
 
   <div id="topbar">
-    <button id="btnPause" type="button" title="暂停 (Esc / P)">II</button>
-    <button id="btnMute" type="button" title="静音 (M)">♪</button>
-    <button id="btnFull" type="button" title="全屏">⛶</button>
+    <button id="btnPause" type="button" title="暂停 (Esc / P)" aria-label="暂停">II</button>
+    <button id="btnMute" type="button" title="静音 (M)" aria-label="静音">♪</button>
+    <button id="btnFull" type="button" title="全屏" aria-label="全屏">⛶</button>
   </div>
 
-  <div class="screen show" id="scTitle">
+  <div class="screen show" id="scBoot">
+    <h1 style="font-size:18px">正在载入素材…<span class="thin">Loading</span></h1>
+  </div>
+
+  <div class="screen" id="scTitle">
     <h1>UNDERTALE LAST BREATH<span class="thin">WEB PORT · PHASE 1</span></h1>
     <div class="hr"></div>
     <div class="menu">

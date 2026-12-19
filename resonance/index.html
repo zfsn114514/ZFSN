@@ -28,12 +28,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* 顶栏 */
 .topbar{
-  position:fixed;left:0;right:0;top:0;height:46px;z-index:20;
+  position:fixed;left:0;right:0;top:env(safe-area-inset-top);height:46px;z-index:20;
   display:flex;align-items:center;gap:14px;padding:0 16px;
   border-bottom:1px solid var(--line);background:rgba(7,7,11,.72);
 }
 .brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--txt);
   font-size:12px;letter-spacing:.16em;font-family:var(--mono)}
+.brand:focus-visible{outline:2px solid var(--accent-soft);outline-offset:3px}
 .brand i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .brand span{color:var(--dim);font-size:10px}
 .tb-title{font-size:13px;font-weight:650}
@@ -42,6 +43,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tb-meta{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:11.5px;color:var(--dim)}
 .tb-meta a{color:var(--dim);text-decoration:none}
 .tb-meta a:hover{color:#fff}
+.tb-meta a:focus-visible{outline:2px solid var(--accent-soft);outline-offset:3px}
 
 /* 舞台 */
 .stage{
@@ -78,7 +80,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   display:grid;place-items:center;background:rgba(10,10,16,.7);transition:.15s var(--ease);
 }
 .iconbtn:hover{color:#fff;border-color:var(--line2)}
+.iconbtn:focus-visible{outline:2px solid var(--accent-soft);outline-offset:3px}
 .iconbtn svg{width:14px;height:14px}
+@media (pointer:coarse){
+  .iconbtn{width:40px;height:40px;border-radius:9px}
+  .iconbtn svg{width:18px;height:18px}
+}
 
 /* 覆盖层 */
 .screen{
@@ -100,6 +107,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   background:rgba(255,255,255,.04);font-size:13px;transition:.16s var(--ease);
 }
 .btn:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.08)}
+.btn:focus-visible{outline:2px solid var(--accent-soft);outline-offset:3px}
 .btn.primary{background:linear-gradient(160deg,#ff3d59,#d60b2b);border-color:rgba(255,255,255,.2);
   box-shadow:0 12px 30px rgba(255,45,74,.3);font-weight:650}
 .btn.primary:hover{box-shadow:0 16px 36px rgba(255,45,74,.45)}
@@ -128,6 +136,7 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
   font-size:11px;letter-spacing:.1em;pointer-events:auto;touch-action:none;
   display:grid;place-items:center;font-family:var(--mono)}
 .dashbtn.cd{opacity:.4}
+.dashbtn:focus-visible{outline:2px solid var(--accent-soft);outline-offset:3px}
 .dashbtn b{display:block;font-size:15px;font-weight:700;color:#fff}
 
 /* 提示条 */
@@ -168,6 +177,10 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
   .frame{max-height:calc(100dvh - 60px)}
   .hud{font-size:10px;gap:4px}
 }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .btn:hover{transform:none}
+}
 </style>
 </head>
 <body>
@@ -183,7 +196,7 @@ kbd{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.07);
 
 <div class="stage">
   <div class="frame" id="frame">
-    <canvas id="cv" width="960" height="540" aria-label="弹幕战斗区域"></canvas>
+    <canvas id="cv" width="960" height="540" role="img" aria-label="弹幕战斗区域"></canvas>
 
     <!-- HUD -->
     <div class="hud" id="hud" hidden>

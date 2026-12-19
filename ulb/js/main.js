@@ -23,7 +23,7 @@ const SFX_GAIN = { blaster: 0.45, knife: 0.35, slam: 0.5 };
 
 const $ = (id) => document.getElementById(id);
 const screens = {
-  title: $("scTitle"), select: $("scSelect"), credits: $("scCredits"), pause: $("scPause"),
+  boot: $("scBoot"), title: $("scTitle"), select: $("scSelect"), credits: $("scCredits"), pause: $("scPause"),
   result: $("scResult"), err: $("scErr"),
 };
 
@@ -61,6 +61,7 @@ class Game {
     this.data = null;
     this.battle = null;
     this.debug = new URLSearchParams(location.search).has("debug");
+    this.reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.fps = 60;
     this._acc = 0;
     this._last = 0;
@@ -595,8 +596,8 @@ class Game {
       r.drawSoul(b.player, b.time);
     }
 
-    // 受击红闪：只压暗四周，不动中间和 UI，避免整屏发红看不清
-    if (b.flash > 0) {
+    // 受击红闪：只压暗四周，不动中间和 UI，避免整屏发红看不清；减少动效时跳过
+    if (b.flash > 0 && !this.reduceMotion) {
       const ctx = r.ctx;
       ctx.save();
       const g = ctx.createRadialGradient(320, 300, 200, 320, 300, 470);

@@ -10,6 +10,7 @@ export class Renderer {
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.dpr = Math.min(devicePixelRatio || 1, 2);
     this.scale = 1;
+    this.reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.resize();
     addEventListener("resize", () => this.resize());
     addEventListener("orientationchange", () => setTimeout(() => this.resize(), 120));
@@ -226,7 +227,7 @@ export class Renderer {
 
   /** 受击/危险时的全屏闪红 */
   flash(alpha, color = "#ff2d4a") {
-    if (alpha <= 0) return;
+    if (alpha <= 0 || this.reduceMotion) return;
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = Math.min(0.6, alpha);

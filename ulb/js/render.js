@@ -35,6 +35,7 @@ export class Renderer {
     this.ctx = canvas.getContext("2d");
     this.ctx.imageSmoothingEnabled = false;
     this.img = images;
+    this.reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.tinted = {
       blue: tint(images.bone_v, "#00a2ff"),
       orange: tint(images.bone_v, "#ff8c00"),
@@ -150,9 +151,10 @@ export class Renderer {
     ctx.translate(b.x, b.y);
     ctx.rotate(b.angle);
     if (b.t < b.warn) {
-      // 蓄力：闭着嘴慢慢亮起来并轻微抖动
+      // 蓄力：闭着嘴慢慢亮起来并轻微抖动；减少动效时去掉抖动
       const k = Math.max(0, Math.min(1, b.t / b.warn));
-      put(closed, 0.6 + k * 0.4, (Math.random() - 0.5) * (1 - k) * 3);
+      const shakeX = this.reduceMotion ? 0 : (Math.random() - 0.5) * (1 - k) * 3;
+      put(closed, 0.6 + k * 0.4, shakeX);
     } else {
       // 开火：0.05s 后才张嘴，0.12s 到微张，之后保持张开的那一帧
       const ft = b.t - b.warn;
