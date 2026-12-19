@@ -1,10 +1,17 @@
 param(
-  [Parameter(Mandatory = $true)][string]$Output,
-  [Parameter(Mandatory = $true)][string]$Git
+  [string]$Output = "",
+  [string]$Git = "git"
 )
 
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+
+if ([string]::IsNullOrWhiteSpace($Output)) {
+  $Output = Join-Path $env:TEMP "zfsn-commitmsg.txt"
+}
+if ([string]::IsNullOrWhiteSpace($Git)) {
+  throw "Git path was not provided."
+}
 
 $stamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 $changes = @(& $Git -c core.quotepath=false diff --cached --name-status)

@@ -79,10 +79,15 @@ tools/livekit/quick-tunnel.yml
 tools/livekit/tunnel.env
 tools/livekit/named-tunnel.yml
 
-# 本地调试产生的临时日志 / 诊断脚本 / 截图（一律下划线开头）
-tools/dev/_*.log
-tools/dev/_*.mjs
-tools/dev/_*.txt
+# 本地调试产生的临时日志 / 诊断脚本 / 截图 / Chrome profile（一律下划线开头）
+tools/dev/_*
+# headless Chrome profile 与 Wrangler 本地构建缓存、即时截图、对话临时产物
+tools/dev/_wrangler-build/
+tools/block-mockup/
+tools/preview-live/
+tools/_*
+.qoder-input-images/
+.qwenwork-media-result-*.json
 
 # ── 网页小游戏合集（第三方 MIT 项目 sausi-7/games，553MB/3780 文件）──
 # 体积过大不进 git、也不由主站 Worker 部署；
