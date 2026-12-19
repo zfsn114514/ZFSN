@@ -283,6 +283,11 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
 .editor-ai-status.ok{color:#7ee787}
 .editor-ai-status.bad{color:#ff8a8a}
 .editor-ai-status[hidden]{display:none}
+.ai-prompt-row{margin:10px 0 12px}
+.ai-prompt-row label{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
+.ai-prompt-row textarea{width:100%;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--text);outline:none;transition:border-color .3s,box-shadow .3s,background .3s;resize:vertical;line-height:1.7}
+.ai-prompt-row textarea:focus{border-color:rgba(255,45,74,.42);background:rgba(0,0,0,.46);box-shadow:0 0 0 3px rgba(255,45,74,.08)}
+.ai-prompt-row textarea::placeholder{color:#7a7a8c}
 
 /* 表单卡 */
 .form{
@@ -830,7 +835,7 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.0696ed53.js"></script>
+<script src="../assets/js/site-settings-browser.8f4959e0.js"></script>
 <script src="../assets/js/appearance.45b46df6.js"></script>
 <script src="../assets/js/block/textures.js?v=20261213c"></script>
 <script src="../assets/js/block/sfx.js?v=20261213c"></script>
@@ -997,6 +1002,10 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
               <button type="button" class="btn sm" id="w-ai-improve">✦ AI 改进</button>
               <button type="button" class="btn sm" id="w-ai-undo" hidden>撤销 AI 改进</button>
             </div>
+          </div>
+          <div class="ai-prompt-row">
+            <label for="w-ai-prompt">AI 改进要求（可选）</label>
+            <textarea id="w-ai-prompt" rows="2" maxlength="1000" placeholder="希望 AI 怎么改，例如「更正式一点」「突出技术细节」「语气轻松些」；留空则按默认风格改进。"></textarea>
           </div>
           <div class="work-editor" id="work-editor" data-mode="split">
             <div class="editor-bar">
@@ -1607,6 +1616,20 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
           刷新
         </button>
       </div>
+      <div class="asmr-toolbar">
+        <button class="btn" id="upload-asmr">⬆ 上传音频</button>
+        <input type="file" id="asmr-upload-input" multiple accept="audio/mpeg,audio/ogg,audio/wav,audio/x-wav,audio/wave,audio/m4a,audio/x-m4a,audio/mp4,.mp3,.ogg,.wav,.m4a" hidden>
+        <label class="asmr-toolbar__check"><input type="checkbox" id="asmr-select-all"> 全选</label>
+        <select id="asmr-batch-category"><option value="">分类（不变）</option></select>
+        <select id="asmr-batch-tool"><option value="">归入工具（不变）</option></select>
+        <input id="asmr-batch-variant" type="text" maxlength="40" placeholder="变体名（不变）">
+        <select id="asmr-batch-published">
+          <option value="">公开状态（不变）</option>
+          <option value="true">公开</option>
+          <option value="false">下架</option>
+        </select>
+        <button class="btn sm primary" id="asmr-batch-apply">应用到所选</button>
+      </div>
       <div id="asmr-list"><div class="sk"></div><div class="sk"></div></div>
       <style>
         #pane-asmr .asmr-row{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;margin-bottom:14px}
@@ -1621,8 +1644,14 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
         #pane-asmr .asmr-field select:focus,#pane-asmr .asmr-field input:focus{border-color:var(--red)}
         #pane-asmr .asmr-field--check{flex-direction:row;align-items:center;gap:8px;color:var(--text)}
         #pane-asmr .asmr-field--check input{width:16px;height:16px;accent-color:var(--red)}
+        #pane-asmr .asmr-check input{width:16px;height:16px;accent-color:var(--red)}
         #pane-asmr .asmr-row__audio audio{width:100%;max-width:360px;height:36px;margin:4px 0 10px}
+        #pane-asmr .asmr-audio-meta{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:2px}
+        #pane-asmr .asmr-audio-meta label{display:flex;align-items:center;gap:6px;color:var(--text)}
         #pane-asmr .asmr-row__actions{display:flex;flex-wrap:wrap;gap:8px}
+        #pane-asmr .asmr-toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+        #pane-asmr .asmr-toolbar select,#pane-asmr .asmr-toolbar input[type=text]{background:var(--surface2);border:1px solid var(--line2);border-radius:9px;color:var(--text);padding:7px 9px;font-size:13px;outline:none}
+        #pane-asmr .asmr-toolbar__check{display:flex;align-items:center;gap:6px;color:var(--text);font-size:13px}
         #pane-asmr .btn.danger{border-color:rgba(255,45,74,.5);color:var(--red-soft);background:rgba(255,45,74,.1)}
         #pane-asmr .btn.danger:hover{background:rgba(255,45,74,.2)}
       </style>
@@ -3369,6 +3398,8 @@ function resetAIWorkState(){
   if (undo) undo.hidden = true;
   var btn = $("#w-ai-improve");
   if (btn){ btn.disabled = false; btn.textContent = "✦ AI 改进"; }
+  var promptEl = $("#w-ai-prompt");
+  if (promptEl) promptEl.value = "";
   setAIWorkStatus("", "");
 }
 function fillWorkDraft(item){
@@ -3416,12 +3447,15 @@ function captureWorkImageData(){
 }
 $("#w-ai-improve").addEventListener("click", function(){
   var btn = $("#w-ai-improve"), undo = $("#w-ai-undo");
+  var promptEl = $("#w-ai-prompt");
+  var promptText = promptEl ? promptEl.value.trim() : "";
   var payload = {
     title: $("#w-title").value.trim(),
     tag: $("#w-tag").value.trim(),
     desc: $("#w-desc").value,
     images: IMGS.slice()
   };
+  if (promptText) payload.prompt = promptText;
   if (!payload.title && !payload.desc.trim() && !payload.images.length){
     setAIWorkStatus("请先填写标题、正文或上传图片，再让 AI 改进。", "bad");
     return;
@@ -3703,7 +3737,10 @@ function loadAsmrUploads() {
   var box = $("#asmr-list");
   if (!box) return;
   box.innerHTML = '<div class="sk"></div><div class="sk"></div>';
-  ensureAsmrTools().then(function () { return api("/api/asmr/admin/uploads"); })
+  ensureAsmrTools().then(function () {
+    fillAsmrBatchOptions();
+    return api("/api/asmr/admin/uploads");
+  })
     .then(function (d) {
       var items = (d && d.items) || [];
       if (!items.length) { box.innerHTML = '<div class="empty"><span class="ic">◇</span>还没有用户上传音频</div>'; return; }
@@ -3725,18 +3762,34 @@ function renderAsmrList(box, items) {
         return '<option value="' + esc(t.id) + '"' + (t.id === it.toolId ? " selected" : "") + ">" + esc(t.name) + "（" + esc(t.category) + "）</option>";
       }).join("");
     var pubChecked = it.published ? " checked" : "";
+    var gain = Number(it.gain) || 1;
+    var gainDb = (20 * Math.log10(gain)).toFixed(1);
+    var loopStart = it.loopStart == null ? "" : Number(it.loopStart).toFixed(2);
+    var loopEnd = it.loopEnd == null ? "" : Number(it.loopEnd).toFixed(2);
+    var gainText = "增益 " + gain.toFixed(2) + "（" + gainDb + " dB）";
     return '<div class="asmr-row" data-id="' + esc(it.id) + '">' +
       '<div class="asmr-row__head">' +
+        '<label class="asmr-check"><input type="checkbox" data-f="select"></label>' +
         '<span class="asmr-row__name">' + esc(it.name) + "</span>" +
-        '<span class="asmr-row__meta">' + esc(it.authorName || "匿名用户") + " · " + asmrSize(it.size) + "</span>" +
+        '<span class="asmr-row__meta">' + esc(it.authorName || "匿名用户") + " · " + asmrSize(it.size) + " · " + gainText + "</span>" +
       "</div>" +
       '<div class="asmr-row__body">' +
         '<label class="asmr-field"><span>分类</span><select data-f="category">' + catOpts + "</select></label>" +
         '<label class="asmr-field"><span>归入工具</span><select data-f="toolId">' + toolOpts + "</select></label>" +
         '<label class="asmr-field"><span>变体名</span><input data-f="variantName" type="text" maxlength="40" placeholder="例如：轻吹气 · 柔" value="' + esc(it.variantName || "") + '"></label>' +
+        '<label class="asmr-field"><span>循环起点（秒）</span><input data-f="loopStart" type="number" step="0.01" min="0" placeholder="整段" value="' + esc(loopStart) + '"></label>' +
+        '<label class="asmr-field"><span>循环终点（秒）</span><input data-f="loopEnd" type="number" step="0.01" min="0" placeholder="整段" value="' + esc(loopEnd) + '"></label>' +
+        '<label class="asmr-field"><span>增益（线性）</span><input data-f="gain" type="number" step="0.01" min="0.25" max="4" value="' + gain.toFixed(2) + '"></label>' +
         '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="published"' + pubChecked + "> 公开到全站工具库</label>" +
       "</div>" +
-      '<div class="asmr-row__audio"><audio controls preload="none"></audio></div>' +
+      '<div class="asmr-row__audio">' +
+        '<audio controls preload="none"></audio>' +
+        '<div class="asmr-audio-meta">' +
+          '<span data-role="time">00:00 / 00:00</span>' +
+          '<label><input type="checkbox" data-f="loop"> 循环</label>' +
+          '<button class="btn sm" data-act="norm">响度归一化</button>' +
+        "</div>" +
+      "</div>" +
       '<div class="asmr-row__actions">' +
         '<button class="btn sm" data-act="play">▶ 试听</button>' +
         '<button class="btn sm primary" data-act="save">保存</button>' +
@@ -3750,12 +3803,24 @@ function renderAsmrList(box, items) {
     $("[data-act=play]", row).addEventListener("click", function () { playAsmrAudio(row, this); });
     $("[data-act=save]", row).addEventListener("click", function () { saveAsmr(row, this); });
     $("[data-act=del]", row).addEventListener("click", function () { deleteAsmr(id, this); });
+    $("[data-act=norm]", row).addEventListener("click", function () { normalizeAsmr(row, this); });
+    $("[data-f=loop]", row).addEventListener("change", function () {
+      var audio = $("audio", row);
+      if (audio) audio.loop = this.checked;
+    });
   });
+}
+
+function fmtAsmrTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
 }
 
 function playAsmrAudio(row, btn) {
   var audio = $("audio", row);
   var id = row.dataset.id;
+  var loopBox = $("[data-f=loop]", row);
   if (!audio.src) {
     detectAPI().then(function (base) {
       if (base === null) throw new Error("无法连接后端");
@@ -3770,12 +3835,61 @@ function playAsmrAudio(row, btn) {
       var url = URL.createObjectURL(blob);
       ASMR_BLOB_URLS.push(url);
       audio.src = url;
+      audio.loop = loopBox.checked;
+      audio.onloadedmetadata = function () {
+        $("[data-role=time]", row).textContent = fmtAsmrTime(audio.currentTime) + " / " + fmtAsmrTime(audio.duration);
+      };
+      audio.ontimeupdate = function () {
+        $("[data-role=time]", row).textContent = fmtAsmrTime(audio.currentTime) + " / " + fmtAsmrTime(audio.duration);
+      };
       audio.play().catch(function () {});
     }).catch(function (e) { toast(e.message, "bad"); });
     return;
   }
   if (audio.paused) { audio.play(); btn.textContent = "⏸ 停止"; }
   else { audio.pause(); btn.textContent = "▶ 试听"; }
+}
+
+/* 响度归一化：decodeAudioData 计算 RMS / 峰值，目标 -18 dBFS，峰值保护 0.98 */
+function normalizeAsmr(row, btn) {
+  var id = row.dataset.id;
+  btn.disabled = true;
+  detectAPI().then(function (base) {
+    if (base === null) throw new Error("无法连接后端");
+    var token = localStorage.getItem(TOKEN_KEY);
+    return fetch(base + "/api/asmr/admin/uploads/" + id + "/audio", {
+      headers: token ? { "X-Admin-Token": token } : {}
+    });
+  }).then(function (res) {
+    if (!res.ok) throw new Error("解码失败 HTTP " + res.status);
+    return res.arrayBuffer();
+  }).then(function (buf) {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) throw new Error("当前浏览器不支持 WebAudio");
+    var ctx = new Ctx();
+    return ctx.decodeAudioData(buf).then(function (decoded) {
+      ctx.close();
+      var rmsSum = 0, peak = 0, n = 0;
+      for (var ch = 0; ch < decoded.numberOfChannels; ch++) {
+        var data = decoded.getChannelData(ch);
+        for (var i = 0; i < data.length; i++) {
+          var v = data[i];
+          rmsSum += v * v;
+          if (Math.abs(v) > peak) peak = Math.abs(v);
+          n++;
+        }
+      }
+      var rms = n ? Math.sqrt(rmsSum / n) : 0;
+      var targetRms = Math.pow(10, -18 / 20);
+      var gain = rms > 1e-6 ? targetRms / rms : 1;
+      if (peak > 0 && peak * gain > 0.98) gain = 0.98 / peak;
+      if (gain < 0.25) gain = 0.25;
+      if (gain > 4) gain = 4;
+      $("[data-f=gain]", row).value = gain.toFixed(2);
+      toast("建议增益 " + gain.toFixed(2) + "（" + (20 * Math.log10(gain)).toFixed(1) + " dB），保存后生效", "ok");
+    });
+  }).catch(function (e) { toast(e.message, "bad"); })
+    .finally(function () { btn.disabled = false; });
 }
 
 function saveAsmr(row, btn) {
@@ -3789,10 +3903,26 @@ function saveAsmr(row, btn) {
   }
   var variantName = $("[data-f=variantName]", row).value.trim() || null;
   var published = $("[data-f=published]", row).checked;
+
+  var loopStartRaw = $("[data-f=loopStart]", row).value.trim();
+  var loopEndRaw = $("[data-f=loopEnd]", row).value.trim();
+  var loopStart = loopStartRaw === "" ? null : Number(loopStartRaw);
+  var loopEnd = loopEndRaw === "" ? null : Number(loopEndRaw);
+  if ((loopStart === null) !== (loopEnd === null)) { toast("循环起点与终点需同时填写", "bad"); return; }
+  if (loopStart !== null && (!Number.isFinite(loopStart) || !Number.isFinite(loopEnd) || loopStart < 0 || !(loopStart < loopEnd))) {
+    toast("循环区间不合法：需 0 ≤ 起点 < 终点", "bad"); return;
+  }
+  var gainRaw = $("[data-f=gain]", row).value.trim();
+  var gain = gainRaw === "" ? 1 : Number(gainRaw);
+  if (!Number.isFinite(gain) || gain < 0.25 || gain > 4) { toast("增益需在 0.25 ~ 4 之间", "bad"); return; }
+
   btn.disabled = true;
   api("/api/asmr/admin/uploads/" + id, {
     method: "PATCH",
-    body: JSON.stringify({ category: category, toolId: toolId, toolName: toolName, variantName: variantName, published: published })
+    body: JSON.stringify({
+      category: category, toolId: toolId, toolName: toolName, variantName: variantName,
+      published: published, loopStart: loopStart, loopEnd: loopEnd, gain: gain
+    })
   }).then(function () {
     toast("已保存", "ok");
     loadAsmrUploads();
@@ -3808,7 +3938,116 @@ function deleteAsmr(id, btn) {
   });
 }
 
+/* ── 批量归类 / 管理员上传 ─────────────────────────────────────── */
+
+function asmrCheckedIds() {
+  var box = $("#asmr-list");
+  if (!box) return [];
+  return Array.prototype.map.call(box.querySelectorAll(".asmr-row"), function (row) {
+    return $("[data-f=select]", row).checked ? row.dataset.id : null;
+  }).filter(Boolean);
+}
+
+function applyAsmrBatch() {
+  var ids = asmrCheckedIds();
+  if (!ids.length) { toast("请先勾选要归类的音频", "bad"); return; }
+  var patch = {};
+  var cat = $("#asmr-batch-category").value;
+  if (cat) patch.category = cat;
+  var toolId = $("#asmr-batch-tool").value;
+  if (toolId) {
+    var t = ASMR_TOOL_LIST.filter(function (x) { return x.id === toolId; })[0];
+    patch.toolId = toolId;
+    patch.toolName = t ? t.name : "";
+  }
+  var variant = $("#asmr-batch-variant").value.trim();
+  if (variant) patch.variantName = variant;
+  var pub = $("#asmr-batch-published").value;
+  if (pub) patch.published = pub === "true";
+
+  api("/api/asmr/admin/uploads/batch", {
+    method: "POST",
+    body: JSON.stringify({ ids: ids, patch: patch })
+  }).then(function (d) {
+    var failed = (d && d.failed) || [];
+    if (failed.length) toast("已更新 " + d.updated + " 条，" + failed.length + " 条失败：" + failed[0].error, "bad");
+    else toast("已更新 " + d.updated + " 条", "ok");
+    loadAsmrUploads();
+  }).catch(function (e) { toast(e.message, "bad"); });
+}
+
+function validateAsmrFile(file) {
+  var ext = String(file.name || "").split(".").pop().toLowerCase();
+  if (["mp3", "ogg", "wav", "m4a"].indexOf(ext) < 0) return "不支持的格式，仅支持 mp3 / ogg / wav / m4a";
+  if (!file.size) return "文件内容为空";
+  if (file.size > 10 * 1024 * 1024) return "文件超过 10MB 上限";
+  return null;
+}
+
+function uploadAsmrFiles(fileList) {
+  var files = Array.prototype.slice.call(fileList || []);
+  if (!files.length) return;
+  var done = 0, failed = 0;
+  files.forEach(function (file) {
+    var err = validateAsmrFile(file);
+    if (err) { failed++; toast(file.name + "：" + err, "bad"); maybeFinish(); return; }
+    detectAPI().then(function (base) {
+      if (base === null) throw new Error("无法连接后端");
+      var token = localStorage.getItem(TOKEN_KEY);
+      var fd = new FormData();
+      fd.append("file", file);
+      return new Promise(function (resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", base + "/api/asmr/admin/uploads", true);
+        if (token) xhr.setRequestHeader("X-Admin-Token", token);
+        xhr.onload = function () {
+          var d = {};
+          try { d = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+          if (xhr.status >= 200 && xhr.status < 300 && d.ok !== false) resolve(d);
+          else reject(new Error(d.error || ("上传失败 (HTTP " + xhr.status + ")")));
+        };
+        xhr.onerror = function () { reject(new Error("网络错误，上传失败")); };
+        xhr.send(fd);
+      });
+    }).then(function () { done++; })
+      .catch(function (e) { failed++; toast(file.name + "：" + e.message, "bad"); })
+      .finally(maybeFinish);
+  });
+  function maybeFinish() {
+    if (done + failed === files.length) {
+      toast("上传完成：成功 " + done + "，失败 " + failed, done ? "ok" : "bad");
+      loadAsmrUploads();
+    }
+  }
+}
+
+function fillAsmrBatchOptions() {
+  var catSel = $("#asmr-batch-category");
+  if (catSel && catSel.options.length <= 1) {
+    ASMR_CATEGORIES.forEach(function (c) {
+      var op = document.createElement("option");
+      op.value = c.id; op.textContent = c.name;
+      catSel.appendChild(op);
+    });
+  }
+  var toolSel = $("#asmr-batch-tool");
+  if (toolSel && toolSel.options.length <= 1) {
+    ASMR_TOOL_LIST.forEach(function (t) {
+      var op = document.createElement("option");
+      op.value = t.id; op.textContent = t.name + "（" + t.category + "）";
+      toolSel.appendChild(op);
+    });
+  }
+}
+
 $("#refresh-asmr").addEventListener("click", loadAsmrUploads);
+$("#upload-asmr").addEventListener("click", function () { $("#asmr-upload-input").click(); });
+$("#asmr-upload-input").addEventListener("change", function () { uploadAsmrFiles(this.files); this.value = ""; });
+$("#asmr-batch-apply").addEventListener("click", applyAsmrBatch);
+$("#asmr-select-all").addEventListener("change", function () {
+  var on = this.checked;
+  $("#asmr-list").querySelectorAll("[data-f=select]").forEach(function (box) { box.checked = on; });
+});
 
 function loadInteractions(){
   var box = $("#ilist");

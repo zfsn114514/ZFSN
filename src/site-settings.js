@@ -256,6 +256,14 @@ export function normalizeSite(value = {}, strict = false) {
           while(list.length > nodeDefaults.length) list.pop();
         }
       }
+      /* FNF 入口：旧配置里没有它时插入首页前 8 个可见位（第 8 位），
+         并把末尾裁回 nodeDefaults.length，保证旧访客也能在首页点到 /fnf/。 */
+      const fnfDefault = nodeDefaults.find(n => n.icon === 'fnf');
+      const hasFnf = list.some(n => n.icon === 'fnf' || /^\/?fnf(?:\/|$)/i.test(n.href));
+      if(fnfDefault && !hasFnf) {
+        list.splice(Math.min(7, list.length), 0, { ...fnfDefault });
+        while(list.length > nodeDefaults.length) list.pop();
+      }
       for(const d of nodeDefaults) {
         if(list.length >= nodeDefaults.length) break;
         if(!list.some(n => n.href === d.href || n.icon === d.icon)) list.push({ ...d });
