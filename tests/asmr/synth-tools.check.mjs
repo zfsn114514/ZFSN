@@ -21,6 +21,16 @@ const EXPECTED = [
   ['nature', 'birds', '鸟鸣'],
   ['nature', 'crickets', '虫鸣'],
   ['nature', 'snow-calm', '雪 / 静风'],
+  // 工具库扩充（9 个）
+  ['weather', 'roof-rain', '屋顶雨'],
+  ['weather', 'car-rain', '车窗雨'],
+  ['weather', 'distant-rumble', '远处闷雷'],
+  ['fire', 'campfire', '篝火'],
+  ['fire', 'fireplace', '壁炉'],
+  ['flow', 'stream', '溪流'],
+  ['flow', 'waterfall', '瀑布'],
+  ['nature', 'wind-chimes', '风铃'],
+  ['nature', 'frogs', '蛙鸣'],
 ];
 
 /* 轻量伪造 Web Audio 环境：记录节点与连接关系 */
@@ -76,8 +86,8 @@ function makeEnv() {
   };
 }
 
-test('导出 11 个工具，id/分类/名称与契约一致', () => {
-  assert.equal(SYNTH_TOOLS.length, 11);
+test('导出 20 个工具（11 原有 + 9 扩充），id/分类/名称与契约一致', () => {
+  assert.equal(SYNTH_TOOLS.length, 20);
   const ids = SYNTH_TOOLS.map((t) => t.id);
   const expectedIds = EXPECTED.map(([, id]) => id);
   assert.deepEqual(ids, expectedIds);
@@ -176,6 +186,41 @@ test('雷雨工具调度闪电事件，emit(lightning, {strength 0..1})', async 
 
   inst.stop();
   inst.dispose();
+});
+
+test('扩充工具不误发闪电事件，且声音只连 env.input', async () => {
+  const NEW_IDS = ['roof-rain', 'car-rain', 'distant-rumble', 'campfire', 'fireplace', 'stream', 'waterfall', 'wind-chimes', 'frogs'];
+  for (const id of NEW_IDS) {
+    const tool = SYNTH_TOOLS.find((t) => t.id === id);
+    assert.ok(tool, `缺少扩充工具 ${id}`);
+    const env = makeEnv();
+    const inst = tool.create(env);
+    inst.start();
+    await new Promise((r) => setTimeout(r, 120));
+    const connected = env.nodes.some((n) => n.outputs.includes(env.input));
+    assert.ok(connected, `${id} 启动后应有节点连接到 env.input`);
+    assert.equal(env.events.filter((e) => e.type === 'lightning').length, 0, `${id} 不应 emit lightning`);
+    inst.stop();
+    inst.dispose();
+  }
+});
+
+test('火堆 / 蛙鸣 / 风铃等随机调度工具触发后仍可安全停止与重启', async () => {
+  for (const id of ['campfire', 'fireplace', 'stream', 'wind-chimes', 'frogs', 'distant-rumble']) {
+    const tool = SYNTH_TOOLS.find((t) => t.id === id);
+    const env = makeEnv();
+    const inst = tool.create(env);
+    for (const v of tool.variants) {
+      inst.setVariant(v.id);
+      inst.start();
+      if (typeof inst.trigger === 'function') inst.trigger();
+      await new Promise((r) => setTimeout(r, 80));
+      inst.setSpeed(1.5);
+      inst.setSpeed(0.5);
+      inst.stop();
+    }
+    inst.dispose();
+  }
 });
 
 test('setSpeed 越界被钳制在 0.5–1.5，不抛错', () => {

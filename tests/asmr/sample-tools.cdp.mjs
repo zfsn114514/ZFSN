@@ -1,4 +1,4 @@
-/* ZF ASMR #3 融合产物浏览器复验：16 个拟声素材工具加载、解码播放、变体切换、调速、分类归属。
+/* ZF ASMR 拟声素材工具浏览器复验（25 个：原有 16 + 扩充 9）：加载、解码播放、变体切换、调速、分类归属。
  * 运行：node --no-warnings tests/asmr/sample-tools.cdp.mjs
  * 前置：静态服务器 http://127.0.0.1:8931 已在仓库根目录启动（node tools/dev/static-server.mjs 8931）。
  */
@@ -16,7 +16,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const EXPECT = {
   pleasure: ['ear-pick', 'ear-cotton', 'ear-feather', 'ear-brush', 'ear-blow', 'ear-tap', 'ear-whisper'],
-  bottle: ['water-pour', 'bottle-glug', 'bottle-stir'],
+  bottle: ['water-pour', 'bottle-glug', 'bottle-stir', 'ice-clink', 'sparkling', 'straw'],
+  tactile: ['bubble-wrap', 'page-turn', 'hair-comb', 'scalp', 'glass-tap', 'wood-tap'],
   nsfw: ['nsfw-whisper', 'nsfw-breath', 'nsfw-blow', 'nsfw-kiss', 'nsfw-heartbeat', 'nsfw-sheets'],
 };
 
@@ -30,13 +31,15 @@ try {
   const info = await evalJs(`(function(){var a=window.__asmr;var by={};a.state.cats.forEach(function(c){by[c.id]=c.tools.map(function(t){return t.id})});
     return {total:a.tools.length, ids:a.tools.map(function(t){return t.id}), by:by,
       nsfwFlags:a.tools.filter(function(t){return t.nsfw}).map(function(t){return t.id})};})()`);
-  const sampleIds = [...EXPECT.pleasure, ...EXPECT.bottle, ...EXPECT.nsfw];
+  const sampleIds = [...EXPECT.pleasure, ...EXPECT.bottle, ...EXPECT.tactile, ...EXPECT.nsfw];
   for (const id of sampleIds) assert.ok(info.ids.includes(id), `缺少素材工具 ${id}`);
-  console.log('  init:', JSON.stringify({ total: info.total, pleasure: info.by.pleasure?.length, bottle: info.by.bottle?.length, nsfw: info.by.nsfw?.length }));
+  console.log('  init:', JSON.stringify({ total: info.total, pleasure: info.by.pleasure?.length, bottle: info.by.bottle?.length, tactile: info.by.tactile?.length, nsfw: info.by.nsfw?.length }));
   assert.deepEqual(info.by.pleasure, EXPECT.pleasure, 'pleasure 分类 7 工具');
-  assert.deepEqual(info.by.bottle, EXPECT.bottle, 'bottle 分类 3 工具');
+  assert.deepEqual(info.by.bottle, EXPECT.bottle, 'bottle 分类 6 工具（3 原有 + 冰块 / 气泡水 / 吸管）');
+  assert.deepEqual(info.by.tactile, EXPECT.tactile, 'tactile 分类 6 工具（气泡纸 / 翻书 / 梳头 / 头皮 / 玻璃敲击 / 木质敲击）');
   assert.deepEqual(info.by.nsfw, EXPECT.nsfw, 'nsfw 分类 6 工具');
   assert.deepEqual([...info.nsfwFlags].sort(), [...EXPECT.nsfw].sort(), 'nsfw 工具必须带 nsfw:true');
+  assert.equal(info.total, 46, '内置工具总数应为 46（20 合成 + 25 素材 + 小音箱）');
 
   // ── 2. 分类面板渲染 + 截图 ──────────────────────────────────────
   await evalJs(`document.querySelector('.tool-cat[data-cat="pleasure"]').click()`);
@@ -102,6 +105,28 @@ try {
   assert.ok(otherRes.names.some((n) => /^water_glug-01\.mp3:/.test(n) && !/:0$/.test(n)), '水瓶咕嘟主文件应成功解码');
   assert.ok(otherRes.names.some((n) => /^nsfw_kiss-01\.mp3:/.test(n) && !/:0$/.test(n)), '轻吻主文件应成功解码');
 
+  await evalJs(`window.__asmr.clearPlaced()`);
+  await wait(200);
+
+  // ── 7. 扩充素材：触发音面板 + 气泡纸 / 冰块 / 气泡水 解码播放 ──────
+  await evalJs(`document.querySelector('.tool-cat[data-cat="tactile"]').click()`);
+  await wait(300);
+  const tactileCards = await evalJs(`[].map.call(document.querySelectorAll('.tool-panel .tool-card'),function(c){return c.dataset.id})`);
+  assert.deepEqual(tactileCards, EXPECT.tactile, '触发音面板应渲染 6 张卡片');
+  await tab.screenshot(path.join(SHOTS, 'asmr-sample-tactile.png'));
+  await evalJs(`(function(){var a=window.__asmr;a.clearPlaced();
+    window.__exp=[a.placeTool('bubble-wrap',0.3,0.5,{on:true,volume:0.6}),a.placeTool('ice-clink',0.5,0.5,{on:true,volume:0.6}),a.placeTool('sparkling',0.7,0.5,{on:true,volume:0.6})];})()`);
+  await wait(2000);
+  const expRes = await evalJs(`(async function(){var a=window.__asmr;var names=[];
+    for (var ent of a.engine._buffers.entries()) { var b=null;try{b=await ent[1];}catch(e){}
+      names.push(ent[0].split('/').pop()+":"+(b?Math.round(b.duration*100)/100:0)); }
+    return {playing:a.state.placed.map(function(p){return p.chain.playing}), ids:a.state.placed.map(function(p){return p.toolId}), names:names};})()`);
+  console.log('  expansion:', JSON.stringify(expRes));
+  assert.deepEqual(expRes.ids, ['bubble-wrap', 'ice-clink', 'sparkling'], '扩充素材工具应可放置');
+  assert.ok(expRes.playing.every(Boolean), '扩充素材工具放置后应在播放');
+  assert.ok(expRes.names.some((n) => /^bubble_wrap-01\.mp3:/.test(n) && !/:0$/.test(n)), '气泡纸主文件应成功解码');
+  assert.ok(expRes.names.some((n) => /^ice_clink-01\.mp3:/.test(n) && !/:0$/.test(n)), '冰块主文件应成功解码');
+  assert.ok(expRes.names.some((n) => /^sparkling-01\.mp3:/.test(n) && !/:0$/.test(n)), '气泡水主文件应成功解码');
   await evalJs(`window.__asmr.clearPlaced()`);
   await wait(200);
   console.log('sample-tools.cdp: ok');

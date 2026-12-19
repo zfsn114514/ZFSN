@@ -1,7 +1,7 @@
-// ZF ASMR · 拟声素材工具（#3 融合产物）
+// ZF ASMR · 拟声素材工具（AI 文生音频融合产物）
 // 自动生成：node tools/dev/build-asmr-samples.mjs —— 请勿手改；素材改动后重跑脚本。
 // 音频文件：asmr/audio/<category>/<tool>/<file>.mp3（AI 文生音频筛选入库，见 asmr/ATTRIBUTIONS.md）
-// 16 个工具：pleasure 掏耳朵 7 · bottle 水瓶 3 · nsfw 6（nsfw: true，亲密暗示向）
+// 25 个工具：pleasure 7 · bottle 6 · nsfw 6 · tactile 6
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -367,6 +367,127 @@ export const SAMPLE_TOOLS = [
     audio: {
       "a": { file: "../audio/nsfw/nsfw_sheets/nsfw_sheets-01.mp3", loop: true },
       "b": { file: "../audio/nsfw/nsfw_sheets/nsfw_sheets-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "bubble-wrap",
+    name: "气泡纸",
+    category: "tactile",
+    icon: "💭",
+    nsfw: false,
+    desc: "薄气泡膜上小气泡逐个捏破的轻脆爆响，连续多粒、带轻柔气压释放。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"大气泡/大颗粒气泡膜捏破"}],
+    audio: {
+      "a": { file: "../audio/tactile/bubble_wrap/bubble_wrap-01.mp3", loop: false },
+      "b": { file: "../audio/tactile/bubble_wrap/bubble_wrap-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "page-turn",
+    name: "翻书",
+    category: "tactile",
+    icon: "📖",
+    nsfw: false,
+    desc: "纸质书页逐页翻动的沙沙摩擦声，薄纸滑过、纸边轻触的干燥脆响。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"厚杂志/铜版纸快速翻页"}],
+    audio: {
+      "a": { file: "../audio/tactile/page_turn/page_turn-01.mp3", loop: false },
+      "b": { file: "../audio/tactile/page_turn/page_turn-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "hair-comb",
+    name: "梳头",
+    category: "tactile",
+    icon: "💇",
+    nsfw: false,
+    desc: "细齿梳从发根到发梢梳理头发的细腻摩擦声，齿间发丝顺滑掠过。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"木梳/宽齿梳轻柔梳头"}],
+    audio: {
+      "a": { file: "../audio/tactile/hair_comb/hair_comb-01.mp3", loop: false },
+      "b": { file: "../audio/tactile/hair_comb/hair_comb-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "scalp",
+    name: "头皮",
+    category: "tactile",
+    icon: "💆",
+    nsfw: false,
+    desc: "指腹在干燥发丝与头皮上轻柔抓挠按摩，细腻的干燥摩擦沙沙声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/tactile/scalp/scalp-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "glass-tap",
+    name: "玻璃敲击",
+    category: "tactile",
+    icon: "🥃",
+    nsfw: false,
+    desc: "指甲或小勺轻敲玻璃杯壁，清脆明亮并带自然余韵的叮声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"厚玻璃瓶"}],
+    audio: {
+      "a": { file: "../audio/tactile/glass_tap/glass_tap-01.mp3", loop: false },
+      "b": { file: "../audio/tactile/glass_tap/glass_tap-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "wood-tap",
+    name: "木质敲击",
+    category: "tactile",
+    icon: "🪑",
+    nsfw: false,
+    desc: "指甲与指节轻敲实木桌面或木盒，温润短促的木质感敲击",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/tactile/wood_tap/wood_tap-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "ice-clink",
+    name: "冰块",
+    category: "bottle",
+    icon: "🧊",
+    nsfw: false,
+    desc: "装满冰块的玻璃杯内冰块相互碰撞晃动，清脆叮当的玻璃与冰块声，伴轻微液体晃动。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/water/ice_clink/ice_clink-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "sparkling",
+    name: "气泡水",
+    category: "bottle",
+    icon: "💦",
+    nsfw: false,
+    desc: "刚倒入杯中的碳酸气泡水持续细密明亮的气泡噼啪声，连续均匀，适合循环播放。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/water/sparkling/sparkling-01.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "straw",
+    name: "吸管",
+    category: "bottle",
+    icon: "🥤",
+    nsfw: false,
+    desc: "用吸管吸饮冷饮的轻碰杯壁与嘴唇吸啜声，收尾杯底残留细微咕噜声，无人声说话。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/water/straw/straw-01.mp3", loop: false },
     },
   }),
 ];

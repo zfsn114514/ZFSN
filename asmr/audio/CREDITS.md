@@ -1,10 +1,10 @@
 # ASMR 音频素材授权与署名清单
 
-_生成时间：2026-12-19T18:43:04+08:00_
+_生成时间：2026-12-19T19:43:26+08:00_
 
-- AI 文生音频（筛选后入库）：16 项
+- AI 文生音频（筛选后入库）：25 项
 - CC0 / CC-BY 外部素材：0 项
-- 素材总数：16 项，文件数：31，总大小：1179 KB
+- 素材总数：25 项，文件数：44，总大小：3054 KB
 
 ## 外部素材署名（CC0 / CC-BY）
 
@@ -25,12 +25,22 @@ _生成时间：2026-12-19T18:43:04+08:00_
 | 水瓶咕嘟 (`water_glug`) | water | `water/water_glug/water_glug-01.mp3` | 7.5 | 89.1 | 是 | ai | AI-generated | 4 |
 | 搅拌 (`water_stir`) | water | `water/water_stir/water_stir-01.mp3` | 7.22 | 85.7 | 是 | ai | AI-generated | 4 |
 | 耳语 (`nsfw_whisper`) | nsfw | `nsfw/nsfw_whisper/nsfw_whisper-01.mp3` | 6.88 | 67.9 | 否 | ai | AI-generated | 3 |
-| 呼吸 (`nsfw_breath`) | nsfw | `nsfw/nsfw_breath/nsfw_breath-01.mp3` | 10.0 | 98.3 | 是 | ai | AI-generated | 3 |
+| 呼吸 (`nsfw_breath`) | nsfw | `nsfw/nsfw_breath/nsfw_breath-01.mp3` | 10 | 98.3 | 是 | ai | AI-generated | 3 |
 | 吹气 (`nsfw_blow`) | nsfw | `nsfw/nsfw_blow/nsfw_blow-01.mp3` | 7.43 | 73.3 | 否 | ai | AI-generated | 3 |
 | 轻吻 (`nsfw_kiss`) | nsfw | `nsfw/nsfw_kiss/nsfw_kiss-01.mp3` | 3.79 | 30.4 | 否 | ai | AI-generated | 3 |
 | 心跳 (`nsfw_heartbeat`) | nsfw | `nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3` | 7.9 | 78.1 | 是 | ai | AI-generated | 3 |
-| 床单摩擦 (`nsfw_sheets`) | nsfw | `nsfw/nsfw_sheets/nsfw_sheets-01.mp3` | 8.0 | 79.1 | 是 | ai | AI-generated | 3 |
+| 床单摩擦 (`nsfw_sheets`) | nsfw | `nsfw/nsfw_sheets/nsfw_sheets-01.mp3` | 8 | 79.1 | 是 | ai | AI-generated | 3 |
+| 气泡纸 (`bubble_wrap`) | tactile | `tactile/bubble_wrap/bubble_wrap-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 2 |
+| 翻书 (`page_turn`) | tactile | `tactile/page_turn/page_turn-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 2 |
+| 梳头 (`hair_comb`) | tactile | `tactile/hair_comb/hair_comb-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 2 |
+| 头皮 (`scalp`) | tactile | `tactile/scalp/scalp-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 玻璃敲击 (`glass_tap`) | tactile | `tactile/glass_tap/glass_tap-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 木质敲击 (`wood_tap`) | tactile | `tactile/wood_tap/wood_tap-01.mp3` | 5.98 | 58.7 | 否 | ai | AI-generated | 1 |
+| 冰块 (`ice_clink`) | water | `water/ice_clink/ice_clink-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 气泡水 (`sparkling`) | water | `water/sparkling/sparkling-01.mp3` | 6.03 | 59.2 | 是 | ai | AI-generated | 1 |
+| 吸管 (`straw`) | water | `water/straw/straw-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
 
 ## 内容说明
 
 - NSFW 分类素材仅为亲密暗示氛围声（耳语、呼吸、吹气、轻吻、心跳、床单摩擦），不含任何露骨色情内容。
+- 工具库扩充新增 9 个 AI 素材（tactile 触发音 6：气泡纸 / 翻书 / 梳头 / 头皮 / 玻璃敲击 / 木质敲击；water→bottle 冰饮 3：冰块 / 气泡水 / 吸管），均由 `text_to_audio_plus` 文生音频后经 44.1kHz 单声道 80kbps mp3 压缩入库，单文件 ≤ 61KB。

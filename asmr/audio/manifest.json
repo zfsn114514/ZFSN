@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-19T18:43:04+08:00",
+  "generatedAt": "2026-12-19T19:43:26+08:00",
   "base": "asmr/audio/",
   "categories": {
     "ear": [
@@ -15,7 +15,10 @@
     "water": [
       "water_pour",
       "water_glug",
-      "water_stir"
+      "water_stir",
+      "ice_clink",
+      "sparkling",
+      "straw"
     ],
     "nsfw": [
       "nsfw_whisper",
@@ -24,6 +27,14 @@
       "nsfw_kiss",
       "nsfw_heartbeat",
       "nsfw_sheets"
+    ],
+    "tactile": [
+      "bubble_wrap",
+      "page_turn",
+      "hair_comb",
+      "scalp",
+      "glass_tap",
+      "wood_tap"
     ]
   },
   "tools": [
@@ -210,7 +221,7 @@
         {
           "path": "ear/ear_whisper/ear_whisper-02.mp3",
           "bytes": 96906,
-          "duration_sec": 8.0
+          "duration_sec": 8
         }
       ],
       "loop": true,
@@ -322,7 +333,7 @@
         {
           "path": "nsfw/nsfw_whisper/nsfw_whisper-02.mp3",
           "bytes": 60648,
-          "duration_sec": 6.0
+          "duration_sec": 6
         }
       ],
       "loop": false,
@@ -345,16 +356,16 @@
         {
           "path": "nsfw/nsfw_breath/nsfw_breath-01.mp3",
           "bytes": 100615,
-          "duration_sec": 10.0
+          "duration_sec": 10
         },
         {
           "path": "nsfw/nsfw_breath/nsfw_breath-02.mp3",
           "bytes": 90689,
-          "duration_sec": 9.0
+          "duration_sec": 9
         }
       ],
       "loop": true,
-      "duration_sec": 10.0,
+      "duration_sec": 10,
       "size_bytes": 100615,
       "format": "mp3",
       "source": "ai",
@@ -452,16 +463,16 @@
         {
           "path": "nsfw/nsfw_sheets/nsfw_sheets-01.mp3",
           "bytes": 81044,
-          "duration_sec": 8.0
+          "duration_sec": 8
         },
         {
           "path": "nsfw/nsfw_sheets/nsfw_sheets-02.mp3",
           "bytes": 81044,
-          "duration_sec": 8.0
+          "duration_sec": 8
         }
       ],
       "loop": true,
-      "duration_sec": 8.0,
+      "duration_sec": 8,
       "size_bytes": 81044,
       "format": "mp3",
       "source": "ai",
@@ -469,6 +480,233 @@
       "attribution": null,
       "source_url": null,
       "prompt": "ASMR close-up binaural dry recording, no music, no narration, no ambient noise. Bedsheet rustling and fabric friction from a gentle body turning on the bed: soft swishing crinkling cloth sounds, light continuous movement, quiet cotton sheet texture, clean close microphone, loopable."
+    },
+    {
+      "id": "bubble_wrap",
+      "category": "tactile",
+      "name_zh": "气泡纸",
+      "description": "薄气泡膜上小气泡逐个捏破的轻脆爆响，连续多粒、带轻柔气压释放。",
+      "primary": "tactile/bubble_wrap/bubble_wrap-01.mp3",
+      "files": [
+        {
+          "path": "tactile/bubble_wrap/bubble_wrap-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        },
+        {
+          "path": "tactile/bubble_wrap/bubble_wrap-02.mp3",
+          "bytes": 57513,
+          "duration_sec": 5.72
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Popping small bubbles in a thin bubble wrap sheet: a series of light, crisp, short plastic pop sounds, continuous numerous tiny bubbles popped one by one with fingers, soft airy crackle between pops, gentle finger pressure. no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "page_turn",
+      "category": "tactile",
+      "name_zh": "翻书",
+      "description": "纸质书页逐页翻动的沙沙摩擦声，薄纸滑过、纸边轻触的干燥脆响。",
+      "primary": "tactile/page_turn/page_turn-01.mp3",
+      "files": [
+        {
+          "path": "tactile/page_turn/page_turn-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        },
+        {
+          "path": "tactile/page_turn/page_turn-02.mp3",
+          "bytes": 60126,
+          "duration_sec": 5.98
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Turning pages of a plain paper book: soft paper rustle, thin sheets sliding and flipping one after another, gentle dry crackle of paper brushing paper, light finger contact along the page edges, relaxed slow page turns. no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "hair_comb",
+      "category": "tactile",
+      "name_zh": "梳头",
+      "description": "细齿梳从发根到发梢梳理头发的细腻摩擦声，齿间发丝顺滑掠过。",
+      "primary": "tactile/hair_comb/hair_comb-01.mp3",
+      "files": [
+        {
+          "path": "tactile/hair_comb/hair_comb-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        },
+        {
+          "path": "tactile/hair_comb/hair_comb-02.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Brushing long hair with a fine-tooth plastic comb: delicate hair strands slipping through fine comb teeth, soft friction and gentle scraping from root to tip, smooth continuous brushing strokes, faint hair rustle along the comb path. no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "scalp",
+      "category": "tactile",
+      "name_zh": "头皮",
+      "description": "指腹在干燥发丝与头皮上轻柔抓挠按摩，细腻的干燥摩擦沙沙声",
+      "primary": "tactile/scalp/scalp-01.mp3",
+      "files": [
+        {
+          "path": "tactile/scalp/scalp-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up dry scalp massage and scratching: soft fingertips gently rubbing and scratching short dry hair on the scalp, delicate fine dry rustle and light friction sounds, slow soothing strokes, no water, no shampoo, close binaural recording, minimal reverb, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "glass_tap",
+      "category": "tactile",
+      "name_zh": "玻璃敲击",
+      "description": "指甲或小勺轻敲玻璃杯壁，清脆明亮并带自然余韵的叮声",
+      "primary": "tactile/glass_tap/glass_tap-01.mp3",
+      "files": [
+        {
+          "path": "tactile/glass_tap/glass_tap-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        },
+        {
+          "path": "tactile/glass_tap/glass_tap-02.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up glass tapping: fingernails and a small spoon gently tapping the thin wall of a clear drinking glass, crisp bright high-pitched ding with natural ringing resonance, intimate dry recording, quiet room, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "wood_tap",
+      "category": "tactile",
+      "name_zh": "木质敲击",
+      "description": "指甲与指节轻敲实木桌面或木盒，温润短促的木质感敲击",
+      "primary": "tactile/wood_tap/wood_tap-01.mp3",
+      "files": [
+        {
+          "path": "tactile/wood_tap/wood_tap-01.mp3",
+          "bytes": 60126,
+          "duration_sec": 5.98
+        }
+      ],
+      "loop": false,
+      "duration_sec": 5.98,
+      "size_bytes": 60126,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up wood tapping: fingernails and knuckles gently tapping a solid wooden tabletop or wooden box, warm short wooden taps with a soft thock, slightly irregular calm rhythm, dry intimate recording, minimal reverb, quiet room, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "ice_clink",
+      "category": "water",
+      "name_zh": "冰块",
+      "description": "装满冰块的玻璃杯内冰块相互碰撞晃动，清脆叮当的玻璃与冰块声，伴轻微液体晃动。",
+      "primary": "water/ice_clink/ice_clink-01.mp3",
+      "files": [
+        {
+          "path": "water/ice_clink/ice_clink-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound, a glass tumbler full of ice cubes being gently swirled: crisp clinking and tinkling as ice cubes knock against each other and the glass wall, light liquid sloshing between the cubes, clear glassy chime texture, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "sparkling",
+      "category": "water",
+      "name_zh": "气泡水",
+      "description": "刚倒入杯中的碳酸气泡水持续细密明亮的气泡噼啪声，连续均匀，适合循环播放。",
+      "primary": "water/sparkling/sparkling-01.mp3",
+      "files": [
+        {
+          "path": "water/sparkling/sparkling-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": true,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, clean dry sound, freshly poured carbonated sparkling water in a glass: dense fine bright fizz, continuous even tiny bubble pops and crackling, steady uniform bubbling, loopable soda water sound effect, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "straw",
+      "category": "water",
+      "name_zh": "吸管",
+      "description": "用吸管吸饮冷饮的轻碰杯壁与嘴唇吸啜声，收尾杯底残留细微咕噜声，无人声说话。",
+      "primary": "water/straw/straw-01.mp3",
+      "files": [
+        {
+          "path": "water/straw/straw-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry intimate sound, sipping a cold drink through a plastic straw: light straw touching the glass wall, soft sucking and gentle slurping through the straw, faint gurgle of the last few sips at the bottom of the cup, no voices, no talking, no music, no background hum, 6 seconds"
     }
   ],
   "credits": []

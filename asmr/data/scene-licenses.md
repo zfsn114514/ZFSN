@@ -1,37 +1,83 @@
 # ZF ASMR 场景底图来源与授权
 
-本目录存放 ASMR 场景系统的 12 张 16:9 底图（1600×900，WebP，单张 ≤ 200KB）。
-除 `day-thunderstorm.webp` 为 AI 生成补齐外，其余 11 张均来自 Wikimedia Commons 上采用 CC BY / CC BY-SA 授权的实景照片。
+本目录存放 ASMR 场景系统的 12 张 16:9 高清底图（2560×1440，WebP，单张约 520–590KB）。
+**12 张全部为 AI 生成**（Doubao image_gen / Seedream 5.5，2026-12-19 生成），无第三方版权限制，可自由使用；如后续手动替换为实拍图，请同步更新本文件与 `manifest.json`。
 
-- 检索与获取日期：2026-12-19（Wikimedia Commons API）
-- 处理方式：下载 1920px 缩略图 → 居中（或按构图微调）裁切为 16:9 → 缩放至 1600×900 → WebP 有损压缩（无 EXIF）
-- 授权要求：CC BY / CC BY-SA 素材必须保留署名（作者 + 授权名称 + 原始链接）；其中 CC BY-SA 素材为改编作品（裁切/缩放/转码），改编图继续按原版本 CC BY-SA 授权发布。若后续手动替换某张图，请同步更新本文件与 `manifest.json`。
+> 说明：首版曾采用 Wikimedia Commons 的 CC BY / CC BY-SA 实拍图，因压缩后偏模糊且部分画面含人物/车辆，已按反馈全部重做为高清、纯自然风景、无人物无车辆的版本；原实拍图及其授权记录不再随本目录分发。
+
+- 画面要求：自然风景、绝对无人物（无剪影/人影）、无车辆人群、无建筑、无文字/水印
+- 生成尺寸：模型输出 2048×1152 PNG → LANCZOS 放大至 2560×1440 → WebP 高质量编码（质量 84–97，单张 529–595KB，未为体积牺牲清晰度）
+- 处理日期：2026-12-19
 
 ## 底图清单
 
-| 文件 | 场景 | 作者 / 来源 | 授权 | 原始页面 URL | AI 生成 | 备注 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `day-sunny.webp` | 白天 · 晴 | Basile Morin（Wikimedia Commons） | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Sunny_green_paddy_fields_with_water_reflection.jpg | 否 | 蓝天白云下的绿色稻田与水面倒影，明亮晴朗 |
-| `day-light-rain.webp` | 白天 · 小雨 | Triplec85（Wikimedia Commons） | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Nieselregen_in_Tauberbischofsheim_im_Januar_2023.jpg | 否 | 阴天湿漉漉的乡间步道，细雨蒙蒙 |
-| `day-moderate-rain.webp` | 白天 · 中雨 | Gennady Grachev from Moscow, Russia（Wikimedia Commons） | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Moscow,_Korovy_Val_Street,_rainy_day_(30302698243).jpg | 否 | 雨天城市街道，打伞行人与湿滑路面 |
-| `day-heavy-rain.webp` | 白天 · 大雨 | Andre Carrotflower（Wikimedia Commons） | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Wet_%26_Wild_Main_Street,_Buffalo,_New_York_-_20220926.jpg | 否 | 暴雨中的城市街道，车辆溅起大片水花 |
-| `day-thunderstorm.webp` | 白天 · 雷雨 | ZFSN / Doubao image_gen（文生图） | AI 生成，可手动替换 | https://aka.doubaocdn.com/s/siEL5kvP9y | 是 | AI 生成：白天积雨云、闪电与雨幕下的原野小镇 |
-| `day-snow.webp` | 白天 · 雪 | LudwigSebastianMicheler（Wikimedia Commons） | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Snowfall_in_Germany,_Marburg_(1)_2016-02-26.JPG | 否 | 白天漫天飞雪，雪花落在枯枝上 |
-| `night-sunny.webp` | 夜晚 · 晴 | G. Hüdepohl (atacamaphoto.com)/ESO（Wikimedia Commons） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Starry_night_at_the_Atacama_Desert_coast_(gerd_huedepohl_9).jpg | 否 | 晴朗夜空下的海岸岩石与银河星野 |
-| `night-light-rain.webp` | 夜晚 · 小雨 | Billie Grace Ward from New York, USA（Wikimedia Commons） | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Rainy_Night_(31046988540).jpg | 否 | 夜晚城市小雨，湿润路面倒映楼宇灯光 |
-| `night-moderate-rain.webp` | 夜晚 · 中雨 | Eden, Janine and Jim from New York City（Wikimedia Commons） | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Broadway_Reflections_(50592572326).jpg | 否 | 夜晚雨中街口，路面彩色霓虹倒影 |
-| `night-heavy-rain.webp` | 夜晚 · 大雨 | Alec Perkins from Hoboken, USA（Wikimedia Commons） | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Caught_in_the_downpour_(6957841652).jpg | 否 | 夜里路灯下倾盆大雨，雨丝密集 |
-| `night-thunderstorm.webp` | 夜晚 · 雷雨 | Maxime Raynal from France（Wikimedia Commons） | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Port_and_lighthouse_overnight_storm_with_lightning_in_Port-la-Nouvelle.jpg | 否 | 夜晚海港栈桥上空闪电划破紫色雷云 |
-| `night-snow.webp` | 夜晚 · 雪 | W.carter（Wikimedia Commons） | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Snow_under_a_street_lamp_in_Tuntorp_4.jpg | 否 | 夜晚路灯暖光下雪花纷飞 |
+| 文件 | 场景 | 来源 / 作者 | 授权 | 生成结果链接 | 语义说明 |
+| --- | --- | --- | --- | --- | --- |
+| `day-sunny.webp` | 白天 · 晴 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/VWTdUy6mJg | 阳光明媚的山间湖泊，蓝天白云、翠绿草甸与野花，湖面倒映青山 |
+| `day-light-rain.webp` | 白天 · 小雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/Tr6un2xPqH | 细雨中的竹林山径，薄雾缭绕，湿润石板路与挂着水珠的竹叶 |
+| `day-moderate-rain.webp` | 白天 · 中雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/8JUHZV5y8B | 雨中的开阔湖面与芦苇荡，清晰雨丝，水面泛起密集涟漪 |
+| `day-heavy-rain.webp` | 白天 · 大雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/NGkbGrWcH6 | 倾盆大雨中的原野湿地，低垂乌云，粗重雨幕与水洼溅起的水花 |
+| `day-thunderstorm.webp` | 白天 · 雷雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/zd7kBGZNEJ | 白昼雷雨，积雨云下闪电劈向远山，远处雨幕倾泻 |
+| `day-snow.webp` | 白天 · 雪 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/ntGmRsyaMH | 大雪纷飞的针叶松林与雪山谷地，松枝积雪，雪花飘落 |
+| `night-sunny.webp` | 夜晚 · 晴 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/OdQd2U3WF0 | 晴朗夜空银河横跨，雪山针叶林与高山湖泊的镜面倒影 |
+| `night-light-rain.webp` | 夜晚 · 小雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/pOdcKRbtbZ | 夜色中小雨轻落湖面，薄雾笼罩芦苇与树林，云隙透出微弱月光 |
+| `night-moderate-rain.webp` | 夜晚 · 中雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/J4UONAcg1I | 夜晚中雨的山间湖泊，雨丝清晰、湖面涟漪，松林与远山轮廓 |
+| `night-heavy-rain.webp` | 夜晚 · 大雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/VoCXKKDfRR | 夜晚暴雨中的山间溪流岩石，狂风压弯树木，密集雨幕与水雾 |
+| `night-thunderstorm.webp` | 夜晚 · 雷雨 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/ulEfLixx67 | 夜晚雷暴，分叉闪电劈向海面与海岸山脉，紫蓝色雷云翻涌 |
+| `night-snow.webp` | 夜晚 · 雪 | ZFSN / Doubao image_gen（Seedream 5.5） | AI 生成，无第三方版权（可手动替换） | https://aka.doubaocdn.com/s/a7yFTVBIZG | 月光下大雪纷飞的雪松林与山谷，鹅毛雪花与厚厚积雪 |
 
-## AI 生成说明
+## 生成提示词
 
-- `day-thunderstorm.webp`（白天 · 雷雨）：公开授权图库中未找到合适的「白天 + 雷雨闪电」实景照片，使用本任务内的图片生成模型（Doubao image_gen / Seedream 5.5）生成，画面为写实摄影风格。
-- 该图无第三方版权限制，可直接使用；如需完全实拍，可手动替换同名文件（建议 1600×900 WebP，≤200KB）并更新上表。
-- 生成提示词：写实摄影风格：白天的雷雨天气实景。低压的深灰色积雨云覆盖天空，一道明亮的闪电从云层劈向远方地平线，远处可见密集的雨幕和被雨淋湿的绿色原野与低矮城镇轮廓，白昼阴天的自然天光，地面湿润反光，广角 16:9 横向构图，画面中没有人物、没有文字、没有水印，高细节，照片级真实感。
+### `day-sunny.webp`（白天 · 晴）
+
+超高清写实自然风景摄影：阳光明媚的白天，清澈的山间湖泊倒映着蓝天白云，湖边是开满野花的翠绿草甸和茂密树木，远处是层叠的青山，阳光穿过树叶形成柔和光斑，空气通透，画面纯净开阔，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有船、没有建筑、没有文字、没有水印。照片级真实感，超清细节，高动态范围。
+
+### `day-light-rain.webp`（白天 · 小雨）
+
+超高清写实自然风景摄影：白天的小雨天，葱郁的竹林与森林小径被细雨打湿，空气中弥漫薄雾，树叶和竹叶上挂着晶莹水珠，青石板小路湿润反光，远处山峦在雨雾中若隐若现，柔和阴天自然光，清新湿润的氛围，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有文字、没有水印。照片级真实感，超清细节。
+
+### `day-moderate-rain.webp`（白天 · 中雨）
+
+超高清写实自然风景摄影：白天的中雨天气，开阔的湖面被雨点打出密集涟漪，清晰的细密雨丝从灰白天空落下，湖边是湿润的绿色芦苇和原野，远处山丘笼罩在雨幕中，自然阴天光线通透，雨意明显而不昏暗，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有文字、没有水印。照片级真实感，超清细节。
+
+### `day-heavy-rain.webp`（白天 · 大雨）
+
+超高清写实自然风景摄影：白天的大雨倾盆而下，密集粗重的雨幕打在开阔的原野和积水的草地上，水洼溅起明显水花，天空乌云低沉但仍是白昼天光，远处树林在雨幕中模糊，风把草木吹斜，真实强烈的暴雨氛围，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有文字、没有水印。照片级真实感，超清细节。
+
+### `day-thunderstorm.webp`（白天 · 雷雨）
+
+超高清写实自然风景摄影：白天的雷雨天气，开阔的原野与远山上方压低着厚重的深灰色积雨云，一道明亮分叉的闪电从云层劈向远方山脊，远处倾盆雨幕清晰可见，近处湿润的草地和水洼反射天光，白昼阴天的自然天光，云层细节丰富，震撼而不昏暗，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有文字、没有水印。照片级真实感，超清细节。
+
+### `day-snow.webp`（白天 · 雪）
+
+超高清写实自然风景摄影：白天的大雪天气，漫天雪花纷飞，覆盖厚厚白雪的针叶松林与山谷，松枝上堆积蓬松积雪，远处雪山在雪雾中若隐若现，柔和的白天雪天散射光，空气清冷通透，飘落的雪花大小有层次，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有脚印、没有文字、没有水印。照片级真实感，超清细节。
+
+### `night-sunny.webp`（夜晚 · 晴）
+
+超高清写实自然风景摄影：晴朗的夜晚，璀璨银河横跨深蓝色夜空，繁星密布，远方是剪影般的连绵雪山与针叶林，前景是平静如镜的高山湖泊，湖面完整倒映星空与山脉，空气极为通透，冷蓝色宁静夜色，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有人造灯光、没有文字、没有水印。照片级真实感，超清细节。
+
+### `night-light-rain.webp`（夜晚 · 小雨）
+
+超高清写实自然风景摄影：夜晚的小雨天气，细密轻柔的雨丝在夜色中飘落，平静的湖面泛起细小涟漪，薄雾笼罩湖岸的芦苇和树林，云层缝隙透出淡淡的月光照亮水面，冷蓝灰的静谧雨夜氛围，湖畔自然景色，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有人造灯光、没有文字、没有水印。照片级真实感，超清细节。
+
+### `night-moderate-rain.webp`（夜晚 · 中雨）
+
+超高清写实自然风景摄影：夜晚的中雨天气，密集清晰的雨丝在夜色中落下，山间湖泊被雨点打出大片涟漪，湖岸的松林与远山在雨幕中形成深色轮廓，低垂的雨云间透出微弱月光，冷蓝绿色夜色调，雨水打湿岸边岩石与苔藓，氛围清凉安静，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有人造灯光、没有文字、没有水印。照片级真实感，超清细节。
+
+### `night-heavy-rain.webp`（夜晚 · 大雨）
+
+超高清写实自然风景摄影：夜晚的暴雨天气，狂风骤雨倾盆而下，粗重密集的雨幕在微弱天光中清晰可见，雨水狠狠砸在山间溪流和岩石上溅起水花与白色水雾，岸边树木被风雨压弯，深色乌云翻滚，真实的暗夜暴雨氛围，自然光照明，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有人造灯光、没有文字、没有水印。照片级真实感，超清细节。
+
+### `night-thunderstorm.webp`（夜晚 · 雷雨）
+
+超高清写实自然风景摄影：夜晚的雷雨天气，壮观的分叉闪电劈向远方的海面与海岸山脉，紫蓝色雷云翻涌，云层被闪电照亮，海面波浪起伏，远处雨幕倾泻，自然闪电照亮云层与海面的细节，震撼逼真，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有船只、没有建筑、没有人造灯光、没有文字、没有水印。照片级真实感，超清细节。
+
+### `night-snow.webp`（夜晚 · 雪）
+
+超高清写实自然风景摄影：夜晚的大雪天气，鹅毛大雪在深蓝色的夜色中纷纷飘落，厚厚的积雪覆盖针叶松林与山谷，清冷明亮的月光穿过薄云照亮雪地和飘雪，松枝上积雪堆叠，远处雪山静谧，空气晶莹通透，蓝白色宁静雪夜氛围，16:9 横向广角构图。画面中绝对没有人物、没有人影剪影、没有车辆、没有建筑、没有脚印、没有人造灯光、没有文字、没有水印。照片级真实感，超清细节。
 
 ## 校验
 
 - 12 张文件齐全，命名与 `asmr/js/scenes.js` 约定一致（`<period>-<weather>.webp`）。
-- 尺寸均为 1600×900，单张最大 194.9KB（≤200KB），总量 2076.2KB（≤3MB）。
-- 完整文件名映射见同目录 `manifest.json`。
+- 尺寸均为 2560×1440，单张最大 594.4KB（约 600KB 以内），总量 6815.6KB。
+- 完整文件名映射与文件字节数见同目录 `manifest.json`。

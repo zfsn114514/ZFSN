@@ -137,7 +137,7 @@ function makeMyTool(item) {
 
 function makePubTool(item) {
   const fileUrl = `/api/asmr/uploads/${item.id}/file`;
-  const known = ["weather", "nature", "pleasure", "bottle", "nsfw", "device"];
+  const known = ["weather", "nature", "fire", "flow", "pleasure", "bottle", "tactile", "nsfw", "device"];
   const category = known.indexOf(item.category) >= 0 ? item.category : "pleasure";
   const variant = item.variantName || item.name;
   const name = item.toolName ? `${item.toolName} · ${variant}` : variant;

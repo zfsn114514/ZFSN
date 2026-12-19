@@ -3,8 +3,8 @@
   "generatedBy": "tools/dev/build-asmr-samples.mjs",
   "base": "/asmr/audio/",
   "license": "AI-generated",
-  "totalTools": 16,
-  "totalBytes": 0,
+  "totalTools": 25,
+  "totalBytes": 3127673,
   "tools": [
     {
       "id": "ear-pick",
@@ -459,6 +459,232 @@
           "name": "备选",
           "src": "/asmr/audio/nsfw/nsfw_sheets/nsfw_sheets-02.mp3",
           "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "bubble-wrap",
+      "name": "气泡纸",
+      "category": "tactile",
+      "icon": "💭",
+      "nsfw": false,
+      "desc": "薄气泡膜上小气泡逐个捏破的轻脆爆响，连续多粒、带轻柔气压释放。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/bubble_wrap/bubble_wrap-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "大气泡/大颗粒气泡膜捏破",
+          "src": "/asmr/audio/tactile/bubble_wrap/bubble_wrap-02.mp3",
+          "loop": false,
+          "note": "大气泡/大颗粒气泡膜捏破的备选，爆响更低沉厚重"
+        }
+      ]
+    },
+    {
+      "id": "page-turn",
+      "name": "翻书",
+      "category": "tactile",
+      "icon": "📖",
+      "nsfw": false,
+      "desc": "纸质书页逐页翻动的沙沙摩擦声，薄纸滑过、纸边轻触的干燥脆响。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/page_turn/page_turn-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "厚杂志/铜版纸快速翻页",
+          "src": "/asmr/audio/tactile/page_turn/page_turn-02.mp3",
+          "loop": false,
+          "note": "厚杂志/铜版纸快速翻页的备选，翻页更顺滑急促"
+        }
+      ]
+    },
+    {
+      "id": "hair-comb",
+      "name": "梳头",
+      "category": "tactile",
+      "icon": "💇",
+      "nsfw": false,
+      "desc": "细齿梳从发根到发梢梳理头发的细腻摩擦声，齿间发丝顺滑掠过。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/hair_comb/hair_comb-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "木梳/宽齿梳轻柔梳头",
+          "src": "/asmr/audio/tactile/hair_comb/hair_comb-02.mp3",
+          "loop": false,
+          "note": "木梳/宽齿梳轻柔梳头的备选，质感更沉更柔"
+        }
+      ]
+    },
+    {
+      "id": "scalp",
+      "name": "头皮",
+      "category": "tactile",
+      "icon": "💆",
+      "nsfw": false,
+      "desc": "指腹在干燥发丝与头皮上轻柔抓挠按摩，细腻的干燥摩擦沙沙声",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/scalp/scalp-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "glass-tap",
+      "name": "玻璃敲击",
+      "category": "tactile",
+      "icon": "🥃",
+      "nsfw": false,
+      "desc": "指甲或小勺轻敲玻璃杯壁，清脆明亮并带自然余韵的叮声",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/glass_tap/glass_tap-01.mp3",
+          "loop": false,
+          "note": ""
+        },
+        {
+          "id": "b",
+          "name": "厚玻璃瓶",
+          "src": "/asmr/audio/tactile/glass_tap/glass_tap-02.mp3",
+          "loop": false,
+          "note": "厚玻璃瓶的备选"
+        }
+      ]
+    },
+    {
+      "id": "wood-tap",
+      "name": "木质敲击",
+      "category": "tactile",
+      "icon": "🪑",
+      "nsfw": false,
+      "desc": "指甲与指节轻敲实木桌面或木盒，温润短促的木质感敲击",
+      "loop": false,
+      "duration": 5.98,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/wood_tap/wood_tap-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ice-clink",
+      "name": "冰块",
+      "category": "bottle",
+      "icon": "🧊",
+      "nsfw": false,
+      "desc": "装满冰块的玻璃杯内冰块相互碰撞晃动，清脆叮当的玻璃与冰块声，伴轻微液体晃动。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/ice_clink/ice_clink-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "sparkling",
+      "name": "气泡水",
+      "category": "bottle",
+      "icon": "💦",
+      "nsfw": false,
+      "desc": "刚倒入杯中的碳酸气泡水持续细密明亮的气泡噼啪声，连续均匀，适合循环播放。",
+      "loop": true,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/sparkling/sparkling-01.mp3",
+          "loop": true,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "straw",
+      "name": "吸管",
+      "category": "bottle",
+      "icon": "🥤",
+      "nsfw": false,
+      "desc": "用吸管吸饮冷饮的轻碰杯壁与嘴唇吸啜声，收尾杯底残留细微咕噜声，无人声说话。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/straw/straw-01.mp3",
+          "loop": false,
           "note": ""
         }
       ]

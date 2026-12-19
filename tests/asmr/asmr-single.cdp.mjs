@@ -50,6 +50,13 @@ try {
   console.log('  init:', JSON.stringify({ tools: info.tools.length, activeCat: info.activeCat, cards: info.cards.length }));
   assert.ok(info.tools.includes('rain-light') && info.tools.includes('thunderstorm') && info.tools.includes('speaker'), '应加载 #2 合成工具与小音箱');
   assert.ok(info.tools.includes('wind') && info.tools.includes('rain-heavy'), '自然/天气工具齐全');
+  // 工具库扩充：新分类与新工具全部加载
+  assert.ok(['fire', 'flow', 'tactile'].every((c) => info.cats.includes(c)), '扩充分类 fire/flow/tactile 应显示');
+  for (const id of ['roof-rain', 'car-rain', 'distant-rumble', 'campfire', 'fireplace', 'stream', 'waterfall', 'wind-chimes', 'frogs',
+    'bubble-wrap', 'page-turn', 'hair-comb', 'scalp', 'glass-tap', 'wood-tap', 'ice-clink', 'sparkling', 'straw']) {
+    assert.ok(info.tools.includes(id), `缺少扩充工具 ${id}`);
+  }
+  assert.equal(info.tools.filter((id, i, arr) => arr.indexOf(id) === i).length, info.tools.length, '工具 id 不应重复');
   assert.equal(info.cats[0], 'scene', '场景分类应在最左');
   assert.equal(info.activeCat, 'weather', '默认选中天气分类');
   assert.ok(info.cards.includes('rain-light') && info.cards.includes('thunderstorm'), '天气分类卡片渲染');
@@ -262,6 +269,56 @@ try {
   await clickAt(ws.left + ws.w * 0.3, ws.top + ws.h * 0.55, 'right');
   await wait(250);
   await tab.screenshot(path.join(SHOTS, 'asmr-single-desktop.png'));
+
+  // ── 13b. 扩充工具：新分类面板 + 新工具放置 / 解码 / 调速 / 声像 ──
+  await evalJs(`window.__asmr.clearPlaced()`);
+  await wait(200);
+  const expCats = await evalJs(`(function(){var a=window.__asmr;var r={};['fire','flow','tactile'].forEach(function(id){var c=a.state.cats.find(function(x){return x.id===id});r[id]=c?c.tools.map(function(t){return t.id}):null});return r;})()`);
+  console.log('  expansion cats:', JSON.stringify(expCats));
+  assert.deepEqual(expCats.fire, ['campfire', 'fireplace'], 'fire 分类工具');
+  assert.deepEqual(expCats.flow, ['stream', 'waterfall'], 'flow 分类工具');
+  assert.deepEqual(expCats.tactile, ['bubble-wrap', 'page-turn', 'hair-comb', 'scalp', 'glass-tap', 'wood-tap'], 'tactile 分类工具');
+  await evalJs(`document.querySelector('.tool-cat[data-cat="tactile"]').click()`);
+  await wait(250);
+  const tactileCards = await evalJs(`[].map.call(document.querySelectorAll('.tool-panel .tool-card'),function(c){return c.dataset.id})`);
+  assert.deepEqual(tactileCards, ['bubble-wrap', 'page-turn', 'hair-comb', 'scalp', 'glass-tap', 'wood-tap'], '触发音面板应渲染 6 张卡片');
+  await evalJs(`document.querySelector('.tool-card[data-id="glass-tap"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}))`);
+  await wait(150);
+  const heldGlass = await evalJs(`(function(){var h=window.__asmr.state.held;return h&&h.toolId;})()`);
+  assert.equal(heldGlass, 'glass-tap', '触发音卡片指针按下应拿着玻璃敲击');
+  await clickAt(ws.left + ws.w * 0.8, ws.top + ws.h * 0.5, 'right');
+  await wait(1200);
+  const glass = await evalJs(`(async function(){var a=window.__asmr;var p=a.state.placed.find(function(x){return x.toolId==='glass-tap'});if(!p)return null;
+    var names=[];for (var ent of a.engine._buffers.entries()) { var b=null;try{b=await ent[1];}catch(e){} names.push(ent[0].split('/').pop()+':'+(b?Math.round(b.duration*100)/100:0)); }
+    return {on:p.on, playing:p.chain.playing, pan:p.chain.pan, vol:p.chain.volume, speed:p.chain.speed, names:names};})()`);
+  console.log('  glass-tap placed:', JSON.stringify(glass));
+  assert.ok(glass && glass.on && glass.playing, '玻璃敲击放置后应播放');
+  assert.ok(glass.pan > 0.5, '右侧放置声像应偏右');
+  assert.ok(glass.names.some((n) => /^glass_tap-01\.mp3:/.test(n) && !/:0$/.test(n)), 'glass_tap-01.mp3 应成功解码');
+  await evalJs(`(function(){var p=window.__asmr.state.placed.find(function(x){return x.toolId==='glass-tap'});p.chain.setSpeed(1.3);p.chain.setVolume(0.6);})()`);
+  await wait(150);
+  const glass2 = await evalJs(`(function(){var p=window.__asmr.state.placed.find(function(x){return x.toolId==='glass-tap'});return {speed:p.chain.speed, vol:p.chain.volume, playing:p.chain.playing};})()`);
+  assert.ok(Math.abs(glass2.speed - 1.3) < 1e-6 && Math.abs(glass2.vol - 0.6) < 1e-6 && glass2.playing, '扩充素材工具应支持调速/音量');
+  await evalJs(`window.__asmr.clearPlaced()`);
+  await wait(200);
+  await evalJs(`document.querySelector('.tool-cat[data-cat="fire"]').click()`);
+  await wait(200);
+  const fireCards = await evalJs(`[].map.call(document.querySelectorAll('.tool-panel .tool-card'),function(c){return c.dataset.id})`);
+  assert.deepEqual(fireCards, ['campfire', 'fireplace'], '篝火分类应渲染 2 张卡片');
+  await evalJs(`document.querySelector('.tool-card[data-id="campfire"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}))`);
+  await wait(150);
+  await clickAt(ws.left + ws.w * 0.22, ws.top + ws.h * 0.46, 'right');
+  await wait(500);
+  const camp = await evalJs(`(function(){var a=window.__asmr;var p=a.state.placed.find(function(x){return x.toolId==='campfire'});return p?{on:p.on, playing:p.chain.playing, pan:p.chain.pan, held:!!a.state.held}:null;})()`);
+  console.log('  campfire placed:', JSON.stringify(camp));
+  assert.ok(camp && camp.on && camp.playing && camp.pan < -0.3, '篝火放置后应播放且声像随位置偏左');
+  await tab.screenshot(path.join(SHOTS, 'asmr-expansion-desktop.png'));
+  await evalJs(`window.__asmr.clearPlaced()`);
+  await wait(200);
+  await evalJs(`document.querySelector('.tool-cat[data-cat="nature"]').click()`);
+  await wait(150);
+  const natureCards = await evalJs(`[].map.call(document.querySelectorAll('.tool-panel .tool-card'),function(c){return c.dataset.id})`);
+  assert.deepEqual(natureCards, ['wind', 'waves', 'birds', 'crickets', 'snow-calm', 'wind-chimes', 'frogs'], '自然分类应含风铃与蛙鸣');
 
   // ── 14. 触屏长按 = 右键（拿着 → 放置；已放置 → 拿起）────────────
   await call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });

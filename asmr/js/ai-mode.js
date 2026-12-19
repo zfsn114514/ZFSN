@@ -31,20 +31,37 @@ const DUR_SEC = { 10: 600, 20: 1200, 30: 1800, 60: 3600 };
 // 目的 → 分类 / 工具 id 打分权重
 const PURPOSE_SCORE = {
   sleep: {
-    cat: { weather: 1, nature: 1, pleasure: 1 },
-    id: { 'rain-light': 3, 'snow-calm': 3, wind: 2, 'ear-whisper': 3, 'ear-feather': 3, 'ear-blow': 2, 'ear-cotton': 2, 'eaves-drip': 2, 'ear-brush': 2, waves: 1 },
+    cat: { weather: 1, nature: 1, pleasure: 1, fire: 1, flow: 1 },
+    id: {
+      'rain-light': 3, 'snow-calm': 3, wind: 2, 'ear-whisper': 3, 'ear-feather': 3, 'ear-blow': 2, 'ear-cotton': 2,
+      'eaves-drip': 2, 'ear-brush': 2, waves: 1,
+      'fireplace': 3, 'campfire': 2, 'stream': 2, 'roof-rain': 2, 'frogs': 1, 'wind-chimes': 1, 'waterfall': 1,
+    },
   },
   relax: {
-    cat: { nature: 1, weather: 1, bottle: 1 },
-    id: { waves: 3, birds: 3, 'water-pour': 2, wind: 2, 'rain-light': 2, crickets: 1, 'bottle-glug': 1 },
+    cat: { nature: 1, weather: 1, bottle: 1, fire: 1, flow: 1, tactile: 1 },
+    id: {
+      waves: 3, birds: 3, 'water-pour': 2, wind: 2, 'rain-light': 2, crickets: 1, 'bottle-glug': 1,
+      'campfire': 3, 'stream': 3, 'wind-chimes': 3, 'fireplace': 2, 'waterfall': 2, 'frogs': 1, 'roof-rain': 2,
+      'car-rain': 2, 'sparkling': 2, 'ice-clink': 1, 'page-turn': 1, 'hair-comb': 2, 'scalp': 2, 'bubble-wrap': 1,
+    },
   },
   focus: {
-    cat: { nature: 1, weather: 1 },
-    id: { 'rain-mid': 3, wind: 3, crickets: 3, 'rain-light': 2, waves: 2, 'eaves-drip': 1 },
+    cat: { nature: 1, weather: 1, flow: 1, fire: 1 },
+    id: {
+      'rain-mid': 3, wind: 3, crickets: 3, 'rain-light': 2, waves: 2, 'eaves-drip': 1,
+      'stream': 3, 'roof-rain': 3, 'car-rain': 3, 'fireplace': 2, 'campfire': 2, 'wind-chimes': 1,
+      'distant-rumble': 1, 'waterfall': 2, 'page-turn': 2, 'wood-tap': 1, 'hair-comb': 1,
+    },
   },
   unwind: {
-    cat: { weather: 1, bottle: 1, pleasure: 1 },
-    id: { 'rain-heavy': 3, thunder: 3, thunderstorm: 3, 'water-pour': 2, 'bottle-glug': 2, 'ear-tap': 3, 'eaves-drip': 2 },
+    cat: { weather: 1, bottle: 1, pleasure: 1, tactile: 1, fire: 1, flow: 1 },
+    id: {
+      'rain-heavy': 3, thunder: 3, thunderstorm: 3, 'water-pour': 2, 'bottle-glug': 2, 'ear-tap': 3, 'eaves-drip': 2,
+      'campfire': 3, 'fireplace': 3, 'bubble-wrap': 3, 'glass-tap': 2, 'wood-tap': 2, 'ice-clink': 2,
+      'sparkling': 2, 'distant-rumble': 2, 'car-rain': 2, 'roof-rain': 1, 'hair-comb': 2, 'scalp': 1, 'straw': 1,
+      'stream': 2, 'waterfall': 1,
+    },
   },
 };
 
@@ -95,6 +112,37 @@ function scoreTool(tool, p) {
 }
 
 /**
+ * 按得分加权、无放回地抽取 count 个条目；得分为 0 的条目仅在正分候选不足时随机补足。
+ * @param {Array<{t:object,s:number}>} scored
+ * @param {number} count
+ * @param {() => number} rnd
+ */
+function weightedPick(scored, count, rnd) {
+  const pool = scored.filter((e) => e.s > 0).map((e) => ({ ...e, w: e.s }));
+  const out = [];
+  while (out.length < count && pool.length) {
+    const total = pool.reduce((a, e) => a + e.w, 0);
+    let r = rnd() * total;
+    let idx = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      r -= pool[i].w;
+      if (r <= 0) { idx = i; break; }
+    }
+    out.push(pool[idx]);
+    pool.splice(idx, 1);
+  }
+  if (out.length < count) {
+    const rest = scored.filter((e) => e.s <= 0);
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    out.push(...rest.slice(0, count - out.length));
+  }
+  return out;
+}
+
+/**
  * 纯函数规划器：根据偏好生成时间线 / 阶段计划。
  * @param {object} prefs { purpose, intensity, duration, ear, prefer[], avoid[] }
  * @param {Array<object>} tools ToolDefinition 列表
@@ -139,15 +187,10 @@ export function buildPlan(prefs, tools, seed = 1) {
   const stages = [];
   for (let i = 0; i < stageCount; i++) {
     const layerCount = rndInt(inten.layers[0], inten.layers[1]);
-    const chosen = [];
-    // 先取评分靠前的，剩余层从池内随机补足，避免同阶段重复
-    const head = scored.filter((x) => x.s > 0);
-    const rest = scored.filter((x) => x.s <= 0);
-    const ordered = [...head, ...rest.sort(() => rnd() - 0.5)];
-    for (const entry of ordered) {
-      if (chosen.length >= layerCount) break;
-      chosen.push(entry.t);
-    }
+    // 加权无放回抽样：得分越高越容易被选中，同时保留随机变化，
+    // 避免少数高分工具长期垄断（尤其工具库扩充后保证新工具也能被 AI 模式调度到）。
+    const picked = weightedPick(scored, layerCount, rnd);
+    const chosen = picked.map((x) => x.t);
 
     const placements = chosen.map((t, slot) => {
       // 位置按层分布；耳侧偏好决定整体偏左 / 偏右 / 居中

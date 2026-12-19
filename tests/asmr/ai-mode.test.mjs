@@ -34,6 +34,25 @@ const TOOLS = [
   { id: 'bottle-stir', category: 'bottle', name: '搅拌', variants: [] },
   // nsfw (#3)
   { id: 'nsfw-whisper', category: 'nsfw', name: '耳语', nsfw: true, variants: [] },
+  // 工具库扩充：weather / nature / fire / flow / tactile / bottle
+  { id: 'roof-rain', category: 'weather', name: '屋顶雨', variants: [{ id: 'tile', name: '瓦顶' }] },
+  { id: 'car-rain', category: 'weather', name: '车窗雨', variants: [] },
+  { id: 'distant-rumble', category: 'weather', name: '远处闷雷', variants: [] },
+  { id: 'wind-chimes', category: 'nature', name: '风铃', variants: [] },
+  { id: 'frogs', category: 'nature', name: '蛙鸣', variants: [] },
+  { id: 'campfire', category: 'fire', name: '篝火', variants: [{ id: 'crackle', name: '噼啪篝火' }] },
+  { id: 'fireplace', category: 'fire', name: '壁炉', variants: [] },
+  { id: 'stream', category: 'flow', name: '溪流', variants: [] },
+  { id: 'waterfall', category: 'flow', name: '瀑布', variants: [] },
+  { id: 'bubble-wrap', category: 'tactile', name: '气泡纸', variants: [{ id: 'a', name: '标准' }] },
+  { id: 'page-turn', category: 'tactile', name: '翻书', variants: [] },
+  { id: 'hair-comb', category: 'tactile', name: '梳头', variants: [] },
+  { id: 'scalp', category: 'tactile', name: '头皮', variants: [] },
+  { id: 'glass-tap', category: 'tactile', name: '玻璃敲击', variants: [] },
+  { id: 'wood-tap', category: 'tactile', name: '木质敲击', variants: [] },
+  { id: 'ice-clink', category: 'bottle', name: '冰块', variants: [] },
+  { id: 'sparkling', category: 'bottle', name: '气泡水', variants: [] },
+  { id: 'straw', category: 'bottle', name: '吸管', variants: [] },
   // 应被规划器自动排除的分类
   { id: 'speaker', category: 'device', name: '小音箱', variants: [] },
   { id: 'scene-amb-day-sunny', category: 'scene', name: '场景底噪', variants: [] },
@@ -190,11 +209,66 @@ describe('空池兜底', () => {
 
   test('全部被避开分类排除时返回空计划', () => {
     const res = buildPlan(
-      { ...BASE, avoid: ['weather', 'nature', 'pleasure', 'bottle', 'nsfw'] },
+      { ...BASE, avoid: ['weather', 'nature', 'fire', 'flow', 'pleasure', 'bottle', 'tactile', 'nsfw'] },
       TOOLS,
       2
     );
     assert.equal(res.ok, false);
     assert.deepEqual(res.stages, []);
+  });
+});
+
+describe('工具库扩充：新分类与新工具可被 AI 模式调度', () => {
+  const NEW_IDS = [
+    'roof-rain', 'car-rain', 'distant-rumble', 'wind-chimes', 'frogs', 'campfire', 'fireplace',
+    'stream', 'waterfall', 'bubble-wrap', 'page-turn', 'hair-comb', 'scalp', 'glass-tap', 'wood-tap',
+    'ice-clink', 'sparkling', 'straw',
+  ];
+
+  test('新分类 fire / flow / tactile 不被排除，偏好分类时至少命中一个', () => {
+    for (const cat of ['fire', 'flow', 'tactile']) {
+      for (const purpose of ['sleep', 'relax', 'focus', 'unwind']) {
+        const res = buildPlan({ ...BASE, purpose, prefer: [cat], duration: '30' }, TOOLS, 42);
+        assert.equal(res.ok, true, `${cat}/${purpose} 应产出计划`);
+        const hit = res.stages.some((s) => s.placements.some((p) => byId.get(p.toolId)?.category === cat));
+        assert.ok(hit, `偏好分类 ${cat}（${purpose}）应被选用`);
+      }
+    }
+  });
+
+  test('避开新分类后计划中不出现该类工具', () => {
+    for (const cat of ['fire', 'flow', 'tactile']) {
+      const res = planOverrides({ avoid: [cat], duration: '30' });
+      for (const stage of res.stages) {
+        for (const p of stage.placements) {
+          assert.notEqual(byId.get(p.toolId)?.category, cat, `避开 ${cat} 后不应出现 ${p.toolId}`);
+        }
+      }
+    }
+  });
+
+  test('多目的多种子计划合计可覆盖全部扩充工具，且变体/音量/速度/声像字段合法', () => {
+    const seen = new Set();
+    for (const purpose of ['sleep', 'relax', 'focus', 'unwind']) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const res = buildPlan({ ...BASE, purpose, duration: '30', intensity: 'strong' }, TOOLS, seed);
+        for (const stage of res.stages) {
+          for (const p of stage.placements) {
+            seen.add(p.toolId);
+            assert.ok(p.x >= 0.08 && p.x <= 0.92 && p.y >= 0.15 && p.y <= 0.85, '位置应在工作区内');
+            assert.ok(p.volume > 0 && p.volume <= 1 && p.speed >= 0.5 && p.speed <= 1.5, '音量/速度合法');
+            const def = byId.get(p.toolId);
+            if (def.variants.length) {
+              assert.ok(def.variants.some((v) => v.id === p.variant), `变体 ${p.variant} 应属于 ${p.toolId}`);
+            }
+          }
+        }
+      }
+    }
+    const missing = NEW_IDS.filter((id) => !seen.has(id));
+    assert.deepEqual(missing, [], `扩充工具应全部可被 AI 模式选中：${missing.join(', ')}`);
+    for (const cat of ['fire', 'flow', 'tactile']) {
+      assert.ok([...seen].some((id) => byId.get(id)?.category === cat), `新分类 ${cat} 应出现在计划中`);
+    }
   });
 });

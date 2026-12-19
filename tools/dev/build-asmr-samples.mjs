@@ -28,15 +28,27 @@ const MAP = {
   nsfw_kiss: { id: 'nsfw-kiss', cat: 'nsfw', icon: '😘' },
   nsfw_heartbeat: { id: 'nsfw-heartbeat', cat: 'nsfw', icon: '💓' },
   nsfw_sheets: { id: 'nsfw-sheets', cat: 'nsfw', icon: '🛏️' },
+  // 工具库扩充（AI 文生音频素材）：触发音 tactile + 冰饮 bottle
+  bubble_wrap: { id: 'bubble-wrap', cat: 'tactile', icon: '💭' },
+  page_turn: { id: 'page-turn', cat: 'tactile', icon: '📖' },
+  hair_comb: { id: 'hair-comb', cat: 'tactile', icon: '💇' },
+  scalp: { id: 'scalp', cat: 'tactile', icon: '💆' },
+  glass_tap: { id: 'glass-tap', cat: 'tactile', icon: '🥃' },
+  wood_tap: { id: 'wood-tap', cat: 'tactile', icon: '🪑' },
+  ice_clink: { id: 'ice-clink', cat: 'bottle', icon: '🧊' },
+  sparkling: { id: 'sparkling', cat: 'bottle', icon: '💦' },
+  straw: { id: 'straw', cat: 'bottle', icon: '🥤' },
 };
 
-// 契约固定中文名（与 CONTRACT.md §4 一致）
+// 契约固定中文名（与 CONTRACT.md §4 一致，扩充工具沿用同名规则）
 const NAMES = {
   'ear-pick': '耳勺', 'ear-cotton': '棉签', 'ear-feather': '羽毛', 'ear-brush': '刷子',
   'ear-blow': '吹气', 'ear-tap': '轻敲', 'ear-whisper': '耳语',
   'water-pour': '倒水', 'bottle-glug': '水瓶咕嘟', 'bottle-stir': '搅拌',
   'nsfw-whisper': '耳语', 'nsfw-breath': '呼吸', 'nsfw-blow': '吹气',
   'nsfw-kiss': '轻吻', 'nsfw-heartbeat': '心跳', 'nsfw-sheets': '床单摩擦',
+  'bubble-wrap': '气泡纸', 'page-turn': '翻书', 'hair-comb': '梳头', 'scalp': '头皮',
+  'glass-tap': '玻璃敲击', 'wood-tap': '木质敲击', 'ice-clink': '冰块', 'sparkling': '气泡水', 'straw': '吸管',
 };
 
 // 读取分片 manifest 里的备选说明（note）
@@ -102,13 +114,16 @@ for (const t of manifest.tools || []) {
 if (missing.length) throw new Error('缺少音频文件：\n' + missing.join('\n'));
 
 // ── 1) asmr/data/sample-tools.json（公开数据清单）────────────────────────────
+const totalBytes = tools.reduce((sum, t) => sum + t.variants.reduce((s, v) => {
+  try { return s + fs.statSync(path.resolve(ROOT, 'asmr', 'js', t.audio[v.id].src)).size; } catch { return s; }
+}, 0), 0);
 const dataOut = {
   version: 1,
   generatedBy: 'tools/dev/build-asmr-samples.mjs',
   base: '/asmr/audio/',
   license: manifest.license || 'AI-generated',
   totalTools: tools.length,
-  totalBytes: tools.reduce((s, t) => s + Object.keys(t.audio).reduce((a, k) => a, 0), 0),
+  totalBytes,
   tools: tools.map((t) => ({
     id: t.id, name: t.name, category: t.category, icon: t.icon, nsfw: t.nsfw,
     desc: t.desc, loop: t.loop, duration: t.duration, license: t.license, source: t.source,
@@ -143,10 +158,13 @@ ${t.variants.map((v) => `      ${JSON.stringify(v.id)}: ${amap[v.id]},`).join('\
   }),`;
 }).join('\n');
 
-const js = `// ZF ASMR · 拟声素材工具（#3 融合产物）
+const catSummary = {};
+for (const t of tools) catSummary[t.category] = (catSummary[t.category] || 0) + 1;
+const catLine = Object.entries(catSummary).map(([k, v]) => `${k} ${v}`).join(' · ');
+const js = `// ZF ASMR · 拟声素材工具（AI 文生音频融合产物）
 // 自动生成：node tools/dev/build-asmr-samples.mjs —— 请勿手改；素材改动后重跑脚本。
 // 音频文件：asmr/audio/<category>/<tool>/<file>.mp3（AI 文生音频筛选入库，见 asmr/ATTRIBUTIONS.md）
-// 16 个工具：pleasure 掏耳朵 7 · bottle 水瓶 3 · nsfw 6（nsfw: true，亲密暗示向）
+// ${tools.length} 个工具：${catLine}
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 

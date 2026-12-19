@@ -1,0 +1,99 @@
+{
+  "worker": "tactile_a",
+  "generatedAt": "2026-12-19T19:41:12+08:00",
+  "tools": [
+    {
+      "id": "bubble_wrap",
+      "category": "tactile",
+      "name_zh": "气泡纸",
+      "description": "薄气泡膜上小气泡逐个捏破的轻脆爆响，连续多粒、带轻柔气压释放。",
+      "primary": "tactile/bubble_wrap/bubble_wrap-01.mp3",
+      "files": [
+        "tactile/bubble_wrap/bubble_wrap-01.mp3",
+        "tactile/bubble_wrap/bubble_wrap-02.mp3"
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Popping small bubbles in a thin bubble wrap sheet: a series of light, crisp, short plastic pop sounds, continuous numerous tiny bubbles popped one by one with fingers, soft airy crackle between pops, gentle finger pressure. no music, no narration, no voices, no background hum, 6 seconds",
+      "candidates_generated": 2,
+      "selected_reason": "01 小气泡爆响密集轻脆、颗粒感清晰，贴合标准捏破场景；02 低沉大气泡作备选。",
+      "variants": [
+        {
+          "file": "tactile/bubble_wrap/bubble_wrap-02.mp3",
+          "loop": false,
+          "duration_sec": 5.72,
+          "size_bytes": 57513,
+          "note": "大气泡/大颗粒气泡膜捏破的备选，爆响更低沉厚重"
+        }
+      ]
+    },
+    {
+      "id": "page_turn",
+      "category": "tactile",
+      "name_zh": "翻书",
+      "description": "纸质书页逐页翻动的沙沙摩擦声，薄纸滑过、纸边轻触的干燥脆响。",
+      "primary": "tactile/page_turn/page_turn-01.mp3",
+      "files": [
+        "tactile/page_turn/page_turn-01.mp3",
+        "tactile/page_turn/page_turn-02.mp3"
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Turning pages of a plain paper book: soft paper rustle, thin sheets sliding and flipping one after another, gentle dry crackle of paper brushing paper, light finger contact along the page edges, relaxed slow page turns. no music, no narration, no voices, no background hum, 6 seconds",
+      "candidates_generated": 2,
+      "selected_reason": "01 书页沙沙干燥、节奏舒缓，最贴合普通翻书场景；02 铜版纸快翻作备选。",
+      "variants": [
+        {
+          "file": "tactile/page_turn/page_turn-02.mp3",
+          "loop": false,
+          "duration_sec": 5.98,
+          "size_bytes": 60126,
+          "note": "厚杂志/铜版纸快速翻页的备选，翻页更顺滑急促"
+        }
+      ]
+    },
+    {
+      "id": "hair_comb",
+      "category": "tactile",
+      "name_zh": "梳头",
+      "description": "细齿梳从发根到发梢梳理头发的细腻摩擦声，齿间发丝顺滑掠过。",
+      "primary": "tactile/hair_comb/hair_comb-01.mp3",
+      "files": [
+        "tactile/hair_comb/hair_comb-01.mp3",
+        "tactile/hair_comb/hair_comb-02.mp3"
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry and intimate sound. Brushing long hair with a fine-tooth plastic comb: delicate hair strands slipping through fine comb teeth, soft friction and gentle scraping from root to tip, smooth continuous brushing strokes, faint hair rustle along the comb path. no music, no narration, no voices, no background hum, 6 seconds",
+      "candidates_generated": 2,
+      "selected_reason": "01 细齿梳理摩擦细腻、从发根到发梢连贯，贴合标准梳头场景；02 木梳宽齿作备选。",
+      "variants": [
+        {
+          "file": "tactile/hair_comb/hair_comb-02.mp3",
+          "loop": false,
+          "duration_sec": 6.03,
+          "size_bytes": 60648,
+          "note": "木梳/宽齿梳轻柔梳头的备选，质感更沉更柔"
+        }
+      ]
+    }
+  ]
+}
