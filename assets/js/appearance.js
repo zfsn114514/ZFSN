@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var isPreview = new URLSearchParams(location.search).get('appearance-preview') === '1';
+  var isAdminConsole = /^\/admin(?:\/|$)/.test(location.pathname);
   var themes = ['classic','cyberpunk','nightcity','deepdive','eldenring','blockcraft','galaxy','sakura'];
 
   /* 8443 镜像的 /media 走 IIS ARR 反代，大 GIF 会卡几十秒；
@@ -21,14 +22,14 @@
   // 哈希清单由 hash_assets.py 写入 <meta name="theme-assets">，保持 immutable 长缓存；
   // 探测不到清单时回退无哈希源文件（本地/测试环境）。
   var themeStylesheets = {
-    cyberpunk: 'assets/css/cyberpunk.css',
-    nightcity: 'assets/css/nightcity.css',
-    deepdive: 'assets/css/deepdive.css',
-    eldenring: 'assets/css/eldenring.css',
-    blockcraft: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css'],
+    cyberpunk: '/assets/css/cyberpunk.css',
+    nightcity: '/assets/css/nightcity.css',
+    deepdive: '/assets/css/deepdive.css',
+    eldenring: '/assets/css/eldenring.css',
+    blockcraft: ['/assets/css/block/tokens.css', '/assets/css/block/components.css', '/assets/css/block/world.css'],
     // 樱花甜心复用方块骨架，sakura.css 必须最后加载才能覆盖材质
-    sakura: ['assets/css/block/tokens.css', 'assets/css/block/components.css', 'assets/css/block/world.css', 'assets/css/sakura.css'],
-    galaxy: 'assets/css/galaxy.css'
+    sakura: ['/assets/css/block/tokens.css', '/assets/css/block/components.css', '/assets/css/block/world.css', '/assets/css/sakura.css'],
+    galaxy: '/assets/css/galaxy.css'
   };
 
   var hashPattern = /^(.*\/)([^/]+)\.([0-9a-f]{8})\.([^.]+)$/;
@@ -456,7 +457,7 @@
   }
   window.ZFSNAppearance = { defaults: defaults, normalize: normalize, apply: apply, isPreview: isPreview,
     setSite:setSite, chooseTheme:chooseTheme, preference:function(){return preferred;}, siteTheme:function(){return site.theme;}, siteSettings:function(){return site;} };
-  if (!isPreview) {
+  if (!isPreview && !isAdminConsole) {
     if (preferred) apply(effective());
     else if (siteCacheLoaded) apply(effective());
     window.addEventListener('storage',function(event){
