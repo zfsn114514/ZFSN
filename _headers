@@ -56,8 +56,6 @@
 /resonance/
   Content-Type: text/html; charset=utf-8
 
-/resonance/index.html
-  Content-Type: text/html; charset=utf-8
 
 # 扫雷：已移出 GameHub，目录入口同样要显式 charset（/ 不等于 /index.html）
 /minesweeper
@@ -263,6 +261,20 @@
 /asmr/audio/*
   Cache-Control: public, max-age=604800
 
+# PWA：Service Worker 脚本必须每次协商，避免旧 SW 卡住更新；
+# 同时像 fizzdoc/sw.js 一样收紧：只允许它请求本站。
+/asmr/sw.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'none'; connect-src 'self'
+
+# Web App Manifest：显式声明 MIME（Workers 静态层不一定认识 .webmanifest）。
+/asmr/manifest.webmanifest
+  Content-Type: application/manifest+json
+
+# PWA 图标（/asmr/icons/*.png）：文件名不带哈希，缓存 7 天。
+/asmr/icons/*
+  Cache-Control: public, max-age=604800
+
 
 
 
@@ -326,8 +338,6 @@
 /assets/js/appearance.45b46df6.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/site-settings-browser.f8e83e10.js
-  Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/visitor-theme.21a53d5d.js
   Cache-Control: public, max-age=31536000, immutable
@@ -390,8 +400,6 @@
 /records/
   Content-Type: text/html; charset=utf-8
 
-/records/index.html
-  Content-Type: text/html; charset=utf-8
 
 # ── 本地文件工具箱（/fizzdoc/，fizzdoc 的静态构建）────────────
 # 目录路径要单独写：_headers 按请求 URL 匹配，`/fizzdoc/` 不等于 `/fizzdoc/index.html`。
@@ -401,8 +409,6 @@
 /fizzdoc/
   Content-Type: text/html; charset=utf-8
 
-/fizzdoc/index.html
-  Content-Type: text/html; charset=utf-8
 
 /fizzdoc/*
   Cross-Origin-Opener-Policy: same-origin
@@ -431,47 +437,14 @@
 /assets/fonts/*
   Cache-Control: public, max-age=2592000
 
-# ── FNF-Web（/fnf/ 游戏 + /fnf-web/ 大厅）───────────────────────
-# 目录入口要显式声明 charset（/ 不等于 /index.html；后者由 /*.html 覆盖，不重复写）。
-/fnf
-  Content-Type: text/html; charset=utf-8
-
-/fnf/
-  Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=0, must-revalidate
-
-/fnf-web
-  Content-Type: text/html; charset=utf-8
-
-/fnf-web/
-  Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=0, must-revalidate
-
-# 引擎 JS 文件名不带哈希：缓存 1 天并允许后台异步刷新，改版能自然生效。
+# ── FNF-Web（/fnf/ 游戏）────────────────────────────────────────
+# Workers 静态资源 _headers 总规则上限 100 条，这里只保留 2 条最关键的：
+#   /fnf/*.js    引擎与运行时脚本（文件名不带哈希，缓存 1 天 + 后台异步刷新）
+#   /fnf/assets/* lime 资源（带 ?<cacheBreak>，缓存 7 天 + 后台异步刷新）
+# 目录入口 HTML 由页面内 <meta charset> 兜底；/fnf-web/ 是带内容哈希的 Vue 产物，
+# 走默认协商缓存即可。详细说明见 D:\FNF-Web\docs\stage-10-report.md。
 /fnf/*.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-# lime 资源带 ?<cacheBreak> 查询串；路径本身可能原地更新，缓存 7 天并后台刷新。
 /fnf/assets/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=604800
-
-/fnf/flixel/*
-  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
-
-/fnf/flxanimate/*
-  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
-
-/fnf/lib/*
-  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
-
-# manifest 资源列表随构建更新，短缓存 1 小时。
-/fnf/manifest/*
-  Cache-Control: public, max-age=3600
-
-# Vue 大厅产物文件名带内容哈希，缓存一年。
-/fnf-web/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-
-# 阶段 10 更新后的接入节点默认值脚本（内容哈希）。
-/assets/js/site-settings-browser.0696ed53.js
-  Cache-Control: public, max-age=31536000, immutable
