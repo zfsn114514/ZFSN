@@ -430,3 +430,48 @@
 # 真要替换时改名 + 同步 tokens.css 里的 url 即可。
 /assets/fonts/*
   Cache-Control: public, max-age=2592000
+
+# ── FNF-Web（/fnf/ 游戏 + /fnf-web/ 大厅）───────────────────────
+# 目录入口要显式声明 charset（/ 不等于 /index.html；后者由 /*.html 覆盖，不重复写）。
+/fnf
+  Content-Type: text/html; charset=utf-8
+
+/fnf/
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+
+/fnf-web
+  Content-Type: text/html; charset=utf-8
+
+/fnf-web/
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+
+# 引擎 JS 文件名不带哈希：缓存 1 天并允许后台异步刷新，改版能自然生效。
+/fnf/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# lime 资源带 ?<cacheBreak> 查询串；路径本身可能原地更新，缓存 7 天并后台刷新。
+/fnf/assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+
+/fnf/flixel/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+
+/fnf/flxanimate/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+
+/fnf/lib/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+
+# manifest 资源列表随构建更新，短缓存 1 小时。
+/fnf/manifest/*
+  Cache-Control: public, max-age=3600
+
+# Vue 大厅产物文件名带内容哈希，缓存一年。
+/fnf-web/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 阶段 10 更新后的接入节点默认值脚本（内容哈希）。
+/assets/js/site-settings-browser.0696ed53.js
+  Cache-Control: public, max-age=31536000, immutable

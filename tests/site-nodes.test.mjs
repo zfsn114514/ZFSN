@@ -6,13 +6,14 @@ import { normalizeSite, nodeDefaults, nodeMax, nodeTones } from '../src/site-set
 
 const base = appearanceDefaults('classic');
 
-// 1. 默认 10 个节点，顺序与站点现状一致
-assert.equal(base.nodes.length, 10);
-assert.deepEqual(base.nodes.map(n => n.title), ['AI Hub', '打字练习', '哔哩哔哩', 'Steam', 'Xbox', '植物大战老马', '方块世界 2D', '节拍护盾', '在线画板', '文件工具箱']);
+// 1. 默认 11 个节点，顺序与站点现状一致
+assert.equal(base.nodes.length, 11);
+assert.deepEqual(base.nodes.map(n => n.title), ['AI Hub', '打字练习', '哔哩哔哩', 'Steam', 'Xbox', '植物大战老马', '方块世界 2D', 'FNF 节奏对战', '节拍护盾', '在线画板', '文件工具箱']);
 assert.equal(base.nodes[0].href, '/ai/');
 assert.equal(base.nodes[2].target, '_blank');
 assert.equal(base.nodes[5].play, true);
-console.log('  ✔ 默认 10 个节点齐全');
+assert.equal(base.nodes[7].href, '/fnf/');
+console.log('  ✔ 默认 11 个节点齐全（含 FNF /fnf/）');
 
 // 2. 默认值不能共享引用（改了一个不能污染下一次 normalize）
 const once = normalizeSite({}, false);
@@ -28,7 +29,7 @@ const custom = validateAppearance({ ...base, nodes: [
   { icon: '🦊', title: '我的狐狸', sub: 'CUSTOM', href: 'https://example.com/fox', target: '_blank', tone: 'violet', play: true },
   { icon: 'board', title: '画板', href: 'board/', tone: 'rose' }
 ] });
-assert.equal(custom.nodes.length, 10);
+assert.equal(custom.nodes.length, 11);
 assert.equal(custom.nodes[0].icon, '🦊');
 assert.equal(custom.nodes[0].tone, 'violet');
 assert.equal(custom.nodes[0].target, '_blank');
@@ -55,10 +56,10 @@ console.log('  ✔ 空标题 / 危险链接 / 超长 / 非法色调 / 超数量�
 // 5. 非严格模式：丢坏条目、保留好条目；全坏则回默认
 //    坏条目被丢弃后，剩余条目仍会被回填到 nodeDefaults.length 个。
 const loose = normalizeSite({ nodes: [{ title: '', href: '/' }, { title: '好节点', href: '/ok' }] }, false);
-assert.equal(loose.nodes.length, 10);
+assert.equal(loose.nodes.length, 11);
 assert.equal(loose.nodes[0].title, '好节点');
-assert.equal(normalizeSite({ nodes: [] }, false).nodes.length, 10);
-assert.equal(normalizeSite({ nodes: [{ title: '', href: '' }] }, false).nodes.length, 10);
+assert.equal(normalizeSite({ nodes: [] }, false).nodes.length, 11);
+assert.equal(normalizeSite({ nodes: [{ title: '', href: '' }] }, false).nodes.length, 11);
 console.log('  ✔ 非严格模式逐条降级 / 全坏回默认');
 
 // 5b. 回归：回填与裁剪的容量必须跟随 nodeDefaults.length，不能写死数字。

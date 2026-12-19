@@ -30,7 +30,8 @@
 - [本地工具箱](https://www.zfsnnb.dpdns.org/fizzdoc/)：PDF / 图片 / 音视频小工具，文件在浏览器本地处理、不上传。
 - [战绩榜](https://www.zfsnnb.dpdns.org/records/)：打字与扫雷的公开 CPM / 用时排名与 PK 对局。
 - [歌词 / 小抄排版器](https://www.zfsnnb.dpdns.org/lyric/)：50×70mm 标签歌词居中、小抄密排排版，纯本地处理。
-- [FNF 网页版](https://www.zfsnnb.dpdns.org/fnf/)：Friday Night Funkin' Psych Engine HTML5 移植。
+- [FNF 网页版](https://www.zfsnnb.dpdns.org/fnf/)：Friday Night Funkin' Psych Engine HTML5 移植（教程 + Week 1）。
+- [FNF Web 大厅](https://www.zfsnnb.dpdns.org/fnf-web/)：FNF 模组清单、启动参数与内嵌启动大厅。
 
 另有 142 款浏览器小游戏合集部署在独立子域：<https://games.zfsnnb.dpdns.org/>。
 

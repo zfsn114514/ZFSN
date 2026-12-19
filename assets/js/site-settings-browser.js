@@ -9,6 +9,7 @@ const nodeDefaults = [
   { icon: 'xbox', title: 'Xbox', sub: 'ZFSN114514', href: 'https://www.xbox.com/zh-CN/play/user/ZFSN114514', target: '_blank', tone: 'green', play: false },
   { icon: 'pvz', title: '植物大战老马', sub: '浏览器直接玩', href: '/pvz/pvz-portable.html', target: '_self', tone: 'lime', play: true },
   { icon: 'minecraft', title: '方块世界 2D', sub: '原版贴图 · 沙盒生存', href: '/minecraft/', target: '_self', tone: 'teal', play: true },
+  { icon: 'fnf', title: 'FNF 节奏对战', sub: 'Psych Engine · 教程 + Week 1', href: '/fnf/', target: '_self', tone: 'violet', play: true },
   { icon: 'rhythm', title: '节拍护盾', sub: '原创音游 · 护盾格挡', href: '/rhythm/', target: '_self', tone: 'green', play: true },
   { icon: 'board', title: '在线画板', sub: '白板 / 流程图 · 自动保存', href: '/board/', target: '_self', tone: 'rose', play: true },
   { icon: 'fizzdoc', title: '文件工具箱', sub: 'PDF / 图片 / 音视频 · 本地处理', href: '/fizzdoc/', target: '_self', tone: 'gold', play: false }
