@@ -80,10 +80,12 @@ function clampNum(v, fallback, min, max) {
 }
 
 /** 读取静态默认快照（Worker 内经 ASSETS 绑定；容错返回 null）。 */
+let assetsOrigin = "https://assets.internal";
 async function readDefaults(env) {
   try {
     if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
-      const res = await env.ASSETS.fetch("/asmr/data/cms-defaults.json");
+      // ASSETS.fetch 需要绝对 URL；origin 在 handleAsmrCms 入口由请求 URL 更新
+      const res = await env.ASSETS.fetch(assetsOrigin + "/asmr/data/cms-defaults.json");
       if (res && res.ok) {
         const j = await res.json();
         if (j && typeof j === "object") return j;
@@ -175,16 +177,15 @@ function mergeSection(stored, defaults, fill) {
   const defMap = new Map((defaults || []).map((d) => [d.id, d]));
   const out = [];
   const seen = new Set();
-  const arr = Array.isArray(stored) ? stored : [];
+  // 已落库的配置快照为权威：管理员删除的分类/工具/场景不得被默认值重新补回；
+  // 仅当该段缺失（非数组）时才回退到静态默认。
+  const arr = Array.isArray(stored) ? stored : (Array.isArray(defaults) ? defaults : []);
   for (const raw of arr) {
     if (!raw || typeof raw !== "object" || !raw.id) continue;
     if (seen.has(raw.id)) continue;
     seen.add(raw.id);
     const def = defMap.get(raw.id) || null;
     out.push(fill(raw, def, !!def));
-  }
-  for (const def of defaults || []) {
-    if (!seen.has(def.id)) out.push(fill(clone(def), def, true));
   }
   return out;
 }
@@ -262,7 +263,8 @@ function validateCategoryPayload(raw, defCatMap, existingIds) {
 function validateVariantPayload(raw, index) {
   let src = L.clean(raw.src, 500);
   const uploadId = raw.uploadId ? L.clean(raw.uploadId, 64) : null;
-  if (!src && uploadId) src = "/api/asmr/uploads/" + uploadId + "/file";
+  // 只要带 uploadId（上传/替换音频）就以该上传资源为准，避免旧 src 覆盖新音频
+  if (uploadId) src = "/api/asmr/uploads/" + uploadId + "/file";
   if (!src) return { error: "变体音频不能为空" };
   if (!/^\/(asmr\/|api\/asmr\/uploads\/)/.test(src)) return { error: "变体音频路径不合法" };
 
@@ -508,6 +510,7 @@ async function purgeSceneFiles(env, keepIds) {
 export async function handleAsmrCms(request, env, ctx, url) {
   const p = url.pathname;
   if (p.indexOf("/api/asmr/") !== 0) return null;
+  if (url && url.origin) assetsOrigin = url.origin;
   const method = request.method.toUpperCase();
 
   /* 公开：完整配置（ETag / 304） */
@@ -576,6 +579,8 @@ export async function handleAsmrCms(request, env, ctx, url) {
       cfg.tools = fresh.tools;
       cfg.scenes = fresh.scenes;
       cfg.content = fresh.content;
+      cfg.version = "defaults-1";
+      cfg.updatedAt = Date.now();
       return ok();
     }
     if (section === "categories") cfg.categories = clone(defaults.categories);

@@ -84,7 +84,9 @@ const MEDIA = {
 const ASSETS = {
   async fetch(req) {
     const u = typeof req === "string" ? req : req.url;
-    if (u === "/asmr/data/cms-defaults.json") {
+    let pathname = u;
+    try { pathname = new URL(u, "https://assets.internal").pathname; } catch (_) { pathname = u; }
+    if (pathname === "/asmr/data/cms-defaults.json") {
       const body = fs.readFileSync(path.join(ROOT, "asmr/data/cms-defaults.json"), "utf8");
       return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
     }

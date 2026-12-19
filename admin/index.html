@@ -911,7 +911,7 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
       <button type="button" data-tab="aichat" role="tab" aria-selected="false">AI 会话</button>
       <button type="button" data-tab="inter" role="tab" aria-selected="false">作品互动</button>
       <button type="button" data-tab="rhythm" role="tab" aria-selected="false">谱面编辑器</button>
-      <button type="button" data-tab="asmr" role="tab" aria-selected="false">ASMR 音频</button>
+      <button type="button" data-tab="asmr" role="tab" aria-selected="false">ASMR 管理</button>
       <button type="button" data-tab="net" role="tab" aria-selected="false">自检</button>
       <button type="button" data-tab="sec" role="tab" aria-selected="false">安全设置</button>
     </div>
@@ -1604,44 +1604,103 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
       </div>
     </div>
 
-    <!-- ── ASMR 音频（#6）── -->
+    <!-- ── ASMR 管理（#6）── -->
     <div class="pane" id="pane-asmr" role="tabpanel">
       <div class="ph">
         <div>
-          <h2>ASMR 音频</h2>
-          <div class="desc">用户上传的 ASMR 音频 · 试听 / 归类 / 归入工具 / 公开与下架</div>
+          <h2>ASMR 管理</h2>
+          <div class="desc">工具 / 分类 / 场景 / 音频上传 / 页面文案，配置保存后实时生效到前台</div>
         </div>
         <button class="btn" id="refresh-asmr">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
           刷新
         </button>
       </div>
-      <div class="asmr-toolbar">
-        <button class="btn" id="upload-asmr">⬆ 上传音频</button>
-        <input type="file" id="asmr-upload-input" multiple accept="audio/mpeg,audio/ogg,audio/wav,audio/x-wav,audio/wave,audio/m4a,audio/x-m4a,audio/mp4,.mp3,.ogg,.wav,.m4a" hidden>
-        <label class="asmr-toolbar__check"><input type="checkbox" id="asmr-select-all"> 全选</label>
-        <select id="asmr-batch-category"><option value="">分类（不变）</option></select>
-        <select id="asmr-batch-tool"><option value="">归入工具（不变）</option></select>
-        <input id="asmr-batch-variant" type="text" maxlength="40" placeholder="变体名（不变）">
-        <select id="asmr-batch-published">
-          <option value="">公开状态（不变）</option>
-          <option value="true">公开</option>
-          <option value="false">下架</option>
-        </select>
-        <button class="btn sm primary" id="asmr-batch-apply">应用到所选</button>
+      <div class="asmr-subnav" role="tablist" aria-label="ASMR 子页">
+        <button type="button" class="asmr-sub on" data-asub="tools">工具</button>
+        <button type="button" class="asmr-sub" data-asub="categories">分类</button>
+        <button type="button" class="asmr-sub" data-asub="scenes">场景</button>
+        <button type="button" class="asmr-sub" data-asub="uploads">音频上传</button>
+        <button type="button" class="asmr-sub" data-asub="content">页面文案</button>
       </div>
-      <div id="asmr-list"><div class="sk"></div><div class="sk"></div></div>
+
+      <!-- 工具子页 -->
+      <section class="asmr-pane on" data-asub-pane="tools">
+        <div class="asmr-pane-toolbar">
+          <button class="btn primary" id="asmr-tool-new">＋ 新建工具</button>
+          <button class="btn" id="asmr-tool-reset">整块恢复默认</button>
+          <span class="asmr-pane-hint">拖拽或 ↑↓ 调整顺序；内置工具可隐藏 / 恢复默认，自定义工具可删除。</span>
+        </div>
+        <div id="asmr-tool-list"></div>
+      </section>
+
+      <!-- 分类子页 -->
+      <section class="asmr-pane" data-asub-pane="categories">
+        <div class="asmr-pane-toolbar">
+          <button class="btn primary" id="asmr-cat-new">＋ 新建分类</button>
+          <button class="btn" id="asmr-cat-reset">整块恢复默认</button>
+        </div>
+        <div id="asmr-cat-list"></div>
+      </section>
+
+      <!-- 场景子页 -->
+      <section class="asmr-pane" data-asub-pane="scenes">
+        <div class="asmr-pane-toolbar">
+          <button class="btn primary" id="asmr-scene-new">＋ 新建自定义场景</button>
+          <button class="btn" id="asmr-scene-reset">整块恢复默认</button>
+          <span class="asmr-pane-hint">底图前端压缩为 2560×1440 WebP；内置场景可替换底图 / 隐藏 / 恢复默认。</span>
+        </div>
+        <div id="asmr-scene-list"></div>
+      </section>
+
+      <!-- 音频上传子页（保留原功能） -->
+      <section class="asmr-pane" data-asub-pane="uploads">
+        <div class="asmr-pane-hint" style="margin-bottom:10px">仅管理员可上传；旧用户音频仅供后台管理，可升级为工具或追加为变体。</div>
+        <div class="asmr-toolbar">
+          <button class="btn" id="upload-asmr">⬆ 上传音频</button>
+          <input type="file" id="asmr-upload-input" multiple accept="audio/mpeg,audio/ogg,audio/wav,audio/x-wav,audio/wave,audio/m4a,audio/x-m4a,audio/mp4,.mp3,.ogg,.wav,.m4a" hidden>
+          <label class="asmr-toolbar__check"><input type="checkbox" id="asmr-select-all"> 全选</label>
+          <select id="asmr-batch-category"><option value="">分类（不变）</option></select>
+          <select id="asmr-batch-tool"><option value="">归入工具（不变）</option></select>
+          <input id="asmr-batch-variant" type="text" maxlength="40" placeholder="变体名（不变）">
+          <select id="asmr-batch-published">
+            <option value="">公开状态（不变）</option>
+            <option value="true">公开</option>
+            <option value="false">下架</option>
+          </select>
+          <button class="btn sm primary" id="asmr-batch-apply">应用到所选</button>
+        </div>
+        <div id="asmr-list"><div class="sk"></div><div class="sk"></div></div>
+      </section>
+
+      <!-- 页面文案子页 -->
+      <section class="asmr-pane" data-asub-pane="content">
+        <div class="asmr-pane-toolbar">
+          <button class="btn primary" id="asmr-content-save">保存文案</button>
+          <button class="btn" id="asmr-content-reset">恢复默认</button>
+        </div>
+        <div id="asmr-content-box"></div>
+      </section>
+
       <style>
+        .asmr-subnav{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--line)}
+        .asmr-sub{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:9px 13px;font-size:13px;cursor:pointer}
+        .asmr-sub:hover{color:var(--text)}
+        .asmr-sub.on{color:#fff;border-bottom-color:var(--red)}
+        .asmr-pane{display:none}
+        .asmr-pane.on{display:block}
+        .asmr-pane-toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:14px}
+        .asmr-pane-hint{font-size:11.5px;color:var(--muted)}
         #pane-asmr .asmr-row{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;margin-bottom:14px}
         #pane-asmr .asmr-row__head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:10px}
         #pane-asmr .asmr-row__name{font-weight:600;font-size:14px;color:var(--text)}
         #pane-asmr .asmr-row__meta{font-size:11.5px;color:var(--muted)}
         #pane-asmr .asmr-row__body{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin-bottom:10px}
         #pane-asmr .asmr-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-        #pane-asmr .asmr-field select,#pane-asmr .asmr-field input{
+        #pane-asmr .asmr-field select,#pane-asmr .asmr-field input,#pane-asmr .asmr-field textarea{
           background:var(--surface2);border:1px solid var(--line2);border-radius:9px;color:var(--text);
           padding:7px 9px;font-size:13px;outline:none}
-        #pane-asmr .asmr-field select:focus,#pane-asmr .asmr-field input:focus{border-color:var(--red)}
+        #pane-asmr .asmr-field select:focus,#pane-asmr .asmr-field input:focus,#pane-asmr .asmr-field textarea:focus{border-color:var(--red)}
         #pane-asmr .asmr-field--check{flex-direction:row;align-items:center;gap:8px;color:var(--text)}
         #pane-asmr .asmr-field--check input{width:16px;height:16px;accent-color:var(--red)}
         #pane-asmr .asmr-check input{width:16px;height:16px;accent-color:var(--red)}
@@ -1654,6 +1713,35 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
         #pane-asmr .asmr-toolbar__check{display:flex;align-items:center;gap:6px;color:var(--text);font-size:13px}
         #pane-asmr .btn.danger{border-color:rgba(255,45,74,.5);color:var(--red-soft);background:rgba(255,45,74,.1)}
         #pane-asmr .btn.danger:hover{background:rgba(255,45,74,.2)}
+        .asmr-badge{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:20px;padding:2px 9px;font-size:11px;color:var(--muted)}
+        .asmr-badge.nsfw{border-color:rgba(255,45,74,.45);color:var(--red-soft)}
+        .asmr-badge.hidden{opacity:.6}
+        .asmr-item{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:13px 15px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+        .asmr-item.dragging{opacity:.45;border-color:var(--red)}
+        .asmr-item__main{flex:1;min-width:220px}
+        .asmr-item__title{font-weight:600;font-size:14px;color:var(--text);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .asmr-item__sub{font-size:11.5px;color:var(--muted);margin-top:4px}
+        .asmr-item__ops{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+        .asmr-item__ops .btn.sm{padding:6px 10px}
+        .asmr-drag{cursor:grab;color:var(--dim);font-size:15px;user-select:none}
+        .asmr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+        .asmr-scene-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+        .asmr-scene-card__img{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--surface2);display:block}
+        .asmr-scene-card__body{padding:11px 13px}
+        .asmr-scene-card__title{font-weight:600;font-size:13.5px;color:var(--text);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+        .asmr-scene-card__meta{font-size:11.5px;color:var(--muted);margin:5px 0 9px}
+        .asmr-scene-card__ops{display:flex;flex-wrap:wrap;gap:6px}
+        .asmr-modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
+        .asmr-modal{background:var(--surface);border:1px solid var(--line2);border-radius:16px;width:min(640px,100%);max-height:88vh;overflow:auto;padding:20px 22px}
+        .asmr-modal__title{font-size:15px;font-weight:700;margin-bottom:14px}
+        .asmr-modal__body{display:flex;flex-direction:column;gap:12px}
+        .asmr-modal__foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+        .asmr-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+        .asmr-variant{border:1px solid var(--line2);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--surface2)}
+        .asmr-variant__head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+        .asmr-variant__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+        .asmr-content-step{border:1px solid var(--line2);border-radius:12px;padding:12px;margin-bottom:12px}
+        .asmr-content-step__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}
       </style>
     </div>
 
@@ -2157,7 +2245,7 @@ $$(".tabs button").forEach(function(b){
     if (b.dataset.tab === "about" && !ABOUT_LOADED) loadAbout();
     if (b.dataset.tab === "ai") { loadAISettings(); loadPersonas(false); }
     if (b.dataset.tab === "aichat") loadAIConversations();
-    if (b.dataset.tab === "asmr") loadAsmrUploads();
+    if (b.dataset.tab === "asmr") asmrEnter();
   });
 });
 
@@ -3700,12 +3788,16 @@ function loadWorks(){
 }
 
 /* ══════ 作品互动（点赞来源 + 评论） ══════ */
-/* ══════ ASMR 音频管理（#6）══════ */
+/* ══════ ASMR 管理（#6）══════ */
 
+var ASMR_CMS = { categories: [], tools: [], scenes: [], content: {} };
+var ASMR_CMS_READY = false;
+var ASMR_SUB = "tools";
+var ASMR_UPLOAD_ITEMS = [];
 var ASMR_TOOL_LIST = [];
 var ASMR_BLOB_URLS = [];
 
-var ASMR_CATEGORIES = [
+var ASMR_CATEGORIES_FALLBACK = [
   { id: "scene", name: "场景" },
   { id: "weather", name: "雨 / 雷" },
   { id: "nature", name: "自然" },
@@ -3715,9 +3807,12 @@ var ASMR_CATEGORIES = [
   { id: "bottle", name: "水瓶 / 冰饮" },
   { id: "tactile", name: "触发音" },
   { id: "nsfw", name: "NSFW" },
-  { id: "mine", name: "我的音频" },
+  { id: "whisper", name: "耳语" },
   { id: "device", name: "设备" }
 ];
+
+var ASMR_PERIOD = { day: "白天", night: "夜晚" };
+var ASMR_WEATHER = { sunny: "晴", "light-rain": "小雨", "moderate-rain": "中雨", "heavy-rain": "大雨", thunderstorm: "雷雨", snow: "雪" };
 
 function asmrSize(n) {
   n = Number(n) || 0;
@@ -3733,6 +3828,78 @@ function ensureAsmrTools() {
     .catch(function () { ASMR_TOOL_LIST = []; });
 }
 
+/* ── CMS 配置加载与子页切换 ─────────────────────────────────────── */
+
+function loadAsmrCms(force) {
+  if (ASMR_CMS_READY && !force) return Promise.resolve();
+  return api("/api/asmr/admin/cms").then(function (d) {
+    ASMR_CMS = {
+      categories: d.categories || [],
+      tools: d.tools || [],
+      scenes: d.scenes || [],
+      content: d.content || {}
+    };
+    ASMR_CMS_READY = true;
+    renderAsmrSub();
+  }).catch(function (e) {
+    var box = asmrSubBox();
+    if (box) box.innerHTML = '<div class="empty"><span class="ic">⚠</span>配置加载失败：' + esc(e.message) + "</div>";
+  });
+}
+
+function asmrSubBox() {
+  return $('[data-asub-pane="' + ASMR_SUB + '"]');
+}
+
+function asmrEnter() {
+  loadAsmrCms();
+  if (ASMR_SUB === "uploads") loadAsmrUploads();
+}
+
+function switchAsmrSub(sub) {
+  ASMR_SUB = sub;
+  $$(".asmr-sub").forEach(function (b) { b.classList.toggle("on", b.dataset.asub === sub); });
+  $$(".asmr-pane").forEach(function (p) { p.classList.toggle("on", p.dataset.asubPane === sub); });
+  if (sub === "uploads") loadAsmrUploads();
+  else loadAsmrCms().then(renderAsmrSub);
+}
+
+function renderAsmrSub() {
+  if (ASMR_SUB === "tools") renderAsmrTools();
+  else if (ASMR_SUB === "categories") renderAsmrCats();
+  else if (ASMR_SUB === "scenes") renderAsmrScenes();
+  else if (ASMR_SUB === "content") renderAsmrContent();
+}
+
+function asmrCatName(id) {
+  var c = ASMR_CMS.categories.filter(function (x) { return x.id === id; })[0];
+  return c ? c.name : (id || "—");
+}
+
+function asmrSourceBadge(t) {
+  if (t.special === "random-whisper") return '<span class="asmr-badge">随机耳语</span>';
+  if (t.kind === "synth") return '<span class="asmr-badge">合成</span>';
+  if (t.builtin) return '<span class="asmr-badge">内置素材</span>';
+  return '<span class="asmr-badge">自定义</span>';
+}
+
+function asmrEmpty(html) {
+  return '<div class="empty"><span class="ic">◇</span>' + html + "</div>";
+}
+
+function asmrModal(title, bodyHTML, footHTML) {
+  var mask = document.createElement("div");
+  mask.className = "asmr-modal-mask";
+  mask.innerHTML = '<div class="asmr-modal" role="dialog" aria-modal="true">' +
+    '<div class="asmr-modal__title">' + esc(title) + "</div>" +
+    '<div class="asmr-modal__body">' + bodyHTML + "</div>" +
+    '<div class="asmr-modal__foot">' + (footHTML || "") + "</div></div>";
+  document.body.appendChild(mask);
+  function close() { if (mask.parentNode) mask.parentNode.removeChild(mask); }
+  mask.addEventListener("click", function (e) { if (e.target === mask) close(); });
+  return { mask: mask, close: close, box: mask.querySelector(".asmr-modal") };
+}
+
 function loadAsmrUploads() {
   var box = $("#asmr-list");
   if (!box) return;
@@ -3743,7 +3910,8 @@ function loadAsmrUploads() {
   })
     .then(function (d) {
       var items = (d && d.items) || [];
-      if (!items.length) { box.innerHTML = '<div class="empty"><span class="ic">◇</span>还没有用户上传音频</div>'; return; }
+      ASMR_UPLOAD_ITEMS = items;
+      if (!items.length) { box.innerHTML = asmrEmpty("还没有用户上传音频"); return; }
       renderAsmrList(box, items);
     })
     .catch(function (e) { box.innerHTML = '<div class="empty"><span class="ic">⚠</span>加载失败：' + esc(e.message) + "</div>"; });
@@ -3753,13 +3921,16 @@ function renderAsmrList(box, items) {
   ASMR_BLOB_URLS.forEach(function (u) { URL.revokeObjectURL(u); });
   ASMR_BLOB_URLS = [];
 
+  var cats = ASMR_CMS.categories.length ? ASMR_CMS.categories : ASMR_CATEGORIES_FALLBACK;
+  var tools = ASMR_CMS.tools.length ? ASMR_CMS.tools : ASMR_TOOL_LIST;
+
   box.innerHTML = items.map(function (it) {
-    var catOpts = ASMR_CATEGORIES.map(function (c) {
+    var catOpts = cats.map(function (c) {
       return '<option value="' + c.id + '"' + (c.id === it.category ? " selected" : "") + ">" + esc(c.name) + "</option>";
     }).join("");
     var toolOpts = '<option value="">不映射（独立工具）</option>' +
-      ASMR_TOOL_LIST.map(function (t) {
-        return '<option value="' + esc(t.id) + '"' + (t.id === it.toolId ? " selected" : "") + ">" + esc(t.name) + "（" + esc(t.category) + "）</option>";
+      tools.map(function (t) {
+        return '<option value="' + esc(t.id) + '"' + (t.id === it.toolId ? " selected" : "") + ">" + esc(t.name) + "（" + esc(asmrCatName(t.category)) + "）</option>";
       }).join("");
     var pubChecked = it.published ? " checked" : "";
     var gain = Number(it.gain) || 1;
@@ -3793,6 +3964,8 @@ function renderAsmrList(box, items) {
       '<div class="asmr-row__actions">' +
         '<button class="btn sm" data-act="play">▶ 试听</button>' +
         '<button class="btn sm primary" data-act="save">保存</button>' +
+        '<button class="btn sm" data-act="upgrade">⬆ 升级为工具</button>' +
+        '<button class="btn sm" data-act="append">＋ 追加为变体</button>' +
         '<button class="btn sm danger" data-act="del">删除</button>' +
       "</div>" +
     "</div>";
@@ -3800,10 +3973,13 @@ function renderAsmrList(box, items) {
 
   box.querySelectorAll(".asmr-row").forEach(function (row) {
     var id = row.dataset.id;
+    var item = ASMR_UPLOAD_ITEMS.filter(function (x) { return x.id === id; })[0] || {};
     $("[data-act=play]", row).addEventListener("click", function () { playAsmrAudio(row, this); });
     $("[data-act=save]", row).addEventListener("click", function () { saveAsmr(row, this); });
     $("[data-act=del]", row).addEventListener("click", function () { deleteAsmr(id, this); });
     $("[data-act=norm]", row).addEventListener("click", function () { normalizeAsmr(row, this); });
+    $("[data-act=upgrade]", row).addEventListener("click", function () { asmrUpgradeToTool(item); });
+    $("[data-act=append]", row).addEventListener("click", function () { asmrAppendVariant(item); });
     $("[data-f=loop]", row).addEventListener("change", function () {
       var audio = $("audio", row);
       if (audio) audio.loop = this.checked;
@@ -3898,7 +4074,7 @@ function saveAsmr(row, btn) {
   var toolId = $("[data-f=toolId]", row).value || null;
   var toolName = "";
   if (toolId) {
-    var t = ASMR_TOOL_LIST.filter(function (x) { return x.id === toolId; })[0];
+    var t = ASMR_CMS.tools.filter(function (x) { return x.id === toolId; })[0];
     toolName = t ? t.name : "";
   }
   var variantName = $("[data-f=variantName]", row).value.trim() || null;
@@ -3956,7 +4132,7 @@ function applyAsmrBatch() {
   if (cat) patch.category = cat;
   var toolId = $("#asmr-batch-tool").value;
   if (toolId) {
-    var t = ASMR_TOOL_LIST.filter(function (x) { return x.id === toolId; })[0];
+    var t = ASMR_CMS.tools.filter(function (x) { return x.id === toolId; })[0];
     patch.toolId = toolId;
     patch.toolName = t ? t.name : "";
   }
@@ -4022,25 +4198,813 @@ function uploadAsmrFiles(fileList) {
 }
 
 function fillAsmrBatchOptions() {
+  var cats = ASMR_CMS.categories.length ? ASMR_CMS.categories : ASMR_CATEGORIES_FALLBACK;
   var catSel = $("#asmr-batch-category");
-  if (catSel && catSel.options.length <= 1) {
-    ASMR_CATEGORIES.forEach(function (c) {
-      var op = document.createElement("option");
-      op.value = c.id; op.textContent = c.name;
-      catSel.appendChild(op);
-    });
+  if (catSel) {
+    catSel.innerHTML = '<option value="">分类（不变）</option>' + cats.map(function (c) {
+      return '<option value="' + esc(c.id) + '">' + esc(c.name) + "</option>";
+    }).join("");
   }
+  var tools = ASMR_CMS.tools.length ? ASMR_CMS.tools : ASMR_TOOL_LIST;
   var toolSel = $("#asmr-batch-tool");
-  if (toolSel && toolSel.options.length <= 1) {
-    ASMR_TOOL_LIST.forEach(function (t) {
-      var op = document.createElement("option");
-      op.value = t.id; op.textContent = t.name + "（" + t.category + "）";
-      toolSel.appendChild(op);
-    });
+  if (toolSel) {
+    toolSel.innerHTML = '<option value="">归入工具（不变）</option>' + tools.map(function (t) {
+      return '<option value="' + esc(t.id) + '">' + esc(t.name) + "（" + esc(asmrCatName(t.category)) + "）</option>";
+    }).join("");
   }
 }
 
-$("#refresh-asmr").addEventListener("click", loadAsmrUploads);
+/* ── 工具子页 ─────────────────────────────────────────────────── */
+
+function renderAsmrTools() {
+  var box = $("#asmr-tool-list");
+  if (!box) return;
+  var tools = ASMR_CMS.tools.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  if (!tools.length) { box.innerHTML = asmrEmpty("还没有工具，点击「新建工具」添加。"); return; }
+  box.innerHTML = tools.map(function (t) {
+    var badges = asmrSourceBadge(t);
+    if (t.nsfw) badges += ' <span class="asmr-badge nsfw">NSFW</span>';
+    if (t.hidden) badges += ' <span class="asmr-badge hidden">已隐藏</span>';
+    var vCount = (t.variants || []).length;
+    var ops =
+      '<button class="btn sm" data-act="edit" data-id="' + esc(t.id) + '">编辑</button>' +
+      (t.hidden
+        ? '<button class="btn sm" data-act="show" data-id="' + esc(t.id) + '">显示</button>'
+        : '<button class="btn sm" data-act="hide" data-id="' + esc(t.id) + '">隐藏</button>') +
+      (t.builtin
+        ? '<button class="btn sm" data-act="reset" data-id="' + esc(t.id) + '">恢复默认</button>'
+        : '<button class="btn sm danger" data-act="del" data-id="' + esc(t.id) + '">删除</button>') +
+      '<button class="btn sm" data-act="up" data-id="' + esc(t.id) + '" title="上移">↑</button>' +
+      '<button class="btn sm" data-act="down" data-id="' + esc(t.id) + '" title="下移">↓</button>';
+    return '<div class="asmr-item" draggable="true" data-id="' + esc(t.id) + '">' +
+      '<span class="asmr-drag">⋮⋮</span>' +
+      '<div class="asmr-item__main">' +
+        '<div class="asmr-item__title"><span>' + esc(t.icon || "🎧") + "</span>" + esc(t.name) + badges + "</div>" +
+        '<div class="asmr-item__sub">id: ' + esc(t.id) + " · 分类：" + esc(asmrCatName(t.category)) + " · 变体 " + vCount + " 个</div>" +
+      "</div>" +
+      '<div class="asmr-item__ops">' + ops + "</div>" +
+    "</div>";
+  }).join("");
+  bindAsmrToolRows(box);
+}
+
+function bindAsmrToolRows(box) {
+  box.querySelectorAll(".asmr-item").forEach(function (row) {
+    row.addEventListener("dragstart", function (e) {
+      e.dataTransfer.setData("text/plain", row.dataset.id);
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", function () { row.classList.remove("dragging"); });
+    row.addEventListener("dragover", function (e) { e.preventDefault(); });
+    row.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var from = e.dataTransfer.getData("text/plain");
+      if (!from || from === row.dataset.id) return;
+      var rows = Array.prototype.slice.call(box.querySelectorAll(".asmr-item"));
+      var fromEl = rows.filter(function (r) { return r.dataset.id === from; })[0];
+      if (fromEl) box.insertBefore(fromEl, row);
+      asmrSaveToolOrder();
+    });
+  });
+  box.querySelectorAll("[data-act]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.dataset.id, act = btn.dataset.act;
+      if (act === "edit") asmrOpenToolEditor(id);
+      else if (act === "hide") asmrSetToolHidden(id, true);
+      else if (act === "show") asmrSetToolHidden(id, false);
+      else if (act === "reset") asmrResetTool(id);
+      else if (act === "del") asmrDeleteTool(id);
+      else if (act === "up") asmrMoveTool(id, -1);
+      else if (act === "down") asmrMoveTool(id, 1);
+    });
+  });
+}
+
+function asmrSaveToolOrder() {
+  var ids = $$("#asmr-tool-list .asmr-item").map(function (el) { return el.dataset.id; });
+  api("/api/asmr/admin/cms/tools/reorder", { method: "POST", body: JSON.stringify({ order: ids }) })
+    .then(function () { toast("顺序已保存", "ok"); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); loadAsmrCms(true); });
+}
+
+function asmrMoveTool(id, dir) {
+  var rows = $$("#asmr-tool-list .asmr-item");
+  var idx = rows.findIndex(function (r) { return r.dataset.id === id; });
+  var target = idx + dir;
+  if (idx < 0 || target < 0 || target >= rows.length) return;
+  var box = $("#asmr-tool-list");
+  if (dir < 0) box.insertBefore(rows[idx], rows[target]);
+  else box.insertBefore(rows[target], rows[idx]);
+  asmrSaveToolOrder();
+}
+
+function asmrSetToolHidden(id, hidden) {
+  api("/api/asmr/admin/cms/tools/" + id, { method: "PATCH", body: JSON.stringify({ hidden: hidden }) })
+    .then(function () { toast(hidden ? "已隐藏" : "已显示", "ok"); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); });
+}
+
+function asmrResetTool(id) {
+  askConfirm("恢复默认", "将该内置工具的配置恢复为默认快照，确定继续？", function () {
+    api("/api/asmr/admin/cms/tools/" + id + "/reset", { method: "POST" })
+      .then(function () { toast("已恢复默认", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrDeleteTool(id) {
+  askConfirm("删除自定义工具", "确定删除该自定义工具吗？其变体引用的上传音频不会被删除。", function () {
+    api("/api/asmr/admin/cms/tools/" + id, { method: "DELETE" })
+      .then(function () { toast("已删除", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrOpenToolEditor(toolId) {
+  var tool = toolId ? ASMR_CMS.tools.filter(function (x) { return x.id === toolId; })[0] : null;
+  var cats = ASMR_CMS.categories;
+  var catOpts = cats.map(function (c) {
+    return '<option value="' + esc(c.id) + '"' + (tool && c.id === tool.category ? " selected" : "") + ">" + esc(c.name) + "</option>";
+  }).join("");
+  var isSynth = tool && tool.kind === "synth";
+  var isSpecial = tool && tool.special === "random-whisper";
+  var variants = tool ? (tool.variants || []).slice() : [];
+
+  var body =
+    '<div class="asmr-form-grid">' +
+      '<label class="asmr-field"><span>名称</span><input data-f="name" maxlength="40" value="' + esc(tool ? tool.name : "") + '"></label>' +
+      '<label class="asmr-field"><span>图标（emoji）</span><input data-f="icon" maxlength="8" value="' + esc(tool ? (tool.icon || "") : "") + '"></label>' +
+      '<label class="asmr-field"><span>分类 <button type="button" class="btn sm" data-f="newcat" style="padding:2px 8px;font-size:11px">＋ 新建分类</button></span><select data-f="category">' + catOpts + "</select></label>" +
+      '<label class="asmr-field"><span>默认音量（0–1）</span><input data-f="volume" type="number" step="0.05" min="0" max="1" value="' + (tool ? Number(tool.defaultVolume || 0.8) : 0.8).toFixed(2) + '"></label>' +
+      '<label class="asmr-field"><span>默认速度（0.5–1.5）</span><input data-f="speed" type="number" step="0.05" min="0.5" max="1.5" value="' + (tool ? Number(tool.defaultSpeed || 1) : 1).toFixed(2) + '"></label>' +
+      '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="nsfw"' + (tool && tool.nsfw ? " checked" : "") + "> NSFW</label>" +
+    "</div>" +
+    '<label class="asmr-field" style="margin-top:12px"><span>描述</span><textarea data-f="desc" rows="3" maxlength="500">' + esc(tool ? (tool.desc || "") : "") + "</textarea></label>" +
+    '<div data-f="variants" style="margin-top:14px"></div>';
+
+  var m = asmrModal(tool ? ("编辑工具 · " + tool.name) : "新建工具", body,
+    '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">保存</button>');
+
+  var vBox = $("[data-f=variants]", m.box);
+  if (isSynth || isSpecial) {
+    vBox.innerHTML = '<div class="asmr-pane-hint">' + (isSynth ? "合成类工具仅可修改元数据，不能管理变体。" : "随机耳语工具按元数据管理，无可编辑变体。") + "</div>";
+  } else {
+    variants.forEach(function (v) { asmrAddVariantRow(vBox, v); });
+    var addBtn = document.createElement("button");
+    addBtn.className = "btn sm"; addBtn.textContent = "＋ 添加变体";
+    addBtn.addEventListener("click", function () { asmrAddVariantRow(vBox, null); });
+    vBox.appendChild(addBtn);
+  }
+
+  $("[data-m=cancel]", m.box).addEventListener("click", m.close);
+  $("[data-m=save]", m.box).addEventListener("click", function () { asmrSaveTool(m, tool); });
+  var newCatBtn = $("[data-f=newcat]", m.box);
+  if (newCatBtn) newCatBtn.addEventListener("click", function () { m.close(); switchAsmrSub("categories"); });
+}
+
+function asmrAddVariantRow(vBox, v) {
+  v = v || {};
+  var row = document.createElement("div");
+  row.className = "asmr-variant";
+  row.dataset.uploadId = v.uploadId || "";
+  var loopChecked = v.loop !== false ? " checked" : "";
+  var ls = v.loopStart == null ? "" : Number(v.loopStart).toFixed(2);
+  var le = v.loopEnd == null ? "" : Number(v.loopEnd).toFixed(2);
+  var gain = Number(v.gain) || 1;
+  row.innerHTML =
+    '<div class="asmr-variant__head">' +
+      '<span class="asmr-pane-hint">变体</span>' +
+      '<button type="button" class="btn sm danger" data-v="del">删除</button>' +
+    "</div>" +
+    '<input type="hidden" data-v="src" value="' + esc(v.src || "") + '">' +
+    '<div class="asmr-variant__grid">' +
+      '<label class="asmr-field"><span>变体名</span><input data-v="name" maxlength="40" value="' + esc(v.name || "") + '"></label>' +
+      '<label class="asmr-field"><span>循环</span><input type="checkbox" data-v="loop"' + loopChecked + "></label>" +
+      '<label class="asmr-field"><span>循环起点（秒）</span><input data-v="loopStart" type="number" step="0.01" min="0" value="' + esc(ls) + '"></label>' +
+      '<label class="asmr-field"><span>循环终点（秒）</span><input data-v="loopEnd" type="number" step="0.01" min="0" value="' + esc(le) + '"></label>' +
+      '<label class="asmr-field"><span>增益（0.25–4）</span><input data-v="gain" type="number" step="0.01" min="0.25" max="4" value="' + gain.toFixed(2) + '"></label>' +
+      '<label class="asmr-field"><span>备注</span><input data-v="note" maxlength="120" value="' + esc(v.note || "") + '"></label>' +
+    "</div>" +
+    '<div class="asmr-variant__grid" style="margin-top:8px">' +
+      '<label class="asmr-field"><span>音频文件</span><input type="file" data-v="file" accept="audio/mpeg,audio/ogg,audio/wav,audio/m4a,.mp3,.ogg,.wav,.m4a"></label>' +
+      '<span class="asmr-pane-hint" data-v="filemeta">' + (v.src ? esc(v.src) : "未选择音频") + "</span>" +
+    "</div>";
+
+  $("[data-v=del]", row).addEventListener("click", function () { row.remove(); });
+  $("[data-v=file]", row).addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var err = validateAsmrFile(file);
+    if (err) { toast(err, "bad"); this.value = ""; return; }
+    var meta = $("[data-v=filemeta]", row);
+    meta.textContent = "上传中…";
+    asmrUploadAudioFile(file).then(function (d) {
+      var up = d && (d.item || d.upload || d);
+      row.dataset.uploadId = up && up.id ? up.id : "";
+      // 替换音频后清掉旧 src，保存时以后端 uploadId 为准
+      if (up && up.id) { var srcInput = $("[data-v=src]", row); if (srcInput) srcInput.value = ""; }
+      meta.textContent = "已上传：" + (up && up.name ? up.name : file.name);
+    }).catch(function (e) { meta.textContent = "上传失败：" + e.message; });
+  });
+  vBox.appendChild(row);
+}
+
+function asmrSaveTool(m, tool) {
+  var name = $("[data-f=name]", m.box).value.trim();
+  if (!name) { toast("请填写工具名称", "bad"); return; }
+  var icon = $("[data-f=icon]", m.box).value.trim() || "🎧";
+  var category = $("[data-f=category]", m.box).value;
+  var desc = $("[data-f=desc]", m.box).value.trim();
+  var nsfw = $("[data-f=nsfw]", m.box).checked;
+  var volume = Number($("[data-f=volume]", m.box).value);
+  var speed = Number($("[data-f=speed]", m.box).value);
+  if (!Number.isFinite(volume) || volume < 0 || volume > 1) { toast("默认音量需在 0–1 之间", "bad"); return; }
+  if (!Number.isFinite(speed) || speed < 0.5 || speed > 1.5) { toast("默认速度需在 0.5–1.5 之间", "bad"); return; }
+
+  var variants = [];
+  var invalid = null;
+  m.box.querySelectorAll(".asmr-variant").forEach(function (vr) {
+    if (invalid) return;
+    var vname = $("[data-v=name]", vr).value.trim();
+    var uploadId = vr.dataset.uploadId || "";
+    var src = $("[data-v=src]", vr).value || "";
+    var loop = $("[data-v=loop]", vr).checked;
+    var lsRaw = $("[data-v=loopStart]", vr).value.trim();
+    var leRaw = $("[data-v=loopEnd]", vr).value.trim();
+    var ls = lsRaw === "" ? null : Number(lsRaw);
+    var le = leRaw === "" ? null : Number(leRaw);
+    if ((ls === null) !== (le === null)) { invalid = "循环起点与终点需同时填写"; return; }
+    if (ls !== null && (!Number.isFinite(ls) || !Number.isFinite(le) || ls < 0 || !(ls < le))) { invalid = "循环区间不合法：0 ≤ 起点 < 终点"; return; }
+    var gain = Number($("[data-v=gain]", vr).value);
+    if (!Number.isFinite(gain) || gain < 0.25 || gain > 4) { invalid = "增益需在 0.25–4 之间"; return; }
+    var note = $("[data-v=note]", vr).value.trim();
+    variants.push({ name: vname, uploadId: uploadId || undefined, src: src, loop: loop, loopStart: ls, loopEnd: le, gain: gain, note: note });
+  });
+  if (invalid) { toast(invalid, "bad"); return; }
+  if (!tool && variants.length === 0) { toast("自定义工具至少需要添加一个变体", "bad"); return; }
+
+  var body = { name: name, icon: icon, category: category, desc: desc, nsfw: nsfw, defaultVolume: volume, defaultSpeed: speed };
+  var req;
+  if (tool) {
+    if (!(tool.kind === "synth" || tool.special === "random-whisper")) body.variants = variants;
+    req = api("/api/asmr/admin/cms/tools/" + tool.id, { method: "PATCH", body: JSON.stringify(body) });
+  } else {
+    body.variants = variants;
+    req = api("/api/asmr/admin/cms/tools", { method: "POST", body: JSON.stringify(body) });
+  }
+  req.then(function () { toast("已保存", "ok"); m.close(); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); });
+}
+
+/* ── 分类子页 ─────────────────────────────────────────────────── */
+
+function renderAsmrCats() {
+  var box = $("#asmr-cat-list");
+  if (!box) return;
+  var cats = ASMR_CMS.categories.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  if (!cats.length) { box.innerHTML = asmrEmpty("还没有分类。"); return; }
+  box.innerHTML = cats.map(function (c) {
+    var toolCount = ASMR_CMS.tools.filter(function (t) { return t.category === c.id; }).length;
+    var badges = "";
+    if (c.nsfw) badges += ' <span class="asmr-badge nsfw">NSFW</span>';
+    if (c.hidden) badges += ' <span class="asmr-badge hidden">已隐藏</span>';
+    var ops =
+      '<button class="btn sm" data-act="edit" data-id="' + esc(c.id) + '">编辑</button>' +
+      (c.builtin
+        ? '<button class="btn sm" data-act="reset" data-id="' + esc(c.id) + '">恢复默认</button>'
+        : '') +
+      '<button class="btn sm danger" data-act="del" data-id="' + esc(c.id) + '"' + (toolCount > 0 ? ' title="该分类下仍有工具，需先移走或删除工具"' : '') + '>删除</button>' +
+      '<button class="btn sm" data-act="up" data-id="' + esc(c.id) + '">↑</button>' +
+      '<button class="btn sm" data-act="down" data-id="' + esc(c.id) + '">↓</button>';
+    return '<div class="asmr-item" draggable="true" data-id="' + esc(c.id) + '">' +
+      '<span class="asmr-drag">⋮⋮</span>' +
+      '<div class="asmr-item__main">' +
+        '<div class="asmr-item__title"><span>' + esc(c.icon || "📁") + "</span>" + esc(c.name) + badges + "</div>" +
+        '<div class="asmr-item__sub">id: ' + esc(c.id) + " · 工具 " + toolCount + " 个</div>" +
+      "</div>" +
+      '<div class="asmr-item__ops">' + ops + "</div>" +
+    "</div>";
+  }).join("");
+  bindAsmrCatRows(box);
+}
+
+function bindAsmrCatRows(box) {
+  box.querySelectorAll(".asmr-item").forEach(function (row) {
+    row.addEventListener("dragstart", function (e) {
+      e.dataTransfer.setData("text/plain", row.dataset.id);
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", function () { row.classList.remove("dragging"); });
+    row.addEventListener("dragover", function (e) { e.preventDefault(); });
+    row.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var from = e.dataTransfer.getData("text/plain");
+      if (!from || from === row.dataset.id) return;
+      var rows = Array.prototype.slice.call(box.querySelectorAll(".asmr-item"));
+      var fromEl = rows.filter(function (r) { return r.dataset.id === from; })[0];
+      if (fromEl) box.insertBefore(fromEl, row);
+      asmrSaveCatOrder();
+    });
+  });
+  box.querySelectorAll("[data-act]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.dataset.id, act = btn.dataset.act;
+      if (act === "edit") asmrOpenCatEditor(id);
+      else if (act === "reset") asmrResetCat(id);
+      else if (act === "del") asmrDeleteCat(id);
+      else if (act === "up") asmrMoveCat(id, -1);
+      else if (act === "down") asmrMoveCat(id, 1);
+    });
+  });
+}
+
+function asmrSaveCatOrder() {
+  var ids = $$("#asmr-cat-list .asmr-item").map(function (el) { return el.dataset.id; });
+  var ordered = ids.map(function (id) { return ASMR_CMS.categories.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean);
+  api("/api/asmr/admin/cms/categories", { method: "PUT", body: JSON.stringify({ categories: ordered }) })
+    .then(function () { toast("顺序已保存", "ok"); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); loadAsmrCms(true); });
+}
+
+function asmrMoveCat(id, dir) {
+  var rows = $$("#asmr-cat-list .asmr-item");
+  var idx = rows.findIndex(function (r) { return r.dataset.id === id; });
+  var target = idx + dir;
+  if (idx < 0 || target < 0 || target >= rows.length) return;
+  var box = $("#asmr-cat-list");
+  if (dir < 0) box.insertBefore(rows[idx], rows[target]);
+  else box.insertBefore(rows[target], rows[idx]);
+  asmrSaveCatOrder();
+}
+
+function asmrOpenCatEditor(catId) {
+  var cat = catId ? ASMR_CMS.categories.filter(function (x) { return x.id === catId; })[0] : null;
+  var body =
+    '<div class="asmr-form-grid">' +
+      '<label class="asmr-field"><span>名称</span><input data-f="name" maxlength="30" value="' + esc(cat ? cat.name : "") + '"></label>' +
+      '<label class="asmr-field"><span>图标（emoji）</span><input data-f="icon" maxlength="8" value="' + esc(cat ? (cat.icon || "") : "") + '"></label>' +
+      (cat ? "" : '<label class="asmr-field"><span>ID（可留空自动生成）</span><input data-f="id" maxlength="32" placeholder="cat-xxxxxxxx"></label>') +
+      '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="nsfw"' + (cat && cat.nsfw ? " checked" : "") + "> NSFW</label>" +
+      '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="hidden"' + (cat && cat.hidden ? " checked" : "") + "> 隐藏</label>" +
+    "</div>";
+  var m = asmrModal(cat ? "编辑分类 · " + cat.name : "新建分类", body,
+    '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">保存</button>');
+  $("[data-m=cancel]", m.box).addEventListener("click", m.close);
+  $("[data-m=save]", m.box).addEventListener("click", function () { asmrSaveCat(m, cat); });
+}
+
+function asmrSaveCat(m, cat) {
+  var name = $("[data-f=name]", m.box).value.trim();
+  if (!name) { toast("请填写分类名称", "bad"); return; }
+  var icon = $("[data-f=icon]", m.box).value.trim() || "📁";
+  var nsfw = $("[data-f=nsfw]", m.box).checked;
+  var hidden = $("[data-f=hidden]", m.box).checked;
+  var payload = { name: name, icon: icon, nsfw: nsfw, hidden: hidden };
+  var req;
+  if (cat) {
+    req = api("/api/asmr/admin/cms/categories/" + cat.id, { method: "PATCH", body: JSON.stringify(payload) });
+  } else {
+    var id = $("[data-f=id]", m.box).value.trim();
+    if (id) payload.id = id;
+    req = api("/api/asmr/admin/cms/categories", { method: "POST", body: JSON.stringify(payload) });
+  }
+  req.then(function () { toast("已保存", "ok"); m.close(); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); });
+}
+
+function asmrDeleteCat(id) {
+  askConfirm("删除分类", "若该分类下仍有工具，后端会拒绝删除。确定继续？", function () {
+    api("/api/asmr/admin/cms/categories/" + id, { method: "DELETE" })
+      .then(function () { toast("已删除", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrResetCat(id) {
+  askConfirm("恢复默认", "将该内置分类恢复为默认快照，确定继续？", function () {
+    api("/api/asmr/admin/cms/categories/" + id + "/reset", { method: "POST" })
+      .then(function () { toast("已恢复默认", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+/* ── 场景子页 ─────────────────────────────────────────────────── */
+
+function renderAsmrScenes() {
+  var box = $("#asmr-scene-list");
+  if (!box) return;
+  var scenes = ASMR_CMS.scenes.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  if (!scenes.length) { box.innerHTML = asmrEmpty("还没有场景。"); return; }
+  box.innerHTML = '<div class="asmr-grid">' + scenes.map(function (s) {
+    var badges = s.builtin ? ' <span class="asmr-badge">内置</span>' : ' <span class="asmr-badge">自定义</span>';
+    if (s.hidden) badges += ' <span class="asmr-badge hidden">已隐藏</span>';
+    var ops =
+      '<button class="btn sm" data-act="edit" data-id="' + esc(s.id) + '">编辑</button>' +
+      '<button class="btn sm" data-act="image" data-id="' + esc(s.id) + '">替换底图</button>' +
+      (s.builtin
+        ? '<button class="btn sm" data-act="reset" data-id="' + esc(s.id) + '">恢复默认</button>'
+        : '<button class="btn sm danger" data-act="del" data-id="' + esc(s.id) + '">删除</button>') +
+      '<button class="btn sm" data-act="up" data-id="' + esc(s.id) + '">↑</button>' +
+      '<button class="btn sm" data-act="down" data-id="' + esc(s.id) + '">↓</button>';
+    return '<div class="asmr-scene-card" draggable="true" data-id="' + esc(s.id) + '">' +
+      '<img class="asmr-scene-card__img" src="' + esc(s.image || "") + '" alt="' + esc(s.name) + '" loading="lazy">' +
+      '<div class="asmr-scene-card__body">' +
+        '<div class="asmr-scene-card__title">' + esc(s.name) + badges + "</div>" +
+        '<div class="asmr-scene-card__meta">id: ' + esc(s.id) + " · " + esc(ASMR_PERIOD[s.period] || s.period || "") + " · " + esc(ASMR_WEATHER[s.weather] || s.weather || "") + "</div>" +
+        '<div class="asmr-scene-card__ops">' + ops + "</div>" +
+      "</div>" +
+    "</div>";
+  }).join("") + "</div>";
+  bindAsmrSceneRows(box);
+}
+
+function bindAsmrSceneRows(box) {
+  box.querySelectorAll(".asmr-scene-card").forEach(function (row) {
+    row.addEventListener("dragstart", function (e) {
+      e.dataTransfer.setData("text/plain", row.dataset.id);
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", function () { row.classList.remove("dragging"); });
+    row.addEventListener("dragover", function (e) { e.preventDefault(); });
+    row.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var from = e.dataTransfer.getData("text/plain");
+      if (!from || from === row.dataset.id) return;
+      var rows = Array.prototype.slice.call(box.querySelectorAll(".asmr-scene-card"));
+      var fromEl = rows.filter(function (r) { return r.dataset.id === from; })[0];
+      if (fromEl) box.insertBefore(fromEl, row);
+      asmrSaveSceneOrder();
+    });
+  });
+  box.querySelectorAll("[data-act]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.dataset.id, act = btn.dataset.act;
+      if (act === "edit") asmrOpenSceneEditor(id);
+      else if (act === "image") asmrPickSceneImage(id);
+      else if (act === "reset") asmrResetScene(id);
+      else if (act === "del") asmrDeleteScene(id);
+      else if (act === "up") asmrMoveScene(id, -1);
+      else if (act === "down") asmrMoveScene(id, 1);
+    });
+  });
+}
+
+function asmrSaveSceneOrder() {
+  var ids = $$("#asmr-scene-list .asmr-scene-card").map(function (el) { return el.dataset.id; });
+  api("/api/asmr/admin/cms/scenes/reorder", { method: "POST", body: JSON.stringify({ order: ids }) })
+    .then(function () { toast("顺序已保存", "ok"); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); loadAsmrCms(true); });
+}
+
+function asmrMoveScene(id, dir) {
+  var rows = $$("#asmr-scene-list .asmr-scene-card");
+  var idx = rows.findIndex(function (r) { return r.dataset.id === id; });
+  var target = idx + dir;
+  if (idx < 0 || target < 0 || target >= rows.length) return;
+  var box = $("#asmr-scene-list");
+  if (dir < 0) box.insertBefore(rows[idx], rows[target]);
+  else box.insertBefore(rows[target], rows[idx]);
+  asmrSaveSceneOrder();
+}
+
+function asmrOpenSceneEditor(sceneId) {
+  var s = ASMR_CMS.scenes.filter(function (x) { return x.id === sceneId; })[0];
+  if (!s) return;
+  var periodOpts = Object.keys(ASMR_PERIOD).map(function (p) {
+    return '<option value="' + p + '"' + (p === s.period ? " selected" : "") + ">" + ASMR_PERIOD[p] + "</option>";
+  }).join("");
+  var weatherOpts = Object.keys(ASMR_WEATHER).map(function (w) {
+    return '<option value="' + w + '"' + (w === s.weather ? " selected" : "") + ">" + ASMR_WEATHER[w] + "</option>";
+  }).join("");
+  var body =
+    '<div class="asmr-form-grid">' +
+      '<label class="asmr-field"><span>名称</span><input data-f="name" maxlength="40" value="' + esc(s.name) + '"></label>' +
+      '<label class="asmr-field"><span>昼夜</span><select data-f="period">' + periodOpts + "</select></label>" +
+      '<label class="asmr-field"><span>天气</span><select data-f="weather">' + weatherOpts + "</select></label>" +
+      '<label class="asmr-field asmr-field--check"><input type="checkbox" data-f="hidden"' + (s.hidden ? " checked" : "") + "> 隐藏</label>" +
+    "</div>";
+  var m = asmrModal("编辑场景 · " + s.name, body,
+    '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">保存</button>');
+  $("[data-m=cancel]", m.box).addEventListener("click", m.close);
+  $("[data-m=save]", m.box).addEventListener("click", function () {
+    var payload = {
+      name: $("[data-f=name]", m.box).value.trim(),
+      period: $("[data-f=period]", m.box).value,
+      weather: $("[data-f=weather]", m.box).value,
+      hidden: $("[data-f=hidden]", m.box).checked
+    };
+    if (!payload.name) { toast("请填写场景名称", "bad"); return; }
+    api("/api/asmr/admin/cms/scenes/" + s.id, { method: "PATCH", body: JSON.stringify(payload) })
+      .then(function () { toast("已保存", "ok"); m.close(); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrPickSceneImage(sceneId) {
+  var input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/webp,image/jpeg,image/png,.webp,.jpg,.jpeg,.png";
+  input.addEventListener("change", function () {
+    var file = input.files && input.files[0];
+    if (file) asmrReplaceSceneImage(sceneId, file);
+  });
+  input.click();
+}
+
+function validateSceneFile(file) {
+  var ext = String(file.name || "").split(".").pop().toLowerCase();
+  if (["webp", "jpg", "jpeg", "png"].indexOf(ext) < 0) return "仅支持 webp / jpeg / png 图片";
+  if (!file.size) return "文件内容为空";
+  if (file.size > 10 * 1024 * 1024) return "图片超过 10MB 上限";
+  return null;
+}
+
+function compressSceneImage(file) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function () {
+      var W = 2560, H = 1440;
+      var canvas = document.createElement("canvas");
+      canvas.width = W; canvas.height = H;
+      var ctx = canvas.getContext("2d");
+      var scale = Math.max(W / img.width, H / img.height);
+      var dw = img.width * scale, dh = img.height * scale;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error("WebP 压缩失败，请换一张图片")); }, "image/webp", 0.9);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("图片无法解析")); };
+    img.src = url;
+  });
+}
+
+function asmrUploadSceneFd(fd, url) {
+  return detectAPI().then(function (base) {
+    if (base === null) throw new Error("无法连接后端");
+    var token = localStorage.getItem(TOKEN_KEY);
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", base + url, true);
+      if (token) xhr.setRequestHeader("X-Admin-Token", token);
+      xhr.onload = function () {
+        var d = {}; try { d = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300 && d.ok !== false) resolve(d);
+        else reject(new Error(d.error || ("上传失败 (HTTP " + xhr.status + ")")));
+      };
+      xhr.onerror = function () { reject(new Error("网络错误，上传失败")); };
+      xhr.send(fd);
+    });
+  });
+}
+
+function asmrReplaceSceneImage(sceneId, file) {
+  var err = validateSceneFile(file);
+  if (err) { toast(err, "bad"); return; }
+  compressSceneImage(file).then(function (blob) {
+    var fd = new FormData();
+    fd.append("file", blob, "scene.webp");
+    return asmrUploadSceneFd(fd, "/api/asmr/admin/cms/scenes/" + sceneId + "/image");
+  }).then(function () { toast("底图已替换", "ok"); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); });
+}
+
+function asmrOpenSceneCreator() {
+  var periodOpts = Object.keys(ASMR_PERIOD).map(function (p) {
+    return '<option value="' + p + '">' + ASMR_PERIOD[p] + "</option>";
+  }).join("");
+  var weatherOpts = Object.keys(ASMR_WEATHER).map(function (w) {
+    return '<option value="' + w + '">' + ASMR_WEATHER[w] + "</option>";
+  }).join("");
+  var body =
+    '<div class="asmr-form-grid">' +
+      '<label class="asmr-field"><span>名称</span><input data-f="name" maxlength="40" placeholder="例如：夜晚 · 篝火"></label>' +
+      '<label class="asmr-field"><span>昼夜</span><select data-f="period">' + periodOpts + "</select></label>" +
+      '<label class="asmr-field"><span>天气</span><select data-f="weather">' + weatherOpts + "</select></label>" +
+      '<label class="asmr-field"><span>底图（webp/jpeg/png，≤10MB，前端压缩 2560×1440）</span><input type="file" data-f="file" accept="image/webp,image/jpeg,image/png,.webp,.jpg,.jpeg,.png"></label>' +
+    "</div>";
+  var m = asmrModal("新建自定义场景", body,
+    '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">创建</button>');
+  $("[data-m=cancel]", m.box).addEventListener("click", m.close);
+  $("[data-m=save]", m.box).addEventListener("click", function () {
+    var name = $("[data-f=name]", m.box).value.trim();
+    var period = $("[data-f=period]", m.box).value;
+    var weather = $("[data-f=weather]", m.box).value;
+    var file = $("[data-f=file]", m.box).files && $("[data-f=file]", m.box).files[0];
+    if (!name) { toast("请填写场景名称", "bad"); return; }
+    if (!file) { toast("请上传底图", "bad"); return; }
+    var err = validateSceneFile(file);
+    if (err) { toast(err, "bad"); return; }
+    compressSceneImage(file).then(function (blob) {
+      var fd = new FormData();
+      fd.append("name", name); fd.append("period", period); fd.append("weather", weather);
+      fd.append("file", blob, "scene.webp");
+      return asmrUploadSceneFd(fd, "/api/asmr/admin/cms/scenes");
+    }).then(function () { toast("场景已创建", "ok"); m.close(); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrDeleteScene(id) {
+  askConfirm("删除自定义场景", "底图与场景配置都会清除，不可恢复。确定继续？", function () {
+    api("/api/asmr/admin/cms/scenes/" + id, { method: "DELETE" })
+      .then(function () { toast("已删除", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrResetScene(id) {
+  askConfirm("恢复默认", "将该内置场景的底图与元数据恢复为默认快照，确定继续？", function () {
+    api("/api/asmr/admin/cms/scenes/" + id + "/reset", { method: "POST" })
+      .then(function () { toast("已恢复默认", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+/* ── 页面文案子页 ─────────────────────────────────────────────── */
+
+var ASMR_CONTENT_FIELDS = [
+  ["siteTitle", "站点标题"],
+  ["brandTitle", "品牌标题（可含 HTML）"],
+  ["brandSubtitle", "品牌副标题"],
+  ["workspaceHint", "工作区提示"],
+  ["ageTitle", "18+ 标题"],
+  ["ageText", "18+ 正文（可含 HTML）"],
+  ["credits", "底部署名声明（可含 HTML）"],
+  ["onboardingTitle", "引导标题"]
+];
+
+function renderAsmrContent() {
+  var box = $("#asmr-content-box");
+  if (!box) return;
+  var c = ASMR_CMS.content || {};
+  var steps = Array.isArray(c.onboardingSteps) ? c.onboardingSteps : [];
+  while (steps.length < 3) steps.push({ icon: "", title: "", body: "", sub: "" });
+  var longFields = ["ageText", "credits", "workspaceHint", "brandTitle"];
+  var fieldsHTML = ASMR_CONTENT_FIELDS.map(function (pair) {
+    var key = pair[0], label = pair[1];
+    var val = c[key] == null ? "" : String(c[key]);
+    return longFields.indexOf(key) >= 0
+      ? '<label class="asmr-field"><span>' + esc(label) + '</span><textarea data-c="' + key + '" rows="2" maxlength="5000">' + esc(val) + "</textarea></label>"
+      : '<label class="asmr-field"><span>' + esc(label) + '</span><input data-c="' + key + '" maxlength="500" value="' + esc(val) + '"></label>';
+  }).join("");
+  var stepsHTML = steps.slice(0, 3).map(function (st, i) {
+    return '<div class="asmr-content-step">' +
+      '<div class="asmr-pane-hint">第 ' + (i + 1) + " 步引导</div>" +
+      '<div class="asmr-content-step__grid">' +
+        '<label class="asmr-field"><span>图标</span><input data-s="icon" maxlength="8" value="' + esc(st.icon || "") + '"></label>' +
+        '<label class="asmr-field"><span>标题</span><input data-s="title" maxlength="60" value="' + esc(st.title || "") + '"></label>' +
+        '<label class="asmr-field"><span>正文（可含 HTML）</span><textarea data-s="body" rows="2" maxlength="2000">' + esc(st.body || "") + "</textarea></label>" +
+        '<label class="asmr-field"><span>补充说明</span><input data-s="sub" maxlength="200" value="' + esc(st.sub || "") + '"></label>' +
+      "</div>" +
+    "</div>";
+  }).join("");
+  box.innerHTML = '<div class="asmr-form-grid" style="margin-bottom:16px">' + fieldsHTML + '</div><div data-csteps>' + stepsHTML + "</div>";
+}
+
+function asmrCollectContent() {
+  var c = {};
+  ASMR_CONTENT_FIELDS.forEach(function (pair) {
+    var key = pair[0];
+    var el = $('[data-c="' + key + '"]');
+    c[key] = el ? el.value : "";
+  });
+  c.onboardingSteps = $$("[data-csteps] .asmr-content-step").map(function (step) {
+    return {
+      icon: $("[data-s=icon]", step).value.trim(),
+      title: $("[data-s=title]", step).value.trim(),
+      body: $("[data-s=body]", step).value,
+      sub: $("[data-s=sub]", step).value.trim()
+    };
+  });
+  return c;
+}
+
+function asmrSaveContent() {
+  var content = asmrCollectContent();
+  api("/api/asmr/admin/cms/content", { method: "PUT", body: JSON.stringify({ content: content }) })
+    .then(function () { toast("文案已保存", "ok"); loadAsmrCms(true); })
+    .catch(function (e) { toast(e.message, "bad"); });
+}
+
+function asmrResetContent() {
+  askConfirm("恢复默认", "页面文案将恢复为默认快照，当前编辑内容会被覆盖。确定继续？", function () {
+    api("/api/asmr/admin/cms/content/reset", { method: "POST" })
+      .then(function () { toast("已恢复默认", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrResetSection(section) {
+  askConfirm("整块恢复默认", "该板块将用默认快照覆盖当前配置，确定继续？", function () {
+    api("/api/asmr/admin/cms/reset", { method: "POST", body: JSON.stringify({ section: section }) })
+      .then(function () { toast("已恢复默认", "ok"); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+/* ── 上传资源：升级为工具 / 追加为变体 ─────────────────────────── */
+
+function asmrUpgradeToTool(item) {
+  if (!item || !item.id) { toast("音频记录缺失", "bad"); return; }
+  var cats = ASMR_CMS.categories;
+  var defCat = cats.some(function (c) { return c.id === item.category; }) ? item.category : (cats[0] ? cats[0].id : "");
+  var catOpts = cats.map(function (c) {
+    return '<option value="' + esc(c.id) + '"' + (c.id === defCat ? " selected" : "") + ">" + esc(c.name) + "</option>";
+  }).join("");
+  var body =
+    '<label class="asmr-field"><span>工具名称</span><input data-f="name" maxlength="40" value="' + esc(item.name || "") + '"></label>' +
+    '<label class="asmr-field"><span>分类</span><select data-f="category">' + catOpts + "</select></label>";
+  var m = asmrModal("升级为工具", body,
+    '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">创建工具</button>');
+  $("[data-m=cancel]", m.box).addEventListener("click", m.close);
+  $("[data-m=save]", m.box).addEventListener("click", function () {
+    var name = $("[data-f=name]", m.box).value.trim();
+    var category = $("[data-f=category]", m.box).value;
+    if (!name) { toast("请填写工具名称", "bad"); return; }
+    var variant = {
+      name: item.name || name,
+      uploadId: item.id,
+      loop: true,
+      gain: Number(item.gain) || 1,
+      loopStart: item.loopStart == null ? null : item.loopStart,
+      loopEnd: item.loopEnd == null ? null : item.loopEnd
+    };
+    api("/api/asmr/admin/cms/tools", { method: "POST", body: JSON.stringify({
+      name: name, icon: "🎧", category: category, desc: "", nsfw: false,
+      defaultVolume: 0.8, defaultSpeed: 1, variants: [variant]
+    }) })
+      .then(function () { toast("工具已创建", "ok"); m.close(); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+function asmrAppendVariant(item) {
+  if (!item || !item.id) { toast("音频记录缺失", "bad"); return; }
+  var sampleTools = ASMR_CMS.tools.filter(function (t) { return t.kind === "sample" && !t.special; });
+  if (!sampleTools.length) { toast("暂无可追加变体的素材工具", "bad"); return; }
+  var opts = sampleTools.map(function (t) {
+    return '<option value="' + esc(t.id) + '">' + esc(t.name) + "（" + esc(asmrCatName(t.category)) + "）</option>";
+  }).join("");
+  var body = '<label class="asmr-field"><span>目标工具</span><select data-f="tool">' + opts + "</select></label>";
+  var m = asmrModal("追加为变体", body,
+    '<button class="btn" data-m="cancel">取消</button><button class="btn primary" data-m="save">追加</button>');
+  $("[data-m=cancel]", m.box).addEventListener("click", m.close);
+  $("[data-m=save]", m.box).addEventListener("click", function () {
+    var toolId = $("[data-f=tool]", m.box).value;
+    var tool = ASMR_CMS.tools.filter(function (t) { return t.id === toolId; })[0];
+    if (!tool) { toast("工具不存在", "bad"); return; }
+    var variant = {
+      name: item.name || "变体",
+      uploadId: item.id,
+      loop: true,
+      gain: Number(item.gain) || 1,
+      loopStart: item.loopStart == null ? null : item.loopStart,
+      loopEnd: item.loopEnd == null ? null : item.loopEnd
+    };
+    var variants = (tool.variants || []).concat([variant]);
+    api("/api/asmr/admin/cms/tools/" + toolId, { method: "PATCH", body: JSON.stringify({ variants: variants }) })
+      .then(function () { toast("已追加为变体", "ok"); m.close(); loadAsmrCms(true); })
+      .catch(function (e) { toast(e.message, "bad"); });
+  });
+}
+
+/* ── 管理员上传音频（沿用既有 multipart 链路） ──────────────────── */
+
+function asmrUploadAudioFile(file) {
+  return detectAPI().then(function (base) {
+    if (base === null) throw new Error("无法连接后端");
+    var token = localStorage.getItem(TOKEN_KEY);
+    var fd = new FormData();
+    fd.append("file", file);
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", base + "/api/asmr/admin/uploads", true);
+      if (token) xhr.setRequestHeader("X-Admin-Token", token);
+      xhr.onload = function () {
+        var d = {}; try { d = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300 && d.ok !== false) resolve(d);
+        else reject(new Error(d.error || ("上传失败 (HTTP " + xhr.status + ")")));
+      };
+      xhr.onerror = function () { reject(new Error("网络错误，上传失败")); };
+      xhr.send(fd);
+    });
+  });
+}
+
+$("#refresh-asmr").addEventListener("click", function () {
+  loadAsmrCms(true);
+  if (ASMR_SUB === "uploads") loadAsmrUploads();
+});
+$$(".asmr-sub").forEach(function (b) { b.addEventListener("click", function () { switchAsmrSub(b.dataset.asub); }); });
+$("#asmr-tool-new").addEventListener("click", function () { asmrOpenToolEditor(null); });
+$("#asmr-tool-reset").addEventListener("click", function () { asmrResetSection("tools"); });
+$("#asmr-cat-new").addEventListener("click", function () { asmrOpenCatEditor(null); });
+$("#asmr-cat-reset").addEventListener("click", function () { asmrResetSection("categories"); });
+$("#asmr-scene-new").addEventListener("click", asmrOpenSceneCreator);
+$("#asmr-scene-reset").addEventListener("click", function () { asmrResetSection("scenes"); });
+$("#asmr-content-save").addEventListener("click", asmrSaveContent);
+$("#asmr-content-reset").addEventListener("click", asmrResetContent);
 $("#upload-asmr").addEventListener("click", function () { $("#asmr-upload-input").click(); });
 $("#asmr-upload-input").addEventListener("change", function () { uploadAsmrFiles(this.files); this.value = ""; });
 $("#asmr-batch-apply").addEventListener("click", applyAsmrBatch);
