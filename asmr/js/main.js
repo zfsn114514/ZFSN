@@ -6,12 +6,22 @@
 // 触屏：长按=右键（拿着时放置 / 已放置时拿起），速度用弹窗滑块。
 
 import { AudioEngine, clamp } from './engine.js';
-import { loadTools, groupTools } from './catalog.js';
-import { loadPresets, savePresets, normalizePreset, encodeShareCode, decodeShareCode, uniquePresetName } from './presets.js';
+import { loadTools, groupTools, getActiveCategories } from './catalog.js';
+import { getCmsConfig, applyCmsContent, applySceneConfig } from './cms.js';
+import {
+  loadPresets, savePresets, normalizePreset, encodeShareCode, decodeShareCode, uniquePresetName,
+  buildShareUrl, extractShareCode, readPresetCodeFromHref, normalizeAiPrefs, PRESET_QUERY_PARAM,
+} from './presets.js';
+import {
+  SleepController, SLEEP_PRESETS, SLEEP_MIN_MINUTES, SLEEP_MAX_MINUTES,
+  parseSleepMinutes, formatRemaining, createMediaSession, initAudioSessionType,
+} from './sleep-media.js';
+import { createVisualizer, computePanEnergy } from './visualizer.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const STORE_KEY = 'zfsn:asmr:prefs:v1';
 const SPEAKER_HINT_KEY = 'zfsn:asmr:speaker-hint-shown:v1';
+const ONBOARDING_KEY = 'zfsn:asmr:onboarding:v1';
 const RECENT_MAX = 12;
 const SPEED_MIN = 0.5, SPEED_MAX = 1.5, SPEED_STEP = 0.05;
 const LONG_PRESS_MS = 480;
@@ -34,13 +44,22 @@ const state = {
   rooms: null,         // 由多人模块挂载
   ai: null,            // 由 AI 模式模块挂载
   listener: false,     // 多人房间听者：本地环境底噪静音，只播远端混音
+  sleep: null,         // 睡眠定时控制器
+  media: null,         // Media Session 控制器
+  viz: null,           // 声景可视化控制器
+  userActivated: false, // 用户是否已通过手势解锁过音频
+  ctxEverRunning: false,
+  interrupted: false,  // 音频被系统中断、待恢复
+  onboardingStep: 0,
+  zen: false,          // 纯享模式
+  vizSmooth: 0,
 };
 
 let prefs = loadPrefs();
 let uidSeq = 0;
 
 function loadPrefs() {
-  const def = { tool: {}, ear: { L: 1, R: 1 }, master: 0.85, nsfw: false, scene: '', amb: 1, favorites: [], recent: [] };
+  const def = { tool: {}, ear: { L: 1, R: 1 }, master: 0.85, nsfw: false, scene: '', amb: 1, favorites: [], recent: [], viz: true };
   const cleanIds = (arr, max) => {
     if (!Array.isArray(arr)) return [];
     const out = [];
@@ -62,6 +81,7 @@ function loadPrefs() {
       amb: clamp(Number(raw.amb ?? 1), 0, 1.5),
       favorites: cleanIds(raw.favorites, 200),
       recent: cleanIds(raw.recent, RECENT_MAX),
+      viz: raw.viz !== false,
     };
   } catch { return def; }
 }
@@ -75,16 +95,22 @@ function toolMaxVolume(id) {
 }
 function toolPref(id) {
   const p = prefs.tool[id] || {};
+  const tool = state.toolById.get(id);
+  const defVolume = Number.isFinite(tool?.defaultVolume) ? tool.defaultVolume : 0.8;
+  const defSpeed = Number.isFinite(tool?.defaultSpeed) ? tool.defaultSpeed : 1;
   return {
-    volume: clamp(Number(p.volume ?? 0.8), 0, toolMaxVolume(id)),
-    speed: clamp(Number(p.speed ?? 1), SPEED_MIN, SPEED_MAX),
+    volume: clamp(Number(p.volume ?? defVolume), 0, toolMaxVolume(id)),
+    speed: clamp(Number(p.speed ?? defSpeed), SPEED_MIN, SPEED_MAX),
     variant: p.variant ?? null,
   };
 }
 function setToolPref(id, patch) {
   const next = { ...toolPref(id), ...patch };
-  next.volume = clamp(Number(next.volume ?? 0.8), 0, toolMaxVolume(id));
-  next.speed = clamp(Number(next.speed ?? 1), SPEED_MIN, SPEED_MAX);
+  const tool = state.toolById.get(id);
+  const defVolume = Number.isFinite(tool?.defaultVolume) ? tool.defaultVolume : 0.8;
+  const defSpeed = Number.isFinite(tool?.defaultSpeed) ? tool.defaultSpeed : 1;
+  next.volume = clamp(Number(next.volume ?? defVolume), 0, toolMaxVolume(id));
+  next.speed = clamp(Number(next.speed ?? defSpeed), SPEED_MIN, SPEED_MAX);
   prefs.tool[id] = next;
   if (prefs.tool[id].variant == null) delete prefs.tool[id].variant;
   savePrefs();
@@ -128,6 +154,19 @@ const statusDot = $('#status-dot');
 const headset = $('#headset');
 const sceneLayer = $('#scene-layer');
 const sceneFxCanvas = $('#scene-fx');
+const vizCanvas = $('#viz-canvas');
+const ghostTrailLayer = $('#ghost-trail-layer');
+const speedDial = $('#speed-dial');
+const speedDialVal = $('#speed-dial-val');
+const sleepMoon = $('#sleep-moon');
+const sleepMoonTime = $('#sleep-moon-time');
+const sleepMoonProg = $('#sleep-moon-prog');
+const sceneTransition = $('#scene-transition');
+const sceneBadgeName = $('#scene-badge-name');
+const sceneBadgeMeta = $('#scene-badge-meta');
+const headsetRingLvl = $('#headset-ring-lvl');
+const headsetBars = $('#headset-bars');
+const zenExit = $('#zen-exit');
 
 // ── Toast ─────────────────────────────────────────────────────────
 let toastTimer = null;
@@ -339,7 +378,7 @@ function selectCategory(id) {
 // ── 拿着工具（held）─────────────────────────────────────────────────
 function showGhost() {
   const held = state.held;
-  if (!held) { ghost.hidden = true; return; }
+  if (!held) { ghost.hidden = true; clearGhostTrails(); return; }
   const tool = state.toolById.get(held.toolId);
   ghostIcon.textContent = tool.icon || '🎛';
   ghostName.textContent = tool.name;
@@ -347,8 +386,34 @@ function showGhost() {
   moveGhost(state.pointer.x, state.pointer.y);
 }
 
+// 半透明悬浮拖影：移动时在幽灵身后留下几枚快速消散的图标残影
+let lastTrailAt = 0;
+const trailNodes = [];
+function clearGhostTrails() {
+  while (trailNodes.length) { try { trailNodes.pop().remove(); } catch {} }
+}
+function spawnGhostTrail(x, y) {
+  if (!ghostTrailLayer || !state.held) return;
+  const now = performance.now();
+  if (now - lastTrailAt < 58) return;
+  lastTrailAt = now;
+  const tool = state.toolById.get(state.held.toolId);
+  const n = document.createElement('span');
+  n.className = 'ghost-trail';
+  n.textContent = tool?.icon || '🎛';
+  n.style.transform = `translate3d(${Math.round(x + 16)}px, ${Math.round(y + 14)}px, 0)`;
+  ghostTrailLayer.appendChild(n);
+  trailNodes.push(n);
+  while (trailNodes.length > 7) { try { trailNodes.shift().remove(); } catch {} }
+  setTimeout(() => {
+    n.classList.add('is-gone');
+    setTimeout(() => { try { n.remove(); } catch {} const i = trailNodes.indexOf(n); if (i >= 0) trailNodes.splice(i, 1); }, 420);
+  }, 40);
+}
+
 function moveGhost(x, y) {
   ghost.style.transform = `translate3d(${Math.round(x + 16)}px, ${Math.round(y + 14)}px, 0)`;
+  spawnGhostTrail(x, y);
 }
 
 function pickUpTool(toolId) {
@@ -357,6 +422,7 @@ function pickUpTool(toolId) {
   if (!tool) return;
   if (tool.nsfw && !state.nsfwConfirmed) { selectCategory(tool.category); return; }
   if (state.held) putBackHeld(true);
+  ensureTransportPlay();
   engine.resume();
   const pf = toolPref(tool.id);
   const chain = engine.createChain(tool, { volume: pf.volume, speed: pf.speed, variant: pf.variant ?? undefined });
@@ -374,6 +440,9 @@ function putBackHeld(silent = false) {
   try { held.chain.dispose(); } catch {}
   state.held = null;
   ghost.hidden = true;
+  ghost.classList.remove('is-using');
+  document.body.classList.remove('is-using');
+  clearGhostTrails();
   refreshToolCards();
   updateStatus();
   if (!silent) showToast('已放回工具栏');
@@ -390,6 +459,8 @@ function createPlacedEl(item) {
   el.title = `${tool.name} · 左键开关 · 右键拿起 · 滚轮调速`;
   el.innerHTML = `
     <span class="placed__glow" aria-hidden="true"></span>
+    <span class="placed__halo" aria-hidden="true"></span>
+    <span class="placed__waves" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="placed__icon" aria-hidden="true">${escapeHtml(tool.icon || '🎛')}</span>
     <span class="placed__name">${escapeHtml(tool.name)}</span>
     <button type="button" class="placed__badge" title="音量 / 速度 / 变体" aria-label="${escapeHtml(tool.name)} 设置">⚙</button>
@@ -443,14 +514,16 @@ function removePlacedByUid(uid) {
   try { item.el.remove(); } catch {}
   state.placed = state.placed.filter((p) => p !== item);
   updateStatus();
+  notifyStateChange('remove');
 }
 
 function togglePlaced(item) {
   if (!item) return;
   item.on = !item.on;
   item.el.classList.toggle('is-on', item.on);
-  if (item.on) item.chain.start(); else item.chain.stop();
+  if (item.on) { ensureTransportPlay(); item.chain.start(); } else item.chain.stop();
   updateStatus();
+  notifyStateChange('toggle');
   showToast(`${item.on ? '开启' : '关闭'} ${state.toolById.get(item.toolId)?.name || ''}`.trim(), 900);
 }
 
@@ -471,6 +544,7 @@ function pickupPlaced(item) {
   showGhost();
   refreshToolCards();
   updateStatus();
+  notifyStateChange('pickup');
   showToast('已拿起，右键放置');
 }
 
@@ -495,10 +569,15 @@ function placeHeldAt(clientX, clientY) {
   state.placed.push(item);
   state.held = null;
   ghost.hidden = true;
+  ghost.classList.remove('is-using');
+  document.body.classList.remove('is-using');
+  clearGhostTrails();
+  ensureTransportPlay();
   item.chain.start();
   markRecent(item.toolId);
   refreshToolCards();
   updateStatus();
+  notifyStateChange('place');
   const tool = state.toolById.get(item.toolId);
   showToast(`已放置 ${tool?.name || ''} · ${panLabel(item.chain.pan)}`);
 }
@@ -506,8 +585,11 @@ function placeHeldAt(clientX, clientY) {
 function startHeldUse(clientX) {
   const held = state.held;
   if (!held || held.using) return;
+  ensureTransportPlay();
   engine.resume();
   held.using = true;
+  ghost.classList.add('is-using');
+  document.body.classList.add('is-using');
   held.chain.setPan(panFromClientX(clientX));
   if (held.chain.isInstant) held.chain.trigger();
   else held.chain.start();
@@ -518,13 +600,35 @@ function endHeldUse() {
   const held = state.held;
   if (!held || !held.using) return;
   held.using = false;
+  ghost.classList.remove('is-using');
+  document.body.classList.remove('is-using');
   held.chain.stop();
   updateStatus();
 }
 
 // ── 速度调节 ────────────────────────────────────────────────────────
+// 滚轮调速时的环形速度表（跟随光标附近短暂出现）
+let speedDialTimer = null;
+function showSpeedDial(speed) {
+  if (!speedDial) return;
+  const p = clamp((speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN), 0, 1);
+  const x = clamp(state.pointer.x + 28, 70, window.innerWidth - 70);
+  const y = clamp(state.pointer.y - 64, 84, window.innerHeight - 84);
+  speedDial.style.setProperty('--spd', p.toFixed(3));
+  speedDial.style.transform = `translate3d(${Math.round(x - 44)}px, ${Math.round(y - 44)}px, 0)`;
+  if (speedDialVal) speedDialVal.textContent = `${Math.round(speed * 100)}%`;
+  speedDial.hidden = false;
+  speedDial.classList.add('is-show');
+  clearTimeout(speedDialTimer);
+  speedDialTimer = setTimeout(() => {
+    speedDial.classList.remove('is-show');
+    setTimeout(() => { if (!speedDial.classList.contains('is-show')) speedDial.hidden = true; }, 220);
+  }, 900);
+}
+
 function applySpeedToast(speed) {
   showToast(`速度 ${Math.round(speed * 100)}%`, 800);
+  showSpeedDial(speed);
 }
 
 function adjustSpeedTarget(target, deltaY) {
@@ -545,6 +649,7 @@ function adjustSpeedTarget(target, deltaY) {
     setToolPref(item.toolId, { speed: next });
     applySpeedToast(next);
     refreshToolCards();
+    notifyStateChange('speed');
   } else if (target.kind === 'tool') {
     const pf = toolPref(target.toolId);
     const next = Math.round(clamp(pf.speed + dir * SPEED_STEP, SPEED_MIN, SPEED_MAX) * 100) / 100;
@@ -593,6 +698,7 @@ function openToolPopover(target, anchor) {
       if (patch.speed != null) { item.chain.setSpeed(patch.speed); setToolPref(tool.id, { speed: patch.speed }); }
       if (patch.variant != null) { item.chain.setVariant(patch.variant); setToolPref(tool.id, { variant: patch.variant }); }
       refreshToolCards();
+      notifyStateChange('tool-param');
     };
   } else if (target.kind === 'held') {
     if (!state.held) return;
@@ -682,28 +788,44 @@ function openEarPopover(side, anchor) {
   const key = side === 'L' ? 'L' : 'R';
   const title = key === 'L' ? '左耳' : '右耳';
   const val = prefs.ear[key];
+  const initialDeg = Math.round(clamp(val / 1.5, 0, 1) * 360);
   const html = `
     <div class="pop__head">
       <span class="pop__ico">🎧</span>
       <div class="pop__title"><b>${title}接收音量</b><small>只影响${title}这一侧的听感增益</small></div>
       <button type="button" class="pop__x" aria-label="关闭">✕</button>
     </div>
-    <label class="pop__row">
-      <span class="pop__k">接收</span>
-      <input type="range" min="0" max="150" step="1" value="${Math.round(val * 100)}" data-k="ear" aria-label="${title}接收音量" />
+    <div class="ear-pop">
+      <div class="ear-clock" id="ear-clock" role="slider" tabindex="0" aria-label="${title}环形音量旋钮" aria-valuemin="0" aria-valuemax="150" aria-valuenow="${Math.round(val * 100)}" style="--ear-deg:${initialDeg}deg">
+        <div class="ear-clock__ring" aria-hidden="true"></div>
+        <div class="ear-clock__ticks" aria-hidden="true"></div>
+        <div class="ear-clock__core"><b id="ear-clock-val">${Math.round(val * 100)}%</b><small>${key} · 接收</small></div>
+      </div>
+      <div class="ear-pop__side">
+        <div class="ear-meter" id="ear-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="ear-meter__k">实时电平</div>
+        <div class="pop__quick ear-pop__quick">
+          <button type="button" class="pop__chip" data-ear="0">静音</button>
+          <button type="button" class="pop__chip" data-ear="0.75">75%</button>
+          <button type="button" class="pop__chip" data-ear="1">100%</button>
+          <button type="button" class="pop__chip" data-ear="1.25">125%</button>
+        </div>
+      </div>
+    </div>
+    <label class="pop__row ear-pop__row">
+      <span class="pop__k">微调</span>
+      <input class="ear-knob__range" type="range" min="0" max="150" step="1" value="${Math.round(val * 100)}" data-k="ear" aria-label="${title}接收音量" />
       <output>${Math.round(val * 100)}%</output>
     </label>
-    <div class="pop__quick">
-      <button type="button" class="pop__chip" data-ear="0">静音</button>
-      <button type="button" class="pop__chip" data-ear="1">100%</button>
-      <button type="button" class="pop__chip" data-ear="1.25">125%</button>
-    </div>
   `;
   openPopover(anchor, html, {
     onMount(el) {
       $('.pop__x', el).addEventListener('click', closePopover);
       const inp = el.querySelector('input[data-k="ear"]');
       const out = el.querySelector('output');
+      const clock = el.querySelector('#ear-clock');
+      const clockVal = el.querySelector('#ear-clock-val');
+      const meterBars = [...el.querySelectorAll('#ear-meter i')];
       const apply = (v) => {
         const nv = clamp(v, 0, 1.5);
         prefs.ear[key] = nv;
@@ -711,10 +833,61 @@ function openEarPopover(side, anchor) {
         engine.setEarVolume(key, nv);
         if (inp) inp.value = Math.round(nv * 100);
         if (out) out.textContent = `${Math.round(nv * 100)}%`;
+        if (clockVal) clockVal.textContent = `${Math.round(nv * 100)}%`;
+        if (clock) {
+          clock.style.setProperty('--ear-deg', `${Math.round((nv / 1.5) * 360)}deg`);
+          clock.setAttribute('aria-valuenow', String(Math.round(nv * 100)));
+        }
+        el.querySelectorAll('[data-ear]').forEach((b) => b.classList.toggle('is-on', Math.abs(Number(b.dataset.ear) - nv) < 0.01));
         updateEarUI();
       };
       inp.addEventListener('input', () => apply(Number(inp.value) / 100));
       el.querySelectorAll('[data-ear]').forEach((b) => b.addEventListener('click', () => apply(Number(b.dataset.ear))));
+      el.querySelectorAll('[data-ear]').forEach((b) => b.classList.toggle('is-on', Math.abs(Number(b.dataset.ear) - val) < 0.01));
+      // 环形旋钮：按住拖动按角度调整（顶部为 0，顺时针 0–150%）
+      if (clock) {
+        const fromPointer = (e) => {
+          const r = clock.getBoundingClientRect();
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const ang = Math.atan2(e.clientX - cx, -(e.clientY - cy)); // 顶部=0，顺时针为正
+          const deg = (ang < 0 ? ang + Math.PI * 2 : ang) * 180 / Math.PI;
+          apply((deg / 360) * 1.5);
+        };
+        let dragging = false;
+        clock.addEventListener('pointerdown', (e) => { e.preventDefault(); dragging = true; try { clock.setPointerCapture(e.pointerId); } catch {} fromPointer(e); });
+        clock.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
+        const end = () => { dragging = false; };
+        clock.addEventListener('pointerup', end);
+        clock.addEventListener('pointercancel', end);
+        clock.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); apply(prefs.ear[key] - 0.05); }
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); apply(prefs.ear[key] + 0.05); }
+          else if (e.key === 'Home') { e.preventDefault(); apply(0); }
+          else if (e.key === 'End') { e.preventDefault(); apply(1.5); }
+        });
+      }
+      // 实时电平表：仅在弹窗打开时循环，关闭即停
+      let raf = 0;
+      let smooth = 0;
+      const meterTick = () => {
+        raf = requestAnimationFrame(meterTick);
+        let raw = 0;
+        try { raw = engine.getLevel(); } catch {}
+        const panInfo = computePanEnergy(state.placed, state.held);
+        const sideShare = key === 'L' ? panInfo.left : panInfo.right;
+        const target = clamp(raw * 4.2 * (0.35 + sideShare) * clamp(prefs.ear[key] / 1.0, 0, 1.5), 0, 1);
+        smooth += (target - smooth) * (target > smooth ? 0.45 : 0.12);
+        meterBars.forEach((b, i) => {
+          const h = clamp(smooth * (0.55 + 0.45 * Math.sin(performance.now() / 190 + i * 0.9)) * (1 - i * 0.06), 0, 1);
+          b.style.setProperty('--h', h.toFixed(3));
+          b.classList.toggle('is-lit', h > (i + 1) / (meterBars.length + 2));
+        });
+      };
+      raf = requestAnimationFrame(meterTick);
+      el._earStop = () => { if (raf) cancelAnimationFrame(raf); };
+    },
+    onClose: () => {
+      try { popover._earStop?.(); } catch {}
     },
   });
 }
@@ -767,6 +940,18 @@ function sceneDisplayName(id) {
   return state.scene?.scenes?.find((s) => s.id === id)?.name || id;
 }
 
+const AI_PURPOSE_CN = { sleep: '助眠', relax: '放松', focus: '专注', unwind: '解压' };
+const AI_INTENSITY_CN = { soft: '轻柔', medium: '适中', strong: '强烈' };
+const AI_EAR_CN = { L: '左耳', R: '右耳', both: '双耳均衡' };
+function aiPrefsSummary(ai) {
+  if (!ai) return '';
+  const dur = ai.duration === 'unlimited' ? '不限时长' : `${ai.duration} 分钟`;
+  return `${AI_PURPOSE_CN[ai.purpose] || ai.purpose} · ${AI_INTENSITY_CN[ai.intensity] || ai.intensity} · ${dur} · ${AI_EAR_CN[ai.ear] || ai.ear}`;
+}
+function aiPresetDefaultName(ai) {
+  return `AI ${AI_PURPOSE_CN[ai.purpose] || '偏好'} · ${AI_INTENSITY_CN[ai.intensity] || '适中'} · ${ai.duration === 'unlimited' ? '不限' : ai.duration + ' 分钟'}`;
+}
+
 /** 采集当前混音快照：场景 + 环境底噪 + 左右耳音量 + 总音量 + 已放置工具位置/开关/音量/速度/变体 */
 function buildCurrentPreset(name) {
   const now = new Date();
@@ -804,7 +989,12 @@ function renderPresetList() {
     row.className = 'preset-item';
     row.dataset.idx = String(idx);
     const editing = presetEditingIdx === idx;
-    const meta = `${p.scene ? `场景 ${sceneDisplayName(p.scene)}` : '默认场景'} · ${p.placed.length} 个工具${p.placed.some((x) => !x.on) ? '（含关闭）' : ''}${presetTimeText(p.createdAt) ? ` · ${presetTimeText(p.createdAt)}` : ''}`;
+    const metaParts = [];
+    if (p.ai) metaParts.push(`AI 偏好：${aiPrefsSummary(p.ai)}`);
+    if (p.scene || !p.ai) metaParts.push(p.scene ? `场景 ${sceneDisplayName(p.scene)}` : '默认场景');
+    if (p.placed.length || !p.ai) metaParts.push(`${p.placed.length} 个工具${p.placed.some((x) => !x.on) ? '（含关闭）' : ''}`);
+    if (presetTimeText(p.createdAt)) metaParts.push(presetTimeText(p.createdAt));
+    const meta = metaParts.join(' · ');
     row.innerHTML = `
       <div class="preset-item__main">
         ${editing
@@ -815,7 +1005,7 @@ function renderPresetList() {
       <div class="preset-item__ops">
         ${editing
           ? `<button type="button" class="preset-btn preset-btn--primary" data-act="rename-save">保存</button><button type="button" class="preset-btn" data-act="rename-cancel">取消</button>`
-          : `<button type="button" class="preset-btn preset-btn--primary" data-act="apply">应用</button><button type="button" class="preset-btn" data-act="rename">重命名</button><button type="button" class="preset-btn" data-act="share">分享码</button><button type="button" class="preset-btn preset-btn--danger" data-act="delete">删除</button>`}
+          : `<button type="button" class="preset-btn preset-btn--primary" data-act="apply">应用</button><button type="button" class="preset-btn" data-act="rename">重命名</button><button type="button" class="preset-btn" data-act="share">分享链接</button><button type="button" class="preset-btn preset-btn--danger" data-act="delete">删除</button>`}
       </div>`;
     listEl.appendChild(row);
   });
@@ -850,11 +1040,21 @@ function saveCurrentPreset() {
   return p;
 }
 
-/** 一键应用预设：恢复场景 / 耳音量 / 总音量 / 环境底噪 / 已放置工具 */
+/** 一键应用预设：恢复场景 / 耳音量 / 总音量 / 环境底噪 / 已放置工具；AI 偏好预设则载入 AI 弹窗 */
 function applyPreset(preset) {
   const p = normalizePreset(preset);
   if (!p) { showToast('预设内容无效', 1800); return false; }
+  const aiOnly = !!p.ai && !p.placed.length && !p.scene;
+  if (aiOnly) {
+    if (!state.ai?.openWithPrefs) { showToast('AI 模式尚未加载，暂时无法应用 AI 偏好预设', 2000); return false; }
+    putBackHeld(true);
+    closePopover();
+    const okAI = state.ai.openWithPrefs(p.ai);
+    showToast(okAI ? `已载入 AI 偏好预设「${p.name}」` : 'AI 偏好预设无效', 2200);
+    return okAI;
+  }
   if (state.locked) { showToast('AI 模式运行中，请先停止 AI 再应用预设', 2200); return false; }
+  ensureTransportPlay();
   engine.resume();
   putBackHeld(true);
   closePopover();
@@ -870,6 +1070,7 @@ function applyPreset(preset) {
   updateEarUI();
   prefs.master = clamp(p.master, 0, 1.5);
   engine.setMasterVolume(prefs.master);
+  state.sleep?.onMasterChange?.();
   updateMasterUI();
   state.scene?.setAmbVolume?.(p.amb);
   for (const item of [...state.placed]) removePlacedByUid(item.uid);
@@ -880,24 +1081,54 @@ function applyPreset(preset) {
     if (h) ok++; else skipped++;
   }
   updateStatus();
-  showToast(`已应用预设「${p.name}」· ${ok} 个工具${skipped ? `（${skipped} 个不可用已跳过）` : ''}`, 2200);
+  notifyStateChange('preset');
+  let aiHint = '';
+  if (p.ai && state.ai?.openWithPrefs) {
+    if (state.ai.openWithPrefs(p.ai)) aiHint = ' · 已载入 AI 偏好';
+  }
+  showToast(`已应用预设「${p.name}」· ${ok} 个工具${skipped ? `（${skipped} 个不可用已跳过）` : ''}${aiHint}`, 2200);
   return true;
 }
 
-async function sharePreset(p) {
-  let code;
-  try { code = encodeShareCode(p); } catch (err) { showToast(err?.message || '生成分享码失败', 2000); return ''; }
-  const out = $('#preset-share-out');
-  if (out) { out.value = code; try { out.focus(); out.select(); } catch {} }
-  let copied = false;
-  try { await navigator.clipboard?.writeText(code); copied = true; } catch { copied = false; }
-  showToast(copied ? '分享码已复制，可发给朋友导入' : '分享码已生成，请从下方文本框手动复制', 2000);
-  return code;
+/** 保存 AI 模式偏好为预设（仅保存偏好，不清空当前混音） */
+function saveAiPreset(rawPrefs) {
+  const ai = normalizeAiPrefs(rawPrefs || state.ai?.getPrefs?.());
+  if (!ai) return null;
+  const p = normalizePreset({
+    name: aiPresetDefaultName(ai),
+    createdAt: new Date().toISOString(),
+    scene: null,
+    amb: 1,
+    ear: { L: 1, R: 1 },
+    master: 0.85,
+    placed: [],
+    ai,
+  });
+  if (!p) return null;
+  p.name = uniquePresetName(p.name, presetList);
+  presetList.push(p);
+  presetList = savePresets(presetList);
+  if ($('#presets-modal') && !$('#presets-modal').hidden) renderPresetList();
+  return p;
 }
 
-function importPresetCode(raw) {
-  const text = String(raw ?? '').trim();
-  if (!text) { showToast('请先粘贴分享码', 1600); return null; }
+async function sharePreset(p) {
+  let code, url;
+  try {
+    code = encodeShareCode(p);
+    url = buildShareUrl(code, location.href);
+  } catch (err) { showToast(err?.message || '生成分享链接失败', 2000); return ''; }
+  const out = $('#preset-share-out');
+  if (out) { out.value = url; try { out.focus(); out.select(); } catch {} }
+  let copied = false;
+  try { await navigator.clipboard?.writeText(url); copied = true; } catch { copied = false; }
+  showToast(copied ? '分享链接已复制，打开链接即可自动导入并应用' : '分享链接已生成，请从下方文本框手动复制', 2400);
+  return url;
+}
+
+function importPresetCode(raw, opts = {}) {
+  const text = extractShareCode(raw);
+  if (!text) { showToast('请先粘贴分享链接或分享码', 1600); return null; }
   try {
     const p = decodeShareCode(text);
     p.name = uniquePresetName(p.name, presetList);
@@ -905,12 +1136,44 @@ function importPresetCode(raw) {
     presetList.push(p);
     presetList = savePresets(presetList);
     renderPresetList();
+    if (opts.autoApply) {
+      const ok = applyPreset(p);
+      showToast(ok ? `已从链接导入并应用预设「${p.name}」` : `已导入预设「${p.name}」，但应用失败`, 2400);
+      return ok ? p : null;
+    }
     showToast(`已导入预设「${p.name}」`, 1800);
     return p;
   } catch (err) {
-    showToast(err?.message || '分享码无法解析', 2400);
+    showToast(err?.message || '分享链接无法解析', 2400);
     return null;
   }
+}
+
+/** 页面通过 ?preset=ZFASMR1.… 打开时：自动导入、应用并清理地址栏参数 */
+async function applyPresetFromUrl() {
+  let code = '';
+  try { code = readPresetCodeFromHref(location.href); } catch { code = ''; }
+  if (!code) return false;
+  let ok = false;
+  try {
+    const p = decodeShareCode(code);
+    p.name = uniquePresetName(p.name, presetList);
+    p.createdAt = new Date().toISOString();
+    presetList.push(p);
+    presetList = savePresets(presetList);
+    ok = applyPreset(p);
+    showToast(ok ? `已从链接导入并应用预设「${p.name}」` : `已导入预设「${p.name}」，但应用失败`, 2600);
+  } catch (err) {
+    showToast(err?.message || '预设分享链接无效', 2600);
+  }
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has(PRESET_QUERY_PARAM)) {
+      u.searchParams.delete(PRESET_QUERY_PARAM);
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+  } catch {}
+  return ok;
 }
 
 function bindPresetsEvents() {
@@ -1034,16 +1297,432 @@ function updateStatus() {
   document.body.classList.toggle('is-holding', !!state.held);
 }
 
+/** 通知多人房间等监听方：作者混音状态发生变化（实时同步用） */
+function notifyStateChange(reason = '') {
+  try { window.dispatchEvent(new CustomEvent('asmr:state-dirty', { detail: { reason, ts: Date.now() } })); } catch {}
+}
+
+// ── 全局播放 / 暂停 + 睡眠定时 + 锁屏 Media Session ──────────────────
+function updateTransportUI() {
+  const paused = !!engine.transportPaused;
+  document.body.classList.toggle('is-transport-paused', paused);
+  const btn = $('#btn-sleep');
+  if (btn) btn.classList.toggle('is-paused', paused);
+}
+function updateMediaMetadata() {
+  if (!state.media) return;
+  const sc = state.scene?.current;
+  const artwork = [];
+  try {
+    if (sc?.image) artwork.push({ src: new URL(sc.image, location.href).toString(), sizes: '2560x1440', type: 'image/webp' });
+    artwork.push({ src: new URL('/favicon-32.png', location.href).toString(), sizes: '32x32', type: 'image/png' });
+    artwork.push({ src: new URL('icons/icon-192.png', location.href).toString(), sizes: '192x192', type: 'image/png' });
+    artwork.push({ src: new URL('icons/apple-touch-icon.png', location.href).toString(), sizes: '180x180', type: 'image/png' });
+  } catch {}
+  state.media.setMetadata({
+    title: 'ZF ASMR · 沉浸式声音工作台',
+    artist: sc ? `ZFSN · ${sc.name}` : 'ZFSN',
+    album: 'ZF ASMR · 声音场景',
+    artwork,
+  });
+}
+function updateMediaPlayback() {
+  if (!state.media) return;
+  let st = 'none';
+  if (state.userActivated) {
+    const running = !!engine.ctx && engine.ctx.state === 'running';
+    st = engine.transportPaused ? 'paused' : (running ? 'playing' : 'paused');
+  }
+  state.media.setPlaybackState(st);
+}
+function resumeTransport() {
+  state.userActivated = true;
+  engine.resumeTransport();
+  updateTransportUI();
+  updateMediaPlayback();
+}
+function pauseTransportByUser() {
+  state.userActivated = true;
+  if (state.sleep?.active) state.sleep.cancel();
+  if (!engine.ctx) engine.ensure();
+  engine.pauseTransport();
+  updateTransportUI();
+  updateMediaPlayback();
+}
+function toggleTransport() {
+  state.userActivated = true;
+  if (engine.transportPaused) {
+    resumeTransport();
+    showToast('已继续播放', 1000);
+  } else {
+    pauseTransportByUser();
+    showToast('已暂停 · 空格或锁屏播放键继续', 1600);
+  }
+}
+/** 用户主动操作工具 / 场景 / 预设时自动解除播放暂停 */
+function ensureTransportPlay() {
+  if (engine.transportPaused) {
+    engine.resumeTransport();
+    updateTransportUI();
+    updateMediaPlayback();
+  }
+}
+/** 系统音频中断恢复：页面回到前台 / 聚焦 / 再次手势时尝试恢复 AudioContext */
+function tryRecoverInterrupted() {
+  if (!state.userActivated || engine.transportPaused) return;
+  const ctx = engine.ctx;
+  if (!ctx) return;
+  if (ctx.state === 'running') {
+    if (state.interrupted) { state.interrupted = false; showToast('音频已恢复播放', 1600); }
+    updateMediaPlayback();
+    return;
+  }
+  if (!state.interrupted && !state.ctxEverRunning) return;
+  try {
+    const p = ctx.resume();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+}
+
+function renderSleepUI(s) {
+  if (!s) return;
+  const btn = $('#btn-sleep');
+  if (btn) {
+    btn.classList.toggle('is-on', !!s.active);
+    btn.setAttribute('aria-pressed', s.active ? 'true' : 'false');
+    btn.title = s.active ? `睡眠定时：${s.ending ? '渐弱中' : formatRemaining(s.remainingMs)}（点击修改）` : '睡眠定时：15 / 30 / 60 分钟或自定义';
+  }
+  const badge = $('#sleep-val');
+  if (badge) {
+    badge.hidden = !s.active;
+    badge.textContent = s.active ? (s.ending ? '渐弱' : formatRemaining(s.remainingMs)) : '';
+  }
+  const rem = $('#sleep-remaining');
+  if (rem) rem.textContent = s.active ? (s.ending ? '正在渐弱淡出…' : formatRemaining(s.remainingMs)) : '';
+  const box = $('#sleep-active');
+  if (box) box.hidden = !s.active;
+  const minEl = $('#sleep-min-label');
+  if (minEl) minEl.textContent = s.active ? `${s.minutes} 分钟定时` : '';
+  // 月亮倒计时环 + 渐弱画面渐暗
+  const moon = $('#sleep-moon');
+  if (moon) {
+    moon.hidden = !s.active;
+    moon.classList.toggle('is-ending', !!s.ending);
+  }
+  if (s.active) {
+    const timeEl = $('#sleep-moon-time');
+    if (timeEl) timeEl.textContent = s.ending ? '渐弱' : formatRemaining(s.remainingMs);
+    const total = Math.max(1, Number(state.sleep?.totalMs) || Number(s.minutes || 1) * 60000);
+    const frac = s.ending ? 0 : clamp(s.remainingMs / total, 0, 1);
+    if (sleepMoonProg) {
+      const C = 2 * Math.PI * 27;
+      sleepMoonProg.style.strokeDasharray = `${C.toFixed(2)}`;
+      sleepMoonProg.style.strokeDashoffset = `${(C * (1 - frac)).toFixed(2)}`;
+    }
+    if (moon) moon.style.setProperty('--sleep-prog', frac.toFixed(3));
+  } else if (sleepMoonProg) {
+    const C = 2 * Math.PI * 27;
+    sleepMoonProg.style.strokeDasharray = `${C.toFixed(2)}`;
+    sleepMoonProg.style.strokeDashoffset = `${C.toFixed(2)}`;
+  }
+  document.body.classList.toggle('is-sleep-fading', !!s.ending);
+}
+
+function openSleepPopover(anchor) {
+  const html = `
+    <div class="pop__head">
+      <span class="pop__ico">🌙</span>
+      <div class="pop__title"><b>睡眠定时</b><small>到点后 5 秒渐弱淡出并暂停播放</small></div>
+      <button type="button" class="pop__x" aria-label="关闭">✕</button>
+    </div>
+    <div class="sleep-active" id="sleep-active" hidden>
+      <div><span id="sleep-min-label" class="sleep-active__k"></span><b id="sleep-remaining" class="sleep-active__t">00:00</b></div>
+      <button type="button" class="pop__chip sleep-cancel" data-sleep-cancel>取消定时</button>
+    </div>
+    <div class="sleep-presets" role="group" aria-label="睡眠定时时长">
+      ${SLEEP_PRESETS.map((m) => `<button type="button" class="sleep-preset" data-sleep-min="${m}"><b>${m}</b><small>分钟</small></button>`).join('')}
+    </div>
+    <div class="sleep-custom">
+      <input type="number" id="sleep-custom" min="${SLEEP_MIN_MINUTES}" max="${SLEEP_MAX_MINUTES}" step="1" inputmode="numeric" placeholder="自定义 ${SLEEP_MIN_MINUTES}–${SLEEP_MAX_MINUTES} 分钟" aria-label="自定义睡眠定时分钟数" />
+      <button type="button" class="btn" data-sleep-custom>开始</button>
+    </div>
+    <div class="pop__foot"><span>锁屏 / 切后台继续播放与计时</span><span>系统媒体控制可暂停</span></div>
+  `;
+  openPopover(anchor, html, {
+    onMount(el) {
+      $('.pop__x', el)?.addEventListener('click', closePopover);
+      el.querySelectorAll('[data-sleep-min]').forEach((b) => b.addEventListener('click', () => {
+        const m = Number(b.dataset.sleepMin);
+        if (state.sleep?.start(m)) {
+          showToast(`睡眠定时：${m} 分钟后开始渐弱淡出`, 1800);
+          renderSleepUI({ active: true, ending: false, minutes: m, remainingMs: m * 60000 });
+        }
+      }));
+      const customBtn = el.querySelector('[data-sleep-custom]');
+      const customInp = el.querySelector('#sleep-custom');
+      const startCustom = () => {
+        const m = parseSleepMinutes(customInp.value);
+        if (m == null) { showToast(`请输入 ${SLEEP_MIN_MINUTES}–${SLEEP_MAX_MINUTES} 之间的分钟数`, 1800); return; }
+        if (state.sleep?.start(m)) {
+          showToast(`睡眠定时：${m} 分钟后开始渐弱淡出`, 1800);
+          renderSleepUI({ active: true, ending: false, minutes: m, remainingMs: m * 60000 });
+        }
+      };
+      customBtn?.addEventListener('click', startCustom);
+      customInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startCustom(); } });
+      el.querySelector('[data-sleep-cancel]')?.addEventListener('click', () => {
+        state.sleep?.cancel();
+        showToast('已取消睡眠定时', 1400);
+      });
+      if (state.sleep) renderSleepUI({ active: state.sleep.active, ending: state.sleep.ending, minutes: state.sleep.minutes, remainingMs: state.sleep.remainingMs });
+    },
+  });
+}
+
+function initSleepMedia() {
+  initAudioSessionType();
+  state.media = createMediaSession({
+    onPlay: () => { resumeTransport(); },
+    onPause: () => { pauseTransportByUser(); },
+    onStop: () => { pauseTransportByUser(); },
+  });
+  state.sleep = new SleepController({
+    engine,
+    onState: renderSleepUI,
+    onFinish: () => {
+      state.userActivated = true;
+      updateTransportUI();
+      updateMediaPlayback();
+      showToast('睡眠定时结束，已渐弱淡出并暂停播放', 2400);
+    },
+  });
+  $('#btn-sleep')?.addEventListener('click', (e) => { e.stopPropagation(); openSleepPopover($('#btn-sleep')); });
+  $('#sleep-moon')?.addEventListener('click', (e) => { e.stopPropagation(); openSleepPopover($('#sleep-moon')); });
+  updateTransportUI();
+  updateMediaMetadata();
+  updateMediaPlayback();
+  // 音频中断 / 挂起恢复
+  window.addEventListener('asmr:ctx-state', (e) => {
+    const st = e.detail?.state;
+    if (st === 'running') {
+      state.ctxEverRunning = true;
+      if (state.interrupted) { state.interrupted = false; showToast('音频已恢复播放', 1600); }
+    } else if (st && st !== 'closed' && state.userActivated && state.ctxEverRunning && !engine.transportPaused && !state.sleep?.ending) {
+      state.interrupted = true;
+    }
+    updateMediaPlayback();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tryRecoverInterrupted(); });
+  window.addEventListener('focus', () => tryRecoverInterrupted());
+  window.addEventListener('pageshow', () => tryRecoverInterrupted());
+  try {
+    navigator.audioSession?.addEventListener?.('statechange', () => {
+      if (navigator.audioSession.state === 'interrupted') state.interrupted = true;
+      else tryRecoverInterrupted();
+    });
+  } catch {}
+}
+
+// ── 声景可视化 ──────────────────────────────────────────────────────
+function updateVizBtn() {
+  const b = $('#btn-viz');
+  if (!b) return;
+  const on = prefs.viz !== false;
+  b.classList.toggle('is-on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.title = on ? '声景可视化：开（雨丝 / 光晕 / 声像律动）' : '声景可视化：关';
+}
+function toggleVisualizer(force) {
+  const on = typeof force === 'boolean' ? force : !(prefs.viz !== false);
+  prefs.viz = on;
+  savePrefs();
+  state.viz?.setEnabled(on);
+  updateVizBtn();
+  showToast(on ? '已开启声景可视化' : '已关闭声景可视化', 1200);
+}
+function initVisualizer() {
+  if (!vizCanvas) return;
+  state.viz = createVisualizer({ canvas: vizCanvas, engine, api: appApi });
+  state.viz.setWeather(state.scene?.current?.weather || 'sunny');
+  state.viz.setEnabled(prefs.viz !== false);
+  updateVizBtn();
+  $('#btn-viz')?.addEventListener('click', (e) => { e.stopPropagation(); toggleVisualizer(); });
+  window.addEventListener('asmr:scene-change', (e) => state.viz?.setWeather(e.detail?.scene?.weather));
+}
+
+// ── 沉浸舞台增强：环形频谱、纯享模式、全屏 ──────────────────────────
+const spectrumBars = [];
+function initSpectrumBars() {
+  if (!headsetBars || spectrumBars.length) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const N = 48, cx = 230, cy = 224, r1 = 150;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', (cx + Math.cos(a) * r1).toFixed(2));
+    ln.setAttribute('y1', (cy + Math.sin(a) * r1).toFixed(2));
+    ln.setAttribute('x2', (cx + Math.cos(a) * (r1 + 8)).toFixed(2));
+    ln.setAttribute('y2', (cy + Math.sin(a) * (r1 + 8)).toFixed(2));
+    ln.setAttribute('stroke', 'currentColor');
+    ln.setAttribute('stroke-width', '2');
+    ln.setAttribute('stroke-linecap', 'round');
+    ln.setAttribute('opacity', '0.16');
+    headsetBars.appendChild(ln);
+    spectrumBars.push({ el: ln, a, phase: i * 0.61 });
+  }
+}
+
+let zenIdleTimer = null;
+function noteZenActivity() {
+  document.body.classList.remove('zen-idle');
+  if (zenIdleTimer) clearTimeout(zenIdleTimer);
+  if (state.zen) zenIdleTimer = setTimeout(() => document.body.classList.add('zen-idle'), 2400);
+}
+function setZen(force) {
+  const on = typeof force === 'boolean' ? force : !state.zen;
+  state.zen = on;
+  document.body.classList.toggle('zen-mode', on);
+  if (zenExit) zenExit.hidden = !on;
+  const btn = $('#btn-zen');
+  if (btn) { btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (on) {
+    closePopover();
+    document.body.classList.remove('room-drawer-open');
+    showToast('纯享模式 · 只留场景与耳麦；Esc / Z 退出', 1900);
+    noteZenActivity();
+  } else {
+    document.body.classList.remove('zen-idle');
+    clearTimeout(zenIdleTimer);
+  }
+  try { window.dispatchEvent(new CustomEvent('asmr:zen-change', { detail: { zen: on } })); } catch {}
+  return on;
+}
+function syncFullscreenBtn() {
+  const on = !!document.fullscreenElement;
+  const btn = $('#btn-fullscreen');
+  if (btn) {
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? '退出全屏' : '全屏沉浸';
+  }
+}
+async function toggleFullscreen(force) {
+  const want = typeof force === 'boolean' ? force : !document.fullscreenElement;
+  try {
+    if (want) await (document.documentElement.requestFullscreen?.() || Promise.reject(new Error('当前浏览器不支持全屏')));
+    else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch (err) {
+    showToast(`全屏不可用：${err?.message || err}`, 1800);
+  }
+  syncFullscreenBtn();
+}
+function initImmersiveControls() {
+  initSpectrumBars();
+  $('#btn-zen')?.addEventListener('click', (e) => { e.stopPropagation(); setZen(!state.zen); });
+  zenExit?.addEventListener('click', () => setZen(false));
+  $('#btn-fullscreen')?.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+  document.addEventListener('fullscreenchange', syncFullscreenBtn);
+  syncFullscreenBtn();
+}
+
+// ── 新手引导 / 快捷键 ───────────────────────────────────────────────
+const ONBOARD_STEPS = 3;
+function renderOnboarding() {
+  const modal = $('#onboarding-modal');
+  if (!modal) return;
+  const step = clamp(state.onboardingStep, 0, ONBOARD_STEPS - 1);
+  modal.querySelectorAll('.onboard-step').forEach((el) => { el.hidden = Number(el.dataset.step) !== step; });
+  modal.querySelectorAll('.onboard-dot').forEach((el, i) => el.classList.toggle('is-on', i === step));
+  const prev = $('#onboarding-prev');
+  const next = $('#onboarding-next');
+  if (prev) { prev.disabled = step === 0; prev.textContent = step === 0 ? '跳过' : '上一步'; }
+  if (next) next.textContent = step === ONBOARD_STEPS - 1 ? '开始使用' : '下一步';
+}
+function openOnboarding(step = 0) {
+  const modal = $('#onboarding-modal');
+  if (!modal) return;
+  state.onboardingStep = clamp(Number(step) || 0, 0, ONBOARD_STEPS - 1);
+  renderOnboarding();
+  openModal(modal);
+}
+function finishOnboarding(toast = true) {
+  try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch {}
+  const modal = $('#onboarding-modal');
+  if (modal) closeModal(modal);
+  if (toast) showToast('提示：按 ? 或点右上角「引导」可随时重看', 2200);
+}
+function maybeShowOnboarding() {
+  try { if (localStorage.getItem(ONBOARDING_KEY)) return; } catch { return; }
+  setTimeout(() => {
+    try { if (localStorage.getItem(ONBOARDING_KEY)) return; } catch { return; }
+    const om = $('#onboarding-modal');
+    if (om && !om.hidden) return;
+    if (document.querySelector('.modal:not([hidden]), .ai-modal:not([hidden])')) return;
+    openOnboarding(0);
+  }, 700);
+}
+function initOnboarding() {
+  const modal = $('#onboarding-modal');
+  if (!modal) return;
+  $('#onboarding-prev')?.addEventListener('click', () => {
+    if (state.onboardingStep <= 0) { finishOnboarding(false); return; }
+    state.onboardingStep -= 1;
+    renderOnboarding();
+  });
+  $('#onboarding-next')?.addEventListener('click', () => {
+    if (state.onboardingStep >= ONBOARD_STEPS - 1) { finishOnboarding(true); return; }
+    state.onboardingStep += 1;
+    renderOnboarding();
+  });
+  $('#onboarding-skip')?.addEventListener('click', () => finishOnboarding(false));
+  $('#btn-help')?.addEventListener('click', (e) => { e.stopPropagation(); openOnboarding(0); });
+  const drawerHelp = $('#btn-drawer-help');
+  if (drawerHelp) drawerHelp.addEventListener('click', () => { setRoomDrawer(false); openOnboarding(0); });
+  const drawerOnboard = $('#btn-drawer-onboard');
+  if (drawerOnboard) drawerOnboard.addEventListener('click', () => { setRoomDrawer(false); openOnboarding(0); });
+  const drawerShort = $('#btn-drawer-shortcuts');
+  if (drawerShort) drawerShort.addEventListener('click', () => { setRoomDrawer(false); openOnboarding(2); });
+}
+
+// ── 手机端房间抽屉 ──────────────────────────────────────────────────
+function setRoomDrawer(open) {
+  const on = !!open;
+  document.body.classList.toggle('room-drawer-open', on);
+  const btn = $('#btn-room-drawer');
+  if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+function isAnyModalOpen() {
+  return !!document.querySelector('.modal:not([hidden]), .ai-modal:not([hidden]), .asmr-room-modal-backdrop');
+}
+function isEditableTarget(t) {
+  if (!(t instanceof Element)) return false;
+  if (t.closest('input, textarea, select, [contenteditable="true"]')) return true;
+  return !!t.closest('button, a, [role="button"], [tabindex]');
+}
+
 // ── 事件绑定 ────────────────────────────────────────────────────────
 function bindEvents() {
-  // 任意用户手势解锁 / 恢复 AudioContext
-  window.addEventListener('pointerdown', () => { engine.resume(); }, { capture: true, passive: true });
-  window.addEventListener('keydown', () => { engine.resume(); }, { capture: true, passive: true });
+  // 任意用户手势解锁 / 恢复 AudioContext（播放暂停时不自动解除，避免误恢复）
+  const onUserGesture = () => {
+    state.userActivated = true;
+    if (!engine.transportPaused) engine.resume();
+    if (state.interrupted) tryRecoverInterrupted();
+  };
+  window.addEventListener('pointerdown', onUserGesture, { capture: true, passive: true });
+  window.addEventListener('keydown', onUserGesture, { capture: true, passive: true });
 
   // 指针位置
   window.addEventListener('pointermove', (e) => {
     state.pointer.x = e.clientX;
     state.pointer.y = e.clientY;
+    noteZenActivity();
+    // 场景景深视差（极轻微，减少晕动）
+    if (!document.body.classList.contains('zen-idle')) {
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      document.documentElement.style.setProperty('--px', nx.toFixed(3));
+      document.documentElement.style.setProperty('--py', ny.toFixed(3));
+    }
     if (state.held) moveGhost(e.clientX, e.clientY);
     if (state.held?.using) state.held.chain.setPan(panFromClientX(e.clientX));
     if (lpState.active) {
@@ -1126,13 +1805,70 @@ function bindEvents() {
   }, true);
 
   window.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const editable = (() => {
+      const t = e.target;
+      if (!(t instanceof Element)) return false;
+      return !!t.closest('input, textarea, select, [contenteditable="true"]');
+    })();
     if (e.key === 'Escape') {
+      if (state.zen) { setZen(false); return; }
       if (!popover.hidden) { closePopover(); return; }
       const openModalEl = document.querySelector('.modal:not([hidden])');
       if (openModalEl && openModalEl.id !== 'nsfw-modal') { closeModal(openModalEl); return; }
+      if (document.body.classList.contains('room-drawer-open')) { setRoomDrawer(false); return; }
       if (state.held) putBackHeld();
+      return;
+    }
+    if (editable) return;
+    const interactive = (() => {
+      const t = e.target;
+      if (!(t instanceof Element)) return false;
+      return !!t.closest('button, a, [role="button"], [tabindex]');
+    })();
+    if (e.key === ' ' || e.code === 'Space') {
+      if (isAnyModalOpen() || document.body.classList.contains('room-drawer-open') || interactive) return;
+      e.preventDefault();
+      toggleTransport();
+      return;
+    }
+    if (e.key === 'z' || e.key === 'Z') {
+      if (isAnyModalOpen()) return;
+      e.preventDefault();
+      setZen(!state.zen);
+      return;
+    }
+    if (e.key === 'f' || e.key === 'F') {
+      if (isAnyModalOpen()) return;
+      e.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+    if (/^[0-9]$/.test(e.key)) {
+      if (isAnyModalOpen() || document.body.classList.contains('room-drawer-open')) return;
+      const tabs = [...SPECIAL_TABS, ...state.cats];
+      const idx = e.key === '0' ? 9 : Number(e.key) - 1;
+      const target = tabs[idx];
+      if (target) {
+        e.preventDefault();
+        selectCategory(target.id);
+        if (!(target.nsfw && !state.nsfwConfirmed)) showToast(`切换分类：${target.name}`, 800);
+      }
+      return;
+    }
+    if (e.key === '?' || e.key === 'h' || e.key === 'H') {
+      if (isAnyModalOpen()) return;
+      e.preventDefault();
+      openOnboarding(e.key === '?' ? 2 : 0);
     }
   });
+
+  // 手机端房间抽屉
+  $('#btn-room-drawer')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setRoomDrawer(!document.body.classList.contains('room-drawer-open'));
+  });
+  $('#room-drawer-backdrop')?.addEventListener('click', () => setRoomDrawer(false));
 
   // 耳麦左右耳
   $('#ear-left').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1169,14 +1905,16 @@ function bindEvents() {
   $('#room-single').addEventListener('click', () => {
     if (state.ai?.close) state.ai.close();
     setRoom('single');
+    if (isNarrowScreen()) setRoomDrawer(false);
   });
   $('#room-ai').addEventListener('click', () => {
     if (state.ai?.open) { state.ai.open(); setRoom('ai'); }
     else showToast('AI 模式即将开放', 1400);
+    if (isNarrowScreen()) setRoomDrawer(false);
   });
   $('#room-multi').addEventListener('click', () => {
     setRoom('multi');
-    // 桌面端侧栏常驻房间列表，点击直接弹创建；移动端先展开房间浮层（浮层里有「+ 创建房间」）。
+    // 桌面端侧栏常驻房间列表，点击直接弹创建；移动端在抽屉内展开多人房间面板。
     if (state.rooms?.open && !isNarrowScreen()) state.rooms.open();
     else if (!state.rooms) showToast('多人房间加载中…', 1400);
   });
@@ -1324,17 +2062,66 @@ async function refreshDevices(requestPerm = false) {
 }
 
 // ── 音量电平脉冲（视觉）───────────────────────────────────────────
+let meterRaf = 0;
+let meterSmooth = 0;
+let meterStarted = false;
 function startMeter() {
-  if (!engine.ctx) return;
+  if (meterStarted) return;
+  meterStarted = true;
   const lvlEl = headset;
+  const earL = $('#ear-left'), earR = $('#ear-right');
+  const RING_C = 2 * Math.PI * 186;
+  let tickCount = 0;
   const tick = () => {
-    if (engine.ctx && engine.ctx.state === 'running') {
-      const lv = engine.getLevel();
-      lvlEl.style.setProperty('--lvl', lvl.toFixed(3));
+    meterRaf = requestAnimationFrame(tick);
+    tickCount++;
+    let raw = 0;
+    if (engine.ctx && engine.ctx.state === 'running' && !engine.transportPaused) {
+      try { raw = engine.getLevel(); } catch { raw = 0; }
     }
-    requestAnimationFrame(tick);
+    const target = clamp(raw * 3.4, 0, 1);
+    meterSmooth += (target - meterSmooth) * (target > meterSmooth ? 0.42 : 0.08);
+    const lvl = meterSmooth;
+    state.vizSmooth = lvl;
+    lvlEl.style.setProperty('--lvl', lvl.toFixed(3));
+    document.body.style.setProperty('--lvl', lvl.toFixed(3));
+    // 中央总电平光环
+    if (headsetRingLvl) {
+      headsetRingLvl.style.strokeDashoffset = (RING_C * (1 - lvl * 0.92)).toFixed(2);
+      headsetRingLvl.style.strokeWidth = (3 + lvl * 3.5).toFixed(2);
+      headsetRingLvl.style.opacity = (0.35 + lvl * 0.65).toFixed(3);
+    }
+    // 环绕频谱柱：随总电平与节拍起伏（每 2 帧更新更省）
+    if (spectrumBars.length && (tickCount & 1) === 0) {
+      const now = performance.now() / 1000;
+      for (let i = 0; i < spectrumBars.length; i++) {
+        const b = spectrumBars[i];
+        const wave = 0.5 + 0.5 * Math.sin(now * (2.2 + (i % 5) * 0.5) + b.phase);
+        const band = 0.55 + 0.45 * Math.sin(i * 1.31 + now * 1.7);
+        const len = 5 + lvl * 26 * (0.35 + wave * 0.65) * (0.6 + band * 0.5);
+        const r2 = 150 + len;
+        b.el.setAttribute('x2', (230 + Math.cos(b.a) * r2).toFixed(2));
+        b.el.setAttribute('y2', (224 + Math.sin(b.a) * r2).toFixed(2));
+        b.el.setAttribute('opacity', (0.12 + lvl * 0.62 * (0.45 + wave * 0.55)).toFixed(3));
+      }
+    }
+    // 左右耳瓣：各自声道能量发光 / 脉动
+    const panInfo = computePanEnergy(state.placed, state.held);
+    const lNorm = panInfo.total > 0.001 ? panInfo.left * 2 : 1; // 居中时左右各 1
+    const rNorm = panInfo.total > 0.001 ? panInfo.right * 2 : 1;
+    const eL = clamp(lvl * (0.18 + lNorm * 0.9) * clamp(prefs.ear.L, 0, 1.5), 0, 1);
+    const eR = clamp(lvl * (0.18 + rNorm * 0.9) * clamp(prefs.ear.R, 0, 1.5), 0, 1);
+    if (earL) { earL.style.setProperty('--ear-lvl', eL.toFixed(3)); earL.classList.toggle('is-live', eL > 0.035); }
+    if (earR) { earR.style.setProperty('--ear-lvl', eR.toFixed(3)); earR.classList.toggle('is-live', eR > 0.035); }
+    // 已放置声源点：光晕随音量脉动
+    for (const item of state.placed) {
+      if (!item.el) continue;
+      const v = item.on ? clamp((Number(item.chain?.volume) || 0) * (0.35 + lvl * 1.7), 0, 1) : 0;
+      item.el.style.setProperty('--src-lvl', v.toFixed(3));
+    }
   };
-  requestAnimationFrame(tick);
+  tick();
+  void meterRaf;
 }
 
 // ── 可选模块挂载（场景 #4 / AI #5 / 多人 #7 / 上传 #6 / 多人音频 #8）────────
@@ -1359,13 +2146,14 @@ const appApi = {
     if (typeof fn === 'function') catRenderers.set(id, fn); else catRenderers.delete(id);
     if (state.activeCat === id) renderPanel();
   },
-  /** 供 upload 模块创建与默认一致的工具栏卡片（拿取/放置/调速全部交互通用） */
+  /** 创建与默认一致的工具栏卡片（拿取/放置/调速全部交互通用） */
   createToolCardEl(tool) { return createToolCard(tool); },
 
   /** 程序化放置工具（AI 模式 / 多人同步用）。返回可操作句柄 */
   placeTool(toolId, x, y, opts = {}) {
     const tool = state.toolById.get(toolId);
     if (!tool) return null;
+    ensureTransportPlay();
     engine.resume();
     const xf = clamp(Number(x), 0.04, 0.96);
     const yf = clamp(Number(y), 0.1, 0.92);
@@ -1380,6 +2168,7 @@ const appApi = {
     markRecent(toolId);
     if (item.on) chain.start();
     updateStatus();
+    notifyStateChange('place-tool');
     return {
       uid: item.uid,
       toolId,
@@ -1387,15 +2176,16 @@ const appApi = {
       setOn(on) {
         const want = !!on;
         if (item.on === want) return;
-        if (want) chain.start(); else chain.stop();
+        if (want) { ensureTransportPlay(); chain.start(); } else chain.stop();
         item.on = want;
         item.el.classList.toggle('is-on', want);
         updateStatus();
+        notifyStateChange('set-on');
       },
-      setVolume(v) { chain.setVolume(v); },
-      setSpeed(v) { chain.setSpeed(v); },
-      setPan(pan) { chain.setPan(pan); },
-      setVariant(id) { chain.setVariant(id); },
+      setVolume(v) { chain.setVolume(v); notifyStateChange('set-volume'); },
+      setSpeed(v) { chain.setSpeed(v); notifyStateChange('set-speed'); },
+      setPan(pan) { chain.setPan(pan); notifyStateChange('set-pan'); },
+      setVariant(id) { chain.setVariant(id); notifyStateChange('set-variant'); },
       remove() { removePlacedByUid(item.uid); },
     };
   },
@@ -1432,6 +2222,7 @@ const appApi = {
     prefs.master = nv;
     savePrefs();
     engine.setMasterVolume(nv);
+    state.sleep?.onMasterChange?.();
     updateMasterUI();
   },
   setAiStatus(text) {
@@ -1452,6 +2243,21 @@ const appApi = {
   applyPreset,
   sharePreset,
   importPresetCode,
+  applyPresetFromUrl,
+  saveAiPreset,
+  /** 睡眠定时 / 媒体控制 / 声景可视化 / 新手引导 */
+  toggleTransport,
+  isTransportPaused() { return !!engine.transportPaused; },
+  getSleepController() { return state.sleep; },
+  getMediaSessionController() { return state.media; },
+  toggleVisualizer,
+  getVisualizer() { return state.viz; },
+  openOnboarding,
+  setZen,
+  toggleFullscreen,
+  isZen() { return state.zen; },
+  showSpeedDial,
+  openEarPopover,
   /** 收藏 / 最近使用 */
   toggleFavorite,
   isFavorite,
@@ -1488,14 +2294,14 @@ const appApi = {
       state.tools.push(t);
       state.toolById.set(t.id, t);
     }
-    state.cats = groupTools(state.tools);
+    state.cats = groupTools(state.tools, getActiveCategories(getCmsConfig()));
     renderCats();
     renderPanel();
   },
   removeTool(id) {
     state.tools = state.tools.filter((t) => t.id !== id);
     state.toolById.delete(id);
-    state.cats = groupTools(state.tools);
+    state.cats = groupTools(state.tools, getActiveCategories(getCmsConfig()));
     renderCats();
     renderPanel();
   },
@@ -1518,23 +2324,64 @@ window.__asmr = appApi; // 便于调试与可选模块接入
 window.dispatchEvent(new CustomEvent('asmr:ready', { detail: appApi }));
 
 // ── 场景系统（#4）：12 张底图 × 昼夜天气切换 + Canvas 粒子 + 环境底噪 ─────────
+const SCENE_TONES = {
+  sunny: { day: ['#ff9a3c', '#ffd2a6', '#c8641e', '#ff5c7a'], night: ['#8aa4ff', '#c9d5ff', '#3e55c8', '#a07cff'] },
+  rain: { day: ['#47c4f5', '#b8e8ff', '#1976a8', '#6b7dff'], night: ['#7c9cff', '#c4d4ff', '#3f55c8', '#a17aff'] },
+  thunder: { day: ['#a184ff', '#d9ceff', '#5a3cc8', '#55c8ff'], night: ['#b594ff', '#e2d6ff', '#603cd4', '#63d0ff'] },
+  snow: { day: ['#7fd4ff', '#d9f3ff', '#3a8fc0', '#a7b8ff'], night: ['#a3bdff', '#dbe6ff', '#4a65c8', '#c8b2ff'] },
+};
+function toneForScene(scene) {
+  const w = String(scene?.weather || 'sunny');
+  const kind = /thunder/.test(w) ? 'thunder' : /rain/.test(w) ? 'rain' : /snow/.test(w) ? 'snow' : 'sunny';
+  const period = scene?.period === 'night' ? 'night' : 'day';
+  return SCENE_TONES[kind][period];
+}
+function applySceneTone(scene) {
+  const [accent, soft, deep, accent2] = toneForScene(scene);
+  const root = document.documentElement;
+  root.style.setProperty('--red', accent);
+  root.style.setProperty('--red-soft', soft);
+  root.style.setProperty('--red-deep', deep);
+  root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-soft', soft);
+  root.style.setProperty('--accent-2', accent2);
+  const rgb = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16)).join(', ');
+  root.style.setProperty('--accent-rgb', rgb);
+  document.body.dataset.weather = scene?.weather || 'sunny';
+  document.body.dataset.period = scene?.period || 'day';
+  document.body.dataset.scene = scene?.id || '';
+}
+
 function createSceneController(scenes, fxMod) {
   const ctrl = {
     scenes,
     current: null,
     amb: null,   // { chain, scene }
     fx: null,
+    _transTimer: null,
     apply(scene) {
       if (!scene) return;
+      const prev = ctrl.current;
       ctrl.current = scene;
       prefs.scene = scene.id;
       savePrefs();
-      // 底图过渡切换
+      // 场景色调映射 UI 强调色
+      applySceneTone(scene);
+      if (sceneBadgeName) sceneBadgeName.textContent = scene.name;
+      if (sceneBadgeMeta) sceneBadgeMeta.textContent = `${scene.period === 'night' ? 'NIGHT' : 'DAY'} // ${String(scene.weather || '').toUpperCase()}`;
+      // 底图电影感转场
       if (sceneLayer) {
         sceneLayer.classList.remove('has-image');
+        sceneLayer.classList.add('is-switching');
         sceneLayer.style.backgroundImage = `url("${scene.image}")`;
         void sceneLayer.offsetWidth; // 重启入场动画
         sceneLayer.classList.add('has-image');
+        setTimeout(() => sceneLayer.classList.remove('is-switching'), 950);
+      }
+      if (sceneTransition) {
+        sceneTransition.classList.remove('is-switching');
+        void sceneTransition.offsetWidth;
+        if (prev && prev.id !== scene.id) sceneTransition.classList.add('is-switching');
       }
       // Canvas 粒子 / 光效
       try {
@@ -1561,6 +2408,9 @@ function createSceneController(scenes, fxMod) {
         ctrl.amb = { chain, scene };
       } catch (err) { console.warn('[asmr] scene ambience', err); }
       if (state.activeCat === 'scene') renderPanel();
+      try { window.dispatchEvent(new CustomEvent('asmr:scene-change', { detail: { scene } })); } catch {}
+      updateMediaMetadata();
+      notifyStateChange('scene');
       showToast(`场景：${scene.name}`);
     },
     flash(strength) { try { ctrl.fx?.flash?.(strength); } catch {} },
@@ -1668,9 +2518,10 @@ async function tryMountScenes() {
   if (!mod?.SCENES?.length) return;
   let fxMod = null;
   try { fxMod = await import('./scene-fx.js'); } catch { /* 粒子模块可选 */ }
-  state.scene = createSceneController(mod.SCENES, fxMod);
-  const saved = mod.SCENES.find((s) => s.id === prefs.scene);
-  const initial = saved || mod.SCENES.find((s) => s.id === 'day-sunny') || mod.SCENES[0];
+  const scenes = applySceneConfig(mod.SCENES, getCmsConfig());
+  state.scene = createSceneController(scenes, fxMod);
+  const saved = scenes.find((s) => s.id === prefs.scene);
+  const initial = saved || scenes.find((s) => s.id === 'day-sunny') || scenes[0];
   if (initial) state.scene.apply(initial);
   if (state.activeCat === 'scene') renderPanel();
 }
@@ -1707,21 +2558,9 @@ async function tryMountAI() {
   }
 }
 
-async function tryMountUpload() {
-  let mod = null;
-  try { mod = await import('./upload.js'); } catch { return; }
-  if (typeof mod?.initUpload !== 'function') return;
-  try {
-    await mod.initUpload(appApi);
-  } catch (err) {
-    console.warn('[asmr] upload mount failed', err);
-  }
-}
-
 async function tryMountOptional() {
   await tryMountScenes();
   await tryMountAI();
-  await tryMountUpload();
   await tryMountRooms();
 }
 
@@ -1729,7 +2568,8 @@ async function tryMountOptional() {
 async function init() {
   state.tools = await loadTools();
   state.toolById = new Map(state.tools.map((t) => [t.id, t]));
-  state.cats = groupTools(state.tools);
+  state.cats = groupTools(state.tools, getActiveCategories(getCmsConfig()));
+  applyCmsContent(getCmsConfig()?.content);
   state.nsfwConfirmed = !!prefs.nsfw;
   engine.masterVolume = prefs.master;
   engine.earVolume = { ...prefs.ear };
@@ -1747,6 +2587,12 @@ async function init() {
   updateStatus();
   startMeter();
   await tryMountOptional();
+  initSleepMedia();
+  initVisualizer();
+  initImmersiveControls();
+  initOnboarding();
+  await applyPresetFromUrl();
+  maybeShowOnboarding();
 }
 
 init().catch((err) => {

@@ -37,7 +37,7 @@ const AMBIENCE_PRESETS = {
  * @param {keyof AMBIENCE_PRESETS} presetKey
  * @returns {import('./engine.js').ToolInstance}
  */
-function createAmbience(env, presetKey) {
+export function createAmbience(env, presetKey) {
   const cfg = AMBIENCE_PRESETS[presetKey] || AMBIENCE_PRESETS.air;
   const ctx = env.ctx;
 

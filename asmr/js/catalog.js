@@ -1,4 +1,8 @@
 // ZF ASMR · 工具目录：内置工具 + 动态加载各工单产物（缺失时自动降级）
+// 工具 / 分类列表先经 cms.js 解析（隐藏过滤、排序、覆盖元数据、自定义工具），
+// 无后端或配置缺失时回退静态默认。
+
+import { loadCmsConfig, resolveTools, resolveCategories } from './cms.js';
 
 export const CATEGORIES = [
   { id: 'scene', name: '场景', icon: '🌄' },
@@ -9,8 +13,8 @@ export const CATEGORIES = [
   { id: 'pleasure', name: '掏耳朵', icon: '👂' },
   { id: 'bottle', name: '水瓶 / 冰饮', icon: '🍶' },
   { id: 'tactile', name: '触发音', icon: '🖐' },
+  { id: 'whisper', name: '耳语', icon: '🤫' },
   { id: 'nsfw', name: 'NSFW', icon: '🔞', nsfw: true },
-  { id: 'mine', name: '我的音频', icon: '💾' },
   { id: 'device', name: '设备', icon: '🔊' },
 ];
 
@@ -61,10 +65,10 @@ async function tryImport(spec) {
 }
 
 /**
- * 加载全部工具定义。
- * 顺序：synth-tools.js（#2）→ sample-tools.js（#3）→ test-tones.js（兜底）→ 小音箱（内置）
+ * 加载静态内置工具定义。
+ * 顺序：synth-tools.js（#2）→ sample-tools.js（#3）→ whisper-tools.js（#5）→ test-tones.js（兜底）→ 小音箱（内置）
  */
-export async function loadTools() {
+async function loadStaticTools() {
   const list = [];
   const seen = new Set();
   const add = (tools, source) => {
@@ -80,6 +84,8 @@ export async function loadTools() {
   add(synthMod?.SYNTH_TOOLS, 'synth');
   const sampleMod = await tryImport('./sample-tools.js');
   add(sampleMod?.SAMPLE_TOOLS, 'sample');
+  const whisperMod = await tryImport('./whisper-tools.js');
+  add(whisperMod?.WHISPER_TOOLS, 'sample');
   if (!list.length) {
     const testMod = await tryImport('./test-tones.js');
     add(testMod?.TEST_TONES, 'test');
@@ -88,10 +94,25 @@ export async function loadTools() {
   return list;
 }
 
-/** 按分类分组，只保留有工具的分类（顺序按 CATEGORIES） */
-export function groupTools(tools) {
+/** 当前可见分类（CMS 解析后；无配置回退静态 CATEGORIES） */
+export function getActiveCategories(config) {
+  return resolveCategories(config ?? null, CATEGORIES);
+}
+
+/**
+ * 加载全部工具定义：先拉 CMS 配置，再加载静态工具，最后按配置解析（隐藏 / 排序 / 覆盖 / 自定义）。
+ */
+export async function loadTools() {
+  const config = await loadCmsConfig();
+  const staticTools = await loadStaticTools();
+  return resolveTools(staticTools, config);
+}
+
+/** 按分类分组，只保留有工具的分类（顺序按给定分类；默认可见分类） */
+export function groupTools(tools, cats) {
   const groups = [];
-  for (const c of CATEGORIES) {
+  const categories = Array.isArray(cats) && cats.length ? cats : getActiveCategories();
+  for (const c of categories) {
     const items = tools.filter((t) => t.category === c.id);
     if (c.id === 'scene') {
       // 场景分类由 #4 场景模块接管；即使没有普通工具也允许占位
