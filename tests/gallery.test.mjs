@@ -105,6 +105,21 @@ const photo = data.photos[0];
 assert.equal(photo.title, '测试照片');
 assert.ok(KV.has(photo.url.replace(/^\//, '')));
 
+/* 动图 GIF 超过 2MB 压缩阈值也必须保留原始字节与 image/gif 类型，不能在服务端/链路被转成静态图。 */
+const gifBuf = Buffer.concat([Buffer.from('GIF89a', 'ascii'), Buffer.alloc(2 * 1024 * 1024 + 64)]);
+const gifForm = new FormData();
+gifForm.append('title', '测试动图');
+gifForm.append('file', new File([gifBuf], 'anim.gif', { type: 'image/gif' }));
+r = await call('/api/admin/gallery/folders/' + publicFolder.id + '/photos', { method: 'POST', token: ADMIN_TOKEN, form: gifForm });
+data = await json(r);
+const gifPhoto = data.photos.find((p) => p.originName === 'anim.gif');
+assert.ok(gifPhoto, 'GIF 上传后应出现在照片列表');
+assert.equal(gifPhoto.mime, 'image/gif');
+assert.match(gifPhoto.url, /\.gif$/);
+assert.equal(gifPhoto.size, gifBuf.length);
+assert.equal(gifPhoto.compressed, 0);
+assert.ok(Buffer.from(KV.get(gifPhoto.url.replace(/^\//, '') + '!0')).equals(gifBuf), 'GIF 原始帧数据必须完整保留');
+
 /* 非图片拒绝。 */
 const badForm = new FormData();
 badForm.append('file', new File([Buffer.from('not image')], 'x.txt', { type: 'text/plain' }));
@@ -148,12 +163,12 @@ assert.ok(data.items.some((x) => x.kind === 'photo' && x.id === photo.id));
 /* 同一层级拖拽排序：文件夹与照片统一 ord，刷新读取顺序一致。 */
 r = await call('/api/admin/gallery/reorder', {
   method: 'POST', token: ADMIN_TOKEN,
-  body: { parentId: publicFolder.id, items: [{ kind: 'folder', id: childFolder.id }, { kind: 'photo', id: photo.id }] }
+  body: { parentId: publicFolder.id, items: [{ kind: 'folder', id: childFolder.id }, { kind: 'photo', id: photo.id }, { kind: 'photo', id: gifPhoto.id }] }
 });
 assert.equal(r.status, 200);
 r = await call('/api/gallery/browse?parent=' + encodeURIComponent(publicFolder.id));
 data = await json(r);
-assert.deepEqual(data.items.map((x) => x.kind), ['folder', 'photo']);
+assert.deepEqual(data.items.map((x) => x.kind), ['folder', 'photo', 'photo']);
 
 /* 移动：文件夹可以移到根层级，也可以移回文件夹；循环嵌套必须被服务端拒绝。 */
 r = await call('/api/admin/gallery/folders/' + childFolder.id, {

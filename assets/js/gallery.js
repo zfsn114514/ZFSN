@@ -40,6 +40,15 @@
 
   function api(path, opts) {
     if (!window.ZFSN || !window.ZFSN.api) return Promise.reject(new Error("站点接口尚未就绪"));
+    opts = opts || {};
+    /* 主站 vaultLoadTicket 会延迟 1 秒执行，刷新私密相册时相册初始化可能更早；
+       直接从 sessionStorage 补一次私密票，避免后台回源拿不到票把缓存误判成 404。 */
+    var ticket = vaultTicket();
+    if (ticket) {
+      opts = Object.assign({}, opts, {
+        headers: Object.assign({}, opts.headers || {}, { "x-private-token": ticket })
+      });
+    }
     return window.ZFSN.api(path, opts);
   }
 
@@ -129,52 +138,208 @@
     return c ? c.name : "";
   }
 
-  async function loadCategories() {
-    var d = await api("/api/gallery/categories");
+  /* ═══ 相册本地缓存 / 路径记忆 ═══
+   * 相册接口是 no-store，刷新页面会回到根目录并整页重拉；把公开相册树在本地存 30 天，
+   * 私密解锁后的数据只存 sessionStorage（关标签页即失效，避免私密元数据落盘）。
+   * 读取时先秒开缓存，再后台回源更新（stale-while-revalidate）。 */
+  var CACHE_KEY = "zfsn_gallery_cache_v1";
+  var SCACHE_KEY = "zfsn_gallery_scache_v1";
+  var NAV_KEY = "zfsn_gallery_nav_v1";
+  var CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
+  var CACHE_MAX = 24;
+  var CACHE_VERSION = 1;
+
+  function readCache(storeKey, storage) {
+    try {
+      var raw = storage.getItem(storeKey);
+      var obj = raw ? JSON.parse(raw) : null;
+      if (!obj || obj.v !== CACHE_VERSION || !obj.entries || typeof obj.entries !== "object") return {};
+      return obj.entries;
+    } catch (e) { return {}; }
+  }
+  function writeCache(storeKey, storage, entries) {
+    try { storage.setItem(storeKey, JSON.stringify({ v: CACHE_VERSION, entries: entries })); } catch (e) {}
+  }
+  function cacheGetIn(storeKey, storage, key) {
+    var entries = readCache(storeKey, storage);
+    var item = entries[key];
+    if (!item || !item.ts || !item.data) return null;
+    if (Date.now() - Number(item.ts) > CACHE_TTL) {
+      delete entries[key];
+      writeCache(storeKey, storage, entries);
+      return null;
+    }
+    return item.data;
+  }
+  function cacheSetIn(storeKey, storage, key, data) {
+    if (!key || !data) return;
+    var entries = readCache(storeKey, storage);
+    entries[key] = { ts: Date.now(), data: data };
+    var keys = Object.keys(entries);
+    if (keys.length > CACHE_MAX) {
+      keys.sort(function (a, b) { return (Number(entries[a].ts) || 0) - (Number(entries[b].ts) || 0); });
+      while (keys.length > CACHE_MAX) delete entries[keys.shift()];
+    }
+    writeCache(storeKey, storage, entries);
+  }
+  function cacheDropIn(storeKey, storage, key) {
+    var entries = readCache(storeKey, storage);
+    if (entries[key]) { delete entries[key]; writeCache(storeKey, storage, entries); }
+  }
+  function pubCacheGet(key) { return cacheGetIn(CACHE_KEY, localStorage, key); }
+  function pubCacheSet(key, data) { cacheSetIn(CACHE_KEY, localStorage, key, data); }
+  function pubCacheDrop(key) { cacheDropIn(CACHE_KEY, localStorage, key); }
+  function privCacheGet(key) { return cacheGetIn(SCACHE_KEY, sessionStorage, key); }
+  function privCacheSet(key, data) { cacheSetIn(SCACHE_KEY, sessionStorage, key, data); }
+  function privCacheDrop(key) { cacheDropIn(SCACHE_KEY, sessionStorage, key); }
+
+  function browseCacheKey(parentId, categoryId) {
+    return "browse:" + (parentId || "") + ":" + (categoryId || "");
+  }
+  function readNav() {
+    try {
+      var o = JSON.parse(localStorage.getItem(NAV_KEY) || "null");
+      if (o && typeof o === "object") {
+        return {
+          folder: /^[A-Za-z0-9]{8,32}$/.test(String(o.folder || "")) ? String(o.folder) : "",
+          category: /^[A-Za-z0-9]{8,32}$/.test(String(o.category || "")) ? String(o.category) : ""
+        };
+      }
+    } catch (e) {}
+    return { folder: "", category: "" };
+  }
+  function saveNav() {
+    try {
+      localStorage.setItem(NAV_KEY, JSON.stringify({
+        folder: state.activeFolder || "",
+        category: state.activeCategory || "",
+        ts: Date.now()
+      }));
+    } catch (e) {}
+  }
+  function isCacheFatalError(e) {
+    var m = String(e && e.message || "");
+    return /PIN|解锁|不存在|无权|未登录|登录|401|403|404|not found/i.test(m);
+  }
+
+  function applyCategoriesData(d) {
     state.categories = (d && d.categories) || [];
     renderCategoryFilter();
     renderCategoryOptions();
   }
 
-  async function loadFolders(admin) {
-    var d = await (admin ? adminApi("/api/gallery/folders") : api("/api/gallery/folders"));
+  function applyFoldersData(d) {
     state.folders = (d && d.folders) || [];
     state.hasPrivate = !!(d && d.hasPrivate);
     state.unlocked = !!(d && d.unlocked);
-    return d;
   }
 
-  async function loadBrowse(parentId, categoryId) {
-    var parent = parentId == null ? state.activeFolder : parentId;
-    var cat = categoryId == null ? state.activeCategory : categoryId;
-    var q = "/api/gallery/browse?parent=" + encodeURIComponent(parent || "");
-    if (cat) q += "&category=" + encodeURIComponent(cat);
-    state.loading = true;
-    state.loadError = "";
-    renderBrowse();
-    var d;
-    try {
-      d = await api(q);
-    } catch (e) {
-      state.loading = false;
-      state.loadError = (e && e.message) || "相册加载失败";
-      renderBrowse();
-      throw e;
-    }
-    state.loading = false;
-    state.activeFolder = (d && d.parent && d.parent.id) || "";
-    state.activeCategory = cat || "";
+  function applyBrowseData(d, parentId, categoryId) {
+    state.activeFolder = (d && d.parent && d.parent.id) || parentId || "";
+    state.activeCategory = categoryId || "";
     state.items = (d && d.items) || [];
     state.photos = (d && d.photos) || [];
     state.breadcrumb = (d && d.breadcrumb) || [{ id: "", name: "相册" }];
     state.hasPrivate = !!(d && d.hasPrivate);
     state.unlocked = !!(d && d.unlocked);
+    state.loading = false;
+    state.loadError = "";
     /* 统计只从服务端拿，拿不到就沿用上一次，避免第二次切换分类时整条闪掉 */
     if (d && d.stats) state.stats = d.stats;
     renderStats();
     /* chips 的数字和「私密作品」入口都依赖统计，拉到统计后补一次渲染 */
     renderCategoryFilter();
     renderBrowse();
+  }
+
+  async function loadCategories() {
+    var cached = pubCacheGet("categories");
+    if (cached) applyCategoriesData(cached);
+    try {
+      var d = await api("/api/gallery/categories");
+      applyCategoriesData(d);
+      pubCacheSet("categories", d);
+      return d;
+    } catch (e) {
+      if (cached) return cached;
+      throw e;
+    }
+  }
+
+  async function loadFolders(admin) {
+    if (admin) {
+      var ad = await adminApi("/api/gallery/folders");
+      applyFoldersData(ad);
+      return ad;
+    }
+    var privCtx = !!vaultTicket();
+    var cached = privCtx ? privCacheGet("folders") : pubCacheGet("folders");
+    if (cached) applyFoldersData(cached);
+    try {
+      var d = await api("/api/gallery/folders");
+      applyFoldersData(d);
+      if (privCtx) {
+        if (d && d.unlocked) privCacheSet("folders", d);
+      } else if (d && d.unlocked === false) {
+        pubCacheSet("folders", d);
+      }
+      return d;
+    } catch (e) {
+      /* 超时/5xx/断网继续用本地缓存兜底；只有 404/鉴权失败才说明缓存真的过期了 */
+      if (cached && !isCacheFatalError(e)) return cached;
+      throw e;
+    }
+  }
+
+  var browseSeq = 0;
+  async function loadBrowse(parentId, categoryId) {
+    var seq = ++browseSeq;
+    var parent = parentId == null ? state.activeFolder : parentId;
+    var cat = categoryId == null ? state.activeCategory : categoryId;
+    var q = "/api/gallery/browse?parent=" + encodeURIComponent(parent || "");
+    if (cat) q += "&category=" + encodeURIComponent(cat);
+    var cacheKey = browseCacheKey(parent, cat);
+    var privCtx = !!vaultTicket();
+    var cached = privCtx ? privCacheGet(cacheKey) : pubCacheGet(cacheKey);
+    if (cached) {
+      applyBrowseData(cached, parent, cat);
+      saveNav();
+    } else {
+      state.loading = true;
+      state.loadError = "";
+      renderBrowse();
+    }
+    var d;
+    try {
+      d = await api(q);
+    } catch (e) {
+      /* 已被后续点击/页面切换取代的请求，静默丢弃，不能覆盖新状态 */
+      if (seq !== browseSeq) return cached;
+      if (cached && !isCacheFatalError(e)) {
+        state.loading = false;
+        return cached;
+      }
+      if (cached) {
+        if (privCtx) privCacheDrop(cacheKey); else pubCacheDrop(cacheKey);
+        state.loading = false;
+        state.loadError = (e && e.message) || "相册加载失败";
+        renderBrowse();
+      } else {
+        state.loading = false;
+        state.loadError = (e && e.message) || "相册加载失败";
+        renderBrowse();
+      }
+      throw e;
+    }
+    if (seq !== browseSeq) return d;
+    state.loading = false;
+    applyBrowseData(d, parent, cat);
+    if (privCtx) {
+      if (d && d.unlocked) privCacheSet(cacheKey, d);
+    } else if (d && d.unlocked === false) {
+      pubCacheSet(cacheKey, d);
+    }
+    saveNav();
     return d;
   }
 
@@ -1312,8 +1477,68 @@
   /* 单批上限按总字节数算：不再卡张数，只防整包超过 Workers 请求体上限 */
   var MAX_BATCH_BYTES = 48 * 1024 * 1024;
 
+  function looksLikeImageFile(file) {
+    if (!file) return false;
+    if (/^image\//i.test(file.type || "")) return true;
+    /* 部分手机/聊天软件转存的文件 MIME 为空，按扩展名兜底，避免 GIF/WebP 被直接过滤掉 */
+    return /\.(gif|png|jpe?g|webp|avif|bmp|svg)$/i.test(file.name || "");
+  }
+
+  function readFileHead(file) {
+    try {
+      if (!file || typeof file.slice !== "function") return Promise.resolve(new Uint8Array(0));
+      var blob = file.slice(0, 262144);
+      if (typeof blob.arrayBuffer === "function") {
+        return blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }).catch(function () { return new Uint8Array(0); });
+      }
+    } catch (e) {}
+    return Promise.resolve(new Uint8Array(0));
+  }
+
+  function bufferHasAnimatedSignature(u8) {
+    if (!u8 || u8.length < 12) return false;
+    var ascii = function (a, start, len) {
+      var s = "";
+      for (var i = start; i < start + len && i < u8.length; i++) s += String.fromCharCode(u8[i]);
+      return s;
+    };
+    if (ascii(u8, 0, 3) === "GIF") return true;
+    /* APNG：acTL 必须在 IDAT 之前出现 */
+    if (u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4e && u8[3] === 0x47) {
+      var p = 8;
+      while (p + 12 <= u8.length) {
+        var len = ((u8[p] << 24) | (u8[p + 1] << 16) | (u8[p + 2] << 8) | u8[p + 3]) >>> 0;
+        var type = ascii(u8, p + 4, 4);
+        if (type === "acTL") return true;
+        if (type === "IDAT" || type === "IEND") return false;
+        p += 12 + len;
+      }
+      return false;
+    }
+    /* 动态 WebP：RIFF WEBP，VP8X 的动画标志位（0x02）或 ANIM 块 */
+    if (ascii(u8, 0, 4) === "RIFF" && ascii(u8, 8, 4) === "WEBP") {
+      var off = 12;
+      while (off + 8 <= u8.length) {
+        var ctype = ascii(u8, off, 4);
+        var clen = (u8[off + 4] | (u8[off + 5] << 8) | (u8[off + 6] << 16) | (u8[off + 7] << 24)) >>> 0;
+        if (ctype === "ANIM") return true;
+        if (ctype === "VP8X" && off + 8 < u8.length && (u8[off + 8] & 0x02)) return true;
+        off += 8 + clen + (clen & 1);
+      }
+    }
+    return false;
+  }
+
+  async function isAnimatedImage(file) {
+    var type = String(file && file.type || "").toLowerCase();
+    var name = String(file && file.name || "");
+    if (type === "image/gif" || /\.gif$/i.test(name)) return true;
+    var u8 = await readFileHead(file);
+    return bufferHasAnimatedSignature(u8);
+  }
+
   function addFiles(fileList) {
-    var files = Array.from(fileList || []).filter(function (f) { return /^image\//.test(f.type); });
+    var files = Array.from(fileList || []).filter(looksLikeImageFile);
     var added = 0;
     var tooBig = 0;
     var totalBytes = state.pendingFiles.reduce(function (sum, x) { return sum + ((x.file && x.file.size) || 0); }, 0);
@@ -1332,10 +1557,10 @@
   }
 
   async function compressIfNeeded(file) {
-    /* GIF 是逐帧动画，canvas 只能画到第一帧；一旦走压缩就会被转成静态 JPEG。
-       动图必须原样上传，保留 image/gif 与全部帧数据。 */
-    var isGif = file.type === "image/gif" || /\.gif$/i.test(file.name || "");
-    if (isGif || file.size <= 2 * 1024 * 1024 || !("createImageBitmap" in window)) return file;
+    /* 动图（GIF / APNG / 动态 WebP）经过 canvas 只会剩第一帧，必须原样上传保留全部帧；
+       除 MIME/扩展名外再按文件头魔数判断，兼容被转存成 .jpg 或 MIME 丢失的动图。 */
+    if (file.size <= 2 * 1024 * 1024 || !("createImageBitmap" in window)) return file;
+    if (await isAnimatedImage(file)) return file;
     try {
       var bitmap = await createImageBitmap(file);
       var scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -1605,6 +1830,24 @@
     }
     initSizeSwitch();
     bindEvents();
+    /* 刷新后先恢复上次所在的相册层级与本地缓存，再后台回源刷新，避免每次刷新都回到根目录重等接口。 */
+    var nav = readNav();
+    state.activeFolder = nav.folder;
+    state.activeCategory = nav.category;
+    var cachedCats = pubCacheGet("categories");
+    if (cachedCats) applyCategoriesData(cachedCats);
+    var privCtx = !!vaultTicket();
+    var cachedFolders = privCtx ? privCacheGet("folders") : pubCacheGet("folders");
+    if (cachedFolders) applyFoldersData(cachedFolders);
+    var cachedBrowse = privCtx
+      ? privCacheGet(browseCacheKey(state.activeFolder, state.activeCategory))
+      : pubCacheGet(browseCacheKey(state.activeFolder, state.activeCategory));
+    if (cachedBrowse) {
+      applyBrowseData(cachedBrowse, state.activeFolder, state.activeCategory);
+    } else {
+      state.loading = true;
+      renderBrowse();
+    }
     /* 切回相册页时重拉一次文件夹：可能在作品页刚输过 PIN，
        或者管理员刚在后台新建了相册，别让页面停在旧状态。 */
     document.addEventListener("zfsn:page", function (e) {
@@ -1613,10 +1856,32 @@
         return loadBrowse(state.activeFolder, state.activeCategory);
       }).catch(function () {});
     });
-    await refreshAdminState();
-    await loadCategories();
-    await loadFolders();
-    await loadBrowse("", state.activeCategory);
+    /* 管理员校验独立跑，不阻塞相册首屏；状态变化后再补一次渲染显示「管理相册」入口 */
+    var wasAdmin = state.admin;
+    refreshAdminState().then(function () {
+      if (state.admin !== wasAdmin) renderBrowse();
+    }).catch(function () {});
+    try {
+      await loadCategories();
+      await loadFolders();
+      await loadBrowse(state.activeFolder, state.activeCategory);
+    } catch (e) {
+      /* 记住的层级可能已被删除，或私密票失效：回到根目录兜底 */
+      if (state.activeFolder || state.activeCategory) {
+        state.activeFolder = "";
+        state.activeCategory = "";
+        saveNav();
+        try {
+          await loadBrowse("", "");
+          return;
+        } catch (e2) { e = e2; }
+      }
+      state.loading = false;
+      if (!(state.items || []).length && !(state.photos || []).length) {
+        state.loadError = (e && e.message) || "相册加载失败";
+        renderBrowse();
+      }
+    }
   }
 
   if (document.readyState === "loading") {
