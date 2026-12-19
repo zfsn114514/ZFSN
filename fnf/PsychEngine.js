@@ -914,7 +914,7 @@ ApplicationMain.main = function() {
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
 	ManifestResources.init(config);
-	app.meta.h["build"] = "7";
+	app.meta.h["build"] = "9";
 	app.meta.h["company"] = "ShadowMario";
 	app.meta.h["file"] = "PsychEngine";
 	app.meta.h["name"] = "Friday Night Funkin': Psych Engine";
@@ -8945,10 +8945,43 @@ backend_Paths.getTextFromFile = function(key,ignoreMods) {
 };
 backend_Paths.getTextFromFileJS = function(path) {
 	var request = new XMLHttpRequest();
-	request.open("GET",path,false);
-	request.send();
-	if(request.status == 200 || request.status == 0) {
-		return request.responseText;
+	try {
+		request.open("GET",path,false);
+		request.send();
+		if(request.status == 200 || request.status == 0) {
+			return request.responseText;
+		}
+		if(request.status >= 400 && request.status < 500 && request.status != 408 && request.status != 429) {
+			return null;
+		}
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+	}
+	var request = new XMLHttpRequest();
+	try {
+		request.open("GET",path,false);
+		request.send();
+		if(request.status == 200 || request.status == 0) {
+			return request.responseText;
+		}
+		if(request.status >= 400 && request.status < 500 && request.status != 408 && request.status != 429) {
+			return null;
+		}
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+	}
+	var request = new XMLHttpRequest();
+	try {
+		request.open("GET",path,false);
+		request.send();
+		if(request.status == 200 || request.status == 0) {
+			return request.responseText;
+		}
+		if(request.status >= 400 && request.status < 500 && request.status != 408 && request.status != 429) {
+			return null;
+		}
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
 	}
 	return null;
 };
@@ -106004,7 +106037,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 260254;
+	this.version = 127932;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
