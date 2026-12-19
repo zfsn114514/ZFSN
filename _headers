@@ -299,10 +299,10 @@
 # `public, max-age=0, must-revalidate`，也就是每次回源协商。
 # 新加脚本/样式后请填进 hash_assets.py 顶部的 ASSETS 列表再跑一次。
 
-/assets/css/galaxy.6f4ee162.css
+/assets/css/galaxy.b10926ab.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/sakura.7bc460a6.css
+/assets/css/sakura.588aa07f.css
   Cache-Control: public, max-age=31536000, immutable
 
 /minecraft/game.b5c9c931.js
@@ -317,7 +317,7 @@
 /assets/css/guest-media.c4f8d2a0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/app.d8750fea.js
+/assets/js/app.5195a9ab.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/danmaku.de1add44.js
@@ -341,7 +341,7 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.38b86ef3.css
+/assets/css/app.22d007aa.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
@@ -353,10 +353,10 @@
 /assets/css/nightcity.bb67ae7a.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/deepdive.4d3416ae.css
+/assets/css/deepdive.2f9e9355.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/eldenring.c08ce286.css
+/assets/css/eldenring.4b575f29.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/site-experience.e07393eb.css
@@ -371,13 +371,13 @@
 /assets/css/work-editor.f25be757.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/appearance-admin.ef9641b3.css
+/assets/css/appearance-admin.149b648b.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/admin-studio.601f4b1f.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/typing.7cbac52c.css
+/assets/css/typing.fc02ef75.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/typing.7369e8fd.js

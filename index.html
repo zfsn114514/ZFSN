@@ -27,7 +27,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#07070b">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写；appearance.js 据此按需加载对应哈希 CSS。 -->
-<meta name="theme-assets" content='{"galaxy.css":"galaxy.6f4ee162.css","sakura.css":"sakura.7bc460a6.css","cyberpunk.css":"cyberpunk.d8e50c64.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.4d3416ae.css","eldenring.css":"eldenring.c08ce286.css"}'>
+<meta name="theme-assets" content='{"galaxy.css":"galaxy.b10926ab.css","sakura.css":"sakura.588aa07f.css","cyberpunk.css":"cyberpunk.d8e50c64.css","nightcity.css":"nightcity.bb67ae7a.css","deepdive.css":"deepdive.2f9e9355.css","eldenring.css":"eldenring.4b575f29.css"}'>
 
 <!-- ══ Cloudflare Web Analytics ═══════════════════════════════════════
      启用方式二选一：
@@ -116,7 +116,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="assets/css/app.7d799846.css">
+<link rel="stylesheet" href="assets/css/app.22d007aa.css">
 <link rel="stylesheet" href="assets/css/markdown.32a99c4e.css">
 <!-- 四个主题包由 appearance.js 按需动态加载（见 assets/js/appearance.js），此处不再静态预载。 -->
 <link rel="stylesheet" href="assets/css/site-experience.e07393eb.css">
@@ -715,7 +715,7 @@
         <button data-sort="like">点赞最多</button>
         <button data-sort="dur">时长最长</button>
       </div>
-      <input class="binput" id="bsearch" type="search" placeholder="搜索视频标题或标签…">
+      <input class="binput" id="bsearch" type="search" placeholder="搜索视频标题或标签…" aria-label="搜索视频标题或标签">
       <span class="scnt" id="bcnt"></span>
     </div>
 
@@ -793,7 +793,7 @@
     <div class="sbar" id="sbar" style="display:none">
       <div class="sbox">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input id="ssearch" type="text" placeholder="搜索游戏名…" autocomplete="off" spellcheck="false">
+        <input id="ssearch" type="text" placeholder="搜索游戏名…" autocomplete="off" spellcheck="false" aria-label="搜索游戏名">
       </div>
       <div class="sseg" id="ssort">
         <button data-sort="hours" class="on">按时长</button>
@@ -886,7 +886,7 @@
   </a>
 </footer>
 
-<div id="lb"><span class="close">×</span><img src="" alt="作品大图预览"><div class="cap"></div></div>
+<div id="lb" role="dialog" aria-modal="true" aria-label="作品大图预览"><span class="close" aria-label="关闭预览">×</span><img src="" alt="作品大图预览"><div class="cap"></div></div>
 
 <!-- 作品评论已迁到「作品详情」页（#page-work），这里不再需要弹层 -->
 
@@ -950,7 +950,7 @@
   <script defer src="assets/vendor/marked-17.0.1.js"></script>
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
-  <script defer src="assets/js/app.d8750fea.js"></script>
+  <script defer src="assets/js/app.5195a9ab.js"></script>
 <script defer src="assets/js/hero-typewriter.js?v=20261213a"></script>
   <script defer src="assets/js/gallery.js?v=20261213d"></script>
   <script defer src="assets/js/visitor-theme.21a53d5d.js"></script>

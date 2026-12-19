@@ -171,7 +171,60 @@
     });
   }
 
+  function setStatus(msg) {
+    var el = $('rc-status');
+    if (!el) return;
+    if (msg) { el.hidden = false; el.textContent = msg; }
+    else { el.hidden = true; el.textContent = ''; }
+  }
+
+  function renderLoading() {
+    var t = $('rc-table');
+    if (t) {
+      t.replaceChildren();
+      var d = document.createElement('div');
+      d.className = 'rc-loading';
+      d.textContent = '正在加载战绩…';
+      t.appendChild(d);
+    }
+    var m = $('rc-matches');
+    if (m) {
+      m.replaceChildren();
+      var dm = document.createElement('div');
+      dm.className = 'rc-loading';
+      dm.textContent = '正在加载对局…';
+      m.appendChild(dm);
+    }
+  }
+
+  function renderError(msg) {
+    var t = $('rc-table');
+    if (t) {
+      t.replaceChildren();
+      var e = document.createElement('div');
+      e.className = 'rc-error';
+      e.textContent = msg || '读取战绩失败，请稍后重试。';
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rc-btn primary';
+      b.textContent = '重试';
+      b.addEventListener('click', load);
+      e.appendChild(b);
+      t.appendChild(e);
+    }
+    var m = $('rc-matches');
+    if (m) {
+      m.replaceChildren();
+      var em = document.createElement('div');
+      em.className = 'rc-error';
+      em.textContent = '最近对局暂时不可用。';
+      m.appendChild(em);
+    }
+  }
+
   function load() {
+    setStatus('正在加载战绩…');
+    renderLoading();
     var q = new URLSearchParams();
     q.set('game', state.game);
     q.set('period', state.period);
@@ -191,8 +244,10 @@
       state.matches = (r.data && r.data.matches) || [];
       renderBoard();
       renderMatches();
+      setStatus(state.records.length || state.matches.length ? '' : '当前榜单暂无公开成绩。');
     }).catch(function (e) {
-      showGate(e.message || '读取战绩失败');
+      setStatus('加载失败');
+      renderError(e.message || '读取战绩失败，请稍后重试。');
     });
   }
 

@@ -730,7 +730,7 @@ body::after {
 #app .fld input::placeholder,
 #app .fld textarea::placeholder,
 #app .zfv-form input::placeholder {
-  color: #4f5a79;
+  color: #707b9c;
 }
 
 #app .btn,
@@ -1969,5 +1969,20 @@ body::after {
 
   .zfv-invite-form .btn {
     width: 100%;
+  }
+}
+
+/* ── 可访问性：焦点可见性 / 动效降级 ── */
+#app :focus-visible,
+.zfv-form :focus-visible {
+  outline: 2px solid var(--red-soft, #a99cff);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

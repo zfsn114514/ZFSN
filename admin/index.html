@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>管理后台 — ZFSN</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙</text></svg>">
@@ -36,6 +36,13 @@ body::before{
 a{color:inherit;text-decoration:none}
 button,input,textarea,select{font-family:inherit;font-size:inherit}
 
+/* ── 可访问性：焦点 / 占位文字 / 动效降级 ── */
+:focus-visible{outline:2px solid var(--red-soft,#ff6b7f);outline-offset:2px}
+input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opacity:.9}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
 /* ══ 登录 ══ */
 #login{
   position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;
@@ -66,7 +73,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
   letter-spacing:.06em;
 }
 .lfield input:focus{border-color:rgba(255,45,74,.48);background:rgba(0,0,0,.5);box-shadow:0 0 0 3px rgba(255,45,74,.09)}
-.lfield input::placeholder{color:#3f3f4d;letter-spacing:.02em}
+.lfield input::placeholder{color:#7a7a8c;letter-spacing:.02em}
 .lfield .eye{
   position:absolute;right:6px;top:50%;transform:translateY(-50%);
   width:36px;height:36px;border:0;background:none;cursor:pointer;color:var(--muted);
@@ -298,7 +305,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
   border-color:rgba(255,45,74,.42);background:rgba(0,0,0,.46);
   box-shadow:0 0 0 3px rgba(255,45,74,.08);
 }
-.fld input::placeholder,.fld textarea::placeholder{color:#3f3f4d}
+.fld input::placeholder,.fld textarea::placeholder{color:#7a7a8c}
 .fld .hint{font-size:10.5px;color:var(--dim);margin-top:6px;letter-spacing:.04em}
 
 /* ── 模型搜索选择框 ── */
@@ -823,12 +830,12 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
 <script src="../assets/js/markdown.42400e06.js"></script>
 <link rel="stylesheet" href="../assets/css/work-editor.f25be757.css">
 <script defer src="../assets/js/work-editor.2d6d9f95.js"></script>
-<script src="../assets/js/site-settings-browser.f8e83e10.js"></script>
-<script src="../assets/js/appearance.45b46df6.js"></script>
+<script src="../assets/js/site-settings-browser.0ebbb177.js"></script>
+<script src="../assets/js/appearance.bfe45fed.js"></script>
 <script src="../assets/js/block/textures.js?v=20261213c"></script>
 <script src="../assets/js/block/sfx.js?v=20261213c"></script>
 <script src="../assets/js/block/theme.js?v=20261213o"></script>
-<link rel="stylesheet" href="../assets/css/appearance-admin.ef9641b3.css">
+<link rel="stylesheet" href="../assets/css/appearance-admin.149b648b.css">
 <link rel="stylesheet" href="../assets/css/admin-studio.601f4b1f.css">
 <link rel="stylesheet" href="../assets/css/admin-studio-v2.css?v=20261213">
 <script src="../assets/js/admin-studio.5db594fe.js"></script>
@@ -864,7 +871,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
       <label><input id="remember" type="checkbox"> 记住登录</label>
       <label><input id="auto-login" type="checkbox"> 自动登录</label>
     </div>
-    <div class="err" id="lerr"></div>
+    <div class="err" id="lerr" role="alert"></div>
     <button class="lbtn" id="lbtn">登 录</button>
 
     <div class="lfoot">
@@ -1732,7 +1739,7 @@ button,input,textarea,select{font-family:inherit;font-size:inherit}
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="transcode-hud" id="transcode-hud" role="status" aria-live="polite">
   <div class="th-head"><b id="th-title">视频转码压缩</b><span class="th-pct" id="th-pct">0%</span></div>
   <div class="th-bar"><i id="th-fill"></i></div>
@@ -1899,9 +1906,10 @@ function toast(msg, kind){
 function askConfirm(title, htmlBody, onOk){
   var mask = document.createElement("div");
   mask.className = "cfm on";
+  var titleId = "cfm-title-" + Date.now();
   mask.innerHTML =
-    '<div class="cfm-box" role="dialog" aria-modal="true">' +
-      '<div class="cfm-t">' + title + '</div>' +
+    '<div class="cfm-box" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+      '<div class="cfm-t" id="' + titleId + '">' + title + '</div>' +
       '<div class="cfm-b">' + htmlBody + '</div>' +
       '<div class="cfm-f">' +
         '<button class="btn" data-cfm-no>取消</button>' +
@@ -1909,7 +1917,9 @@ function askConfirm(title, htmlBody, onOk){
       '</div>' +
     '</div>';
   document.body.appendChild(mask);
-  function close(){ if (mask.parentNode) mask.parentNode.removeChild(mask); }
+  function close(){ if (mask.parentNode) mask.parentNode.removeChild(mask); document.removeEventListener("keydown", onKey); }
+  function onKey(e){ if (e.key === "Escape") close(); }
+  document.addEventListener("keydown", onKey);
   mask.querySelector("[data-cfm-no]").addEventListener("click", close);
   mask.addEventListener("click", function(e){ if (e.target === mask) close(); });
   mask.querySelector("[data-cfm-yes]").addEventListener("click", function(){

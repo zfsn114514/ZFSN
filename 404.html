@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>404 · 页面不存在 - ZFSN</title>
 <style>
@@ -30,7 +30,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px 16px;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     position: relative;
     overflow: hidden;
   }
@@ -175,9 +175,15 @@
     .btn { justify-content: center; width: 100%; }
   }
 
+  a:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+  }
+
   /* 尊重系统减弱动态偏好 */
   @media (prefers-reduced-motion: reduce) {
-    .btn { transition: none; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .btn { transform: none; }
   }
 </style>
 </head>

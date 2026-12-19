@@ -1,5 +1,5 @@
 :root{
-  --rc-bg:#07080c;--rc-ink:#f4f6fb;--rc-mute:#8f96a8;--rc-dim:#596074;
+  --rc-bg:#07080c;--rc-ink:#f4f6fb;--rc-mute:#8f96a8;--rc-dim:#70788f;
   --rc-line:rgba(255,255,255,.09);--rc-accent:#ff2d4a;--rc-ok:#42e6a4;
   --rc-mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
   --rc-sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
@@ -90,4 +90,28 @@ a{color:inherit}
   .rc-row .rc-acc{display:none}
   .rc-tabs{gap:6px}
   .rc-period{margin-left:0;width:100%}
+}
+
+/* ── 可访问性：焦点 / 动效降级 / 触控尺寸 ── */
+.rc-back:focus-visible,.rc-tab:focus-visible,.rc-period button:focus-visible,
+.rc-filter button:focus-visible,.rc-btn:focus-visible{
+  outline:2px solid var(--rc-accent);outline-offset:3px}
+.rc-shell{padding-bottom:calc(54px + env(safe-area-inset-bottom,0px))}
+.rc-tab{min-height:40px}
+.rc-period button{min-height:36px}
+.rc-filter button{min-height:36px}
+
+/* 加载 / 错误态 */
+.rc-loading{padding:46px 14px;text-align:center;color:var(--rc-mute);font-size:12px}
+.rc-loading::before{
+  content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;
+  border:2px solid var(--rc-line2,rgba(255,255,255,.18));border-top-color:var(--rc-accent);
+  border-radius:50%;animation:rc-spin .8s linear infinite}
+@keyframes rc-spin{to{transform:rotate(360deg)}}
+.rc-error{padding:30px 16px;text-align:center;color:var(--rc-mute);font-size:12px;line-height:1.8}
+.rc-error .rc-btn{margin-top:14px;min-height:40px}
+.rc-status{padding:10px 2px 0;color:var(--rc-mute);font:600 10px/1.6 var(--rc-mono);letter-spacing:.08em}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

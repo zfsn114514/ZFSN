@@ -21,6 +21,7 @@ svg:not([width]){width:1em;height:1em;flex:0 0 auto}
   --muted:#78788c;
   --red:#ff2d4a;
   --red-soft:#ff6b7f;
+  --faint:var(--muted);
   /* 装饰性渐变的起点色（纯文字卡片 / 关于我 左侧竖线、区块 kicker 文字）。
      单独起个语义名，方便以后整体换主题基调时一处改全站。
      ⚠ 必须在这里定义：CSS 变量没定义时 var() 整条声明会被判为无效
@@ -127,6 +128,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
   outline:none;
   box-shadow:0 0 0 3px rgba(255,45,74,.25);
 }
+/* 触屏：可点元素关掉双击缩放延迟（manipulation 不禁用长按/滚动），避免双击放大页面 */
+a,button,label,.card,.gitem,.vcard,.rcard,.sgame,.xcard,.hs-card,
+.gviewbtn,.gtag,.gtl-item,.nav button,.attach-btn,.vault-card{touch-action:manipulation}
 
 /* 页内跳转锚点（可访问性常用手法：让键盘用户能跳过导航直达内容） */
 .skip-link{
@@ -144,7 +148,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .topbar{
   position:fixed;top:0;left:0;right:0;z-index:20;
   display:flex;align-items:center;justify-content:space-between;
-  padding:22px 40px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);
+  padding:max(22px,env(safe-area-inset-top,0px)) 40px 22px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);
   /* ★ 顶栏在页面顶部时**完全透明**，不遮头像（2026-10-05 改）。
      原来这里是「半透明渐变 + backdrop-filter:blur(12px)」，也就是所谓
      液态玻璃。问题不在于半透明，而在于那个 blur：模糊是**横贯全宽**的，
@@ -309,7 +313,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 
 .flip-hint{
   margin-top:-24px;margin-bottom:26px;font-size:10.5px;letter-spacing:.22em;
-  text-transform:uppercase;color:#4a4a5a;transition:color .3s;
+  text-transform:uppercase;color:var(--muted);transition:color .3s;
 }
 .hero:hover .flip-hint{color:var(--muted)}
 
@@ -1456,7 +1460,7 @@ img.pimg-on{filter:blur(0)}
   background:var(--surface2);border:1px solid var(--line);color:var(--text);
 }
 .btools .binput:focus{outline:none;border-color:rgba(0,174,236,.5)}
-.btools .binput::placeholder{color:#5a6272}
+.btools .binput::placeholder{color:var(--muted)}
 
 /* ═══ Steam ═══ */
 .steam-hero{
@@ -1561,7 +1565,7 @@ img.pimg-on{filter:blur(0)}
   font-size:9.5px;letter-spacing:.09em;padding:3px 8px;border-radius:5px;
   color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);
 }
-.sgame .rel{font-size:10px;color:#4a4a5a;margin-top:9px;letter-spacing:.08em}
+.sgame .rel{font-size:10px;color:var(--muted);margin-top:9px;letter-spacing:.08em}
 
 /* ── 家庭共享角标 ──
    家庭共享的游戏**不单独成区**，直接并进"全部游戏"里，
@@ -1593,7 +1597,7 @@ img.pimg-on{filter:blur(0)}
   flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);
   font-size:13px;font-family:inherit;letter-spacing:.02em;
 }
-.sbox input::placeholder{color:#4a4a5a}
+.sbox input::placeholder{color:var(--muted)}
 .sseg{display:flex;gap:0;border-radius:9px;overflow:hidden;border:1px solid var(--line);flex:0 0 auto}
 .sseg button{
   padding:9px 15px;background:rgba(255,255,255,.03);border:0;cursor:pointer;
@@ -1607,7 +1611,7 @@ img.pimg-on{filter:blur(0)}
 
 /* 加载更多 */
 .morewrap{text-align:center;margin-top:30px}
-.morewrap .mtxt{font-size:11px;color:#4a4a5a;letter-spacing:.12em;margin-top:13px}
+.morewrap .mtxt{font-size:11px;color:var(--muted);letter-spacing:.12em;margin-top:13px}
 
 /* 空状态 */
 .sempty{grid-column:1/-1;text-align:center;padding:56px 20px;color:var(--muted);font-size:13px;letter-spacing:.08em}
@@ -1691,14 +1695,14 @@ img.pimg-on{filter:blur(0)}
 }
 .glist .gitem .loc svg,
 .loc svg{width:9px;height:9px}
-.glist .gitem .when{margin-left:auto;font-size:10px;color:#4a4a5a;letter-spacing:.06em}
+.glist .gitem .when{margin-left:auto;font-size:10px;color:var(--muted);letter-spacing:.06em}
 /* 正文最多显示 6 行 —— 长留言折叠，避免个别超长内容把整列撑爆 */
 .glist .gitem .body{
   font-size:13px;line-height:1.72;color:#c3c3cf;letter-spacing:.015em;
   white-space:pre-wrap;word-break:break-word;
   display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;
 }
-.glist .gitem .ip{font-size:9.5px;color:#3a3a48;letter-spacing:.05em;margin-top:7px;font-family:ui-monospace,Consolas,monospace}
+.glist .gitem .ip{font-size:9.5px;color:var(--muted);letter-spacing:.05em;margin-top:7px;font-family:ui-monospace,Consolas,monospace}
 /* 被折叠的留言：显示"展开"提示，点开后完整展示 */
 .glist .gitem.clamped{cursor:pointer}
 .glist .gitem.clamped::after{
@@ -1796,8 +1800,8 @@ img.pimg-on{filter:blur(0)}
   border-color:rgba(255,45,74,.45);background:rgba(0,0,0,.44);
   box-shadow:0 0 0 3px rgba(255,45,74,.09);
 }
-.field input::placeholder,.field textarea::placeholder{color:#3f3f4d}
-.field .tip{font-size:10.5px;color:#4a4a5a;letter-spacing:.06em;margin-top:7px;text-align:right}
+.field input::placeholder,.field textarea::placeholder{color:var(--muted)}
+.field .tip{font-size:10.5px;color:var(--muted);letter-spacing:.06em;margin-top:7px;text-align:right}
 .field .tip.warn{color:var(--red-soft);text-align:left}
 
 .modal-foot{display:flex;align-items:center;gap:15px;margin-top:24px}
@@ -1965,13 +1969,13 @@ img.pimg-on{filter:blur(0)}
 
 footer{
   position:relative;z-index:5;text-align:center;padding:30px 24px 38px;
-  font-size:11.5px;color:#4a4a5a;letter-spacing:.14em;
+  font-size:11.5px;color:var(--muted);letter-spacing:.14em;
 }
-footer .sep{display:inline-block;margin:0 10px;color:#2e2e3a}
+footer .sep{display:inline-block;margin:0 10px;color:var(--line)}
 /* RSS 订阅链接：比页脚正文稍亮一点，让它是可点的但不抢视线 */
 footer .rss{
   display:inline-flex;align-items:center;gap:5px;
-  color:#6b6b7d;text-decoration:none;vertical-align:-2px;
+  color:var(--muted);text-decoration:none;vertical-align:-2px;
   transition:color .25s;
 }
 footer .rss:hover{color:var(--red-soft)}
@@ -1992,7 +1996,7 @@ footer .rss svg{width:11px;height:11px;flex:0 0 11px}
   /* ── 顶栏在移动端只剩品牌标识 ──────────────────────────────
      导航整体移到屏幕底部（见下方 .nav 规则），顶栏因此只需要
      容纳 logo，回到单行。 */
-  .topbar{padding:14px 18px;flex-direction:row;gap:0;align-items:center}
+  .topbar{padding:max(14px,env(safe-area-inset-top,0px)) 18px 14px;flex-direction:row;gap:0;align-items:center}
   .topbar .mark{justify-content:flex-start}
   /* 顶栏滚动后不要再收缩 padding —— 移动端本来就窄，
      收缩会让 logo 贴上状态栏 */
@@ -2086,6 +2090,20 @@ footer .rss svg{width:11px;height:11px;flex:0 0 11px}
   .rcard .rm{padding:8px 10px 10px}
   .xbox-hero{padding:16px 17px}
   .xbox-hero svg{width:28px;height:28px;flex:0 0 28px}
+}
+/* 窄屏表单字号提到 16px：低于 16px 时 iOS Safari 聚焦会自动放大页面 */
+@media (max-width:560px){
+  input,textarea,select{font-size:16px!important}
+  .modal{padding:22px 18px;max-height:92vh}
+  .modal-mask{padding:16px}
+}
+/* 纯触屏设备：把偏小的点按目标放大到接近 44px 触控区 */
+@media (hover:none) and (pointer:coarse){
+  .gclear{width:36px;height:36px;right:6px}
+  .modal-x{width:38px;height:38px}
+  .gitem .zoom{width:34px;height:34px}
+  .attach-thumb-x{width:26px;height:26px;line-height:26px;font-size:14px}
+  .gact{padding:7px 12px}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}

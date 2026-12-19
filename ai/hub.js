@@ -206,6 +206,8 @@
       return;
     }
     setService('连接中…', 'pending');
+    addPlaceholder(el['conversation-list'], '正在载入会话…');
+    addPlaceholder(el['persona-list'], '正在载入人格…');
     const results = await Promise.allSettled([API.health(), API.session(), API.personas(), API.conversations(), API.systemStatus()]);
     return (function () {
       if (results[0].status === 'fulfilled') {
@@ -1109,7 +1111,11 @@
   el['composer-wrap'].addEventListener('dragleave', function () { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) el['composer-wrap'].classList.remove('is-dragging'); });
   el['composer-wrap'].addEventListener('drop', function (event) { event.preventDefault(); dragDepth = 0; el['composer-wrap'].classList.remove('is-dragging'); enqueueFiles(event.dataTransfer.files); });
   el['sidebar-open'].addEventListener('click', openSidebar); el['sidebar-close'].addEventListener('click', closeSidebar); el['sidebar-scrim'].addEventListener('click', closeSidebar);
-  document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && el.sidebar.classList.contains('is-open')) closeSidebar(); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    if (stickerState.open) { closeStickerPanel(); return; }
+    if (el.sidebar.classList.contains('is-open')) closeSidebar();
+  });
   window.addEventListener('beforeunload', function () { if (state.controller) state.controller.abort(); objectUrls.forEach(function (url) { URL.revokeObjectURL(url); }); clearTimeout(state.toastTimer); });
   autoGrowInput();
   /* 表情包面板入口按钮是运行时建出来的，这里先挂上。 */

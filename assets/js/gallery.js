@@ -31,7 +31,10 @@
     /* 顶部统计 + 工具条的本地筛选状态（都在前端算，不额外发请求） */
     stats: null,
     search: "",
-    sort: "default"
+    sort: "default",
+    /* 首屏/切换层级的加载与错误态：供空态区域显示“加载中/失败重试”，避免网络慢时先闪一句“相册还没有内容” */
+    loading: false,
+    loadError: ""
   };
 
   function api(path, opts) {
@@ -52,6 +55,14 @@
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (ch) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
     });
+  }
+
+  /* 图片加载失败：占位兜底，避免裂图占满卡片 */
+  function brokenImage(img) {
+    var holder = document.createElement("span");
+    holder.className = "img-broken";
+    holder.textContent = "图片加载失败";
+    if (img.parentNode) img.parentNode.replaceChild(holder, img);
   }
 
   /* 私密票：主站解锁后存在 sessionStorage（zfsn_vault_ticket），
@@ -137,7 +148,19 @@
     var cat = categoryId == null ? state.activeCategory : categoryId;
     var q = "/api/gallery/browse?parent=" + encodeURIComponent(parent || "");
     if (cat) q += "&category=" + encodeURIComponent(cat);
-    var d = await api(q);
+    state.loading = true;
+    state.loadError = "";
+    renderBrowse();
+    var d;
+    try {
+      d = await api(q);
+    } catch (e) {
+      state.loading = false;
+      state.loadError = (e && e.message) || "相册加载失败";
+      renderBrowse();
+      throw e;
+    }
+    state.loading = false;
     state.activeFolder = (d && d.parent && d.parent.id) || "";
     state.activeCategory = cat || "";
     state.items = (d && d.items) || [];
@@ -319,7 +342,30 @@
     var locked = state.hasPrivate && !state.unlocked;
     var items = visibleItems();
     var showNew = !!state.admin && !state.activeFolder;
-    empty.hidden = items.length > 0 || locked || showNew;
+    var busy = state.loading && !items.length;
+    var failed = !busy && !!state.loadError && !items.length && !locked && !showNew;
+    empty.hidden = items.length > 0 || locked || showNew || busy || failed;
+    if (busy) {
+      empty.textContent = "正在加载相册…";
+      box.innerHTML = "";
+      return;
+    }
+    if (failed) {
+      empty.innerHTML = "";
+      var errMsg = document.createElement("span");
+      errMsg.textContent = state.loadError;
+      var retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn sm gal-retry";
+      retry.textContent = "重试";
+      retry.addEventListener("click", function () {
+        loadBrowse(state.activeFolder, state.activeCategory).catch(function (e) { toast(e.message || "相册加载失败", true); });
+      });
+      empty.appendChild(errMsg);
+      empty.appendChild(retry);
+      box.innerHTML = "";
+      return;
+    }
     if (!items.length && !locked && !showNew) {
       empty.textContent = state.search
         ? "没有匹配“" + state.search + "”的相册。"
@@ -334,9 +380,17 @@
 
     $$(".gallery-folder[data-folder]", box).forEach(function (card) {
       card.addEventListener("click", function () { openFolder(card.dataset.folder); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openFolder(card.dataset.folder); }
+      });
     });
     var pcard = $(".gallery-folder[data-private]", box);
-    if (pcard) pcard.addEventListener("click", openPrivate);
+    if (pcard) {
+      pcard.addEventListener("click", openPrivate);
+      pcard.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPrivate(); }
+      });
+    }
     var ncard = $(".gallery-folder[data-new-folder]", box);
     if (ncard) ncard.addEventListener("click", function () {
       var open = $("#gallery-admin-open");
@@ -347,6 +401,16 @@
         var p = (state.photos || []).find(function (x) { return x.id === fig.dataset.photo; });
         if (p) openLightbox(p);
       });
+      fig.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          var p = (state.photos || []).find(function (x) { return x.id === fig.dataset.photo; });
+          if (p) openLightbox(p);
+        }
+      });
+    });
+    box.querySelectorAll("img").forEach(function (img) {
+      img.addEventListener("error", function () { brokenImage(img); });
     });
   }
 
@@ -386,7 +450,7 @@
     /* 相册名常常就是分类名，重复写一遍只是占位置 */
     if (cat && cat !== item.name) meta.push(cat);
     var upd = Number(item.updated) || Number(item.ts) || 0;
-    return '<article class="gallery-folder" data-folder="' + esc(item.id) + '">' +
+    return '<article class="gallery-folder" data-folder="' + esc(item.id) + '" tabindex="0" role="button" aria-label="相册：' + esc(item.name) + '">' +
       '<div class="gallery-folder-cover">' + cover +
         (cat ? '<span class="gf-badge">' + esc(cat) + "</span>" : "") +
         (priv ? '<span class="folder-lock">🔒</span>' : "") +
@@ -404,14 +468,14 @@
   function photoCard(item) {
     var src = item.thumb || item.url;
     var label = item.title || item.originName || "照片";
-    return '<figure class="gallery-photo" data-photo="' + esc(item.id) + '" title="' + esc(label) + '">' +
+    return '<figure class="gallery-photo" data-photo="' + esc(item.id) + '" tabindex="0" role="button" aria-label="查看照片：' + esc(label) + '" title="' + esc(label) + '">' +
       '<img src="' + esc(mediaUrl(src)) + '" alt="' + esc(label) + '" loading="lazy" decoding="async">' +
       "</figure>";
   }
 
   function lockedCard(locked) {
     if (!locked) return "";
-    return '<article class="gallery-folder is-locked" data-private="1">' +
+    return '<article class="gallery-folder is-locked" data-private="1" tabindex="0" role="button" aria-label="私密作品：需输入 PIN 码解锁">' +
       '<div class="gallery-folder-cover"><span class="gf-blur" aria-hidden="true"></span>' +
         '<span class="folder-lock-big">🔒</span>' +
         '<span class="gf-lock-hint">需输入 PIN 码</span></div>' +
@@ -454,7 +518,7 @@
    */
   var LB_MIN = 1, LB_MAX = 6;
   var LIKED_KEY = "zfsn_gallery_liked";
-  var lbEl = null, lbPhoto = null;
+  var lbEl = null, lbPhoto = null, lbOpener = null;
   /* 缩放状态提到模块级：切上一张/下一张时要从外面重置视图 */
   var lbView = { scale: 1, tx: 0, ty: 0 };
 
@@ -496,6 +560,7 @@
   }
 
   function openLightbox(photo) {
+    lbOpener = document.activeElement;
     closeLightbox();
     lbPhoto = photo;
 
@@ -526,6 +591,8 @@
 
     fillLightbox(photo);
     bindLightbox(mask);
+    var closeBtn = mask.querySelector("[data-close]");
+    if (closeBtn) closeBtn.focus();
   }
 
   function fillLightbox(p) {
@@ -692,6 +759,15 @@
 
     /* 键盘 */
     function onKey(e) {
+      if (e.key === "Tab") {
+        var focusables = mask.querySelectorAll("button,a[href]");
+        if (focusables.length) {
+          var first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+        return;
+      }
       if (e.key === "Escape") { closeLightbox(); return; }
       if (e.key === "ArrowLeft") { step(-1); return; }
       if (e.key === "ArrowRight") { step(1); return; }
@@ -709,6 +785,10 @@
     lbEl = null;
     lbPhoto = null;
     document.body.classList.remove("glb-open");
+    if (lbOpener && typeof lbOpener.focus === "function") {
+      try { lbOpener.focus(); } catch (_) {}
+    }
+    lbOpener = null;
   }
 
   async function refreshAdminState() {
@@ -1466,6 +1546,11 @@
 
   async function init() {
     if (!$("#page-gallery")) return;
+    var emptyBox = $("#gallery-empty");
+    if (emptyBox) {
+      emptyBox.setAttribute("role", "status");
+      emptyBox.setAttribute("aria-live", "polite");
+    }
     initSizeSwitch();
     bindEvents();
     /* 切回相册页时重拉一次文件夹：可能在作品页刚输过 PIN，

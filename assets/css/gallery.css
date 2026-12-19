@@ -383,7 +383,7 @@ body.glb-open{overflow:hidden}
   padding:0!important;border:0!important;border-radius:0!important;
   background:transparent!important;box-shadow:none!important;
 }
-.gal-search input::placeholder{color:var(--line2,#4a4a58)}
+.gal-search input::placeholder{color:var(--muted)}
 .gal-search input::-webkit-search-cancel-button{filter:invert(.6);cursor:pointer}
 
 .gal-sort{flex:0 0 auto}
@@ -443,7 +443,7 @@ body.glb-open{overflow:hidden}
 }
 .gf-meta{display:flex;align-items:baseline;justify-content:space-between;gap:6px 8px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
 .gf-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gf-time{flex:0 0 auto;color:var(--line2,#5a5a6a);font-size:10.5px}
+.gf-time{flex:0 0 auto;color:var(--muted);font-size:10.5px}
 
 /* 锁着的私密卡：模糊底 + 大锁 + 提示 */
 .gallery-folder.is-locked .gallery-folder-cover{background:#07070c}
@@ -486,4 +486,36 @@ body.glb-open{overflow:hidden}
   #page-gallery[data-gsize="l"] .gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
   .gf-new{min-height:150px}
   .gallery-folder-cover{aspect-ratio:4/3}
+}
+
+/* ── 可访问性 / 兜底占位 ── */
+.gallery-folder:focus-visible,.gallery-photo:focus-visible{
+  outline:2px solid var(--red-soft,rgba(255,255,255,.38));
+  outline-offset:2px;
+}
+.img-broken{
+  display:grid;place-items:center;width:100%;height:100%;min-height:80px;
+  background:var(--surface);color:var(--muted);font-size:11px;text-align:center;
+}
+.gal-retry{margin-left:10px}
+
+/* 灯箱工具条：窄屏允许换行，避免按钮被挤出视口 */
+.glb-acts{flex-wrap:wrap;max-width:calc(100vw - 24px)}
+
+/* 管理弹窗兼容刘海屏安全区 */
+#gallery-modal{padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+
+/* 超窄屏：网格再收一档，避免卡片被压到溢出 */
+@media(max-width:380px){
+  .gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+  #page-gallery[data-gsize="s"] .gallery-entry-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+}
+
+/* 减少动效：关闭悬浮位移、缩放与淡入动画 */
+@media(prefers-reduced-motion:reduce){
+  .gallery-folder,.gallery-photo,.gallery-admin-entry,.gallery-folder-cover img,.glb-mask,.gf-new-plus{
+    transition:none!important;animation:none!important;transform:none!important;
+  }
+  .gallery-folder:hover,.gallery-photo:hover img,.gallery-folder:hover .gallery-folder-cover img{transform:none!important}
+  .glb-mask{animation:none}
 }

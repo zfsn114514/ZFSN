@@ -78,7 +78,7 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.1"/><path d="m15.3 15.3 4.2 4.2"/></svg>' +
       '<input id="studio-search" type="search" placeholder="搜索设置、用户、频道…" autocomplete="off" aria-label="搜索后台功能" aria-controls="studio-search-panel" aria-expanded="false">' +
       '<kbd>⌘K</kbd>' +
-      '<div class="studio-search-panel" id="studio-search-panel" hidden></div>';
+      '<div class="studio-search-panel" id="studio-search-panel" hidden aria-live="polite"></div>';
 
     var me = $("#sessinfo", top);
     if (me) top.insertBefore(search, me);

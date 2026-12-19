@@ -102,6 +102,12 @@ html.ziv-open,html.ziv-open body{overflow:hidden}
 .ziv-ico:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.09)}
 .ziv-ico:active{transform:translateY(1px)}
 
+@media (prefers-reduced-motion:reduce){
+  .ziv-mask{animation:none}
+  .ziv-img{transition:none}
+  .ziv-arrow,.ziv-ico,.ziv-zoomtip{transition:none}
+}
+
 @media(max-width:760px){
   .ziv-stage{padding:10px}
   .ziv-bar{padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}

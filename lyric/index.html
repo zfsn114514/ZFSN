@@ -20,7 +20,7 @@
 :root{
   --bg:#07070b; --panel:#09090f; --panel2:#101017;
   --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
-  --txt:#e9e9f2; --dim:#78788c;
+  --txt:#e9e9f2; --dim:#8a8a9e;
   --accent:#ff2d4a; --accent-soft:#ff96a3;
   --ok:#4fd39a; --warn:#f2c552; --bad:#ff5f6d;
   --mono:ui-monospace,"Cascadia Code",Consolas,"Courier New",monospace;
@@ -124,7 +124,7 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
 .hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
 .divider{height:1px;background:var(--line);margin:16px 0 14px}
 .sec-title{
-  font-size:10px;letter-spacing:.22em;color:#5f5f72;text-transform:uppercase;
+  font-size:10px;letter-spacing:.22em;color:#7c7c90;text-transform:uppercase;
   margin:0 0 10px;font-family:var(--mono);
 }
 
@@ -224,7 +224,7 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
   font-size:12.5px;color:#c3c8d6;padding:3.5px 0;border-top:1px solid rgba(255,255,255,.05)}
 .kbRow:first-of-type{border-top:0}
 .kbRow .kk{display:flex;align-items:center;gap:4px;flex:0 0 auto}
-.kbRow .kk i{font-style:normal;color:#6e7484;font-size:11px}
+.kbRow .kk i{font-style:normal;color:#82889a;font-size:11px}
 .kbRow>span:last-child{color:#8f95a6;font-size:12px;text-align:right}
 .kbRow kbd{
   font-family:var(--mono);font-size:11px;color:#e9edf7;background:rgba(255,255,255,.07);
@@ -285,6 +285,24 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
   transition:.22s var(--ease);box-shadow:0 16px 44px rgba(0,0,0,.6);
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ── 可访问性：焦点 / 动效降级 / 触控尺寸 ── */
+select::placeholder,textarea::placeholder,input::placeholder{color:var(--dim);opacity:.85}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,
+.tab:focus-visible,.kbChip:focus-visible,.fabPrint:focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px}
+button{min-height:38px}
+.tab{min-height:36px}
+.pager button{min-height:36px}
+.kbChip{min-height:36px}
+.presetbtn{min-height:36px}
+.topbar{padding-bottom:calc(10px + env(safe-area-inset-top,0px))}
+.fabPrint{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .dlg-box{animation:none}
+}
 
 /* 打印 */
 #printSheet{display:none}
@@ -476,9 +494,9 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
     <div class="batchStage" id="batchStage"></div>
 
     <div class="pager" id="pager">
-      <button id="pgPrev" title="上一页">◀</button>
-      <span id="pgInfo">0 / 0</span>
-      <button id="pgNext" title="下一页">▶</button>
+      <button id="pgPrev" title="上一页" aria-label="上一页">◀</button>
+      <span id="pgInfo" aria-live="polite">0 / 0</span>
+      <button id="pgNext" title="下一页" aria-label="下一页">▶</button>
       <span id="pgNote"></span>
     </div>
 
@@ -517,7 +535,7 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
   <div class="kbRow"><span class="kk"><kbd>?</kbd></span><span>显示 / 收起本表</span></div>
 </div>
 
-<div class="dlg-mask" id="dlgMask" role="dialog" aria-modal="true" aria-hidden="true">
+<div class="dlg-mask" id="dlgMask" role="dialog" aria-modal="true" aria-labelledby="dlgTitle" aria-hidden="true">
   <div class="dlg-box">
     <div class="dlg-t" id="dlgTitle">确认</div>
     <div class="dlg-b" id="dlgBody"></div>
@@ -527,7 +545,7 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
     </div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function(){

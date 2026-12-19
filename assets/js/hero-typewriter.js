@@ -15,7 +15,8 @@
   ].filter(Boolean);
   if (!source.length) return;
 
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reduce = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+    document.documentElement.dataset.motion === 'off';
   var lines = [];
   var started = false;
 

@@ -23,8 +23,10 @@ html[data-block-skin=sakura]{
   --mc-ease:cubic-bezier(.22,.8,.3,1);
 
   --sk-ink:#5a4a52;          /* 正文：暖灰紫 */
-  --sk-ink-dim:#8b7a83;      /* 次级 */
-  --sk-ink-mute:#a99aa2;     /* 弱化 */
+  /* 次级/弱化文字原色 #8b7a83 / #a99aa2 在 #fffafc 底上对比约 3.90 / 2.60:1，
+     未达 WCAG AA 正文 4.5:1；分别提亮压深到 #786872（约 5.06:1）/ #7d6d76（约 4.71:1） */
+  --sk-ink-dim:#786872;
+  --sk-ink-mute:#7d6d76;
   --sk-pink:#f18fb4;         /* 主粉 */
   --sk-pink-deep:#d76d99;    /* 强调粉（文字用，保证对比度） */
   --sk-pink-soft:#fbd9e6;    /* 浅粉描边 */
@@ -41,8 +43,9 @@ html[data-block-skin=sakura]{
   --signal:#e8749f;
   --c1:#e8749f;
   --text:#5a4a52;
-  --muted:#9a8b93;
-  --silver:#c9a8b6;
+  /* 原色 #9a8b93 对比约 3.13:1 → #7d6d76 约 4.71:1；silver 原色 #c9a8b6 约 2.08:1 → #9c7f8d 约 3.49:1（仅作辅助/悬停色） */
+  --muted:#7d6d76;
+  --silver:#9c7f8d;
   --line:#f4dde6;
   --line2:#ecc7d7;
   --surface:rgba(255,255,255,.78);
@@ -60,8 +63,8 @@ html[data-block-skin=sakura][data-block-mode=night]{
   --mc-slot:#fdf1f5;
   --mc-slot-2:#fbe6ee;
   --mc-ink:#5a4a52;
-  --mc-ink-dim:#8b7a83;
-  --mc-ink-mute:#a99aa2;
+  --mc-ink-dim:#786872;
+  --mc-ink-mute:#7d6d76;
   --mc-ink-invert:#6b4a58;
 
   --mc-stone:#ffffff;
@@ -99,6 +102,9 @@ html[data-block-skin=sakura][data-block-mode=night]{
 }
 
 /* ── 1. 基础排版 ─────────────────────────────────────────────── */
+/* 浅色主题：color-scheme:light 让原生下拉框/滚动条/表单控件跟随奶油白，
+   而不是继承站点默认的 dark 配色。 */
+html[data-block-skin=sakura]{color-scheme:light}
 html[data-block-skin=sakura] body{
   background:#fff7fa !important;
   background-image:none !important;
@@ -203,7 +209,7 @@ html[data-block-skin=sakura] .topbar .zf-voice-entry.in-topbar:hover{
   html[data-block-skin=sakura] body > .nav{top:12px;gap:4px;max-width:calc(100vw - 420px)}
   html[data-block-skin=sakura] body > .nav button{
     padding:7px 11px;border:1px solid transparent;border-radius:10px;
-    background:transparent;color:#8b7a83;
+    background:transparent;color:#786872;
     font-size:12px;font-weight:600;letter-spacing:.02em;text-shadow:none;
     transition:color .2s,background .2s,border-color .2s;
   }
@@ -227,7 +233,7 @@ html[data-block-skin=sakura] .mc-hud button{
   width:32px;height:32px;
   border:1px solid #f3dbe5;border-radius:10px;
   background:rgba(255,255,255,.94) !important;
-  color:#cf7ba0;
+  color:#c25c88;
   font:15px/1 var(--mc-font);
   text-shadow:none;
   box-shadow:0 3px 10px rgba(206,146,172,.18),inset 0 1px 0 rgba(255,255,255,.9);
@@ -310,13 +316,13 @@ html[data-block-skin=sakura] .face.back{
   box-shadow:0 10px 26px rgba(206,146,172,.28);
 }
 html[data-block-skin=sakura] .face.back .big{color:#e0709a;text-shadow:none}
-html[data-block-skin=sakura] .face.back .sm{color:#a2909a}
+html[data-block-skin=sakura] .face.back .sm{color:#86767f}
 html[data-block-skin=sakura] .face.back .ln{background:linear-gradient(90deg,transparent,#f3a8c6,transparent)}
 html[data-block-skin=sakura] .flip-hint{
   display:inline-block;margin-top:4px;margin-bottom:8px;padding:3px 11px;
   border:1px solid var(--sk-line2);border-radius:999px;
   background:rgba(255,255,255,.9);
-  color:#a8879a;font-family:var(--mc-font);font-size:9px;font-weight:600;line-height:1.5;
+  color:#8a6f7c;font-family:var(--mc-font);font-size:9px;font-weight:600;line-height:1.5;
   letter-spacing:.14em;text-shadow:none;
   box-shadow:0 2px 8px rgba(206,146,172,.14);
 }
@@ -363,9 +369,9 @@ html[data-block-skin=sakura] .mc-sub{
 }
 html[data-block-skin=sakura] .mc-motto{
   margin-top:3px;font-size:10.5px;letter-spacing:.04em;line-height:1.5;
-  color:#9a8b93;text-shadow:0 1px 0 rgba(255,255,255,.85);
+  color:#7d6d76;text-shadow:0 1px 0 rgba(255,255,255,.85);
 }
-html[data-block-skin=sakura] .tagline{color:#8b7a83;text-shadow:none}
+html[data-block-skin=sakura] .tagline{color:#786872;text-shadow:none}
 html[data-block-skin=sakura] .caret{background:#f18fb4;box-shadow:none}
 
 /* ── 8. 节点卡：奶油白圆角卡 + 彩色分类胶囊 ─────────────────── */
@@ -412,9 +418,9 @@ html[data-block-skin=sakura] #page-home .links > .card .t{
   font-size:14px;font-weight:700;line-height:1.35;color:#5a4a52;text-shadow:none;
 }
 html[data-block-skin=sakura] #page-home .links > .card .s{
-  font-size:10px;line-height:1.35;color:#a2949b;letter-spacing:.04em;text-shadow:none;
+  font-size:10px;line-height:1.35;color:#7d6d76;letter-spacing:.04em;text-shadow:none;
 }
-html[data-block-skin=sakura] #page-home .links > .card .arrow{color:#c9a8b6;font-size:14px}
+html[data-block-skin=sakura] #page-home .links > .card .arrow{color:#9c7f8d;font-size:14px}
 html[data-block-skin=sakura] #page-home .links > .card:hover{
   transform:translateY(-4px);
   border-color:var(--cat);
@@ -482,10 +488,10 @@ html[data-block-skin=sakura] .hs-ic{
 html[data-block-skin=sakura] .hs-ic.bili{background-color:rgba(245,143,176,.16) !important;color:#e0709a}
 html[data-block-skin=sakura] .hs-ic.steam{background-color:rgba(143,168,200,.18) !important;color:#5f7fa6}
 html[data-block-skin=sakura] .hs-ic.xbox{background-color:rgba(127,201,162,.18) !important;color:#4c9b76}
-html[data-block-skin=sakura] .hs-k{color:#a2949b;letter-spacing:.12em;line-height:1.4}
+html[data-block-skin=sakura] .hs-k{color:#7d6d76;letter-spacing:.12em;line-height:1.4}
 html[data-block-skin=sakura] .hs-body{text-align:left}
 html[data-block-skin=sakura] .hs-v{color:#5a4a52;font-weight:800;line-height:1.35;margin-top:2px;text-shadow:none}
-html[data-block-skin=sakura] .hs-s{color:#a2949b;line-height:1.4;margin-top:2px}
+html[data-block-skin=sakura] .hs-s{color:#7d6d76;line-height:1.4;margin-top:2px}
 
 html[data-block-skin=sakura] .home-about{
   border:1px solid var(--sk-line);border-radius:18px;
@@ -493,15 +499,24 @@ html[data-block-skin=sakura] .home-about{
   box-shadow:0 6px 18px rgba(206,146,172,.16);
   color:#6b5b63;filter:none;
 }
+/* 关于我里的小标签：去掉 MC 按钮贴图/黑边/像素化，改粉色胶囊；链接用深粉 */
+html[data-block-skin=sakura] .ha-k{
+  background-color:#fff5f9;background-image:none;
+  border:1px solid var(--sk-line2);border-radius:999px;
+  color:var(--sk-pink-deep);text-shadow:none;box-shadow:none;image-rendering:auto;
+}
+html[data-block-skin=sakura] .ha-k::before{display:none}
+html[data-block-skin=sakura] .ha-b{color:#6b5b63}
+html[data-block-skin=sakura] .ha-b a{color:var(--sk-pink-deep)}
 html[data-block-skin=sakura] footer{
   border-top:1px solid var(--sk-line);
   background-color:rgba(255,250,252,.9);background-image:none;
-  color:#a2949b;text-shadow:none;
+  color:#7d6d76;text-shadow:none;
 }
 html[data-block-skin=sakura] footer::before,
 html[data-block-skin=sakura] footer::after{display:none}
 html[data-block-skin=sakura] footer .rss{color:var(--sk-pink-deep)}
-html[data-block-skin=sakura] .mc-legal{color:#b3a3ab}
+html[data-block-skin=sakura] .mc-legal{color:#86767f}
 
 /* ── 11. 右下角坐标条 / 左下切换风格 / 弹幕开关 ─────────────── */
 html[data-block-skin=sakura] body[data-page=home]::after{
@@ -509,7 +524,7 @@ html[data-block-skin=sakura] body[data-page=home]::after{
   border:1px solid var(--sk-line);border-left:3px solid #f3a8c6;
   border-radius:999px;
   background:rgba(255,255,255,.9);
-  color:#a2949b;
+  color:#7d6d76;
   font-family:var(--mc-font);font-size:9.5px;font-weight:600;letter-spacing:.06em;
   text-shadow:none;
   box-shadow:0 3px 12px rgba(206,146,172,.18);
@@ -517,7 +532,7 @@ html[data-block-skin=sakura] body[data-page=home]::after{
 html[data-block-skin=sakura] #visitor-theme-toggle{
   border:1px solid var(--sk-line2);border-radius:999px;
   background:rgba(255,255,255,.92);background-image:none;
-  color:#8b7a83;font-family:var(--mc-font);font-weight:600;letter-spacing:.02em;
+  color:#786872;font-family:var(--mc-font);font-weight:600;letter-spacing:.02em;
   text-shadow:none;
   box-shadow:0 6px 18px rgba(206,146,172,.2);
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
@@ -530,7 +545,7 @@ html[data-block-skin=sakura] #visitor-theme-toggle:hover{
 html[data-block-skin=sakura] #danmaku-toggle{
   border:1px solid var(--sk-line2);border-radius:50%;
   background:rgba(255,255,255,.92);background-image:none;
-  color:#cf7ba0;text-shadow:none;
+  color:#c25c88;text-shadow:none;
   box-shadow:0 6px 18px rgba(206,146,172,.2);
 }
 html[data-block-skin=sakura] #danmaku-toggle:hover{background:#fff;border-color:var(--sk-pink)}
@@ -565,7 +580,7 @@ html[data-block-skin=sakura] .btn.primary{
 }
 html[data-block-skin=sakura] .btn.primary:hover{background:linear-gradient(150deg,#fbc0d6,#f19cbe);color:#fff}
 html[data-block-skin=sakura] .btn.ghost{
-  background:#fff;background-image:none;color:#8b7a83;border:1px solid var(--sk-line);
+  background:#fff;background-image:none;color:#786872;border:1px solid var(--sk-line);
   box-shadow:0 2px 8px rgba(206,146,172,.12);text-shadow:none;
 }
 html[data-block-skin=sakura] .btn.danger{
@@ -592,10 +607,11 @@ html[data-block-skin=sakura] select:focus{
   box-shadow:0 0 0 3px rgba(241,143,180,.2);
   animation:none;
 }
+/* 占位符原色 #bcaab2 在白底对比约 2.13:1；压深到 #86767f 约 4.14:1 */
 html[data-block-skin=sakura] input::placeholder,
-html[data-block-skin=sakura] textarea::placeholder{color:#bcaab2}
+html[data-block-skin=sakura] textarea::placeholder{color:#86767f}
 html[data-block-skin=sakura] select{
-  background-image:linear-gradient(45deg,transparent 50%,#c9a8b6 50%),linear-gradient(135deg,#c9a8b6 50%,transparent 50%);
+  background-image:linear-gradient(45deg,transparent 50%,#9c7f8d 50%),linear-gradient(135deg,#9c7f8d 50%,transparent 50%);
   background-position:calc(100% - 16px) 50%,calc(100% - 10px) 50%;
   background-size:6px 6px,6px 6px;background-repeat:no-repeat;
 }
@@ -626,8 +642,12 @@ html[data-block-skin=sakura] input[type=range]::-moz-range-thumb{
   width:14px;height:14px;border-radius:50%;background:#f18fb4;border:2px solid #fff;box-shadow:0 2px 6px rgba(206,146,172,.4);
 }
 html[data-block-skin=sakura] .fld > label,
-html[data-block-skin=sakura] label{color:#8b7a83}
+html[data-block-skin=sakura] label{color:#786872}
 
+html[data-block-skin=sakura] .card,
+/* 作品墙 / 游戏库 / 通用面板 / 应用中心卡片：world.css 在 data-block-theme=on 下给
+   .card/.vcard/.sgame/.panel 铺了 MC 石头贴图 + 像素化 + 硬斜面，这里统一盖回奶油粉卡。
+   必须显式 background-image:none / image-rendering:auto，否则石头贴图会从悬停态漏出来。 */
 html[data-block-skin=sakura] .card,
 html[data-block-skin=sakura] .vcard,
 html[data-block-skin=sakura] .sgame,
@@ -635,21 +655,23 @@ html[data-block-skin=sakura] .panel{
   border:1px solid var(--sk-line);border-radius:16px;
   background-color:rgba(255,255,255,.88);background-image:none;
   box-shadow:0 6px 18px rgba(206,146,172,.16);
-  color:#5a4a52;
+  color:#5a4a52;image-rendering:auto;
 }
 html[data-block-skin=sakura] .card:hover,
 html[data-block-skin=sakura] .vcard:hover,
-html[data-block-skin=sakura] .sgame:hover{
+html[data-block-skin=sakura] .sgame:hover,
+html[data-block-skin=sakura] .panel:hover{
+  background-color:#fff;background-image:none;
   border-color:var(--sk-line2);
   box-shadow:0 14px 30px rgba(206,146,172,.24);
 }
 html[data-block-skin=sakura] .card::after{display:none}
 html[data-block-skin=sakura] #page-home .links > .card::after{display:block}
 html[data-block-skin=sakura] .card .t{color:#5a4a52;text-shadow:none}
-html[data-block-skin=sakura] .card .s{color:#a2949b;text-shadow:none}
-html[data-block-skin=sakura] .card .arrow{color:#d3b3c2}
+html[data-block-skin=sakura] .card .s{color:#7d6d76;text-shadow:none}
+html[data-block-skin=sakura] .card .arrow{color:#9c7f8d}
 html[data-block-skin=sakura] .card:hover .arrow{color:var(--sk-pink-deep)}
-html[data-block-skin=sakura] .card svg{color:#cf7ba0}
+html[data-block-skin=sakura] .card svg{color:#c25c88}
 /* 应用中心 / B站 / 游戏页的卡片图标：方块皮肤把图标塞进了原版快捷栏格子，
    樱花这里换成柔和的粉色圆角底，去掉像素贴图与硬斜面。 */
 html[data-block-skin=sakura] .card > svg{
@@ -663,7 +685,7 @@ html[data-block-skin=sakura] .card:hover > svg{
 html[data-block-skin=sakura] .tag,
 html[data-block-skin=sakura] .chip{
   border:1px solid var(--sk-line);border-radius:999px;
-  background:#fff5f9;color:#a8879a;box-shadow:none;
+  background:#fff5f9;color:#8a6f7c;box-shadow:none;
 }
 html[data-block-skin=sakura] hr{height:1px;background:var(--sk-line)}
 
@@ -683,13 +705,19 @@ html[data-block-skin=sakura] .modal h3{color:#4f4048;text-shadow:none}
 html[data-block-skin=sakura] .modal .modal-kicker{color:var(--sk-pink-deep)}
 html[data-block-skin=sakura] .modal p,
 html[data-block-skin=sakura] .modal .muted,
-html[data-block-skin=sakura] .modal label{color:#8b7a83}
+html[data-block-skin=sakura] .modal label{color:#786872}
 html[data-block-skin=sakura] .modal-loc{
-  border:1px solid var(--sk-line);border-radius:12px;background:#fff5f9;color:#8b7a83;
+  border:1px solid var(--sk-line);border-radius:12px;background:#fff5f9;color:#786872;
 }
 html[data-block-skin=sakura] .modal-loc b{color:var(--sk-pink-deep)}
+/* 弹窗输入框：选择器清单与 world.css 对齐，避免 search/email/number/url/tel 漏成深色 MC 槽位 */
 html[data-block-skin=sakura] .modal input[type=text],
 html[data-block-skin=sakura] .modal input[type=password],
+html[data-block-skin=sakura] .modal input[type=search],
+html[data-block-skin=sakura] .modal input[type=email],
+html[data-block-skin=sakura] .modal input[type=number],
+html[data-block-skin=sakura] .modal input[type=url],
+html[data-block-skin=sakura] .modal input[type=tel],
 html[data-block-skin=sakura] .modal textarea,
 html[data-block-skin=sakura] .modal select{
   background-color:#fff;background-image:none;color:#5a4a52;
@@ -699,13 +727,15 @@ html[data-block-skin=sakura] .modal .btn.primary{
   background:linear-gradient(150deg,#f9b3cd,#ef8fb6) !important;
   color:#fff !important;border:0;box-shadow:0 6px 16px rgba(233,140,175,.36);
 }
+/* 访客主题 / 弹幕开关、弹幕气泡、HUD 按钮均已在上方第 5 节与本节覆盖，
+   world.css 里 MC 原版按钮/石贴图不会泄漏到樱花浅色卡片。 */
 html[data-block-skin=sakura] .mc-tip{
   border:1px solid var(--sk-line2);border-radius:12px;border-image:none;
-  background:#fffafc;color:#8b7a83;
+  background:#fffafc;color:#786872;
   box-shadow:0 12px 30px rgba(186,128,155,.28);
 }
 html[data-block-skin=sakura] .mc-tip strong{color:#5a4a52;text-shadow:none}
-html[data-block-skin=sakura] .mc-tip span{color:#a2949b}
+html[data-block-skin=sakura] .mc-tip span{color:#7d6d76}
 html[data-block-skin=sakura] .mc-slot{
   border-radius:12px;background:#fdf1f5;background-image:none;box-shadow:var(--mc-bevel-slot);
 }
@@ -720,7 +750,15 @@ html[data-block-skin=sakura] .phead h2{
   text-shadow:none;filter:drop-shadow(0 3px 10px rgba(226,150,182,.3));
 }
 html[data-block-skin=sakura] .phead .kicker{color:var(--sk-pink-deep)}
-html[data-block-skin=sakura] .phead p{color:#8b7a83;text-shadow:none}
+/* 副标题/分区标题：直接压在明亮二次元背景图上时，白光晕 + 压深文字保证 AA 可读 */
+html[data-block-skin=sakura] .phead p{
+  color:#6b5b63;
+  text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.75);
+}
+html[data-block-skin=sakura] .app-sec-head h3{
+  color:#4f4048;text-shadow:0 1px 0 rgba(255,255,255,.9);
+}
+html[data-block-skin=sakura] .app-sec-head > span{color:#786872}
 html[data-block-skin=sakura] .gfilter{
   background:rgba(255,255,255,.92);
   border:1px solid var(--sk-line);border-radius:16px;
@@ -729,20 +767,20 @@ html[data-block-skin=sakura] .gfilter{
 html[data-block-skin=sakura] .gview{
   background:#fff5f9;border:1px solid var(--sk-line);border-radius:12px;
 }
-html[data-block-skin=sakura] .gviewbtn{color:#8b7a83;border-radius:9px}
+html[data-block-skin=sakura] .gviewbtn{color:#786872;border-radius:9px}
 html[data-block-skin=sakura] .gviewbtn.on{
   color:#c25c88;background:#fbe4ee;box-shadow:inset 0 0 0 1px #f3c3d6;
 }
-html[data-block-skin=sakura] .gsearch svg{color:#cf7ba0}
-html[data-block-skin=sakura] .gclear{background:#fff5f9;color:#a8879a;border:1px solid var(--sk-line)}
+html[data-block-skin=sakura] .gsearch svg{color:#c25c88}
+html[data-block-skin=sakura] .gclear{background:#fff5f9;color:#8a6f7c;border:1px solid var(--sk-line)}
 html[data-block-skin=sakura] .gtag{
-  background:#fff5f9;border:1px solid var(--sk-line);color:#8b7a83;border-radius:999px;
+  background:#fff5f9;border:1px solid var(--sk-line);color:#786872;border-radius:999px;
 }
 html[data-block-skin=sakura] .gtag:hover{border-color:var(--sk-line2);color:var(--sk-pink-deep)}
 html[data-block-skin=sakura] .gtag.on{
   color:#c25c88;background:#fbe4ee;border-color:#f3a8c6;box-shadow:0 2px 10px rgba(233,140,175,.22);
 }
-html[data-block-skin=sakura] .gtag .n{color:#b3a3ab}
+html[data-block-skin=sakura] .gtag .n{color:#86767f}
 html[data-block-skin=sakura] .gitem,
 html[data-block-skin=sakura] .gtl-item,
 html[data-block-skin=sakura] .stat,
@@ -769,13 +807,13 @@ html[data-block-skin=sakura] .gitem:hover{
 }
 html[data-block-skin=sakura] .gitem .pill,
 html[data-block-skin=sakura] .gmeta .gbadge span{
-  background:rgba(255,255,255,.9);border:1px solid var(--sk-line);color:#a8879a;
+  background:rgba(255,255,255,.9);border:1px solid var(--sk-line);color:#8a6f7c;
 }
 html[data-block-skin=sakura] .gitem .zoom{
-  background:rgba(255,255,255,.92);border:1px solid var(--sk-line);color:#8b7a83;
+  background:rgba(255,255,255,.92);border:1px solid var(--sk-line);color:#786872;
 }
 html[data-block-skin=sakura] .gact{
-  background:rgba(255,255,255,.92);border:1px solid var(--sk-line);color:#8b7a83;
+  background:rgba(255,255,255,.92);border:1px solid var(--sk-line);color:#786872;
 }
 html[data-block-skin=sakura] .gact:hover{border-color:var(--sk-pink);color:var(--sk-pink-deep)}
 html[data-block-skin=sakura] .gact.on{background:#fbe4ee;border-color:#f3a8c6;color:#c25c88}
@@ -795,7 +833,7 @@ html[data-block-skin=sakura] .vault-ic{
   border-radius:12px;background:#fdeef4;border:1px solid var(--sk-line);color:var(--sk-pink-deep);
 }
 html[data-block-skin=sakura] .vault-txt b{color:#5a4a52}
-html[data-block-skin=sakura] .vault-txt i{color:#a2949b}
+html[data-block-skin=sakura] .vault-txt i{color:#7d6d76}
 html[data-block-skin=sakura] .vault-go{color:var(--sk-pink-deep)}
 html[data-block-skin=sakura] .ztoast{
   background:rgba(255,255,255,.96);color:#5a4a52;
@@ -808,7 +846,7 @@ html[data-block-skin=sakura] .ztoast{
    sakura 把页面底色改成奶油白之后，顶栏 / 模式卡 / 数据条会变成白字白底，
    所以这里只翻转**外围 chrome**的令牌，输入舞台 .ty-stage 仍保持深色底浅字。 */
 html[data-block-skin=sakura]{
-  --ty-ink:#5a4a52;--ty-dim:#a2949b;--ty-mute:#8b7a83;
+  --ty-ink:#5a4a52;--ty-dim:#7d6d76;--ty-mute:#786872;
   --ty-line:#f0d3e0;--ty-line-soft:#f6e3ec;--ty-panel:rgba(255,255,255,.72);
 }
 html[data-block-skin=sakura] .ty-stage{
@@ -824,7 +862,7 @@ html[data-block-skin=sakura] .ty-shell{
 }
 html[data-block-skin=sakura] .ty-back,
 html[data-block-skin=sakura] .ty-toggle{
-  background:rgba(255,255,255,.9);border-color:var(--sk-line);color:#8b7a83;
+  background:rgba(255,255,255,.9);border-color:var(--sk-line);color:#786872;
 }
 html[data-block-skin=sakura] .ty-back:hover,
 html[data-block-skin=sakura] .ty-toggle:hover{color:var(--sk-pink-deep);border-color:var(--sk-pink)}
@@ -833,7 +871,7 @@ html[data-block-skin=sakura] .ty-toggle[aria-pressed=true]{
 }
 html[data-block-skin=sakura] .ty-brand strong{color:#5a4a52;text-shadow:none}
 html[data-block-skin=sakura] .ty-chip{
-  background:rgba(255,255,255,.9);border-color:var(--sk-line);color:#8b7a83;
+  background:rgba(255,255,255,.9);border-color:var(--sk-line);color:#786872;
 }
 html[data-block-skin=sakura] .ty-chip:hover{background:#fff;border-color:var(--sk-line2);color:#5a4a52}
 html[data-block-skin=sakura] .ty-chip[aria-pressed=true]{
@@ -847,7 +885,7 @@ html[data-block-skin=sakura] .ty-hud{
 }
 html[data-block-skin=sakura] .ty-stat b{color:#5a4a52;text-shadow:none}
 html[data-block-skin=sakura] .ty-progress{background:#f7e4ec}
-html[data-block-skin=sakura] .ty-foot{color:#a2949b}
+html[data-block-skin=sakura] .ty-foot{color:#7d6d76}
 
 /* ── 14. 滚动条 ─────────────────────────────────────────────── */
 html[data-block-skin=sakura] *{scrollbar-width:thin;scrollbar-color:#f3c3d6 #fdf1f5}
@@ -867,10 +905,10 @@ html[data-block-skin=sakura] #visitor-theme-panel{
 html[data-block-skin=sakura] #visitor-theme-panel::backdrop{background:rgba(120,80,100,.24)}
 html[data-block-skin=sakura] .vt-heading h2{color:#4f4048}
 html[data-block-skin=sakura] .vt-heading small{color:var(--sk-pink-deep)}
-html[data-block-skin=sakura] .vt-close{background:#fff5f9;border:1px solid var(--sk-line);color:#a8879a;border-radius:9px}
+html[data-block-skin=sakura] .vt-close{background:#fff5f9;border:1px solid var(--sk-line);color:#8a6f7c;border-radius:9px}
 html[data-block-skin=sakura] #visitor-theme-panel>p,
 html[data-block-skin=sakura] .vt-foot,
-html[data-block-skin=sakura] .vt-option small{color:#a2949b}
+html[data-block-skin=sakura] .vt-option small{color:#7d6d76}
 html[data-block-skin=sakura] .vt-option{background:#fff;border:1px solid var(--sk-line);color:#5a4a52}
 html[data-block-skin=sakura] .vt-option:hover{background:#fff5f9;border-color:var(--sk-line2)}
 html[data-block-skin=sakura] .vt-option[aria-pressed=true]{background:#fdeef4;border-color:var(--sk-pink)}
@@ -933,7 +971,7 @@ html[data-block-skin=sakura] .mc-sky-wipe::after{
     box-shadow:0 -6px 20px rgba(206,146,172,.18);
     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   }
-  html[data-block-skin=sakura] body > .nav button{color:#9a8b93;text-shadow:none}
+  html[data-block-skin=sakura] body > .nav button{color:#7d6d76;text-shadow:none}
   html[data-block-skin=sakura] body > .nav button.active{color:#d1608a;background:#fbe4ee}
   /* 窄屏的切换风格按钮在 world.css 里带 !important，这里同样要 !important 才压得住 */
   html[data-block-skin=sakura] #visitor-theme-toggle{
@@ -954,6 +992,12 @@ html[data-block-skin=sakura] .mc-sky-wipe::after{
 @media (prefers-reduced-motion:reduce){
   html[data-block-skin=sakura] .name::before,
   html[data-block-skin=sakura] .name::after{animation:none}
+  /* 减少动效下取消卡片/作品卡的悬停抬升，避免位移闪烁 */
+  html[data-block-skin=sakura] .card,
+  html[data-block-skin=sakura] .vcard,
+  html[data-block-skin=sakura] .sgame,
+  html[data-block-skin=sakura] .gitem,
+  html[data-block-skin=sakura] .hs-card{transform:none}
 }
 
 /* ── 18. 站长自定义背景优先 ───────────────────────────────────
