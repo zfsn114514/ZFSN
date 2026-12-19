@@ -914,7 +914,7 @@ ApplicationMain.main = function() {
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
 	ManifestResources.init(config);
-	app.meta.h["build"] = "9";
+	app.meta.h["build"] = "12";
 	app.meta.h["company"] = "ShadowMario";
 	app.meta.h["file"] = "PsychEngine";
 	app.meta.h["name"] = "Friday Night Funkin': Psych Engine";
@@ -3754,18 +3754,6 @@ ManifestResources.init = function(config) {
 	var manifest = lime_utils_AssetManifest.parse(data,ManifestResources.rootPath);
 	var library = lime_utils_AssetLibrary.fromManifest(manifest);
 	lime_utils_Assets.registerLibrary("default",library);
-	library = lime_utils_Assets.getLibrary("songs");
-	if(library != null) {
-		ManifestResources.preloadLibraries.push(library);
-	} else {
-		ManifestResources.preloadLibraryNames.push("songs");
-	}
-	library = lime_utils_Assets.getLibrary("week_assets");
-	if(library != null) {
-		ManifestResources.preloadLibraries.push(library);
-	} else {
-		ManifestResources.preloadLibraryNames.push("week_assets");
-	}
 	library = lime_utils_Assets.getLibrary("default");
 	if(library != null) {
 		ManifestResources.preloadLibraries.push(library);
@@ -106037,7 +106025,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 127932;
+	this.version = 607925;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -163590,6 +163578,29 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		this.opponentStrums = new flixel_group_FlxTypedGroup();
 		this.playerStrums = new flixel_group_FlxTypedGroup();
 		this.generateSong(states_PlayState.SONG.song);
+		var debugSelf = this;
+		window.FNFDebug = { snapshot : function() {
+			var list = [];
+			if(debugSelf.notes != null) {
+				var _g = 0;
+				var _g1 = debugSelf.notes.length;
+				while(_g < _g1) {
+					var i = _g++;
+					var n = debugSelf.notes[i];
+					if(n != null && n.mustPress && !n.isSustainNote) {
+						list.push({ t : n.strumTime, d : n.noteData, hold : n.sustainLength, miss : n.missed, hit : n.wasGoodHit});
+					}
+				}
+			}
+			var stateName = "";
+			try {
+				var c = js_Boot.getClass(flixel_FlxG.game._state);
+				stateName = c.__name__;
+			} catch( _g ) {
+				haxe_NativeStackTrace.lastError = _g;
+			}
+			return { song : states_PlayState.SONG.song, isStoryMode : states_PlayState.isStoryMode, storyPlaylist : states_PlayState.storyPlaylist, storyDifficulty : states_PlayState.storyDifficulty, storyWeek : states_PlayState.storyWeek, health : debugSelf.health, score : debugSelf.songScore, misses : debugSelf.songMisses, position : backend_Conductor.songPosition, paused : debugSelf.paused, inCutscene : debugSelf.inCutscene, endingSong : debugSelf.endingSong, cpuControlled : debugSelf.cpuControlled, state : stateName, notes : list};
+		}};
 		this.noteGroup.add(this.grpNoteSplashes);
 		this.camFollow = new flixel_FlxObject(0,0,1,1);
 		this.camFollow.setPosition(camPos.x,camPos.y);
@@ -163825,7 +163836,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 			spr.set_y(spr.y + (newText.get_height() + 2));
 		});
 		this.luaDebugGroup.add(newText);
-		haxe_Log.trace(text,{ fileName : "source/states/PlayState.hx", lineNumber : 732, className : "states.PlayState", methodName : "addTextToDebug"});
+		haxe_Log.trace(text,{ fileName : "source/states/PlayState.hx", lineNumber : 769, className : "states.PlayState", methodName : "addTextToDebug"});
 	}
 	,reloadHealthBarColors: function() {
 		var tmp = this.healthBar;
@@ -164878,7 +164889,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 		}
 		if(!backend_ClientPrefs.data.noReset && this.get_controls().get_RESET() && this.canReset && !this.inCutscene && this.startedCountdown && !this.endingSong) {
 			this.set_health(0);
-			haxe_Log.trace("RESET = True",{ fileName : "source/states/PlayState.hx", lineNumber : 1775, className : "states.PlayState", methodName : "update"});
+			haxe_Log.trace("RESET = True",{ fileName : "source/states/PlayState.hx", lineNumber : 1812, className : "states.PlayState", methodName : "update"});
 		}
 		this.doDeathCheck();
 		if(this.unspawnNotes[0] != null) {
@@ -165529,12 +165540,12 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 					var hideChars = new EReg("[.,'\"%?!]","");
 					var path = invalidChars.split(StringTools.replace(fileSuffix," ","-")).join("-");
 					var difficulty = hideChars.split(path).join("").toLowerCase();
-					haxe_Log.trace("LOADING NEXT SONG",{ fileName : "source/states/PlayState.hx", lineNumber : 2430, className : "states.PlayState", methodName : "endSong"});
+					haxe_Log.trace("LOADING NEXT SONG",{ fileName : "source/states/PlayState.hx", lineNumber : 2467, className : "states.PlayState", methodName : "endSong"});
 					var path = states_PlayState.storyPlaylist[0];
 					var invalidChars = new EReg("[~&\\\\;:<>#]","");
 					var hideChars = new EReg("[.,'\"%?!]","");
 					var path1 = invalidChars.split(StringTools.replace(path," ","-")).join("-");
-					haxe_Log.trace(hideChars.split(path1).join("").toLowerCase() + difficulty,{ fileName : "source/states/PlayState.hx", lineNumber : 2431, className : "states.PlayState", methodName : "endSong"});
+					haxe_Log.trace(hideChars.split(path1).join("").toLowerCase() + difficulty,{ fileName : "source/states/PlayState.hx", lineNumber : 2468, className : "states.PlayState", methodName : "endSong"});
 					flixel_addons_transition_FlxTransitionableState.skipNextTransIn = true;
 					flixel_addons_transition_FlxTransitionableState.skipNextTransOut = true;
 					states_PlayState.prevCamFollow = this.camFollow;
@@ -165544,7 +165555,7 @@ states_PlayState.prototype = $extend(backend_MusicBeatState.prototype,{
 					backend_MusicBeatState.switchState(states_LoadingState.getNextState(new states_PlayState(),false));
 				}
 			} else {
-				haxe_Log.trace("WENT BACK TO FREEPLAY??",{ fileName : "source/states/PlayState.hx", lineNumber : 2445, className : "states.PlayState", methodName : "endSong"});
+				haxe_Log.trace("WENT BACK TO FREEPLAY??",{ fileName : "source/states/PlayState.hx", lineNumber : 2482, className : "states.PlayState", methodName : "endSong"});
 				backend_Mods.loadTopMod();
 				backend_MusicBeatState.switchState(new states_FreeplayState());
 				var tmp = flixel_FlxG.sound;
@@ -167071,6 +167082,76 @@ states_TitleState.prototype = $extend(backend_MusicBeatState.prototype,{
 		this.curWacky = flixel_FlxG.random.getObject_Array_String(this.getIntroTextShit());
 		backend_MusicBeatState.prototype.create.call(this);
 		var browserQuery = window.location.search;
+		if(browserQuery.indexOf("story=") > -1) {
+			var storyWeekName = "week1";
+			var storyDiffName = "normal";
+			var storyMatch = new EReg("[?&]story=([^&]+)","");
+			if(storyMatch.match(browserQuery)) {
+				storyWeekName = storyMatch.matched(1);
+			}
+			var storyDiffMatch = new EReg("[?&]difficulty=([^&]+)","");
+			if(storyDiffMatch.match(browserQuery)) {
+				storyDiffName = storyDiffMatch.matched(1);
+			}
+			var tmp = flixel_FlxG.save;
+			var company = openfl_Lib.get_current().stage.application.meta.h["company"];
+			tmp.bind("funkin","" + company + "/" + flixel_util_FlxSave.validate(openfl_Lib.get_current().stage.application.meta.h["file"]));
+			backend_ClientPrefs.loadPrefs();
+			backend_Highscore.load();
+			backend_Difficulty.list = backend_Difficulty.defaultList.slice();
+			backend_WeekData.reloadWeekFiles(true);
+			var storyIndex = backend_WeekData.weeksList.indexOf(storyWeekName);
+			if(storyIndex >= 0) {
+				var storyWeekData = backend_WeekData.weeksLoaded.h[storyWeekName];
+				var storySongs = [];
+				var _g = 0;
+				var _g1 = storyWeekData.songs.length;
+				while(_g < _g1) {
+					var i = _g++;
+					storySongs.push(storyWeekData.songs[i][0]);
+				}
+				var storyDiffIndex = 1;
+				var _g = 0;
+				var _g1 = backend_Difficulty.list.length;
+				while(_g < _g1) {
+					var i = _g++;
+					if(backend_Difficulty.list[i].toLowerCase() == storyDiffName.toLowerCase()) {
+						storyDiffIndex = i;
+					}
+				}
+				states_PlayState.storyPlaylist = storySongs;
+				states_PlayState.isStoryMode = true;
+				states_PlayState.storyWeek = storyIndex;
+				states_PlayState.storyDifficulty = storyDiffIndex;
+				states_PlayState.campaignScore = 0;
+				states_PlayState.campaignMisses = 0;
+				backend_WeekData.setDirectoryFromWeek(storyWeekData);
+				var tmp = states_PlayState.storyPlaylist[0].toLowerCase();
+				var num = storyDiffIndex;
+				if(num == null) {
+					num = states_PlayState.storyDifficulty;
+				}
+				var index = num == null ? states_PlayState.storyDifficulty : num;
+				var fileSuffix = backend_Difficulty.list == null || index == null || index < 0 || index >= backend_Difficulty.list.length ? backend_Difficulty.defaultDifficulty : backend_Difficulty.list[index];
+				if(fileSuffix != backend_Difficulty.defaultDifficulty) {
+					fileSuffix = "-" + fileSuffix;
+				} else {
+					fileSuffix = "";
+				}
+				var invalidChars = new EReg("[~&\\\\;:<>#]","");
+				var hideChars = new EReg("[.,'\"%?!]","");
+				var path = invalidChars.split(StringTools.replace(fileSuffix," ","-")).join("-");
+				states_PlayState.SONG = backend_Song.loadFromJson(tmp + hideChars.split(path).join("").toLowerCase(),states_PlayState.storyPlaylist[0].toLowerCase());
+				var target = new states_PlayState();
+				var stopMusic = true;
+				if(stopMusic == null) {
+					stopMusic = false;
+				}
+				backend_MusicBeatState.switchState(states_LoadingState.getNextState(target,stopMusic));
+				return;
+			}
+			haxe_Log.trace("Unknown story week: " + storyWeekName,{ fileName : "source/states/TitleState.hx", lineNumber : 134, className : "states.TitleState", methodName : "create"});
+		}
 		if(browserQuery.indexOf("autoplay=") > -1) {
 			var autoplaySong = "tutorial";
 			var autoplayDiff = "easy";
