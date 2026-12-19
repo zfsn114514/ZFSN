@@ -13,7 +13,7 @@
       "achievements": "2365/2980",
       "achievements_done": 106,
       "achievements_total": 133,
-      "cover": "assets/xbox/minecraft-windows.jpg",
+      "cover": "assets/xbox/minecraft-windows.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/minecraft-for-windows/9nblggh4r9n6",
       "note": "含「Minecraft Launcher」与「Java Edition」启动入口",
       "coverSource": "Poster",
@@ -27,7 +27,7 @@
       "achievements": "700/2980",
       "achievements_done": 33,
       "achievements_total": 133,
-      "cover": "assets/xbox/minecraft-android.jpg",
+      "cover": "assets/xbox/minecraft-android.webp",
       "store": "https://www.minecraft.net/zh-hans/store/minecraft-android",
       "coverSource": "Logo",
       "matchedTitle": "恋舞OL-星梦奇缘",
@@ -41,7 +41,7 @@
       "achievements": "375/3610",
       "achievements_done": 26,
       "achievements_total": 178,
-      "cover": "assets/xbox/forza-horizon-4.jpg",
+      "cover": "assets/xbox/forza-horizon-4.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/forza-horizon-4/9pn8w4xpn0xb",
       "coverSource": "Poster",
       "matchedTitle": "极限竞速：地平线 4"
@@ -54,7 +54,7 @@
       "achievements": "200/3000",
       "achievements_done": 18,
       "achievements_total": 164,
-      "cover": "assets/xbox/forza-horizon-5.jpg",
+      "cover": "assets/xbox/forza-horizon-5.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/forza-horizon-5/9nkx7x7x7x7x",
       "coverSource": "Poster",
       "matchedTitle": "极限竞速：地平线 5"
@@ -67,7 +67,7 @@
       "achievements": "0/1140",
       "achievements_done": 0,
       "achievements_total": 53,
-      "cover": "assets/xbox/ninja-gaiden-4.jpg",
+      "cover": "assets/xbox/ninja-gaiden-4.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/ninja-gaiden-4/9nkx7x7x7x7x",
       "coverSource": "Poster",
       "matchedTitle": "NINJA GAIDEN 4"
@@ -80,7 +80,7 @@
       "achievements": "220/3000",
       "achievements_done": 12,
       "achievements_total": 104,
-      "cover": "assets/xbox/minecraft-dungeons.jpg",
+      "cover": "assets/xbox/minecraft-dungeons.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/minecraft-dungeons/9n8zmmwnz72r",
       "coverSource": "Poster",
       "matchedTitle": "《我的世界：地下城》Windows 版 + Launcher"
@@ -93,7 +93,7 @@
       "achievements": "0/0",
       "achievements_done": 0,
       "achievements_total": 0,
-      "cover": "assets/xbox/minecraft-preview.jpg",
+      "cover": "assets/xbox/minecraft-preview.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/minecraft-preview-for-windows/9p5x4qvl0tdv",
       "coverNote": "Preview 分支，沿用 Minecraft 官方海报"
     },
@@ -105,7 +105,7 @@
       "achievements": "10/2000",
       "achievements_done": 1,
       "achievements_total": 40,
-      "cover": "assets/xbox/minecraft-legends.jpg",
+      "cover": "assets/xbox/minecraft-legends.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/minecraft-legends/9nkx7x7x7x7x",
       "coverSource": "Poster",
       "matchedTitle": "Minecraft 三合一同捆包 for PC"
@@ -118,7 +118,7 @@
       "achievements": "0/1500",
       "achievements_done": 0,
       "achievements_total": 68,
-      "cover": "assets/xbox/metro-exodus-enhanced.jpg",
+      "cover": "assets/xbox/metro-exodus-enhanced.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/metro-exodus-enhanced-edition/9pbb1s5t5v5v",
       "coverSource": "Poster",
       "matchedTitle": "Metro Exodus Enhanced Edition"
@@ -144,7 +144,7 @@
       "achievements": "0/1000",
       "achievements_done": 0,
       "achievements_total": 20,
-      "cover": "assets/xbox/minesweeper.jpg",
+      "cover": "assets/xbox/minesweeper.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/microsoft-minesweeper/9wzdncrfhwcn",
       "coverSource": "Poster",
       "matchedTitle": "Microsoft Minesweeper"
@@ -157,7 +157,7 @@
       "achievements": "30/1180",
       "achievements_done": 1,
       "achievements_total": 33,
-      "cover": "assets/xbox/among-us.jpg",
+      "cover": "assets/xbox/among-us.webp",
       "store": "https://www.xbox.com/zh-CN/games/store/among-us/9p3jbct3w55d",
       "coverSource": "Poster",
       "matchedTitle": "Among Us"
@@ -170,7 +170,7 @@
       "achievements": "0/0",
       "achievements_done": 0,
       "achievements_total": 0,
-      "cover": "assets/xbox/minecraft-launcher.jpg",
+      "cover": "assets/xbox/minecraft-launcher.webp",
       "store": "https://www.xbox.com/zh-CN/play/user/ZFSN114514",
       "coverSource": "Poster",
       "matchedTitle": "Minecraft Launcher"
@@ -183,7 +183,7 @@
       "achievements": "0/0",
       "achievements_done": 0,
       "achievements_total": 0,
-      "cover": "assets/xbox/minecraft-java.jpg",
+      "cover": "assets/xbox/minecraft-java.webp",
       "store": "https://www.minecraft.net/zh-hans/store/minecraft-java-edition",
       "coverSource": "Poster",
       "matchedTitle": "Minecraft: Java Edition"
@@ -196,7 +196,7 @@
       "achievements": "0/0",
       "achievements_done": 0,
       "achievements_total": 0,
-      "cover": "assets/xbox/roblox.jpg",
+      "cover": "assets/xbox/roblox.webp",
       "store": "https://www.roblox.com/",
       "coverSource": "Screenshot",
       "matchedTitle": "Steal Brainrot Online",
