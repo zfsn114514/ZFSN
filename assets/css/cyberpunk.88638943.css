@@ -15,14 +15,18 @@ canvas#bg{opacity:.28}.grain{opacity:.016;animation:none}.glow{opacity:.28;backg
 .topbar .mark{color:var(--signal);gap:10px;font-size:16px;letter-spacing:.12em;font-weight:800}
 .topbar .mark .dot{width:8px;height:15px;border-radius:0;transform:skew(-18deg);box-shadow:none;animation:none;background:var(--signal)}
 .topbar .mark-label{color:var(--muted);font:9px ui-monospace,Consolas,monospace;letter-spacing:.1em;border-left:1px solid var(--line2);padding-left:12px;margin-left:5px}
-.terminal-tag{position:absolute;left:50%;transform:translateX(-50%);font:10px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:#687f8c}
+.terminal-tag{
+  /* 原色 #687f8c 在 #080c12 底上对比约 4.67:1；提亮到 #7b939e 后约 6.07:1（WCAG AA 正文 ≥4.5:1） */
+  position:absolute;left:50%;transform:translateX(-50%);font:10px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:#7b939e
+}
 .nav,.topbar.scrolled ~ .nav{top:10px;right:26px;gap:3px;counter-reset:nav}
 .nav button{counter-increment:nav;border-radius:0;letter-spacing:.06em;padding:12px 13px;color:#90a9b2;font-size:12px;transition:background .12s,color .12s,transform .12s}
 .nav button:before{content:"0" counter(nav);font:9px ui-monospace,Consolas,monospace;opacity:.6;margin-right:7px}
 .nav button:hover{color:var(--cyan);background:rgba(105,228,234,.07);transform:translateY(-2px)}
 .nav button.active{color:var(--signal);background:rgba(243,230,0,.065);border-color:rgba(243,230,0,.35)}
 .nav button.active:after{left:0;bottom:0;transform:none;width:100%;height:2px;border-radius:0;box-shadow:none;background:var(--signal)}
-.terminal-rail{position:fixed;z-index:4;left:15px;top:120px;bottom:40px;display:flex;align-items:center;gap:22px;writing-mode:vertical-rl;color:#5f7b87;font:9px ui-monospace,Consolas,monospace;letter-spacing:.22em;pointer-events:none}
+.terminal-rail{position:fixed;z-index:4;left:15px;top:120px;bottom:40px;display:flex;align-items:center;gap:22px;writing-mode:vertical-rl;color:#6f8b96;font:9px ui-monospace,Consolas,monospace;letter-spacing:.22em;pointer-events:none}
+/* 原色 #5f7b87 对比约 4.36:1，未达 AA；提亮到 #6f8b96 约 5.42:1 */
 .terminal-rail i{flex:1;width:1px;background:linear-gradient(var(--line2),transparent)}
 .page{padding:124px 48px 80px}.wrap{max-width:1180px}.page.active{animation:terminal-enter .24s steps(6,end) both}
 @keyframes terminal-enter{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
@@ -52,7 +56,8 @@ canvas#bg{opacity:.28}.grain{opacity:.016;animation:none}.glow{opacity:.28;backg
 .portal-label{display:flex;align-items:center;justify-content:space-between;gap:15px;font:10px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--muted);margin-bottom:12px}.portal-label span:first-child{color:var(--cyan)}
 .hero .links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:none;counter-reset:portal;margin:0}
 .hero .card{counter-increment:portal;min-height:100px;padding:20px 14px;border:1px solid var(--line);border-bottom:2px solid var(--line2);border-radius:0;background:#101a25;box-shadow:none;transition:border-color .12s,transform .12s;gap:10px;clip-path:var(--terminal-cut)}
-.hero .card:before{content:"0" counter(portal);position:absolute;right:12px;top:8px;left:auto;bottom:auto;transform:none;background:none;color:#607f8c;font:9px ui-monospace,Consolas,monospace;width:auto;height:auto;opacity:1}
+.hero .card:before{content:"0" counter(portal);position:absolute;right:12px;top:8px;left:auto;bottom:auto;transform:none;background:none;color:#718d98;font:9px ui-monospace,Consolas,monospace;width:auto;height:auto;opacity:1}
+/* 原色 #607f8c 对比约 4.58:1，提亮到 #718d98 约 5.57:1 */
 .hero .card:after{display:none}.hero .card .c3d{display:none}.hero .card:hover{border-color:var(--cyan);transform:translateY(-3px);box-shadow:none}.hero .card svg{width:22px;height:22px}.hero .card .txt{display:flex;flex-direction:column;gap:6px;min-width:0}.hero .card .t{font-size:14px}.hero .card .s{font:9px ui-monospace,Consolas,monospace;letter-spacing:.08em}.hero .card .arrow{font-size:16px;color:var(--cyan)}
 .hero .home-stats{max-width:none;margin-top:16px;gap:12px}.hs-card{border-radius:0;background:#0c151e;box-shadow:none;border-color:var(--line);border-left:2px solid var(--line2)}.hs-card:hover{transform:translateY(-2px);box-shadow:none;border-color:var(--cyan)}.hs-ic{border-radius:0;background:transparent}.hs-k{font-size:10px;letter-spacing:.08em}.hs-v{color:var(--cyan);font-size:22px}
 .home-about{max-width:none;background:#101a25;border-radius:0;border-color:var(--line)}
@@ -173,6 +178,15 @@ canvas#bg{opacity:.28}.grain{opacity:.016;animation:none}.glow{opacity:.28;backg
 /* 选区：荧光黄 */
 ::selection{background:rgba(243,230,0,.9);color:#0a0e02}
 
+/* 自动填充：压住浏览器默认的浅黄/白底，避免在深色终端输入框上闪白。
+   输入框底色沿用本主题 #080f18（与 .field input / .gsearch input 一致）。 */
+input:-webkit-autofill,textarea:-webkit-autofill,select:-webkit-autofill{
+  -webkit-box-shadow:inset 0 0 0 1000px #080f18;
+  -webkit-text-fill-color:var(--text);
+  caret-color:var(--cyan);
+  transition:background-color 9999s ease-in-out 0s;
+}
+
 /* 滚动条：方块段式，像终端进度条 */
 ::-webkit-scrollbar{width:12px;height:12px}
 ::-webkit-scrollbar-track{background:#050a10;border-left:1px solid rgba(100,213,225,.15)}
@@ -193,16 +207,9 @@ footer::after{
 /* 焦点可见性：终端式虚线框 */
 :focus-visible{outline:1px dashed var(--c1);outline-offset:3px}
 
-/* 降级：关动效 / 系统减弱动效时全部静止 */
-html[data-motion=off] .vignette,
-html[data-motion=off] .vignette::after,
-html[data-motion=off] .hero .name,
-html[data-motion=off] .phead h2,
-html[data-motion=off] .terminal-tag::before,
-html[data-motion=off] .caret,
-@media (prefers-reduced-motion:reduce){
-  .vignette,.vignette::after,.hero .name,.phead h2,.terminal-tag::before,.caret,footer::after{animation:none}
-}
+/* 降级：关动效 / 系统减弱动效时全部静止。
+   注意：不能把 @media 嵌进选择器列表里（旧版那样写会整段规则被浏览器丢弃，
+   导致扫描线 / 闪烁 / REC 光点在减少动效下仍继续跑）。 */
 html[data-motion=off] .vignette,
 html[data-motion=off] .vignette::after,
 html[data-motion=off] .hero .name,
@@ -210,3 +217,6 @@ html[data-motion=off] .phead h2,
 html[data-motion=off] .terminal-tag::before,
 html[data-motion=off] .caret,
 html[data-motion=off] footer::after{animation:none}
+@media (prefers-reduced-motion:reduce){
+  .vignette,.vignette::after,.hero .name,.phead h2,.terminal-tag::before,.caret,footer::after{animation:none}
+}

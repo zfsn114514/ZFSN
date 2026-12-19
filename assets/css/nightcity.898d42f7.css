@@ -314,7 +314,9 @@ html[data-theme=nightcity] .hero .name::before{display:none}
 .gtl-date{color:var(--cyan);font-family:var(--cp-mono)}
 .btn,.backbtn,.data-refresh{color:var(--signal);border-color:var(--line2);background:rgba(7,17,26,.8);box-shadow:none}
 .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
-.modal{background:#08152}
+/* 旧值 #08152 是 5 位非法 hex，浏览器会整条丢弃底色，弹窗回落到站点默认；
+   改为 #081522（深蓝黑），与本主题 #050A14 底色协调。 */
+.modal{background:#081522}
 footer{position:relative;border-top:0;font-family:var(--cp-mono);color:var(--muted);letter-spacing:.1em;padding-top:20px}
 footer::before{
   content:"";position:absolute;left:0;right:0;top:0;height:3px;
@@ -342,6 +344,21 @@ footer::before{
 @keyframes nc-drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-60px,42px,0)}}
 ::selection{background:rgba(230,255,0,.92);color:#050A14}
 :focus-visible{outline:1px dashed var(--nc-cyan);outline-offset:3px}
+
+/* 滚动条：深色雨夜底上的青灰细条，与其它主题保持一致的可见度 */
+*{scrollbar-width:thin;scrollbar-color:#2b5a66 #050A14}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#050A14;border-left:1px solid rgba(0,240,255,.12)}
+::-webkit-scrollbar-thumb{background:#2b5a66;border:2px solid #050A14;border-radius:0}
+::-webkit-scrollbar-thumb:hover{background:#3a7a86}
+
+/* 自动填充：压住浏览器默认浅黄底，输入框底色沿用 rgba(6,16,25,.7) 一类的深色 */
+input:-webkit-autofill,textarea:-webkit-autofill,select:-webkit-autofill{
+  -webkit-box-shadow:inset 0 0 0 1000px #0a1826;
+  -webkit-text-fill-color:var(--text);
+  caret-color:var(--nc-cyan);
+  transition:background-color 9999s ease-in-out 0s;
+}
 
 /* ══ 响应式 ══════════════════════════════════════════════════════════════ */
 @media(max-width:1180px){

@@ -715,6 +715,8 @@
       el = document.createElement("div");
       el.id = "ztoast";
       el.className = "ztoast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -1011,7 +1013,10 @@
     }).catch(function(e){
       // 作品墙是多列布局，占满宽度要用 column-span（不能用 grid-column）
       gallery.innerHTML = '<div class="wcmt-empty" style="column-span:all">' +
-        '作品加载失败：' + esc(e.message || "未知错误") + '</div>';
+        '<div>作品加载失败：' + esc(e.message || "未知错误") + '</div>' +
+        '<button type="button" class="data-refresh" id="works-retry">↻ 重试</button></div>';
+      var retry = gallery.querySelector("#works-retry");
+      if (retry) retry.addEventListener("click", loadGallery);
     });
   }
 
@@ -2853,6 +2858,7 @@
   var gmask = $("#gmask"), gname = $("#gmname"), gtext = $("#gmtext");
   var gmloc = $("#gmloc"), gmerr = $("#gmerr"), gsubmit = $("#gsubmit");
   var gmorewrap = $("#gmorewrap"), gmorebtn = $("#gmorebtn"), gmoretxt = $("#gmoretxt");
+  var modalOpener = null;   // 打开弹窗前的焦点元素，关闭后归还
 
   var MSG_ALL = [];
   var MSG_SHOWN = 0;
@@ -3438,10 +3444,13 @@
     }).catch(function(e){
       glist.innerHTML = '<div class="gempty"><span class="ic">⚠</span>' +
         '<div class="t">留言服务暂时连不上</div>' +
-        '<div style="margin-top:12px;font-size:11.5px;color:#7a7a8c;line-height:2;text-align:left;max-width:460px;margin-left:auto;margin-right:auto">' +
+        '<div style="margin-top:12px;font-size:11.5px;color:var(--muted);line-height:2;text-align:left;max-width:460px;margin-left:auto;margin-right:auto">' +
         backendHelp() +
-        '<div style="margin-top:10px;color:#3f3f4d;font-size:10.5px">技术信息：' + esc(e.message) + '</div>' +
-        '</div></div>';
+        '<div style="margin-top:10px;color:var(--muted);font-size:10.5px">技术信息：' + esc(e.message) + '</div>' +
+        '</div>' +
+        '<button type="button" class="data-refresh" id="g-retry" style="margin-top:14px">↻ 重试</button></div>';
+      var retry = glist.querySelector("#g-retry");
+      if (retry) retry.addEventListener("click", loadMessages);
       if (gcount) gcount.textContent = "—";
     });
   }
@@ -3459,6 +3468,7 @@
 
   function openModal(){
     gmerr.textContent = "";
+    modalOpener = document.activeElement;
     gmask.classList.add("on");
     document.body.classList.add("locked");
     ensureMe();
@@ -3479,6 +3489,10 @@
     // 关弹窗时如果还在录，必须停 —— 否则麦克风指示灯一直亮
     if (mediaRecorder && mediaRecorder.state === "recording"){
       mediaRecorder.stop();
+    }
+    // 焦点归还到打开弹窗的按钮，避免 Tab 落到背景页面
+    if (modalOpener && modalOpener.focus){
+      try { modalOpener.focus(); } catch (_) { /* 元素可能已移除 */ }
     }
   }
 
@@ -3607,7 +3621,15 @@
   $("#gclose").addEventListener("click", closeModal);
   gmask.addEventListener("click", function(e){ if (e.target === gmask) closeModal(); });
   document.addEventListener("keydown", function(e){
-    if (e.key === "Escape" && gmask.classList.contains("on")) closeModal();
+    if (!gmask.classList.contains("on")) return;
+    if (e.key === "Escape"){ closeModal(); return; }
+    if (e.key !== "Tab") return;
+    // 焦点陷阱：Tab / Shift+Tab 循环在弹窗内，不落到背景页面
+    var focusable = gmask.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    if (!focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
   });
 
   gtext.addEventListener("input", function(){

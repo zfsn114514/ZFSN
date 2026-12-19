@@ -128,7 +128,7 @@ def main():
             stem, ext = os.path.splitext(fn)
             pat = re.compile(
                 r'(?P<pre>(?:src|href)\s*=\s*["\'])' +
-                r"(?P<root>(?:\.\./|\./)*)" + re.escape(d + "/") + re.escape(stem) +
+                r"(?P<root>(?:(?:\.\./|\./)+|/)?)" + re.escape(d + "/") + re.escape(stem) +
                 r'(?:\.[0-9a-f]{%d})?' % HASH_LEN +
                 re.escape(ext) +
                 r'(?:\?[^"\']*)?' +
