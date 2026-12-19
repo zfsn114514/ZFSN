@@ -64,9 +64,30 @@
     return "";
   }
 
+  /* 媒体直连主站：8443 镜像的相册图片/GIF 走同源 /media 会被 IIS ARR 反代卡住
+     （大 GIF 实测几十秒都拉不完，看起来像“不会动”）。
+     与 app.js / appearance.js 保持同一套规则：只有本地镜像端口才直连 443，
+     线上访问仍返回空字符串走同源。 */
+  function mediaBase() {
+    try {
+      if (window.ZFSN && typeof window.ZFSN.getMediaBase === "function") {
+        return String(window.ZFSN.getMediaBase() || "");
+      }
+      if (window.ZFSN && typeof window.ZFSN.getBase === "function") {
+        return String(window.ZFSN.getBase() || "");
+      }
+    } catch (e) { /* 接口未就绪时退回同源 */ }
+    return "";
+  }
+
   function mediaUrl(u) {
     if (!u) return "";
-    var s = /^https?:/i.test(u) ? u : "/" + String(u).replace(/^\/+/, "");
+    var s;
+    if (/^(https?:|data:|blob:|\/\/)/i.test(u)) {
+      s = u;
+    } else {
+      s = mediaBase() + "/" + String(u).replace(/^\/+/, "");
+    }
     /* 私密相册的图走 ?pt=；后台登录态走 ?at=（都是 img 带不了请求头的替代） */
     var t = vaultTicket();
     if (t) return s + (s.indexOf("?") < 0 ? "?" : "&") + "pt=" + encodeURIComponent(t);
@@ -1293,7 +1314,9 @@
       form.set("title", $("#gphoto-title").value || "");
       var token = "";
       try { token = localStorage.getItem("zfsn_admin_token") || ""; } catch (e) {}
-      var base = window.ZFSN && window.ZFSN.getBase ? window.ZFSN.getBase() : "";
+      /* 上传也走主站直连：8443 镜像经 IIS ARR 代理上传大 GIF 很容易被拖到超时。
+         主站 Worker 的 CORS 已放行 8443 源与 X-Admin-Token 头。 */
+      var base = mediaBase() || (window.ZFSN && window.ZFSN.getBase ? window.ZFSN.getBase() : "");
       var d = await uploadWithProgress(base + "/api/admin/gallery/photos", form, token, function (ratio) {
         setUploadProgress(ratio * 100, Math.round(ratio * 100) + "%");
       });
