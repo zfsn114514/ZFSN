@@ -130,14 +130,15 @@ function mergeVariants(stored, defVariants) {
       ...(raw.uploadId ? { uploadId: String(raw.uploadId) } : {})
     });
   }
-  for (const def of defVariants || []) {
-    if (!seen.has(def.id)) out.push(clone(def));
-  }
+  // 注意：已落库的 variants 是权威快照，管理员删掉的默认变体不得被补回；
+  // 仅当快照本身缺失 variants 字段时，fillTool 才回退到默认变体。
   return out;
 }
 
 function fillTool(raw, def, builtin) {
-  const variants = mergeVariants(Array.isArray(raw.variants) ? raw.variants : [], def && def.variants || []);
+  const variants = Array.isArray(raw.variants)
+    ? mergeVariants(raw.variants, def && def.variants || [])
+    : clone((def && def.variants) || []);
   return {
     id: String(raw.id),
     name: L.clean(raw.name, 40) || (def && def.name) || "未命名工具",
@@ -696,6 +697,9 @@ export async function handleAsmrCms(request, env, ctx, url) {
     if (method === "POST") {
       const body = await readBody();
       if (!body) return L.fail("请求内容无效", 400);
+      if (body.order === undefined || body.order === null || body.order === "") {
+        body.order = cfg.tools.reduce((m, t) => Math.max(m, Number(t.order) || 0), -1) + 1;
+      }
       const r = validateToolPayload(body, null, {
         catIds, defToolMap, existingIds: existingToolIds
       });
@@ -837,7 +841,8 @@ export async function handleAsmrCms(request, env, ctx, url) {
       const payload = {
         name: f.name,
         period: f.period,
-        weather: f.weather
+        weather: f.weather,
+        order: cfg.scenes.reduce((m, s) => Math.max(m, Number(s.order) || 0), -1) + 1
       };
       const r = validateScenePayload(payload, null, defSceneMap);
       if (r.error) return L.fail(r.error, 400);

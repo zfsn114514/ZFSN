@@ -226,6 +226,7 @@ assert.equal(customTool.variants[0].src, `/api/asmr/uploads/${up2.id}/file`);
 assert.equal(customTool.variants[0].uploadId, up2.id);
 assert.equal(customTool.variants[0].gain, 0.9);
 assert.equal(rToolNew.data.tools.length, 64);
+assert.equal(customTool.order, 63, "新建自定义工具应追加到末尾（order = max + 1）");
 
 // 引用不存在的上传 → 400
 const rToolBadUpload = await callCms("POST", "/api/asmr/admin/cms/tools", jsonBody({
@@ -248,6 +249,22 @@ const rSynthVariants = await callCms("PATCH", `/api/asmr/admin/cms/tools/${synth
   variants: [{ src: "/asmr/audio/x.mp3" }]
 }));
 assert.equal(rSynthVariants.status, 400, "合成类不允许改 variants");
+
+// 内置素材工具删除默认变体：落库快照为权威，重新 GET 不得把已删默认变体补回
+const earDef = cfg0.data.tools.find((t) => t.id === "ear-pick");
+assert.ok(earDef && earDef.variants.length >= 2, "ear-pick 默认应有多个变体");
+const keptVariants = earDef.variants.slice(0, -1);
+const rDropVar = await callCms("PATCH", "/api/asmr/admin/cms/tools/ear-pick", jsonBody({ variants: keptVariants }));
+assert.equal(rDropVar.status, 200, "删除内置工具的一个默认变体应成功");
+assert.deepEqual(rDropVar.data.tools.find((t) => t.id === "ear-pick").variants.map((v) => v.id), keptVariants.map((v) => v.id));
+const rAdminAfterDrop = await callCms("GET", "/api/asmr/admin/cms");
+assert.deepEqual(rAdminAfterDrop.data.tools.find((t) => t.id === "ear-pick").variants.map((v) => v.id), keptVariants.map((v) => v.id), "后台 GET 不应补回已删变体");
+const rPubAfterDrop = await call(handleAsmrCms, "GET", "/api/asmr/config");
+assert.deepEqual(rPubAfterDrop.data.tools.find((t) => t.id === "ear-pick").variants.map((v) => v.id), keptVariants.map((v) => v.id), "前台配置不应补回已删变体");
+// 恢复默认后应回到完整默认变体
+const rEarReset = await callCms("POST", "/api/asmr/admin/cms/tools/ear-pick/reset");
+assert.equal(rEarReset.status, 200);
+assert.deepEqual(rEarReset.data.tools.find((t) => t.id === "ear-pick").variants.map((v) => v.id), earDef.variants.map((v) => v.id));
 
 // 排序：按 order 列表重排
 const allToolIds = rToolPatch.data.tools.map((t) => t.id);
@@ -289,6 +306,7 @@ assert.equal(rSceneNew.status, 200, "新建自定义场景应成功");
 const customScene = rSceneNew.data.scene;
 assert.ok(/^scene-/.test(customScene.id));
 assert.equal(customScene.builtin, false);
+assert.equal(customScene.order, 12, "新建自定义场景应追加到末尾（order = max + 1）");
 assert.ok(customScene.image.indexOf(`/api/asmr/scenes/${customScene.id}/image?v=`) === 0);
 
 const rSceneImg = await callCms("GET", `/api/asmr/scenes/${customScene.id}/image`);

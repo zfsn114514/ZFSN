@@ -1866,8 +1866,8 @@ input::placeholder,textarea::placeholder,select::placeholder{color:#7a7a8c;opaci
 <script>
 (function(){
 "use strict";
-var $ = function(s){ return document.querySelector(s); };
-var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+var $ = function(s, root){ return (root || document).querySelector(s); };
+var $$ = function(s, root){ return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
 
 /* 线上使用同源接口；localhost 静态预览优先本地 Worker，再回退到线上 Worker。 */
 var API_BASE = "";
@@ -4367,6 +4367,7 @@ function asmrAddVariantRow(vBox, v) {
   var row = document.createElement("div");
   row.className = "asmr-variant";
   row.dataset.uploadId = v.uploadId || "";
+  row.dataset.variantId = v.id || "";
   var loopChecked = v.loop !== false ? " checked" : "";
   var ls = v.loopStart == null ? "" : Number(v.loopStart).toFixed(2);
   var le = v.loopEnd == null ? "" : Number(v.loopEnd).toFixed(2);
@@ -4438,7 +4439,8 @@ function asmrSaveTool(m, tool) {
     var gain = Number($("[data-v=gain]", vr).value);
     if (!Number.isFinite(gain) || gain < 0.25 || gain > 4) { invalid = "增益需在 0.25–4 之间"; return; }
     var note = $("[data-v=note]", vr).value.trim();
-    variants.push({ name: vname, uploadId: uploadId || undefined, src: src, loop: loop, loopStart: ls, loopEnd: le, gain: gain, note: note });
+    var variantId = vr.dataset.variantId || "";
+    variants.push({ id: variantId || undefined, name: vname, uploadId: uploadId || undefined, src: src, loop: loop, loopStart: ls, loopEnd: le, gain: gain, note: note });
   });
   if (invalid) { toast(invalid, "bad"); return; }
   if (!tool && variants.length === 0) { toast("自定义工具至少需要添加一个变体", "bad"); return; }
@@ -4632,7 +4634,8 @@ function bindAsmrSceneRows(box) {
       if (!from || from === row.dataset.id) return;
       var rows = Array.prototype.slice.call(box.querySelectorAll(".asmr-scene-card"));
       var fromEl = rows.filter(function (r) { return r.dataset.id === from; })[0];
-      if (fromEl) box.insertBefore(fromEl, row);
+      var grid = box.querySelector(".asmr-grid") || box;
+      if (fromEl) grid.insertBefore(fromEl, row);
       asmrSaveSceneOrder();
     });
   });
@@ -4662,8 +4665,9 @@ function asmrMoveScene(id, dir) {
   var target = idx + dir;
   if (idx < 0 || target < 0 || target >= rows.length) return;
   var box = $("#asmr-scene-list");
-  if (dir < 0) box.insertBefore(rows[idx], rows[target]);
-  else box.insertBefore(rows[target], rows[idx]);
+  var grid = box.querySelector(".asmr-grid") || box;
+  if (dir < 0) grid.insertBefore(rows[idx], rows[target]);
+  else grid.insertBefore(rows[target], rows[idx]);
   asmrSaveSceneOrder();
 }
 

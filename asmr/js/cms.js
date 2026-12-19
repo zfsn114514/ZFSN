@@ -408,7 +408,7 @@ export function applySceneConfig(scenes, config) {
       });
     }
   }
-  return out.length ? out : statics.map((s) => ({ ...s }));
+  return out;
 }
 
 // ── 页面文案解析与应用 ───────────────────────────────────────────────

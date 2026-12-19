@@ -286,6 +286,15 @@ describe('applySceneConfig', () => {
     const scenes = applySceneConfig(staticScenes, sampleConfig);
     assert.ok(!scenes.some((s) => s.id === 'day-snow'));
   });
+
+  test('全部场景都被隐藏时返回空列表，不得回退并把隐藏场景重新显示', () => {
+    const hiddenCfg = {
+      scenes: staticScenes.map((s, i) => ({
+        id: s.id, name: s.name, period: s.period, weather: s.weather, hidden: true, order: i,
+      })),
+    };
+    assert.deepEqual(applySceneConfig(staticScenes, hiddenCfg), []);
+  });
 });
 
 // ── content 解析 ───────────────────────────────────────────────────────
