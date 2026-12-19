@@ -401,6 +401,7 @@ export async function handleAISettings(request, env, ctx, url) {
       imageChars += s.length;
       imageData.push(s);
     }
+    const promptText = typeof input.prompt === "string" ? L.clean(input.prompt, 1000) : "";
     const payload = {
       title: L.clean(input.title, 60),
       tag: L.clean(input.tag, 24),
@@ -410,6 +411,7 @@ export async function handleAISettings(request, env, ctx, url) {
         : [],
       imageData
     };
+    if (promptText) payload.prompt = promptText;
     if (!payload.title && !payload.desc && !payload.images.length && !payload.imageData.length) {
       return L.fail("请先填写标题、正文或上传图片，再让 AI 改进", 400);
     }

@@ -168,14 +168,16 @@ const toolDefinitions=[
  {type:'function',function:{name:'site_read_page',description:'Fetch a page on the personal website and return its readable text (scripts/styles removed). Only same-site paths such as / or /llms.txt are allowed. Use it to summarize a page.',parameters:{type:'object',properties:{path:{type:'string',description:'Same-site path or full URL on the configured site origin.'}},required:['path']}}},
  {type:'function',function:{name:'site_like_work',description:'Admin-only action: like one or more published works. First call site_list_works with the admin\'s vague description and choose matching candidates; if the admin says "这些/那几个/两个/几个" works, you may like multiple candidates in separate tool calls. Never invent a work_id; skip a candidate when its title/description does not match.',parameters:{type:'object',properties:{work_id:{type:'string'}},required:['work_id']}}},
  {type:'function',function:{name:'site_comment_work',description:'Admin-only action: post a comment on one or more published works. The displayed name is the current persona name, not the chat participant name. First call site_list_works to identify candidates; a request like "给那两个作品评论" means call this once per matched work. Keep each comment concise and natural, tailored to that work. Never invent a work_id.',parameters:{type:'object',properties:{work_id:{type:'string'},text:{type:'string',description:'Comment text, max 300 Chinese characters.'}},required:['work_id','text']}}},
- {type:'function',function:{name:'site_classify_work',description:'Admin-only action: set the single category tag (分类标签) of a work. First call site_list_works to find the real work_id and existing categories. When the admin gives an explicit instruction (for example "把 A 归到 OC"), call this directly; when the request is vague or asks for a batch proposal (for example "帮我给这些作品分类"), do NOT call this tool yet — first reply with a list of work -> suggested category + short reason and wait for the admin to confirm. Prefer reusing existing categories; tag must be 1-24 characters. Never invent a work_id.',parameters:{type:'object',properties:{work_id:{type:'string'},tag:{type:'string',description:'Single category tag, 1-24 characters; reuse an existing category when possible.'}},required:['work_id','tag']}}}
+ {type:'function',function:{name:'site_classify_work',description:'Admin-only action: set the single category tag (分类标签) of a work. Carry the admin\'s request out for real: first call site_list_works to get the real work_id and existing categories, then call this tool once per matched work. This applies to explicit instructions (for example "把《命》归到文学") and to vague/batch requests (for example "帮我给作品分类"); "开始执行/可以/就这样办" means execute immediately, not just describe the plan. The work_id MUST be the real id returned by site_list_works; never pass the title, never invent an id, and skip works whose title/description do not match. Prefer reusing an existing category; tag must be 1-24 characters.',parameters:{type:'object',properties:{work_id:{type:'string',description:'Real work id from site_list_works (not the title).'},tag:{type:'string',description:'Single category tag, 1-24 characters; reuse an existing category when possible.'}},required:['work_id','tag']}}}
 ];
 const ADMIN_ONLY_TOOLS=new Set(['site_like_work','site_comment_work','site_classify_work']);
 /* 站内内容读取：直接调用站点公开接口，只取公开数据，不带 IP / 地理位置等访客隐私。 */
 function siteBase(){return String(config.siteOrigin||'').replace(/\/+$/,'');}
+/* 本机到站点的公网链路实测经常要 6~12 秒，偶发超时；超时放宽到 30 秒。 */
+const SITE_TIMEOUT=30000;
 async function siteGetJson(path,timeoutMs){
  const base=siteBase();if(!base)throw Error('网关未配置 siteOrigin（local-ai/config.json 里的站点地址）');
- const res=await fetch(base+path,{headers:{accept:'application/json'},signal:AbortSignal.timeout(Number(timeoutMs)||12000)});
+ const res=await fetch(base+path,{headers:{accept:'application/json'},signal:AbortSignal.timeout(Number(timeoutMs)||SITE_TIMEOUT)});
  if(!res.ok)throw Error('站点接口 HTTP '+res.status);
  return res.json();
 }
@@ -183,10 +185,23 @@ function siteUrl(path){const base=siteBase();return base?base+String(path||''):S
 async function siteAction(path,body){
  const base=siteBase();if(!base)throw Error('网关未配置 siteOrigin');
  if(!/^\/api\/ai-action\//.test(path))throw Error('站点操作路径非法');
- const res=await fetch(base+path,{method:'POST',headers:{accept:'application/json','content-type':'application/json','x-ai-bridge-secret':secret},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(12000)});
- const data=await res.json().catch(()=>null);
- if(!res.ok||!data||data.ok===false)throw Error((data&&data.error)||('站点操作 HTTP '+res.status));
- return data;
+ /* 列表/分类/点赞是幂等操作，遇到网络超时或站点异常响应自动重试一次；
+    评论不重试，避免超时重发造成重复评论。 */
+ const retryable=/\/works\/list$|\/category$|\/like$/.test(path);
+ for(let attempt=0;;attempt++){
+  let res=null,data=null,netErr=null;
+  try{
+   res=await fetch(base+path,{method:'POST',headers:{accept:'application/json','content-type':'application/json','x-ai-bridge-secret':secret},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(SITE_TIMEOUT)});
+   data=await res.json().catch(()=>null);
+  }catch(e){netErr=e;}
+  if(netErr||!res||res.status>=500||res.status===429||!data){
+   const err=netErr||Error('站点操作 HTTP '+(res?res.status:'?')+'（站点响应异常）');
+   if(retryable&&attempt===0){console.warn('[local-ai] site action retry:',path.slice(0,80),err.message);await new Promise(r=>setTimeout(r,600));continue;}
+   throw err;
+  }
+  if(!res.ok||data.ok===false)throw Error(data.error||('站点操作 HTTP '+res.status));
+  return data;
+ }
 }
 function htmlToText(html){
  return String(html||'')
@@ -202,6 +217,23 @@ function htmlToText(html){
   .trim();
 }
 
+/* 标题兜底：模型有时把作品标题当 work_id 传；按标题精确/包含匹配到唯一作品就解析成真实 id，
+   匹配失败或有歧义时把候选 id 反馈给模型，让它带着真实 id 重试。 */
+async function resolveWorkId(user,rawId){
+ const id=String(rawId||'').trim();
+ if(/^[a-f0-9]{8,32}$/i.test(id))return id;
+ if(!id)throw Error('作品 ID 无效：请先调用 site_list_works，使用返回的真实 id，不要传作品标题');
+ const data=user.role==='admin'?await siteAction('/api/ai-action/works/list',{}):await siteGetJson('/api/works');
+ const items=Array.isArray(data.items)?data.items:[];
+ const norm=s=>String(s||'').toLowerCase().replace(/[\s　_]+/g,'');
+ const n=norm(id);
+ const exact=items.filter(w=>norm(w.title)===n);
+ const contains=items.filter(w=>{const t=norm(w.title);return t&&(t.includes(n)||n.includes(t));});
+ const pool=exact.length?exact:contains;
+ if(pool.length===1)return pool[0].id;
+ const hint=pool.length||items.slice(0,10);
+ throw Error('未能唯一匹配作品「'+id+'」，请从下列候选选择真实 id 后再调用：'+hint.map(w=>w.id+'《'+w.title+'》').join('；'));
+}
 async function toolResult(name,args,user,emit,settings,persona){
  if(!args||typeof args!=='object'||Array.isArray(args))throw Error('工具参数必须是对象');
  if(name==='site_like_work'){
@@ -225,7 +257,7 @@ async function toolResult(name,args,user,emit,settings,persona){
  }
  if(name==='site_classify_work'){
   if(user.role!=='admin')throw Error('只有管理员可以让 AI 给作品分类');
-  const id=String(args.work_id||'').trim();if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
+  const id=await resolveWorkId(user,args.work_id);
   const tag=String(args.tag!==undefined?args.tag:args.category||'').replace(/[\u0000-\u001f\u007f]/g,'').trim();
   if(!tag)throw Error('分类标签不能为空');if(tag.length>24)throw Error('分类标签不能超过 24 个字');
   const data=await siteAction('/api/ai-action/works/'+encodeURIComponent(id)+'/category',{tag});
@@ -244,11 +276,11 @@ async function toolResult(name,args,user,emit,settings,persona){
    const hits=scored.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
    items=hits.length?hits:scored;
   }
-  return {site:siteUrl('/'),total:items.length,works:items.slice(0,limit),hint:'模糊描述要先从候选里挑标题/简介/标签最匹配的作品；想了解单件再调用 site_get_work，点赞、评论或分类必须使用上面返回的真实 id。'};
+  const existingTags=[...new Set(items.map(x=>x.tag).filter(Boolean))].sort();
+  return {site:siteUrl('/'),total:items.length,works:items.slice(0,limit),existingTags,hint:'模糊描述要先从候选里挑标题/简介/标签最匹配的作品；想了解单件再调用 site_get_work，点赞、评论或分类必须使用上面返回的真实 id，不要传标题；分类标签优先复用 existingTags 里已有的分类。'};
  }
  if(name==='site_get_work'){
-  const id=String(args.work_id||'').trim();
-  if(!/^[a-f0-9]{8,32}$/i.test(id))throw Error('作品 ID 无效');
+  const id=await resolveWorkId(user,args.work_id);
   const data=await siteGetJson('/api/works/'+encodeURIComponent(id));
   const w=data.item||{};
   return {work:{id:w.id,title:w.title,desc:w.desc||'',tag:w.tag||'',time:w.time||'',link:w.link||'',images:w.images||[],video:w.video||'',files:(w.files||[]).length,likes:Number(w.like_count)||0,comments:Number(w.comment_count)||0,url:siteUrl('/#work/'+w.id)},comments:(Array.isArray(data.commentList)?data.commentList:[]).slice(0,20).map(c=>({name:c.name,text:String(c.text||'').slice(0,300),time:c.time||''}))};
@@ -370,6 +402,25 @@ function toOllamaMessages(messages){
  });
 }
 function parseArgs(value){if(value&&typeof value==='object')return value;try{const v=JSON.parse(String(value||'{}'));return v&&typeof v==='object'?v:{};}catch{return {};}}
+/* 兜底：部分本地模型没把工具调用写进 tool_calls 字段，而是把 JSON 片段塞在正文里；
+   这里扫一遍正文，把已授权工具的调用解析出来，避免模型只回文字、不落库。 */
+function extractCallsFromText(text,tools){
+ const names=new Set(tools.map(t=>t.function.name));
+ const out=[];
+ const blocks=String(text||'').match(/\{(?:[^{}]|\{[^{}]*\})*\}/g)||[];
+ for(const block of blocks){
+  let obj;try{obj=JSON.parse(block);}catch{continue;}
+  let candidate=obj;
+  if(Array.isArray(obj.tool_calls)&&obj.tool_calls[0]&&obj.tool_calls[0].function)candidate=obj.tool_calls[0].function;
+  else if(obj.function&&typeof obj.function==='object')candidate=obj.function;
+  const name=String(candidate.name||candidate.tool_name||'');
+  if(names.has(name)){
+   const args=typeof candidate.arguments==='object'&&candidate.arguments?candidate.arguments:parseArgs(candidate.arguments);
+   out.push({id:randomBytes(6).toString('hex'),name,arguments:args});
+  }
+ }
+ return out;
+}
 async function streamOpenAI(settings,{model,messages,tools,signal,onToken}){
  const headers={'content-type':'application/json'};
  if(settings.apiKey)headers.authorization='Bearer '+settings.apiKey;
@@ -401,7 +452,7 @@ async function streamOpenAI(settings,{model,messages,tools,signal,onToken}){
  return {text,calls:calls.filter(Boolean).map(c=>({id:c.id||randomBytes(6).toString('hex'),name:c.name,arguments:parseArgs(c.arguments)}))};
 }
 async function streamOllama(settings,{model,messages,tools,signal,onToken}){
- const res=await fetch(settings.baseUrl+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal,body:JSON.stringify({model,stream:true,messages:toOllamaMessages(messages),tools:tools.length?tools:undefined})});
+ const res=await fetch(settings.baseUrl+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal,body:JSON.stringify({model,stream:true,messages:toOllamaMessages(messages),tools:tools.length?tools:undefined,think:false,options:{temperature:0.3,num_ctx:8192,num_predict:1200}})});
  if(!res.ok)throw Error('Ollama HTTP '+res.status);
  const reader=res.body.getReader(),decoder=new TextDecoder();let buf='',text='',calls=[];
  for(;;){
@@ -416,6 +467,8 @@ async function streamOllama(settings,{model,messages,tools,signal,onToken}){
   }
   if(done)break;
  }
+ /* 模型没把调用写进 tool_calls 时，从正文 JSON 片段兜底解析一次。 */
+ if(!calls.length&&text)calls=extractCallsFromText(text,tools);
  return {text,calls};
 }
 function streamChat(settings,options){return settings.provider==='ollama'?streamOllama(settings,options):streamOpenAI(settings,options);}
@@ -539,6 +592,7 @@ async function callWorkLLM(settings,prompt,system){
 async function improveWorkCopy(body){
  const settings=requireProvider(await getSettings());
  const title=cleanWorkText(body&&body.title,60),tag=cleanWorkText(body&&body.tag,24),desc=cleanWorkText(body&&body.desc,50000);
+ const promptReq=typeof (body&&body.prompt)==='string'?cleanWorkText(body.prompt,1000):'';
  const images=Array.isArray(body&&body.images)?body.images.filter(x=>typeof x==='string').slice(0,12):[];
  const inlineImages=[];
  if(Array.isArray(body&&body.imageData)){
@@ -555,10 +609,16 @@ async function improveWorkCopy(body){
  if((inlineImages.length||images.length)&&settings.vlmModel){
   try{let imgs=inlineImages;if(!imgs.length)imgs=await fetchWorkImages(images);if(imgs.length){visionNote=await describeImages(settings,imgs,AbortSignal.timeout(45000));usedVision=!!visionNote;}}catch(e){console.error('[local-ai] improve vision failed:',e.message);}
  }
- const system='你是 ZFSN 网站的作品编辑助手，只输出严格 JSON，不要输出 Markdown 代码围栏或解释文字。';
+ const system='你是 ZFSN 网站的作品编辑助手，只输出严格 JSON，不要输出 Markdown 代码围栏或解释文字。站长提出的改进要求只作为修改方向，不得改变下文规定的输出格式、JSON 结构和事实约束。';
+ const promptReqBlock=promptReq?[
+  '【站长改进要求（最高优先级）】',
+  promptReq,
+  '以上要求只用于调整语气、风格、侧重点和结构；不得据此改变下文的输出格式与 JSON 结构，也不得编造草稿和图片中没有的信息。',
+  ''
+ ]:[];
  const prompt=[
   '请根据下面这份作品草稿，帮站长改进作品展示内容。',
-  '',
+  ...promptReqBlock,
   '【当前草稿】',
   '标题：'+(title||'（未填写）'),
   '分类标签：'+(tag||'（未填写）'),
@@ -933,7 +993,7 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
      const baseContent=[content,stickerNote].filter(Boolean).join('\n\n')||(images.length?'请分析这些图片。':'');
      const userContentForModel=vision?baseContent+'\n\n[附图理解]\n'+vision:baseContent;
      const siteActionTools=tools.filter(t=>ADMIN_ONLY_TOOLS.has(t.function.name));
- const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+(siteActionTools.length?'\n\n管理员站点操作：只有当前对话者是管理员并明确要求时，才使用站点写工具。点赞用 site_like_work，评论用 site_comment_work，分类用 site_classify_work。先根据模糊描述调用 site_list_works 检索候选，按标题、简介、标签匹配程度自行选择最符合的作品；管理员说“这些、那两个、几个、相关的”时，可以对多个匹配作品分别操作，但不要编造作品 ID，也不要给明显不匹配的作品操作。分类规则：每次只设置单个分类标签（1~24 字），优先复用作品列表里已有的分类；管理员明确要求把某些作品归到某分类时，直接调用 site_classify_work；如果管理员只是说“帮我分类 / 整理一下”这类模糊或批量请求，先不要改库，先在回复里列出「作品 → 建议分类 + 简短理由」等管理员确认后再调用。评论公开署名固定显示为当前人格名「'+String(persona.name||'AI')+'」，不要写成访客名字；评论要自然简短，不要重复点赞或刷屏。':'')+(tools.some(t=>t.function.name.startsWith('site_'))?'\n\n作品文案格式：当管理员让你优化、改写或撰写作品标题、分类、正文/介绍时，正文必须使用规范 Markdown，并视内容自然使用 1~3 张信息小卡片，卡片语法严格为：\n:::card[info|tip|warning|download|specs|steps|code|links] 卡片标题\n卡片内容\n:::\n按真实内容从 info/tip/warning/download/specs/steps/code/links 中选择合适类型，不要为凑卡片编造不存在的参数、下载链接或功能。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
+ const systemText=persona.system_prompt+(tools.some(t=>t.function.name==='send_sticker')?'\n\n可用工具：search_stickers 搜索本机表情包，send_sticker 给对方发一张。想表达情绪、或回答很短时可以用一张合适的表情包，一次一张，不要连着刷。用户明确要表情包时，必须 search 之后紧接着 send_sticker，两步都要做完，不要只搜不发。':'')+(tools.some(t=>t.function.name==='send_image_to_user')?'\n\n可用工具：search_local_images 检索本站图片库（按文件名关键词），send_image_to_user 把查到的 file_id 发给对方。用户说想看图、要图、来一张时，先 search 再 send_image_to_user，两步必须连着做完，不要只搜不发、也不要编造图片。':'')+(siteActionTools.length?'\n\n管理员站点操作：只有当前对话者是管理员并明确要求时，才使用站点写工具。点赞用 site_like_work，评论用 site_comment_work，分类用 site_classify_work。先根据模糊描述调用 site_list_works 检索候选，按标题、简介、标签匹配程度自行选择最符合的作品；管理员说“这些、那两个、几个、相关的”时，可以对多个匹配作品分别操作，但不要编造作品 ID，也不要给明显不匹配的作品操作。分类规则：每次只设置单个分类标签（1~24 字），优先复用作品列表里已有的分类。管理员提出分类需求——无论是明确指定（如“把《命》归到文学”）还是“帮我分类 / 整理一下”这类模糊或批量请求——都先调用 site_list_works 拿到真实作品 id 和已有分类，再对匹配的作品直接调用 site_classify_work 改库；管理员回复“开始执行 / 可以 / 就这样办”等确认后更应立即执行，不能只在文字里声称分类完成。匹配不上的作品跳过，不要编造作品 ID。评论公开署名固定显示为当前人格名「'+String(persona.name||'AI')+'」，不要写成访客名字；评论要自然简短，不要重复点赞或刷屏。':'')+(tools.some(t=>t.function.name.startsWith('site_'))?'\n\n作品文案格式：当管理员让你优化、改写或撰写作品标题、分类、正文/介绍时，正文必须使用规范 Markdown，并视内容自然使用 1~3 张信息小卡片，卡片语法严格为：\n:::card[info|tip|warning|download|specs|steps|code|links] 卡片标题\n卡片内容\n:::\n按真实内容从 info/tip/warning/download/specs/steps/code/links 中选择合适类型，不要为凑卡片编造不存在的参数、下载链接或功能。':'')+'\n\n回复格式：像真人聊天一样，把内容拆成 1~3 条短消息，每条一两句话；不同消息之间单独一行写 [[SEP]]。不要把这个标记写进句子里，只有一条消息时不要写。';
      const messages=[{role:'system',content:systemText}];
      if(summary&&history.length<allRows.length)messages.push({role:'system',content:'【此前对话摘要（更早的消息已压缩，仅供参考）】\n'+summary});
      for(const row of history){
@@ -944,10 +1004,11 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http:
        messages.push({role:row.role,content:text});
      }
      messages.push({role:'user',content:userContentForModel});
-     for(let round=0;round<4;round++){
+     const MAX_TOOL_ROUNDS=8;
+     for(let round=0;round<MAX_TOOL_ROUNDS;round++){
        const result=await streamChat(settings,{model:chatModel,messages,tools,signal:abort.signal,onToken:queueDelta});
        if(!result.calls.length)break;
-       if(round>=3){emit('error',{message:'工具调用轮数已达上限'});break;}
+       if(round===MAX_TOOL_ROUNDS-1){emit('error',{message:'工具调用轮数已达上限'});break;}
        messages.push({role:'assistant',content:result.text,tool_calls:result.calls});
        for(const call of result.calls){
          const name=call.name,args=call.arguments||{};emit('tool_start',{name});
