@@ -155,8 +155,14 @@ async function refreshScores(chart) {
       const rank = document.createElement("span"); rank.className = "rank"; rank.textContent = String(i + 1);
       const who = document.createElement("span"); who.className = "who"; who.textContent = s.name || "匿名护盾手";
       const grade = document.createElement("span"); grade.className = "grade"; grade.textContent = s.rating || "—";
+      const acc = document.createElement("span");
+      acc.className = "acc";
+      acc.title = "ACC 准确率";
+      acc.textContent = Number.isFinite(Number(s.accuracy)) && s.accuracy !== null && s.accuracy !== undefined
+        ? `${Math.round(Number(s.accuracy) * 100)}%`
+        : "—";
       const pts = document.createElement("span"); pts.className = "pts"; pts.textContent = String(s.score ?? 0);
-      li.append(rank, who, grade, pts);
+      li.append(rank, who, acc, grade, pts);
       els.scoreList.append(li);
     });
     if (els.scoreNote) els.scoreNote.textContent = `${scores.length} 条`;

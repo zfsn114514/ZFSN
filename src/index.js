@@ -1926,14 +1926,26 @@ export async function handleAPI(request, env, ctx, url) {
     const chart = String(url.searchParams.get("chart") || "").trim();
     if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(chart)) return L.fail("谱面 ID 无效", 400);
     const limit = Math.max(1, Math.min(20, Number(url.searchParams.get("limit")) || 10));
+    const legacySql = `SELECT name, rating, score, blocks, hits, max_combo, created_at
+         FROM rhythm_scores WHERE chart_id = ?
+         ORDER BY score DESC, created_at ASC LIMIT ?`;
     try {
       const rows = await env.DB.prepare(
-        `SELECT name, rating, score, blocks, hits, max_combo, created_at
+        `SELECT name, rating, score, accuracy, parries, blocks, hits, max_combo, created_at
          FROM rhythm_scores WHERE chart_id = ?
          ORDER BY score DESC, created_at ASC LIMIT ?`
       ).bind(chart, limit).all();
       return L.ok({ scores: rows.results || [] });
     } catch (e) {
+      // 还没执行 0014 迁移时退回旧列查询，前端把缺失的 ACC 显示成“—”。
+      if (/no such column/i.test(String((e && e.message) || ""))) {
+        try {
+          const rows = await env.DB.prepare(legacySql).bind(chart, limit).all();
+          return L.ok({ scores: rows.results || [], legacy: true });
+        } catch (e2) {
+          return L.fail("排行榜表尚未迁移：" + ((e2 && e2.message) || "请执行 schema/0013_rhythm.sql"), 503);
+        }
+      }
       return L.fail("排行榜表尚未迁移：" + ((e && e.message) || "请执行 schema/0013_rhythm.sql"), 503);
     }
   }
@@ -1986,10 +1998,19 @@ export async function handleAPI(request, env, ctx, url) {
         "SELECT COUNT(*) AS c FROM rhythm_scores WHERE ip_hash = ? AND created_at > ?"
       ).bind(ipHash, now - 60).first();
       if (Number(recent?.c || 0) >= 8) return L.fail("提交太频繁，请稍后再试", 429);
-      await env.DB.prepare(
-        `INSERT INTO rhythm_scores (chart_id,name,rating,score,blocks,hits,max_combo,duration,ip_hash,created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`
-      ).bind(chart, name, rating, score, blocks, hits, maxCombo, duration, ipHash, now).run();
+      try {
+        await env.DB.prepare(
+          `INSERT INTO rhythm_scores (chart_id,name,rating,score,blocks,hits,max_combo,duration,ip_hash,created_at,accuracy,parries)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
+        ).bind(chart, name, rating, score, blocks, hits, maxCombo, duration, ipHash, now, accuracy, parries).run();
+      } catch (e3) {
+        // 0014 还没迁移时用旧列落库，成绩不丢，只是没有 ACC 列。
+        if (!/no such column/i.test(String((e3 && e3.message) || ""))) throw e3;
+        await env.DB.prepare(
+          `INSERT INTO rhythm_scores (chart_id,name,rating,score,blocks,hits,max_combo,duration,ip_hash,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?)`
+        ).bind(chart, name, rating, score, blocks, hits, maxCombo, duration, ipHash, now).run();
+      }
       return L.ok({ saved: true });
     } catch (e) {
       return L.fail("保存成绩失败：" + ((e && e.message) || ""), 503);

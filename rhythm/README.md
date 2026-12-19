@@ -20,6 +20,8 @@ P9 补了多选编辑效率：Ctrl+C / Ctrl+V / Ctrl+D 支持一次复制粘贴�
 
 P10 把“精准格挡”接进判定：默认开启时，单纯举着盾最高只能拿 GREAT；命中前 160ms 内再按一次同方向键，判定升一级，PERFECT 需要这次精准输入。连击加成改为封顶 2.0x，新增 ACC，评级改为“零受击且 ACC ≥ 90% 才是 S”。排行榜只接受标准模式（90° 盾、非自由旋转、精准格挡开启），自定义模式仍可本地游玩和保存战绩卡。选曲页显示本地最佳分数，结算页可导出 PNG 战绩卡；画外方向预警、随 BPM 呼吸的战斗框、连击里程碑、低血量暗角和“减少闪烁/震动”开关也一起加入。新增 64 秒三段教学谱 `tutorial`。
 
+P11 加入练习模式：暂停面板可以切 0.75x / 0.5x 变速、用 A–B 滑块做段落循环，或把 A 设为当前时间后从 A 开始练（适合直接跳到 Lv.10 的中后段）。从指定时间开始/循环时引擎会用护盾无敌快进到 A 点，矛、黄矛和光束的位置与整曲从头播放一致。只要本轮用过变速、循环或中段开始，HUD 会显示“练习模式”标记，成绩不计入排行榜，也不覆盖本地最佳。变速用 `BufferSource.playbackRate` 实现，音高会一起变低。排行榜同时新增 `accuracy`（ACC）和 `parries`（精准格挡数）两列，选曲页榜单会显示 ACC，旧成绩没有 ACC 时显示“—”。迁移文件是 `schema/0014_rhythm_scores_acc.sql`；未执行迁移时 Worker 会自动退回旧列读写，不影响旧成绩保存。
+
 ## 格挡判定
 
 判定只看向量与盾弧中心的夹角，不另设时间窗。`ratio = |矛来向 - 盾心角| / (盾弧宽度 / 2)`：
@@ -67,19 +69,20 @@ P5 的云端谱面/排行榜依赖 D1。首次部署前执行：
 
 ```powershell
 npx wrangler d1 execute zfsn-db --remote --file=./schema/0013_rhythm.sql
+npx wrangler d1 execute zfsn-db --remote --file=./schema/0014_rhythm_scores_acc.sql
 ```
 
-未执行时游戏本身仍可玩，选曲页排行榜会显示“离线”。编辑器里“保存到云端 D1 / 载入云端谱面”需要管理员令牌（先登录管理员后台）。
+未执行时游戏本身仍可玩，选曲页排行榜会显示“离线”。排行榜的 ACC / 精准格挡列依赖 0014 迁移：没跑 0014 时成绩仍可正常读写，只是榜单里 ACC 一列显示“—”，旧成绩也显示“—”。`0014` 里的 `ALTER TABLE ADD COLUMN` 不支持重复执行，跑过一次即可。编辑器里“保存到云端 D1 / 载入云端谱面”需要管理员令牌（先登录管理员后台）。
 
 不要直接双击 `rhythm/index.html`：ES module 和 `fetch` 在 `file://` 下会被浏览器拦住。
 
 ## 测试
 
 ```powershell
-node --test tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
+node --test tests/rhythm-practice.test.mjs tests/rhythm-parry.test.mjs tests/rhythm-schema.test.mjs tests/rhythm-replay.test.mjs tests/rhythm-docs.test.mjs tests/rhythm-editor-store.test.mjs
 ```
 
-回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染。
+回放测试只驱动纯逻辑引擎，不依赖浏览器、音频或渲染；`rhythm-practice.test.mjs` 覆盖中段热身、反转矛状态一致性和 MusicPlayer 变速时钟。
 
 ## 目录
 
@@ -112,6 +115,7 @@ rhythm/
   DATA.md                    谱面格式说明和三个完整示例
 tools/dev/generate_rhythm_demo.mjs  示例谱生成器
 tools/dev/generate_rhythm_tutorial.mjs  教学谱生成器
+tests/rhythm-practice.test.mjs
 tests/rhythm-parry.test.mjs
 tests/rhythm-schema.test.mjs
 tests/rhythm-replay.test.mjs
@@ -133,6 +137,7 @@ tests/rhythm-editor-store.test.mjs
 
 ```powershell
 npx wrangler d1 execute zfsn-db --remote --file=./schema/0013_rhythm.sql
+npx wrangler d1 execute zfsn-db --remote --file=./schema/0014_rhythm_scores_acc.sql
 npx wrangler deploy
 ```
 

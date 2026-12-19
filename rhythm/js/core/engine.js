@@ -49,6 +49,22 @@ export function nearestDirection(angle) {
   return best;
 }
 
+function freshStats() {
+  return {
+    blocks: 0,
+    hits: 0,
+    combo: 0,
+    maxCombo: 0,
+    score: 0,
+    beamBlocks: 0,
+    beamHits: 0,
+    parries: 0,
+    accuracySum: 0,
+    accuracyCount: 0,
+    grades: { perfect: 0, great: 0, good: 0, bad: 0 }
+  };
+}
+
 /* 精准格挡只升一级：BAD → GOOD → GREAT → PERFECT，角度仍然决定基础判定。 */
 function upgradeJudgement(grade) {
   const i = JUDGEMENTS.findIndex((g) => g.id === grade.id);
@@ -154,19 +170,7 @@ export class RhythmEngine {
     this.activeEffects = [];
     this.pendingEvents = [...(chart.events || [])].sort((a, b) => a.t - b.t);
     this.nextEvent = 0;
-    this.stats = {
-      blocks: 0,
-      hits: 0,
-      combo: 0,
-      maxCombo: 0,
-      score: 0,
-      beamBlocks: 0,
-      beamHits: 0,
-      parries: 0,
-      accuracySum: 0,
-      accuracyCount: 0,
-      grades: { perfect: 0, great: 0, good: 0, bad: 0 }
-    };
+    this.stats = freshStats();
     this.result = null;
     this.applyAnimations(0, true);
     // 0 秒也可能有关键帧/背景事件/贴图；先跑一次可见性，编辑器首帧才不会空白。
@@ -865,6 +869,36 @@ export class RhythmEngine {
     const out = this.events;
     this.events = [];
     return out;
+  }
+
+  /* 练习模式“从指定时间开始 / 段落循环”：无伤快进到 targetTime，
+     再清空统计、判定与事件。矛/黄矛/光束仍按真实时间推进，
+     所以每个组件在 targetTime 的位置和整曲从头播放时一致。 */
+  warmUpTo(targetTime) {
+    const duration = Number(this.chart?.meta?.duration) || 0;
+    const limit = Math.max(0, duration - STEP);
+    const target = Math.max(this.time, Math.min(Number(targetTime) || 0, limit));
+    if (target > this.time) {
+      const savedInvincible = this.invincibleTimer;
+      this.invincibleTimer = 1e9;
+      this.advanceTo(target);
+      this.invincibleTimer = savedInvincible;
+    }
+    this.status = "playing";
+    this.alpha = 0;
+    this.stats = freshStats();
+    this.result = null;
+    this.events.length = 0;
+    this.judges.length = 0;
+    this.particles.length = 0;
+    this.pressTimes = Object.create(null);
+    this.skippedTexts = new Set();
+    this.comboFlash = 0;
+    this.hitFlash = 0;
+    this.blockPulse = 0;
+    this.invincibleTimer = 0;
+    this.updateTexts();
+    this.events.length = 0;
   }
 
   finish(cleared) {

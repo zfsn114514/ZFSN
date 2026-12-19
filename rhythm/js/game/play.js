@@ -56,8 +56,20 @@ const els = {
   freeRotate: $("free-rotate"),
   parryMode: $("parry-mode"),
   reduceMotion: $("reduce-motion"),
+  practiceBadge: $("practice-badge"),
+  practiceSpeed: $("practice-speed"),
+  loopEnabled: $("loop-enabled"),
+  loopStart: $("loop-start"),
+  loopStartOut: $("loop-start-out"),
+  loopEnd: $("loop-end"),
+  loopEndOut: $("loop-end-out"),
+  setLoopStart: $("set-loop-start"),
+  jumpLoopStart: $("jump-loop-start"),
   touch: $("touch-controls")
 };
+
+const PRACTICE_SPEEDS = [1, .75, .5];
+const PRACTICE_SPEED_LABEL = { 1: "原速", .75: "0.75x", .5: "0.5x" };
 
 function loadSettings() {
   const prefersReduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -67,13 +79,18 @@ function loadSettings() {
     shieldWidth: 90,
     free: false,
     parry: true,
-    reduceMotion: prefersReduce
+    reduceMotion: prefersReduce,
+    practiceSpeed: 1
   };
+  let loaded = {};
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
+    loaded = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
   } catch (_) {
-    return defaults;
+    loaded = {};
   }
+  const merged = { ...defaults, ...loaded };
+  merged.practiceSpeed = PRACTICE_SPEEDS.includes(Number(merged.practiceSpeed)) ? Number(merged.practiceSpeed) : 1;
+  return merged;
 }
 
 const settings = loadSettings();
@@ -122,7 +139,47 @@ let touchDir = null;
 let currentDir = "up";
 let hintTimer = 0;
 let lastResult = null;
+let loopEnabled = false;
+let loopStart = 0;
+let loopEnd = 0;      // 载入谱面后初始化为谱面时长
+let runStart = 0;     // 本轮从哪个谱面时间开始（练习中段开始）
+let practiceUsed = false; // 本轮是否用过练习功能；用过就不进榜、不覆盖最佳
 const urlSfxCache = new Map();
+
+function loopActive() {
+  return loopEnabled && loopEnd - loopStart >= .5;
+}
+
+function practiceActive() {
+  return practiceUsed || settings.practiceSpeed !== 1 || loopEnabled || runStart > 0;
+}
+
+function updatePracticeBadge() {
+  if (!els.practiceBadge) return;
+  const parts = [];
+  if (settings.practiceSpeed !== 1) parts.push(`速度 ${PRACTICE_SPEED_LABEL[settings.practiceSpeed] || settings.practiceSpeed + "x"}`);
+  if (loopEnabled) parts.push(`循环 ${formatTime(loopStart)}–${formatTime(loopEnd)}`);
+  else if (runStart > 0) parts.push(`从 ${formatTime(runStart)} 开始`);
+  const show = practiceActive() && (started || settings.practiceSpeed !== 1 || loopEnabled);
+  els.practiceBadge.hidden = !show;
+  els.practiceBadge.textContent = parts.length ? `练习模式 · ${parts.join(" · ")}` : "练习模式";
+}
+
+function updatePracticeControls() {
+  if (!els.practiceSpeed) return;
+  const duration = Math.max(1, Number(chart?.meta?.duration) || 60);
+  if (!loopEnd || loopEnd > duration) loopEnd = duration;
+  if (loopStart > loopEnd - 1) loopStart = Math.max(0, Math.floor(loopEnd - 1));
+  els.practiceSpeed.value = String(settings.practiceSpeed);
+  els.loopEnabled.checked = loopEnabled;
+  els.loopStart.max = String(Math.floor(duration));
+  els.loopEnd.max = String(Math.floor(duration));
+  els.loopStart.value = String(Math.round(loopStart));
+  els.loopEnd.value = String(Math.round(loopEnd));
+  els.loopStartOut.textContent = formatTime(loopStart);
+  els.loopEndOut.textContent = formatTime(loopEnd);
+  updatePracticeBadge();
+}
 
 async function preloadUrlSfx() {
   if (!audioCtx) return;
@@ -238,6 +295,8 @@ function applySettingsToControls() {
   els.freeRotate.checked = !!settings.free;
   if (els.parryMode) els.parryMode.checked = !!settings.parry;
   if (els.reduceMotion) els.reduceMotion.checked = !!settings.reduceMotion;
+  if (els.practiceSpeed) els.practiceSpeed.value = String(settings.practiceSpeed);
+  updatePracticeControls();
   if (engine) {
     engine.shield.width = settings.shieldWidth * Math.PI / 180;
     engine.setParryEnabled(settings.parry);
@@ -315,23 +374,28 @@ function loop(now) {
 
   if (!paused && !finished) {
     if (SILENT || !music) silentTime += dt;
-    // 音频缓冲可能比谱面 duration 短几毫秒；音乐结束后只依赖 music.time 会永远差最后一步，
-    // 表现为音乐停了、画面也停了，但结算页不出现。这里以“音频确实结束”为准补上最后一段。
-    const audioEnded = !SILENT && music && !music.playing &&
-      music.time >= music.duration - .01;
     const chartTime = currentChartTime();
-    const chartDuration = Number(chart.meta.duration) || 0;
-    const remaining = Math.max(0, chartDuration - chartTime);
-    const t = audioEnded && remaining <= .5
-      ? Math.max(chartTime, chartDuration)
-      : Math.max(0, chartTime);
-    engine.advanceTo(t, inputState());
-    if (audioEnded && engine.status === "playing") {
-      engine.finish(engine.soul.hp > 0);
-    }
-    handleEvents(engine.drainEvents());
-    if (engine.status !== "playing" && !finished) {
-      finishRun(engine.result, engine.status === "cleared");
+    if (loopActive() && chartTime >= loopEnd) {
+      // 段落循环：回到 A 点重新热身，音频一起回到 A 点。
+      startRunAt(loopStart, { keepRaf: true });
+    } else {
+      // 音频缓冲可能比谱面 duration 短几毫秒；音乐结束后只依赖 music.time 会永远差最后一步，
+      // 表现为音乐停了、画面也停了，但结算页不出现。这里以“音频确实结束”为准补上最后一段。
+      const audioEnded = !SILENT && music && !music.playing &&
+        music.time >= music.duration - .01;
+      const chartDuration = Number(chart.meta.duration) || 0;
+      const remaining = Math.max(0, chartDuration - chartTime);
+      const t = audioEnded && remaining <= .5
+        ? Math.max(chartTime, chartDuration)
+        : Math.max(0, chartTime);
+      engine.advanceTo(t, inputState());
+      if (audioEnded && engine.status === "playing") {
+        engine.finish(engine.soul.hp > 0);
+      }
+      handleEvents(engine.drainEvents());
+      if (engine.status !== "playing" && !finished) {
+        finishRun(engine.result, engine.status === "cleared");
+      }
     }
     updateHud();
   }
@@ -340,13 +404,19 @@ function loop(now) {
   if (!finished) raf = requestAnimationFrame(loop);
 }
 
-function beginRun() {
-  cancelAnimationFrame(raf);
+/* 从 startAt（谱面秒）开始一轮。练习模式用它实现“从 A 开始”和段落循环。 */
+function startRunAt(startAt = 0, { keepRaf = false } = {}) {
+  if (!chart) return;
+  const duration = Number(chart.meta.duration) || 0;
+  const begin = Math.max(0, Math.min(Number(startAt) || 0, Math.max(0, duration - .05)));
+  if (!keepRaf) cancelAnimationFrame(raf);
   started = true;
   paused = false;
   finished = false;
   lastResult = null;
-  silentTime = 0;
+  silentTime = begin;
+  runStart = begin;
+  practiceUsed = settings.practiceSpeed !== 1 || loopEnabled || begin > 0;
   pointerAngle = null;
   pressedDirs.length = 0;
   touchDir = null;
@@ -355,6 +425,7 @@ function beginRun() {
   engine.shield.width = settings.shieldWidth * Math.PI / 180;
   engine.setParryEnabled(settings.parry);
   engine.reducedMotion = !!settings.reduceMotion;
+  if (begin > 0) engine.warmUpTo(begin);
   engine.setInput(inputState());
   els.startOverlay.hidden = true;
   els.pauseOverlay.hidden = true;
@@ -366,23 +437,34 @@ function beginRun() {
     els.pauseBtn.setAttribute("aria-label", "暂停");
     els.pauseBtn.title = "暂停";
   }
-  els.hint.hidden = false;
-  els.hint.classList.remove("hidden");
-  clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => els.hint.classList.add("hidden"), 3600);
+  if (!keepRaf) {
+    els.hint.hidden = false;
+    els.hint.classList.remove("hidden");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => els.hint.classList.add("hidden"), 3600);
+  }
 
   if (music) {
+    const offset = Number(chart.meta.offset) || 0;
+    const calibration = settings.calibration / 1000;
     music.stop();
-    music.play(Number(chart.meta.offset) || 0);
+    music.setRate(settings.practiceSpeed || 1);
+    // 让 chartTime = music.time - offset - calibration 从 begin 开始。
+    music.play(Math.max(0, offset + begin + calibration));
     applyVolumes();
   } else {
-    silentTime = 0;
+    silentTime = begin;
   }
   if (sfx) sfx.start();
   updateHud();
   renderer.draw(engine);
   lastFrame = performance.now();
-  raf = requestAnimationFrame(loop);
+  if (!keepRaf) raf = requestAnimationFrame(loop);
+  updatePracticeControls();
+}
+
+function beginRun() {
+  startRunAt(0);
 }
 
 async function loadChartAudio(ctx) {
@@ -547,18 +629,21 @@ function finishRun(result, cleared) {
   }
   els.resultOverlay.hidden = false;
 
-  /* 只有标准模式能上榜；非标准模式仍可本地游玩和保存战绩卡。 */
-  const canRank = !!cleared && !EDITOR_PREVIEW && !SILENT && rankedEligible();
+  /* 只有标准模式（且本轮没用练习功能）能上榜；其余模式仍可本地游玩和保存战绩卡。 */
+  const practice = practiceActive();
+  const canRank = !!cleared && !EDITOR_PREVIEW && !SILENT && rankedEligible() && !practice;
   if (els.uploadScore) els.uploadScore.hidden = !canRank;
   if (els.uploadNote) {
     els.uploadNote.textContent = canRank
       ? ""
-      : (cleared && !EDITOR_PREVIEW && !SILENT
-        ? "自定义模式（盾宽 / 自由旋转 / 关闭精准格挡）不计入排行榜。"
-        : "");
+      : (!cleared || EDITOR_PREVIEW || SILENT
+        ? (practice ? "练习模式不计入排行榜，也不会覆盖本地最佳。" : "")
+        : (practice
+          ? "练习模式（变速 / 段落循环 / 从中段开始）不计入排行榜，也不会覆盖本地最佳。"
+          : "自定义模式（盾宽 / 自由旋转 / 关闭精准格挡）不计入排行榜。"));
   }
 
-  if (cleared) {
+  if (cleared && !practice && !EDITOR_PREVIEW) {
     const prev = readBest(chart.meta.id);
     const prevRank = RANK_VALUE[prev?.rating] || 0;
     const nextRank = RANK_VALUE[rating] || 0;
@@ -627,13 +712,23 @@ async function boot() {
     els.meta.textContent = `${chart.meta.artist} · BPM ${chart.meta.bpm} · Lv.${chart.meta.difficulty}`;
     els.startTitle.textContent = chart.meta.title;
     els.startDesc.textContent = chart.meta.description || "绿色心形固定在战斗框中央，把护盾转向矛来的方向。";
+    loopStart = 0;
+    loopEnd = Number(chart.meta.duration) || 0;
+    loopEnabled = false;
+    updatePracticeControls();
     const localEditorAudio = chart.meta.audio?.kind === "url" && chart.meta.audio.src === "local-audio";
+    const practiceTip = settings.practiceSpeed !== 1
+      ? `当前练习速度 ${PRACTICE_SPEED_LABEL[settings.practiceSpeed]}，成绩不计入排行榜；可在暂停面板改回原速。`
+      : "按方向键 / WASD 举盾，空格暂停；暂停后可开启练习模式：变速、A–B 段落循环、从指定时间开始。";
     els.startNote.textContent = localEditorAudio
       ? "这是编辑器的本地音频引用，浏览器无法把它一起分享；当前会用内置合成曲占位。正式发布前请上传音频并替换 src。"
       : (chart.meta.audio?.kind === "url"
-        ? "自定义音乐加载后会与谱面时钟同步。按方向键 / WASD 举盾，空格暂停。"
-        : "首次会合成一段原创芯片曲，需要一两秒。按方向键 / WASD 举盾，空格暂停。");
-    els.begin.textContent = SILENT ? "静音开始" : (chart.meta.audio?.kind === "url" ? "载入音频并开始" : "合成并开始");
+        ? `自定义音乐加载后会与谱面时钟同步。${practiceTip}`
+        : `首次会合成一段原创芯片曲，需要一两秒。${practiceTip}`);
+    const beginLabel = SILENT ? "静音开始" : (chart.meta.audio?.kind === "url" ? "载入音频并开始" : "合成并开始");
+    els.begin.textContent = settings.practiceSpeed !== 1
+      ? `${beginLabel}（练习 ${PRACTICE_SPEED_LABEL[settings.practiceSpeed]}）`
+      : beginLabel;
     els.begin.disabled = false;
     document.title = `${chart.meta.title} · 节拍护盾`;
 
@@ -642,7 +737,15 @@ async function boot() {
       get engine() { return engine; },
       renderer,
       get state() {
-        return { started, paused, finished, chartTime: currentChartTime(), hud: engine?.hud() || null };
+        return {
+          started, paused, finished,
+          chartTime: currentChartTime(),
+          hud: engine?.hud() || null,
+          practice: practiceActive(),
+          practiceSpeed: settings.practiceSpeed,
+          loop: { enabled: loopEnabled, start: loopStart, end: loopEnd },
+          runStart
+        };
       }
     };
   } catch (e) {
@@ -860,6 +963,43 @@ function bindEvents() {
       renderer.draw(engine);
     }
     saveSettings();
+  });
+
+  const durationNow = () => Math.max(1, Number(chart?.meta?.duration) || 60);
+  els.practiceSpeed?.addEventListener("change", () => {
+    const next = Number(els.practiceSpeed.value) || 1;
+    settings.practiceSpeed = PRACTICE_SPEEDS.includes(next) ? next : 1;
+    if (settings.practiceSpeed !== 1) practiceUsed = true;
+    if (music) music.setRate(settings.practiceSpeed);
+    saveSettings();
+    updatePracticeControls();
+  });
+  els.loopEnabled?.addEventListener("change", () => {
+    loopEnabled = !!els.loopEnabled.checked;
+    if (loopEnabled) practiceUsed = true;
+    updatePracticeControls();
+  });
+  els.loopStart?.addEventListener("input", () => {
+    loopStart = Number(els.loopStart.value) || 0;
+    if (loopEnd - loopStart < 1) loopEnd = Math.min(durationNow(), loopStart + 1);
+    updatePracticeControls();
+  });
+  els.loopEnd?.addEventListener("input", () => {
+    loopEnd = Number(els.loopEnd.value) || 0;
+    if (loopEnd - loopStart < 1) loopStart = Math.max(0, loopEnd - 1);
+    updatePracticeControls();
+  });
+  els.setLoopStart?.addEventListener("click", () => {
+    if (!started || finished) return;
+    const duration = durationNow();
+    loopStart = Math.max(0, Math.min(duration - 1, Math.round(currentChartTime())));
+    if (loopEnd <= loopStart + .5) loopEnd = Math.min(duration, loopStart + 15);
+    updatePracticeControls();
+  });
+  els.jumpLoopStart?.addEventListener("click", () => {
+    if (!chart) return;
+    if (audioCtx?.state === "suspended") audioCtx.resume();
+    startRunAt(loopStart);
   });
 
   window.addEventListener("keydown", (e) => {

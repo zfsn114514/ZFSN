@@ -23,6 +23,7 @@
     <div class="play-track">
       <span id="play-title">正在读取谱面…</span>
       <small id="play-meta">—</small>
+      <span id="practice-badge" class="practice-badge" hidden>练习模式</span>
     </div>
     <div class="play-hud" aria-live="polite">
       <div class="hud-hp">
@@ -91,6 +92,38 @@
             <input id="reduce-motion" type="checkbox">
             <span>减少闪烁 / 震动（光敏感或晕动症）</span>
           </label>
+        </div>
+        <div class="practice-block">
+          <p class="practice-title">练习模式 <span>不计入排行榜，也不覆盖本地最佳</span></p>
+          <div class="settings-grid">
+            <label class="setting-row">
+              <span>练习速度</span>
+              <select id="practice-speed">
+                <option value="1">1.0x · 原速</option>
+                <option value="0.75">0.75x · 慢速</option>
+                <option value="0.5">0.5x · 很慢</option>
+              </select>
+            </label>
+            <label class="setting-check">
+              <input id="loop-enabled" type="checkbox">
+              <span>段落循环（在 A–B 之间反复练）</span>
+            </label>
+            <label class="setting-row">
+              <span>循环 A</span>
+              <input id="loop-start" type="range" min="0" max="60" step="1" value="0">
+              <output id="loop-start-out">0:00</output>
+            </label>
+            <label class="setting-row">
+              <span>循环 B</span>
+              <input id="loop-end" type="range" min="0" max="60" step="1" value="60">
+              <output id="loop-end-out">1:00</output>
+            </label>
+          </div>
+          <div class="practice-actions">
+            <button id="set-loop-start" class="btn ghost" type="button">把 A 设为当前时间</button>
+            <button id="jump-loop-start" class="btn ghost" type="button">从 A 开始练</button>
+          </div>
+          <p class="overlay-note">变速会连同音高一起变低。练习结束仍会显示结算与战绩卡，但只能自己看。</p>
         </div>
         <div class="overlay-actions">
           <button id="resume-btn" class="btn primary">继续</button>

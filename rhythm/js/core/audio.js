@@ -220,6 +220,7 @@ export class MusicPlayer {
     this.offset = 0;
     this.startedAt = 0;
     this.pausedAt = 0;
+    this.rate = 1;
   }
 
   get duration() {
@@ -228,7 +229,24 @@ export class MusicPlayer {
 
   get time() {
     if (!this.playing) return this.pausedAt;
-    return Math.max(0, Math.min(this.duration, this.ctx.currentTime - this.startedAt + this.offset));
+    // time 始终是“音频缓冲里的秒数”，变速时按 rate 折算真实经过时间。
+    const elapsed = (this.ctx.currentTime - this.startedAt) * this.rate;
+    return Math.max(0, Math.min(this.duration, elapsed + this.offset));
+  }
+
+  /* 练习模式变速：0.5x / 0.75x。BufferSource 变速会同时降低音高。 */
+  setRate(rate) {
+    const next = Math.max(.25, Math.min(2, Number(rate) || 1));
+    if (this.playing) {
+      this.offset = this.time;
+      this.startedAt = this.ctx.currentTime;
+    }
+    this.rate = next;
+    if (this.source) {
+      try { this.source.playbackRate.setValueAtTime(next, this.ctx.currentTime); }
+      catch (_) { this.source.playbackRate.value = next; }
+    }
+    return next;
   }
 
   stopSource() {
@@ -252,6 +270,7 @@ export class MusicPlayer {
     }
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer;
+    src.playbackRate.value = this.rate;
     src.connect(this.out);
     this.source = src;
     this.startedAt = this.ctx.currentTime;
