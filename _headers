@@ -259,39 +259,8 @@
   Cache-Control: public, max-age=2592000
 
 # 拟声音频（/asmr/audio/<category>/<tool>/<file>.mp3）：文件名不带哈希，缓存 7 天。
-# ⚠ Cloudflare `_headers` 只支持末段单个 `*` 且不跨 `/`（实测多段 `*/*/*.mp3` 不命中），
-#   所以按 16 个素材目录逐个列出；新增素材目录时在这里补一行。
-/asmr/audio/ear/ear_pick/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/ear/cotton_swab/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/ear/feather/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/ear/brush/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/ear/ear_blow/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/ear/ear_tap/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/ear/ear_whisper/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/water/water_pour/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/water/water_glug/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/water/water_stir/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/nsfw/nsfw_whisper/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/nsfw/nsfw_breath/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/nsfw/nsfw_blow/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/nsfw/nsfw_kiss/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/nsfw/nsfw_heartbeat/*
-  Cache-Control: public, max-age=604800
-/asmr/audio/nsfw/nsfw_sheets/*
+# Cloudflare _headers 的尾部 splat 覆盖其下任意层级目录。
+/asmr/audio/*
   Cache-Control: public, max-age=604800
 
 
