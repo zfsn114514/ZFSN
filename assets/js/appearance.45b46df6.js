@@ -68,7 +68,7 @@
     if (theme === 'nightcity') return { theme: theme, accent: '#ff4d5c', background: '#070d16', motion: true };
     return theme === 'cyberpunk'
       ? { theme: 'cyberpunk', accent: '#f3e600', background: '#080c12', motion: true }
-      : { theme: 'classic', accent: '#ff2d4a', background: '#07070b', motion: true };
+      : { theme: 'classic', accent: '#22d3ee', background: '#0a0f14', motion: true };
   }
   function defaults(theme) { return normalize(themeDefaults(theme)); }
   function normalize(value) {
@@ -76,6 +76,13 @@
     if (value && /^#[0-9a-f]{6}$/i.test(value.accent || '')) result.accent = value.accent;
     if (value && /^#[0-9a-f]{6}$/i.test(value.background || '')) result.background = value.background;
     if (value && typeof value.motion === 'boolean') result.motion = value.motion;
+    /* classic 已改造为青色赛博科技风：把历史遗留的「红黑」默认值平滑迁移为
+       新配色（仅命中旧默认，用户自定义的其他颜色不受影响），
+       避免数据库里旧 appearance 配置把整站又拉回红色。 */
+    if (result.theme === 'classic') {
+      if ((result.accent || '').toLowerCase() === '#ff2d4a') result.accent = '#22d3ee';
+      if ((result.background || '').toLowerCase() === '#07070b') result.background = '#0a0f14';
+    }
     if(window.ZFSNSiteSettings) Object.assign(result, window.ZFSNSiteSettings.normalizeSite(value || {}));
     return result;
   }

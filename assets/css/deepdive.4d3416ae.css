@@ -348,21 +348,6 @@ footer::before{
 ::selection{background:rgba(57,230,200,.85);color:#03110f}
 :focus-visible{outline:1px solid var(--dd-signal);outline-offset:3px}
 
-/* 滚动条：深海青黑细条，thumb 在 #050a11 底上保持可见 */
-*{scrollbar-width:thin;scrollbar-color:#2e6b62 #050a11}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:#050a11}
-::-webkit-scrollbar-thumb{background:#2e6b62;border:2px solid #050a11;border-radius:2px}
-::-webkit-scrollbar-thumb:hover{background:#3a857a}
-
-/* 自动填充：压住浏览器默认浅黄底，输入框底色沿用深潜深色面板 */
-input:-webkit-autofill,textarea:-webkit-autofill,select:-webkit-autofill{
-  -webkit-box-shadow:inset 0 0 0 1000px #0a1820;
-  -webkit-text-fill-color:var(--text);
-  caret-color:var(--dd-signal);
-  transition:background-color 9999s ease-in-out 0s;
-}
-
 /* ── 断点 ───────────────────────────────────────────── */
 @media(max-width:1100px){
   .nav,.topbar.scrolled ~ .nav{width:172px;left:18px}
@@ -411,12 +396,11 @@ input:-webkit-autofill,textarea:-webkit-autofill,select:-webkit-autofill{
 
 /* ── 降级 ───────────────────────────────────────────── */
 @media (prefers-reduced-motion:reduce){
-  .hero::before,.hero::after,.vignette::after,.dd-hint-caret{animation:none}
+  .hero::before,.hero::after,.vignette::after{animation:none}
 }
 html[data-motion=off] .hero::before,
 html[data-motion=off] .hero::after,
-html[data-motion=off] .vignette::after,
-html[data-motion=off] .dd-hint-caret{animation:none}
+html[data-motion=off] .vignette::after{animation:none}
 
 /* ── 补丁：自定义背景图压成水下环境光 ───────────────── */
 html[data-theme=deepdive][data-custom-background=on] body::before{

@@ -178,6 +178,8 @@ html[data-block-theme=on] .topbar .zf-voice-entry.in-topbar:hover{
 }
 
 html[data-block-theme=on] body > .nav button{
+  /* 让 .active::after 的黄色指示线相对按钮居中，而不是相对 .nav 整体偏左 */
+  position:relative;
   color:#eadfc6;
   font-size:12px;
   letter-spacing:.10em;

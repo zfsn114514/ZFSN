@@ -186,9 +186,9 @@
   tailSprite.width = tailSprite.height = 128;
   var tsctx = tailSprite.getContext("2d");
   var tsg = tsctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  tsg.addColorStop(0, "rgba(255,90,115,.5)");
-  tsg.addColorStop(.45, "rgba(255,45,74,.16)");
-  tsg.addColorStop(1, "rgba(255,45,74,0)");
+  tsg.addColorStop(0, "rgba(103,232,249,.5)");
+  tsg.addColorStop(.45, "rgba(34,211,238,.16)");
+  tsg.addColorStop(1, "rgba(34,211,238,0)");
   tsctx.fillStyle = tsg;
   tsctx.fillRect(0, 0, 128, 128);
 
@@ -727,7 +727,7 @@
 
   // 没有图片时用本地生成的 SVG 渐变图占位
   var WPAL = [
-    ["#ff2d4a", "#2a0510"], ["#39d5ff", "#04141d"], ["#ff6b7f", "#1a0410"],
+    ["#22d3ee", "#04222c"], ["#39d5ff", "#04141d"], ["#67e8f9", "#062432"],
     ["#c9cdd9", "#0d0d14"], ["#a855f7", "#120424"], ["#0ea5e9", "#03121f"],
     ["#3fd63f", "#04160a"], ["#ffb547", "#1f1103"]
   ];

@@ -1,0 +1,441 @@
+/* ═══ 2077 主菜单 / ARCHIVE HUD ═════════════════════════════════════════════
+   nightcity 主题 —— 整页按参考图重做：左栏菜单 + 右侧双面板 + 中央留白。
+   特征：切角面板、红(#FF2A54) 主导左栏 / 青(#00F0FF) 主导右栏、
+        荧光黄绿 Logo(#E6FF00)、等宽英文 + 方括号标题、HUD 准星头像框、顶部状态栏。
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#050A14;--bg2:#0A1222;
+  --surface:rgba(9,14,28,.62);--surface2:rgba(13,20,38,.74);
+  --text:#fff;--muted:#A0AABF;--silver:#C9D4E6;
+  --line:rgba(0,240,255,.22);--line2:rgba(0,240,255,.46);
+  --red:#FF2A54;--red-soft:#FF6B87;
+  --cyan:#00F0FF;--c1:#E6FF00;--signal:#E6FF00;--r:0;
+  --nc-yellow:#E6FF00;--nc-cyan:#00F0FF;
+  --nc-card:#0d1e2d;--nc-card-hi:#12263a;
+  --cp-cut:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));
+  --cp-cut-sm:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+  --cp-mono:ui-monospace,Consolas,"SF Mono",Menlo,"Cascadia Mono","Roboto Mono",monospace;
+  --cp-left:44px;--cp-top:96px;--cp-w:min(26vw,360px);
+}
+
+/* ── 全屏雨夜街景 ───────────────────────────────────────────────────────── */
+body{background:var(--bg);font-family:'Segoe UI','Microsoft YaHei',sans-serif}
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(5,10,20,.74) 0%,rgba(5,10,20,.26) 36%,rgba(5,10,20,.52) 70%,rgba(5,10,20,.9) 100%),
+    url('../backgrounds/nightcity-street.jpg') center center / cover no-repeat;
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:
+    linear-gradient(rgba(0,240,255,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,240,255,.03) 1px,transparent 1px);
+  background-size:56px 56px;
+}
+canvas#bg,.grain,.glow{display:none}
+.vignette{background:radial-gradient(ellipse at 50% 45%,transparent 42%,rgba(0,0,0,.58))}
+
+/* ── 顶部状态栏 ─────────────────────────────────────────────────────────── */
+.topbar,.topbar.scrolled{
+  position:fixed;left:0;right:0;top:0;height:46px;padding:0 var(--cp-left);
+  background:linear-gradient(180deg,rgba(5,10,20,.82),transparent);
+  border:0;box-shadow:none;backdrop-filter:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.topbar:after{display:none}
+.topbar .mark,.topbar .mark-label,.topbar .dd-top-actions{display:none}
+.terminal-rail{display:none}
+.terminal-tag{
+  /* 绝对居中：顶栏里「ZF语音」入口带 margin-right:auto，静态流会把状态串挤到右侧 */
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;
+  display:block;                     /* 基础样式默认隐藏它，必须显式恢复 */
+  font-size:0;line-height:0;           /* 隐藏原文案，改由 ::before 输出状态串 */
+  white-space:nowrap;
+}
+.terminal-tag::before{
+  content:"SYS_STATUS: ONLINE  //  LAT 35.6895  //  VER 2.07";
+  font:11px/1 var(--cp-mono);letter-spacing:.2em;color:var(--cyan);
+  text-shadow:0 0 12px rgba(0,240,255,.55);
+}
+.terminal-tag::after{
+  content:"";display:inline-block;width:6px;height:6px;margin-left:10px;
+  background:var(--red);vertical-align:1px;box-shadow:0 0 10px var(--red);
+  animation:nc-rec 1.6s steps(2) infinite;
+}
+@keyframes nc-rec{0%,60%{opacity:1}61%,100%{opacity:.15}}
+/* 状态栏两侧的装饰刻度线 */
+.topbar::before{
+  content:"";position:absolute;left:var(--cp-left);right:var(--cp-left);top:50%;height:1px;
+  background:repeating-linear-gradient(90deg,rgba(0,240,255,.35) 0 6px,transparent 6px 12px);
+  -webkit-mask-image:linear-gradient(90deg,#000 0 18%,transparent 30%,transparent 70%,#000 82% 100%);
+  mask-image:linear-gradient(90deg,#000 0 18%,transparent 30%,transparent 70%,#000 82% 100%);
+  pointer-events:none;
+}
+
+/* ── 全局导航（其它页面用；首页主菜单在左栏）─────────────────────────── */
+.nav,.topbar.scrolled ~ .nav{top:56px;right:var(--cp-left);gap:4px;counter-reset:nav}
+.nav button{
+  counter-increment:nav;border-radius:0;letter-spacing:.08em;padding:9px 12px;
+  color:var(--muted);font-size:11px;background:rgba(9,14,28,.6);
+  border:1px solid var(--line);clip-path:var(--cp-cut-sm);
+  transition:background .14s,color .14s,border-color .14s,transform .14s;
+}
+.nav button:before{content:"0" counter(nav);font:9px var(--cp-mono);opacity:.65;margin-right:6px;color:var(--cyan)}
+.nav button:hover{color:var(--cyan);border-color:var(--line2);background:rgba(0,240,255,.09);transform:translateY(-2px)}
+.nav button.active{color:var(--signal);border-color:rgba(230,255,0,.5);background:rgba(230,255,0,.08)}
+.nav button.active:after{left:0;bottom:0;transform:none;width:100%;height:2px;border-radius:0;box-shadow:none;background:var(--signal)}
+body[data-page=home]>.nav{display:none}
+
+/* ── 页面容器 ───────────────────────────────────────────────────────────── */
+.page{padding:112px 48px 80px}
+.wrap{max-width:1180px}
+.page.active{animation:nc-enter .26s ease-out both}
+@keyframes nc-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+#wipe{background:rgba(5,10,20,.93);transition:opacity .1s linear}
+#wipe .sweep{height:1px;top:35%;background:var(--cyan);box-shadow:0 0 14px rgba(0,240,255,.5)}
+#wipe.on .sweep{animation:nc-sweep .22s ease-out both}
+@keyframes nc-sweep{from{opacity:0;transform:translateY(-30vh) scaleX(.4)}45%{opacity:.7}to{opacity:0;transform:translateY(50vh) scaleX(1)}}
+
+.phead{position:relative;text-align:left;margin-bottom:32px;padding:0 100px 26px 0;border-bottom:1px solid var(--line2)}
+.phead:before{content:attr(data-index);position:absolute;right:0;top:-17px;font:90px/1 var(--cp-mono);color:rgba(0,240,255,.1);pointer-events:none}
+.phead h2{
+  color:var(--signal);background:none;font-size:clamp(30px,4vw,54px);font-weight:800;letter-spacing:.01em;line-height:1.2;
+  text-shadow:2px 0 0 rgba(0,240,255,.55),-2px 0 0 rgba(255,42,84,.45),0 0 34px rgba(230,255,0,.22);
+}
+.phead::after{
+  content:"";position:absolute;left:0;bottom:-1px;height:4px;width:min(340px,60%);
+  background:repeating-linear-gradient(-45deg,var(--nc-yellow) 0 9px,#101318 9px 12px,var(--nc-cyan) 12px 18px,#101318 18px 21px);
+  opacity:.85;
+}
+.phead .kicker{color:var(--cyan);font:10px var(--cp-mono);letter-spacing:.26em;margin-bottom:14px}
+.phead p{font-size:12px;color:var(--muted);line-height:1.9;margin-top:14px;letter-spacing:.03em}
+.heading-cursor{display:none}
+
+/* ══ 首页：左栏菜单 + 右侧双面板 + 中央留白 ══════════════════════════════ */
+#page-home{padding:0;min-height:100vh}
+#page-home.active{display:block}
+/* z-index:5 让面板压在弹幕层（z-index:3）之上，弹幕只在中央留白处飘 */
+.hero{position:relative;z-index:5;max-width:none;margin:0;padding:0 var(--cp-left) 60px;min-height:100vh;text-align:left}
+.profile-header{display:contents}
+.profile-eyebrow{display:none}
+
+/* 左栏 —— Logo
+   ⚠ 必须带 html[data-theme=nightcity] 前缀：site-experience.css 里有
+   `html[data-theme=nightcity] .hero .name{width:min(var(--site-logo-size,470px),100%)}`，
+   app.css 里有 `.hero .name{position:relative;display:inline-block}`，两者都会盖掉裸选择器。 */
+html[data-theme=nightcity] .hero .name{
+  position:absolute;left:var(--cp-left);top:var(--cp-top);margin:0;
+  width:min(300px,calc(var(--cp-w) - 20px));max-width:none;line-height:0;
+  opacity:1;transform:none;font-style:normal;text-shadow:none;background:none;
+}
+html[data-theme=nightcity] .hero .name:after{display:none}
+html[data-theme=nightcity] .hero .name .name-text{display:none}
+html[data-theme=nightcity] .hero .name .nightcity-logo{
+  display:block;width:100%;height:auto;
+  filter:drop-shadow(0 0 18px rgba(230,255,0,.35));
+  animation:nc-holo 4.8s ease-in-out infinite;
+}
+@keyframes nc-holo{0%,100%{opacity:.9}50%{opacity:1}}
+
+/* 左栏 —— PERSONAL ARCHIVE / [个人档案]
+   纵向间距按 Logo 实际高度(94px)紧凑排布：菜单底边必须留在
+   左下角「切换风格」悬浮窗（y≈632）之上。 */
+.game-menu-edition{
+  position:absolute;left:var(--cp-left);top:calc(var(--cp-top) + 110px);
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:var(--cp-w);margin:0;
+}
+.game-menu-edition span{
+  font:10px/1 var(--cp-mono);letter-spacing:.34em;color:var(--cyan);text-transform:uppercase;margin:0;
+}
+.game-menu-edition strong{
+  font-size:clamp(26px,2.6vw,38px);font-weight:900;letter-spacing:.06em;color:#fff;line-height:1.15;
+  font-style:normal;transform:none;text-shadow:none;
+}
+.game-menu-edition strong:before{content:"[";color:var(--red);margin-right:6px}
+.game-menu-edition strong:after{content:"]";color:var(--red);margin-left:6px}
+
+/* 左栏 —— 引言 */
+.hero .tagline{
+  position:absolute;left:var(--cp-left);top:calc(var(--cp-top) + 186px);
+  width:var(--cp-w);margin:0;min-height:40px;text-align:left;
+  font-size:12px;line-height:1.85;color:var(--muted);letter-spacing:.04em;
+}
+.caret{background:var(--red);height:13px;width:6px;animation:nc-caret 1.06s steps(2) infinite}
+@keyframes nc-caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+/* 左栏 —— 主菜单（参考图 01 / 作品 WORKS 样式）
+   高度刻意收紧：菜单底边必须留在左下角「切换风格」悬浮窗（y≈632）之上。 */
+.game-main-menu{
+  position:absolute;left:var(--cp-left);top:calc(var(--cp-top) + 240px);
+  width:var(--cp-w);display:flex;flex-direction:column;gap:5px;counter-reset:nc-menu;
+}
+.game-main-menu a{
+  counter-increment:nc-menu;position:relative;isolation:isolate;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:9px 18px;min-height:0;text-decoration:none;
+  background:var(--surface);border:1px solid var(--line);border-left:2px solid rgba(255,42,84,.55);
+  clip-path:var(--cp-cut);
+  transition:border-color .16s,background .16s,transform .16s,box-shadow .16s;
+}
+.game-main-menu a:before{
+  content:"0" counter(nc-menu) " /";
+  font:10px/1 var(--cp-mono);letter-spacing:.14em;color:var(--red);flex:none;
+  position:static;width:auto;height:auto;background:none;opacity:1;clip-path:none;
+}
+.game-main-menu a span{flex:1;min-width:0;font-size:15px;font-weight:700;letter-spacing:.08em;color:#fff}
+.game-main-menu a small{
+  font:9px/1 var(--cp-mono);letter-spacing:.2em;color:#C9D4E6;text-transform:uppercase;
+  flex:none;max-width:none;opacity:1;margin:0;overflow-wrap:normal;
+}
+.game-main-menu a:after{display:none}
+.game-main-menu a:hover,.game-main-menu a:focus-visible{
+  outline:none;border-color:var(--red);background:rgba(255,42,84,.1);transform:translateX(4px);
+  box-shadow:0 0 22px rgba(255,42,84,.22);animation:none;
+}
+.game-main-menu a:hover:before,.game-main-menu a:focus-visible:before{background:none;left:auto;opacity:1;animation:none}
+.game-main-menu a:hover small,.game-main-menu a:focus-visible small{color:var(--red-soft)}
+.game-main-menu a:first-child{
+  border-color:var(--red);border-left-width:3px;background:rgba(255,42,84,.12);
+  box-shadow:0 0 26px rgba(255,42,84,.28),inset 0 0 22px rgba(255,42,84,.1);
+}
+.game-main-menu a:first-child small{color:var(--red-soft)}
+.game-main-menu a:active{background:rgba(255,42,84,.2)}
+.game-menu-hint{
+  display:flex;gap:16px;margin-top:6px;padding:0 0 0 4px;border:0;
+  font:10px/1 var(--cp-mono);letter-spacing:.18em;color:#C9D4E6;
+}
+.game-menu-hint span:before{content:"";display:inline-block;width:5px;height:5px;margin-right:7px;background:var(--cyan);vertical-align:1px}
+
+/* 桌面端隐藏：参考图左下角只有「切换风格」悬浮窗，这两个按钮会压住菜单末项 */
+.profile-actions{display:none}
+.portal-label,.hero>.links,.hero>.home-stats{display:none}
+
+/* 右侧面板 1 —— HUD 准星头像卡
+   ⚠ 同样必须带主题前缀：site-experience.css 的
+   `html[data-theme=nightcity] .profile-visual{width:max(220px,...)}` 与
+   app.css 的 `.hero .profile-visual{position:relative;display:inline-block}` 都会盖掉裸选择器。 */
+html[data-theme=nightcity] .profile-visual{
+  position:absolute;right:var(--cp-left);top:var(--cp-top);width:var(--cp-w);max-width:none;
+  padding:18px 20px 16px;border:1px solid var(--line2);opacity:1;
+  background:var(--surface);clip-path:var(--cp-cut);
+  box-shadow:0 0 34px rgba(0,240,255,.14);
+}
+/* ⚠ app.css 的 `.hero .profile-visual::before` 把它做成铺满面板的绝对定位蒙层
+   （inset:-18px），`::after` 则带 left:50%/top:50%/transform —— 只改 position:static
+   不够，transform 对 static 元素依然生效，会把内容推到面板左缘。必须一并重置。 */
+html[data-theme=nightcity] .hero .profile-visual:before{
+  content:"IDENTITY // VERIFIED";display:block;text-align:center;margin-bottom:12px;
+  position:static;width:auto;height:auto;left:auto;top:auto;right:auto;bottom:auto;
+  inset:auto;transform:none;
+  font:9px/1 var(--cp-mono);letter-spacing:.24em;color:var(--cyan);
+}
+html[data-theme=nightcity] .hero .avatar-stage{width:150px;height:150px;margin:0 auto 10px;position:relative}
+.avatar-wrap{inset:0}
+html[data-theme=nightcity] .hero .profile-visual .face,
+html[data-theme=nightcity] .hero .profile-visual .face img{border-radius:0;clip-path:none;border:0}
+html[data-theme=nightcity] .hero .profile-visual .face.front img{border:2px solid var(--cyan);box-shadow:0 0 24px rgba(0,240,255,.4)}
+html[data-theme=nightcity] .hero .profile-visual .face.back{background:var(--surface2);border-color:var(--red)}
+/* 四角准星 */
+html[data-theme=nightcity] .hero .rings{display:block;inset:-12px;border:0}
+html[data-theme=nightcity] .hero .rings::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(var(--cyan),var(--cyan)) left top/22px 2px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) left top/2px 22px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right top/22px 2px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right top/2px 22px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) left bottom/22px 2px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) left bottom/2px 22px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right bottom/22px 2px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right bottom/2px 22px no-repeat;
+}
+.ring{display:none}
+html[data-theme=nightcity] .hero .flip-hint{margin:0 0 10px;text-align:center;color:var(--muted);font:8px/1 var(--cp-mono);letter-spacing:.14em}
+/* USER_ID / STATUS / ROLE
+   ⚠ app.css 的 `.hero .profile-visual::after{width:46px;position:absolute}` 特异性更高，必须带主题前缀盖掉。 */
+/* USER_ID / STATUS / ROLE —— 参考图是三列并排一行，堆叠会多占约 90px 高度 */
+html[data-theme=nightcity] .hero .profile-visual::after{
+  content:"USER_ID: ZFSN  ·  STATUS: ONLINE  ·  ROLE: ARCHIVIST";
+  white-space:normal;display:block;margin-top:2px;padding-top:10px;
+  position:static;width:auto;height:auto;left:auto;top:auto;right:auto;bottom:auto;
+  inset:auto;transform:none;
+  border-top:1px dashed rgba(0,240,255,.3);
+  font:9px/1.5 var(--cp-mono);letter-spacing:.08em;color:var(--cyan);text-align:center;
+}
+/* app.css 的 `.hero .name::before` 是 Logo 外圈的红框蒙层，与参考图不符，去掉 */
+html[data-theme=nightcity] .hero .name::before{display:none}
+
+/* 右侧面板 2 —— ABOUT ME（top 取头像卡底边 386 + 20px 间距，避免两块重叠） */
+.hero .home-about{
+  position:absolute;right:var(--cp-left);top:calc(var(--cp-top) + 306px);width:var(--cp-w);
+  max-width:none;margin:0;padding:18px 20px;text-align:left;
+  border:1px solid var(--line2);border-top:2px solid var(--cyan);border-radius:0;
+  background:var(--surface);clip-path:var(--cp-cut);
+  box-shadow:0 0 30px rgba(0,240,255,.1);
+}
+.ha-in{display:flex;flex-direction:column;gap:12px}
+.ha-k{
+  font:10px/1 var(--cp-mono);letter-spacing:.24em;color:var(--cyan);
+  display:flex;align-items:center;gap:10px;
+}
+.ha-k:after{content:"";flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--line2) 0 4px,transparent 4px 8px)}
+.ha-b{font-size:12px;line-height:1.85;color:var(--silver);letter-spacing:.03em}
+.ha-b:empty{display:none}
+/* 标签条：CREATOR / GAMER / VRCHATTER */
+.ha-in::after{
+  content:"CREATOR  ·  GAMER  ·  VRCHATTER";
+  align-self:flex-start;margin-top:2px;padding:6px 12px;
+  border:1px solid var(--line2);background:rgba(0,240,255,.08);
+  font:9px/1 var(--cp-mono);letter-spacing:.2em;color:var(--cyan);
+  clip-path:var(--cp-cut-sm);
+}
+
+/* ══ 其它页面（作品 / 相册 / B站 / Steam / 留言 / 应用）══════════════════ */
+.gfilter{background:linear-gradient(160deg,var(--nc-card-hi),var(--nc-card) 62%);border:0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);border-radius:0;box-shadow:none;padding:14px 0}
+.gsearch input,.gview,.gviewbtn,.gtag,.gclear,.gitem,.gtl-item,.gtl-thumb,.bprofile,.bstat,.btools,.bseg,.sseg,.stat,.vcard,.sgame,.rcard,.xcard,.xbox-hero,.modal,.btn,.backbtn,.data-refresh,.wd-media,.wd-side,.wd-share,.wd-like,.wd-nav a,.wd-thumbs button{border-radius:0}
+.gsearch input{background:rgba(6,16,25,.7);border-color:var(--line);color:#fff}
+.gview{background:transparent;border-color:var(--line2);padding:0}
+.gviewbtn.on{background:rgba(0,240,255,.12);color:var(--cyan);box-shadow:inset 0 -1px var(--cyan)}
+.gtag.on{color:var(--cyan);border-color:var(--cyan);background:rgba(0,240,255,.06);box-shadow:none}
+.gitem,.vcard,.sgame,.rcard,.xcard,.bprofile,.gtl-item,.stat,.bstat,.modal{
+  border-color:rgba(0,240,255,.28);
+  background:linear-gradient(160deg,var(--nc-card-hi),var(--nc-card) 62%);
+  box-shadow:0 10px 30px rgba(2,6,10,.55),inset 0 1px 0 rgba(0,240,255,.08);
+}
+.gitem:hover,.vcard:hover,.sgame:hover,.rcard:hover,.xcard:hover{
+  border-color:var(--nc-yellow);transform:translateY(-2px);
+  box-shadow:0 16px 40px rgba(2,6,10,.6),0 0 0 1px rgba(230,255,0,.35),0 0 30px rgba(230,255,0,.12);
+}
+.gitem .t,.vcard .t,.card-title,.wd-title,.wt-t{color:#eaf6f4}
+.gitem .pill,.gact,.gbadge span{border-radius:0;border-color:var(--line);background:rgba(6,16,25,.85)}
+.gtl-year,.gtl-mon{color:var(--signal)}
+.gtl-item:hover{border-color:var(--cyan);background:rgba(0,240,255,.06);box-shadow:none}
+.gtl-date{color:var(--cyan);font-family:var(--cp-mono)}
+.btn,.backbtn,.data-refresh{color:var(--signal);border-color:var(--line2);background:rgba(7,17,26,.8);box-shadow:none}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.modal{background:#08152}
+footer{position:relative;border-top:0;font-family:var(--cp-mono);color:var(--muted);letter-spacing:.1em;padding-top:20px}
+footer::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:3px;
+  background:repeating-linear-gradient(-45deg,rgba(230,255,0,.75) 0 10px,transparent 10px 16px);
+  opacity:.5;
+}
+.information-card{border-radius:0!important}
+.lb-box,.lb-close,.lb-arrow,#danmaku-toggle{border-radius:0}
+
+/* ══ 质感：扫描线 / 光带 / 雨夜微尘 ═════════════════════════════════════ */
+.vignette::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:190px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(0,240,255,.05) 45%,rgba(255,42,84,.07) 52%,rgba(0,240,255,.05) 58%,transparent);
+  animation:nc-scan 8s linear infinite;will-change:transform;
+}
+@keyframes nc-scan{from{transform:translateY(-200px)}to{transform:translateY(110vh)}}
+.vignette::after{
+  content:"";position:absolute;inset:-12%;pointer-events:none;opacity:.5;
+  background-image:
+    radial-gradient(circle,rgba(0,240,255,.5) 0 1px,transparent 1.6px),
+    radial-gradient(circle,rgba(230,255,0,.32) 0 .8px,transparent 1.4px);
+  background-size:230px 270px,160px 190px;
+  animation:nc-drift 26s linear infinite alternate;
+}
+@keyframes nc-drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-60px,42px,0)}}
+::selection{background:rgba(230,255,0,.92);color:#050A14}
+:focus-visible{outline:1px dashed var(--nc-cyan);outline-offset:3px}
+
+/* ══ 响应式 ══════════════════════════════════════════════════════════════ */
+@media(max-width:1180px){
+  :root{--cp-left:26px;--cp-w:min(32vw,330px)}
+  .terminal-tag::before{content:"SYS_STATUS: ONLINE  //  VER 2.07";letter-spacing:.14em}
+}
+@media(max-width:900px){
+  :root{--cp-left:18px;--cp-w:min(40vw,300px)}
+  .hero .avatar-stage{width:120px;height:120px}
+  .game-main-menu a{padding:8px 14px}
+  .game-main-menu a span{font-size:13px}
+}
+/* 窄屏：放弃左右分栏，回归纵向流式布局 */
+@media(max-width:760px){
+  :root{--cp-left:16px}
+  .topbar,.topbar.scrolled{height:44px;padding:0 16px}
+  .terminal-tag::before{content:"SYS_STATUS: ONLINE";letter-spacing:.12em;font-size:10px}
+  .terminal-tag::after{display:none}
+  .nav,.topbar.scrolled ~ .nav{
+    top:auto;right:0;left:0;bottom:0;background:rgba(5,10,20,.94);
+    border-top:1px solid var(--line2);padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px));
+    gap:3px;box-shadow:0 -8px 25px rgba(0,0,0,.4);
+  }
+  .nav button{padding:8px 2px 6px;font-size:10px;gap:5px;clip-path:none;border:0;background:none}
+  .nav button:before{display:none}
+  .nav button.active{background:rgba(255,42,84,.12);color:var(--signal);border-color:transparent}
+  .nav button.active:after{left:18%;right:18%;top:0;bottom:auto;width:64%;height:2px;border-radius:0}
+  .nav button:hover{transform:none}
+  .page{padding:88px 16px calc(100px + env(safe-area-inset-bottom,0px))}
+  #page-home{padding:0 16px calc(100px + env(safe-area-inset-bottom,0px))}
+  .phead{padding:0 60px 22px 0;margin-bottom:25px}
+  .phead:before{font-size:66px;top:-2px}
+  .phead h2{font-size:33px}
+  .phead p{font-size:11px}
+
+  /* 纵向堆叠：flex 列 + order 纠正 DOM 顺序（头像在 DOM 里排在 Logo 之前）
+     ⚠ 同样带主题前缀，否则压不过 site-experience.css / app.css 的高特异性规则。 */
+  html[data-theme=nightcity] .hero{position:static;z-index:auto;padding:70px 0 0;min-height:0;display:flex;flex-direction:column;text-align:left}
+  html[data-theme=nightcity] .hero .name,
+  html[data-theme=nightcity] .game-menu-edition,
+  html[data-theme=nightcity] .hero .tagline,
+  html[data-theme=nightcity] .game-main-menu,
+  html[data-theme=nightcity] .profile-actions,
+  html[data-theme=nightcity] .hero .profile-visual,
+  html[data-theme=nightcity] .hero .home-about{position:static;width:auto;max-width:none;top:auto;left:auto;right:auto;margin:0}
+  html[data-theme=nightcity] .hero .name{order:1;width:min(260px,72%);margin-bottom:10px}
+  html[data-theme=nightcity] .game-menu-edition{order:2;margin-bottom:12px}
+  html[data-theme=nightcity] .hero .tagline{order:3;margin-bottom:18px;min-height:0}
+  html[data-theme=nightcity] .hero .profile-visual{order:4;margin-bottom:14px;padding:18px 16px}
+  html[data-theme=nightcity] .hero .profile-visual::after{font-size:9px;letter-spacing:.1em}
+  html[data-theme=nightcity] .hero .avatar-stage{width:120px;height:120px}
+  html[data-theme=nightcity] .game-main-menu{order:5;margin-bottom:18px}
+  html[data-theme=nightcity] .profile-actions{order:6;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  html[data-theme=nightcity] .profile-actions a{
+    display:inline-flex;align-items:center;justify-content:space-between;
+    min-width:0;flex:1;padding:11px 12px;gap:10px;font-size:11px;font-weight:700;
+    text-decoration:none;letter-spacing:.1em;clip-path:var(--cp-cut-sm);
+    border:1px solid var(--line2);transition:transform .14s,background .14s;
+  }
+  .terminal-primary{background:rgba(255,42,84,.16);color:#fff;border-color:var(--red)}
+  .terminal-secondary{background:rgba(0,240,255,.1);color:var(--cyan)}
+  html[data-theme=nightcity] .hero .home-about{order:7;margin-bottom:18px;padding:16px}
+
+  .gfilter{padding:11px}
+  .gviewbtn{padding:10px 12px}
+  .gallery{column-width:140px;column-gap:12px}
+  .gitem{margin-bottom:12px}
+  .gitem .gmeta{padding:24px 10px 12px}
+  .gitem .gt{font-size:12px}
+  .gitem .gs{font-size:10px}
+  .gtag{font-size:10px;padding:5px 9px}
+  .gtl-date{font-size:9px}
+  footer{padding-left:0}
+}
+
+/* 降级：关动效 / 系统减弱动效 */
+@media(prefers-reduced-motion:reduce){
+  .page.active,.hero .name.reveal{animation:none;opacity:1}
+  .reveal{animation-duration:.01ms!important;animation-delay:0s!important}
+  .vignette::before,.vignette::after,.hero .name .nightcity-logo,.caret,.terminal-tag::after{animation:none}
+  .nav button:hover,.gitem:hover,.vcard:hover,.sgame:hover,.rcard:hover,.xcard:hover,
+  .game-main-menu a:hover,.game-main-menu a:focus-visible,.profile-actions a:hover{transform:none}
+}
+html[data-motion=off] .vignette::before,
+html[data-motion=off] .vignette::after,
+html[data-motion=off] .hero .name .nightcity-logo,
+html[data-motion=off] .caret,
+html[data-motion=off] .terminal-tag::after{animation:none}
+html[data-motion=off] .nav button:hover,
+html[data-motion=off] .gitem:hover,
+html[data-motion=off] .vcard:hover,
+html[data-motion=off] .sgame:hover,
+html[data-motion=off] .rcard:hover,
+html[data-motion=off] .xcard:hover,
+html[data-motion=off] .game-main-menu a:hover,
+html[data-motion=off] .game-main-menu a:focus-visible,
+html[data-motion=off] .profile-actions a:hover{transform:none}

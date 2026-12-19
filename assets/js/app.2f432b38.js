@@ -186,9 +186,9 @@
   tailSprite.width = tailSprite.height = 128;
   var tsctx = tailSprite.getContext("2d");
   var tsg = tsctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  tsg.addColorStop(0, "rgba(255,90,115,.5)");
-  tsg.addColorStop(.45, "rgba(255,45,74,.16)");
-  tsg.addColorStop(1, "rgba(255,45,74,0)");
+  tsg.addColorStop(0, "rgba(103,232,249,.5)");
+  tsg.addColorStop(.45, "rgba(34,211,238,.16)");
+  tsg.addColorStop(1, "rgba(34,211,238,0)");
   tsctx.fillStyle = tsg;
   tsctx.fillRect(0, 0, 128, 128);
 
@@ -715,8 +715,6 @@
       el = document.createElement("div");
       el.id = "ztoast";
       el.className = "ztoast";
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -727,7 +725,7 @@
 
   // 没有图片时用本地生成的 SVG 渐变图占位
   var WPAL = [
-    ["#ff2d4a", "#2a0510"], ["#39d5ff", "#04141d"], ["#ff6b7f", "#1a0410"],
+    ["#22d3ee", "#04222c"], ["#39d5ff", "#04141d"], ["#67e8f9", "#062432"],
     ["#c9cdd9", "#0d0d14"], ["#a855f7", "#120424"], ["#0ea5e9", "#03121f"],
     ["#3fd63f", "#04160a"], ["#ffb547", "#1f1103"]
   ];
@@ -1013,10 +1011,7 @@
     }).catch(function(e){
       // 作品墙是多列布局，占满宽度要用 column-span（不能用 grid-column）
       gallery.innerHTML = '<div class="wcmt-empty" style="column-span:all">' +
-        '<div>作品加载失败：' + esc(e.message || "未知错误") + '</div>' +
-        '<button type="button" class="data-refresh" id="works-retry">↻ 重试</button></div>';
-      var retry = gallery.querySelector("#works-retry");
-      if (retry) retry.addEventListener("click", loadGallery);
+        '作品加载失败：' + esc(e.message || "未知错误") + '</div>';
     });
   }
 
@@ -2858,7 +2853,6 @@
   var gmask = $("#gmask"), gname = $("#gmname"), gtext = $("#gmtext");
   var gmloc = $("#gmloc"), gmerr = $("#gmerr"), gsubmit = $("#gsubmit");
   var gmorewrap = $("#gmorewrap"), gmorebtn = $("#gmorebtn"), gmoretxt = $("#gmoretxt");
-  var modalOpener = null;   // 打开弹窗前的焦点元素，关闭后归还
 
   var MSG_ALL = [];
   var MSG_SHOWN = 0;
@@ -3444,13 +3438,10 @@
     }).catch(function(e){
       glist.innerHTML = '<div class="gempty"><span class="ic">⚠</span>' +
         '<div class="t">留言服务暂时连不上</div>' +
-        '<div style="margin-top:12px;font-size:11.5px;color:var(--muted);line-height:2;text-align:left;max-width:460px;margin-left:auto;margin-right:auto">' +
+        '<div style="margin-top:12px;font-size:11.5px;color:#7a7a8c;line-height:2;text-align:left;max-width:460px;margin-left:auto;margin-right:auto">' +
         backendHelp() +
-        '<div style="margin-top:10px;color:var(--muted);font-size:10.5px">技术信息：' + esc(e.message) + '</div>' +
-        '</div>' +
-        '<button type="button" class="data-refresh" id="g-retry" style="margin-top:14px">↻ 重试</button></div>';
-      var retry = glist.querySelector("#g-retry");
-      if (retry) retry.addEventListener("click", loadMessages);
+        '<div style="margin-top:10px;color:#3f3f4d;font-size:10.5px">技术信息：' + esc(e.message) + '</div>' +
+        '</div></div>';
       if (gcount) gcount.textContent = "—";
     });
   }
@@ -3468,7 +3459,6 @@
 
   function openModal(){
     gmerr.textContent = "";
-    modalOpener = document.activeElement;
     gmask.classList.add("on");
     document.body.classList.add("locked");
     ensureMe();
@@ -3489,10 +3479,6 @@
     // 关弹窗时如果还在录，必须停 —— 否则麦克风指示灯一直亮
     if (mediaRecorder && mediaRecorder.state === "recording"){
       mediaRecorder.stop();
-    }
-    // 焦点归还到打开弹窗的按钮，避免 Tab 落到背景页面
-    if (modalOpener && modalOpener.focus){
-      try { modalOpener.focus(); } catch (_) { /* 元素可能已移除 */ }
     }
   }
 
@@ -3621,15 +3607,7 @@
   $("#gclose").addEventListener("click", closeModal);
   gmask.addEventListener("click", function(e){ if (e.target === gmask) closeModal(); });
   document.addEventListener("keydown", function(e){
-    if (!gmask.classList.contains("on")) return;
-    if (e.key === "Escape"){ closeModal(); return; }
-    if (e.key !== "Tab") return;
-    // 焦点陷阱：Tab / Shift+Tab 循环在弹窗内，不落到背景页面
-    var focusable = gmask.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
-    if (!focusable.length) return;
-    var first = focusable[0], last = focusable[focusable.length - 1];
-    if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    if (e.key === "Escape" && gmask.classList.contains("on")) closeModal();
   });
 
   gtext.addEventListener("input", function(){

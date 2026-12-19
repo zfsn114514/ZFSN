@@ -126,8 +126,7 @@ html[data-theme=galaxy] .ring.r2{
   background:conic-gradient(from 180deg,transparent 0deg,#8b7cff 70deg,transparent 150deg,transparent 360deg);
   opacity:.5;animation-duration:12s;
 }
-/* 原色 #5f688c 在 #05060f 底上对比约 3.70:1，未达 AA；提亮到 #8b93b5 约 6.68:1 */
-html[data-theme=galaxy] .flip-hint{color:#8b93b5}
+html[data-theme=galaxy] .flip-hint{color:#5f688c}
 
 /* ── 名字与标语 ─────────────────────────────────────────────────── */
 html[data-theme=galaxy] .name{
@@ -176,7 +175,7 @@ html[data-theme=galaxy] .card .s{color:#7f88ab;font-size:10.5px;letter-spacing:.
 html[data-theme=galaxy] .card .arrow{color:#7f88ab}
 html[data-theme=galaxy] .card:hover .arrow{color:#eef1ff}
 html[data-theme=galaxy] .portal-label{color:#7f88ab}
-html[data-theme=galaxy] .portal-label .portal-count{color:#8b93b5}
+html[data-theme=galaxy] .portal-label .portal-count{color:#5f688c}
 html[data-theme=galaxy] .portal-label .portal-more{color:#9aa2c4}
 
 /* ── 数据概览卡（B站 / Steam / Xbox） ───────────────────────────── */
@@ -255,9 +254,7 @@ html[data-theme=galaxy][data-custom-background=on] body::before{
   html[data-theme=galaxy] #page-home.active{padding-top:104px}
 }
 @media(prefers-reduced-motion:reduce){
-  html[data-theme=galaxy] .ring,
-  html[data-theme=galaxy] .avatar-stage::after,
-  html[data-theme=galaxy] .page.active{animation:none}
+  html[data-theme=galaxy] .ring{animation:none}
 }
 
 /* ── 头像背后的紫雾 ─────────────────────────────────────────────── */
@@ -338,16 +335,6 @@ html[data-theme=galaxy] footer{
 /* ── 打字光标与选中文字：统一紫色 ───────────────────────────────── */
 html[data-theme=galaxy] ::selection{background:rgba(139,124,255,.35);color:#fff}
 html[data-theme=galaxy] .caret{background:linear-gradient(180deg,#8b7cff,#4fd1c5)}
-
-/* 自动填充：压住浏览器默认浅黄底，避免深紫星空输入框闪白 */
-html[data-theme=galaxy] input:-webkit-autofill,
-html[data-theme=galaxy] textarea:-webkit-autofill,
-html[data-theme=galaxy] select:-webkit-autofill{
-  -webkit-box-shadow:inset 0 0 0 1000px #12152a;
-  -webkit-text-fill-color:var(--text);
-  caret-color:var(--red);
-  transition:background-color 9999s ease-in-out 0s;
-}
 
 /* ═══════════════════════════════════════════════════════════════════
    子页面强调色：app.css 里还有一批写死的 rgba(255,45,74) 红，

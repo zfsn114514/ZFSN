@@ -114,7 +114,7 @@ body{height:100%;overflow:hidden}
 }
 #ai-hub .brand-mark::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#0c0e14}
 #ai-hub .brand-mark{z-index:0}
-#ai-hub .brand-mark::before{content:"Z";position:relative;z-index:1;color:#eae6ff;font:800 17px/1 Georgia,serif}
+#ai-hub .brand-mark::before{content:"Z";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;color:#eae6ff;font:800 20px/1 Georgia,serif}
 #ai-hub .brand-mark{color:transparent;font-size:0}
 #ai-hub .brand b{font-size:13px;letter-spacing:.06em}
 #ai-hub .brand small{margin-top:3px;color:#7f8496;font-size:8.5px;letter-spacing:.2em}

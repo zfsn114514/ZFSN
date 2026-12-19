@@ -7,7 +7,7 @@
 :root{
   --ty-bg:#06070b;
   --ty-ink:#eef3f8;
-  --ty-dim:#707a8a;
+  --ty-dim:#5d6878;
   --ty-mute:#8b97a8;
   --ty-line:rgba(255,255,255,.085);
   --ty-line-soft:rgba(255,255,255,.045);
@@ -537,18 +537,10 @@ html[data-theme=deepdive] .ty-stage{
   .ty-result-inner{padding:20px 18px 18px}
 }
 
-/* 焦点可见性与触控尺寸 */
-.ty-back:focus-visible,.ty-toggle:focus-visible,.ty-chip:focus-visible,
-.ty-btn:focus-visible,.ty-articles button:focus-visible,.ty-font-row button:focus-visible,
-.ty-bg-swatch:focus-visible,.ty-pk-close:focus-visible,.ty-import:focus-visible{
-  outline:2px solid var(--ty-accent);outline-offset:3px}
-.ty-toggle{min-height:38px}
-.ty-chip{min-height:38px}
-
 /* 系统/站点关闭动效 */
 @media (prefers-reduced-motion:reduce){
-  .ty-orb,.ty-caret.ready,.ty-combo-pop.show,.ch.pop,.ty-pk-card{animation:none!important}
-  .ty-lines,.ty-caret,.ty-result,.ty-result-inner,.ty-btn{transition:none}
+  .ty-orb,.ty-caret.ready,.ty-combo-pop.show,.ch.pop{animation:none!important}
+  .ty-lines,.ty-caret{transition:none}
 }
 html[data-motion=off] .ty-orb{animation:none}
 html[data-motion=off] .ty-caret.ready{animation:none}

@@ -21,7 +21,7 @@
 
   var THEME = 'blockcraft';
   var SAKURA = 'sakura';
-  var VERSION = '20261213k';
+  var VERSION = '20261213o';
   /* 同一套骨架上的两套皮肤：方块世界 / 樱花甜心。
      DOM（世界层、HUD、状态条、坐标条）完全复用，只换材质与配色；
      sakura.css 必须排在 world.css 之后，靠后置覆盖把石头改成奶油粉。 */
@@ -201,19 +201,48 @@
     state.world = el;
   }
 
-  /* ── 金块积木 Logo ─────────────────────────────────────────────
-     用 canvas 逐格画 5×7 像素字，2 倍分辨率保证视网膜屏不糊。
-     每格填充原版 gold_block.png，用暖金高光 + 深棕厚度做出立体字；
-     贴图没加载完时先画程序化金块，加载完自动重绘。
-     画完才给 .name 加 mc-logo-on，字体/脚本失败时仍显示原来的文字。 */
+  /* ── 苔石积木 Logo ─────────────────────────────────────────────
+     首选：assets/branding/zfsn-mossy.png（抠好的透明底苔石字，
+     纹理/藤蔓/黑厚度由设计图直接给出，边缘干净、光影自然）。
+     加载失败才回退到 canvas 逐格绘制，保证离线/资源缺失时仍有字。 */
   function drawBlockLogo() {
     var host = document.querySelector('#page-home .name');
+    if (!host || state.logo) return;
+    var img = new Image();
+    img.className = 'mc-logo';
+    img.alt = 'ZFSN';
+    img.setAttribute('aria-hidden', 'true');
+    /* PNG 是 2.4:1，CSS 容器是 3:1，用 contain 保证不变形 */
+    img.style.objectFit = 'contain';
+    /* 内联滤镜盖掉 world.css 里原本给金块字准备的金色光晕 */
+    img.style.filter =
+      'drop-shadow(0 0 2px rgba(226,240,216,.30)) ' +
+      'drop-shadow(0 0 14px rgba(96,142,72,.24)) ' +
+      'drop-shadow(0 6px 0 rgba(10,12,8,.45)) ' +
+      'brightness(1.02) saturate(1.04)';
+    img.onload = function () {
+      host.appendChild(img);
+      host.classList.add('mc-logo-on');
+      state.logo = { canvas: img, host: host };
+    };
+    img.onerror = function () { drawCanvasLogo(host); };
+    img.src = '/assets/branding/zfsn-mossy.png?v=' + VERSION;
+  }
+
+  /* 回退方案：canvas 逐格画 5×7 像素字（透明 PNG 加载失败时用） */
+  function drawCanvasLogo(host) {
     if (!host || state.logo) return;
     var cv = document.createElement('canvas');
     cv.className = 'mc-logo';
     cv.width = 1200;
     cv.height = 400;
     cv.setAttribute('aria-hidden', 'true');
+    /* 内联滤镜盖掉 world.css 里原本给金块字准备的金色光晕 */
+    cv.style.filter =
+      'drop-shadow(0 0 2px rgba(226,240,216,.32)) ' +
+      'drop-shadow(0 0 16px rgba(96,142,72,.28)) ' +
+      'drop-shadow(0 9px 0 rgba(10,12,8,.55)) ' +
+      'brightness(1.03) saturate(1.05)';
     var x = cv.getContext('2d');
     if (!x) return;
     x.scale(2, 2);
@@ -244,8 +273,8 @@
       }
     }
 
-    var tex = { stone: null };
-    var src = { stone: 'gold_block' };
+    var tex = { stone: null, vine: null };
+    var src = { stone: 'mossy_stone_bricks', vine: 'vine' };
     Object.keys(src).forEach(function (key) {
       var img = new Image();
       img.onload = function () { tex[key] = img; paint(); };
@@ -254,10 +283,10 @@
 
     function paint() {
       x.clearRect(0, 0, 600, 200);
-      /* 向下厚度 + 深棕描边：金块边缘要像被光切过一样干净 */
-      x.fillStyle = '#3a2206';
+      /* 向下厚度 + 深色描边：苔石边缘要像被光切过一样干净 */
+      x.fillStyle = '#1b1e17';
       cells.forEach(function (cl) { x.fillRect(cl.x + 12, cl.y + 14, C + 4, C + 4); });
-      x.fillStyle = '#090500';
+      x.fillStyle = '#050604';
       cells.forEach(function (cl) { x.fillRect(cl.x - 5, cl.y - 5, C + 10, C + 10); });
 
       cells.forEach(function (cl, i) {
@@ -271,44 +300,52 @@
           x.imageSmoothingEnabled = false;
           x.drawImage(tex.stone, 0, 0, 16, 16, 0, 0, C, C);
           x.restore();
-          /* 每格明暗略有差异，拼起来才像不同金块 */
-          x.fillStyle = 'rgba(62,26,0,' + (0.04 + r() * 0.13).toFixed(3) + ')';
+          /* 每格明暗略有差异，拼起来才像不同苔石砖 */
+          x.fillStyle = 'rgba(12,20,10,' + (0.04 + r() * 0.14).toFixed(3) + ')';
           x.fillRect(cl.x, cl.y, C, C);
-          /* 金块不是纯色：撒一层暗金/亮金颗粒，靠近参考图的矿石质感 */
+          /* 苔石不是纯色：撒一层暗绿/亮灰颗粒，靠近参考图的苔藓质感 */
           for (var sp = 0; sp < 16; sp++) {
             var sx = cl.x + 1 + (r() * (C - 2) | 0);
             var sy = cl.y + 1 + (r() * (C - 2) | 0);
             var sw = r() < 0.2 ? 2 : 1;
             x.fillStyle = r() < 0.55
-              ? 'rgba(84,38,0,' + (0.10 + r() * 0.18).toFixed(3) + ')'
-              : 'rgba(255,246,190,' + (0.14 + r() * 0.26).toFixed(3) + ')';
+              ? 'rgba(20,38,18,' + (0.10 + r() * 0.20).toFixed(3) + ')'
+              : 'rgba(235,244,228,' + (0.12 + r() * 0.24).toFixed(3) + ')';
             x.fillRect(sx, sy, sw, 1);
           }
           /* 上亮下暗的整格渐变，让平铺贴图有被光切过的体积感 */
           var vg = x.createLinearGradient(cl.x, cl.y, cl.x, cl.y + C);
-          vg.addColorStop(0, 'rgba(255,242,175,.15)');
+          vg.addColorStop(0, 'rgba(240,248,235,.16)');
           vg.addColorStop(.55, 'rgba(0,0,0,0)');
-          vg.addColorStop(1, 'rgba(58,22,0,.24)');
+          vg.addColorStop(1, 'rgba(10,16,9,.34)');
           x.fillStyle = vg;
           x.fillRect(cl.x, cl.y, C, C);
+          /* 下半部叠藤蔓，做出参考图里从石缝长出的绿色 */
+          if (tex.vine && tex.vine.complete && tex.vine.naturalWidth && cl.row >= 3 && r() < 0.62) {
+            x.save();
+            x.globalAlpha = 0.35 + r() * 0.35;
+            x.imageSmoothingEnabled = false;
+            x.drawImage(tex.vine, 0, 0, 16, 16, cl.x, cl.y, C, C);
+            x.restore();
+          }
         } else {
-          var v = Math.round((r() - 0.5) * 26), base = 224 + v;
-          x.fillStyle = 'rgb(' + base + ',' + Math.round(base * 0.78) + ',' + Math.round(base * 0.2) + ')';
+          var v = Math.round((r() - 0.5) * 26), base = 150 + v;
+          x.fillStyle = 'rgb(' + base + ',' + (base + 10) + ',' + base + ')';
           x.fillRect(cl.x, cl.y, C, C);
           x.restore();
           for (var s = 0; s < 12; s++) {
             var q = r();
-            x.fillStyle = q < 0.4 ? 'rgba(90,45,0,.18)' : q > 0.86 ? 'rgba(255,250,190,.55)' : 'rgba(120,60,0,.08)';
+            x.fillStyle = q < 0.4 ? 'rgba(28,42,24,.22)' : q > 0.86 ? 'rgba(226,238,220,.55)' : 'rgba(60,80,50,.10)';
             x.fillRect(cl.x + 2 + (r() * 20 | 0), cl.y + 2 + (r() * 20 | 0), 2 + (q > 0.86 ? 1 : 0), 1);
           }
         }
-        /* 上左暖金高光、下右深棕暗边，做出金块厚度 */
-        x.fillStyle = 'rgba(255,244,170,.60)';
+        /* 上左冷灰高光、下右深灰暗边，做出苔石厚度 */
+        x.fillStyle = 'rgba(235,245,225,.58)';
         x.fillRect(cl.x, cl.y, C, 2); x.fillRect(cl.x, cl.y, 2, C);
-        x.fillStyle = 'rgba(65,28,0,.48)';
+        x.fillStyle = 'rgba(18,20,16,.55)';
         x.fillRect(cl.x, cl.y + C - 2, C, 2); x.fillRect(cl.x + C - 2, cl.y, 2, C);
         /* 每格内再压一道极细的暗边，远看是方块接缝 */
-        x.strokeStyle = 'rgba(48,20,0,.30)';
+        x.strokeStyle = 'rgba(10,12,8,.42)';
         x.lineWidth = 1;
         x.strokeRect(cl.x + 0.5, cl.y + 0.5, C - 1, C - 1);
       });

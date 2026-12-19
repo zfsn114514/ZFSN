@@ -9,7 +9,7 @@ export function appearanceDefaults(theme = 'classic') {
   if (theme === 'nightcity') return { ...base, theme, accent: '#ff4d5c', background: '#070d16', motion: true };
   return theme === 'cyberpunk'
     ? { ...base, theme, accent: '#f3e600', background: '#080c12', motion: true }
-    : { ...base, theme: 'classic', accent: '#ff2d4a', background: '#07070b', motion: true };
+    : { ...base, theme: 'classic', accent: '#22d3ee', background: '#0a0f14', motion: true };
 }
 
 export function validateAppearance(value) {

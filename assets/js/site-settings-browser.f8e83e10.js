@@ -224,7 +224,8 @@ function normalizeSite(value = {}, strict = false) {
         list.push(item);
       }
       /* 打字练习恢复：旧配置里没有它时，优先替换「节拍护盾」的位置，
-         保持首页 8 个节点不变；没有节拍护盾则插到第 2 位并裁掉末尾。 */
+         保持首页节点数与 nodeDefaults 一致；没有节拍护盾则插到第 2 位并裁掉末尾。
+         ⚠ 容量必须跟着 nodeDefaults.length 走，不能写死数字（详见 src/site-settings.js）。 */
       const typingDefault = nodeDefaults.find(n => n.icon === 'typing');
       const hasTyping = list.some(n => n.icon === 'typing' || /^\/?typing(?:\/|$)/i.test(n.href));
       if(typingDefault && !hasTyping) {
@@ -232,11 +233,11 @@ function normalizeSite(value = {}, strict = false) {
         if(rhythmIndex >= 0) list[rhythmIndex] = { ...typingDefault };
         else {
           list.splice(Math.min(1, list.length), 0, { ...typingDefault });
-          while(list.length > 8) list.pop();
+          while(list.length > nodeDefaults.length) list.pop();
         }
       }
       for(const d of nodeDefaults) {
-        if(list.length >= 8) break;
+        if(list.length >= nodeDefaults.length) break;
         if(!list.some(n => n.href === d.href || n.icon === d.icon)) list.push({ ...d });
       }
       if(list.length) result.nodes = list;

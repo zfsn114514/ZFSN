@@ -299,16 +299,16 @@
 # `public, max-age=0, must-revalidate`，也就是每次回源协商。
 # 新加脚本/样式后请填进 hash_assets.py 顶部的 ASSETS 列表再跑一次。
 
-/assets/css/galaxy.b10926ab.css
+/assets/css/galaxy.6f4ee162.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/sakura.588aa07f.css
+/assets/css/sakura.7bc460a6.css
   Cache-Control: public, max-age=31536000, immutable
 
-/minecraft/game.b5c9c931.js
+/minecraft/game.649979b3.js
   Cache-Control: public, max-age=31536000, immutable
 
-/minecraft/style.d1171eaa.css
+/minecraft/style.55979f21.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/guest-media.4168334e.js
@@ -317,16 +317,16 @@
 /assets/css/guest-media.c4f8d2a0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/app.5195a9ab.js
+/assets/js/app.2f432b38.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/danmaku.de1add44.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/appearance.bfe45fed.js
+/assets/js/appearance.45b46df6.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/site-settings-browser.0ebbb177.js
+/assets/js/site-settings-browser.f8e83e10.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/visitor-theme.21a53d5d.js
@@ -341,22 +341,22 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.22d007aa.css
+/assets/css/app.c88fe034.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/cyberpunk.d8e50c64.css
+/assets/css/cyberpunk.c6eb7baf.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/nightcity.bb67ae7a.css
+/assets/css/nightcity.8389e0ca.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/deepdive.2f9e9355.css
+/assets/css/deepdive.4d3416ae.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/eldenring.4b575f29.css
+/assets/css/eldenring.c08ce286.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/site-experience.e07393eb.css
@@ -371,13 +371,13 @@
 /assets/css/work-editor.f25be757.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/appearance-admin.149b648b.css
+/assets/css/appearance-admin.ef9641b3.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/admin-studio.601f4b1f.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/typing.fc02ef75.css
+/assets/css/typing.7cbac52c.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/typing.7369e8fd.js
