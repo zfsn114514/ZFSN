@@ -14,6 +14,26 @@
 - [游戏](https://www.zfsnnb.dpdns.org/#steam)：Steam 游戏库与最近游玩记录。
 - [留言](https://www.zfsnnb.dpdns.org/#guest)：访客留言板，支持文字与录音留言。
 
+## 独立页面（非首页 URL）
+
+下列地址是主站域名下的独立 HTML 页面，各自有独立标题与说明，可单独访问：
+
+- [AI Hub](https://www.zfsnnb.dpdns.org/ai/)：站内 AI 对话人格、模型与接口配置入口。
+- [节拍护盾](https://www.zfsnnb.dpdns.org/rhythm/)：音乐节拍格挡游戏（RHYTHM LAB）。
+- [残响协议](https://www.zfsnnb.dpdns.org/resonance/)：RESONANCE PROTOCOL 网页游戏。
+- [扫雷矩阵](https://www.zfsnnb.dpdns.org/minesweeper/)：扫雷游戏，多难度与触屏支持。
+- [打字练习](https://www.zfsnnb.dpdns.org/typing/)：中文 / 英文打字练习与 PK。
+- [公共画板](https://www.zfsnnb.dpdns.org/board/)：多人实时在线画板。
+- [ULB 网页版](https://www.zfsnnb.dpdns.org/ulb/)：UNDERTALE Last Breath 第一阶段同人战网页移植。
+- [方块世界](https://www.zfsnnb.dpdns.org/minecraft/)：网页版方块建造游戏。
+- [植物大战老马](https://www.zfsnnb.dpdns.org/pvz/pvz-portable)：PvZ 网页移植版。
+- [本地工具箱](https://www.zfsnnb.dpdns.org/fizzdoc/)：PDF / 图片 / 音视频小工具，文件在浏览器本地处理、不上传。
+- [战绩榜](https://www.zfsnnb.dpdns.org/records/)：打字与扫雷的公开 CPM / 用时排名与 PK 对局。
+- [歌词 / 小抄排版器](https://www.zfsnnb.dpdns.org/lyric/)：50×70mm 标签歌词居中、小抄密排排版，纯本地处理。
+- [FNF 网页版](https://www.zfsnnb.dpdns.org/fnf/)：Friday Night Funkin' Psych Engine HTML5 移植。
+
+另有 142 款浏览器小游戏合集部署在独立子域：<https://games.zfsnnb.dpdns.org/>。
+
 ## 订阅与结构化数据
 
 - RSS：<https://www.zfsnnb.dpdns.org/feed.xml>（RSS 2.0，最新 40 件作品，含封面与简介）。
@@ -28,5 +48,5 @@
   其中只列**独立 URL**。本站板块与作品详情用 hash 路由（`#works`、`#work/<id>`），
   这类地址不被搜索引擎作为独立页面收录，因此不写进站点地图 —— 但它们的内容
   全部包含在 `/` 这一个文档里，收录 `/` 即可覆盖。
-- 独立的非首页 URL：`/pvz/pvz-portable`（植物大战老马网页版，独立页面）。
+- 独立的非首页 URL：即上一节「独立页面」列出的全部地址。
 - 管理后台：`/admin/`，需登录，已在 robots.txt 中屏蔽，不希望被索引。
