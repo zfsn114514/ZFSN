@@ -38,6 +38,13 @@ const MAP = {
   ice_clink: { id: 'ice-clink', cat: 'bottle', icon: '🧊' },
   sparkling: { id: 'sparkling', cat: 'bottle', icon: '💦' },
   straw: { id: 'straw', cat: 'bottle', icon: '🥤' },
+  // 工具库二次扩充：触感触发音 tactile + 饮品 bottle
+  paper_tear: { id: 'paper-tear', cat: 'tactile', icon: '📄' },
+  spoon_clink: { id: 'spoon-clink', cat: 'tactile', icon: '🥄' },
+  keyboard_typing: { id: 'keyboard-typing', cat: 'tactile', icon: '⌨️' },
+  hair_clipper: { id: 'hair-clipper', cat: 'tactile', icon: '💈' },
+  tea_pour: { id: 'tea-pour', cat: 'bottle', icon: '🍵' },
+  coffee_machine: { id: 'coffee-machine', cat: 'bottle', icon: '☕' },
 };
 
 // 契约固定中文名（与 CONTRACT.md §4 一致，扩充工具沿用同名规则）
@@ -49,6 +56,8 @@ const NAMES = {
   'nsfw-kiss': '轻吻', 'nsfw-heartbeat': '心跳', 'nsfw-sheets': '床单摩擦',
   'bubble-wrap': '气泡纸', 'page-turn': '翻书', 'hair-comb': '梳头', 'scalp': '头皮',
   'glass-tap': '玻璃敲击', 'wood-tap': '木质敲击', 'ice-clink': '冰块', 'sparkling': '气泡水', 'straw': '吸管',
+  'paper-tear': '撕纸', 'spoon-clink': '金属勺轻碰', 'keyboard-typing': '键盘打字', 'hair-clipper': '理发推子',
+  'tea-pour': '倒茶', 'coffee-machine': '咖啡机',
 };
 
 // 读取分片 manifest 里的备选说明（note）

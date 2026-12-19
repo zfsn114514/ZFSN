@@ -31,6 +31,11 @@ const EXPECTED = [
   ['flow', 'waterfall', '瀑布'],
   ['nature', 'wind-chimes', '风铃'],
   ['nature', 'frogs', '蛙鸣'],
+  // 工具库二次扩充（4 个）
+  ['weather', 'umbrella-rain', '伞上雨'],
+  ['weather', 'rain-drop', '雨滴入水'],
+  ['nature', 'cicadas', '蝉鸣'],
+  ['nature', 'cat-purr', '猫呼噜'],
 ];
 
 /* 轻量伪造 Web Audio 环境：记录节点与连接关系 */
@@ -86,8 +91,8 @@ function makeEnv() {
   };
 }
 
-test('导出 20 个工具（11 原有 + 9 扩充），id/分类/名称与契约一致', () => {
-  assert.equal(SYNTH_TOOLS.length, 20);
+test('导出 24 个工具（11 原有 + 13 扩充），id/分类/名称与契约一致', () => {
+  assert.equal(SYNTH_TOOLS.length, 24);
   const ids = SYNTH_TOOLS.map((t) => t.id);
   const expectedIds = EXPECTED.map(([, id]) => id);
   assert.deepEqual(ids, expectedIds);
@@ -189,7 +194,7 @@ test('雷雨工具调度闪电事件，emit(lightning, {strength 0..1})', async 
 });
 
 test('扩充工具不误发闪电事件，且声音只连 env.input', async () => {
-  const NEW_IDS = ['roof-rain', 'car-rain', 'distant-rumble', 'campfire', 'fireplace', 'stream', 'waterfall', 'wind-chimes', 'frogs'];
+  const NEW_IDS = ['roof-rain', 'car-rain', 'distant-rumble', 'campfire', 'fireplace', 'stream', 'waterfall', 'wind-chimes', 'frogs', 'umbrella-rain', 'rain-drop', 'cicadas', 'cat-purr'];
   for (const id of NEW_IDS) {
     const tool = SYNTH_TOOLS.find((t) => t.id === id);
     assert.ok(tool, `缺少扩充工具 ${id}`);
@@ -206,7 +211,7 @@ test('扩充工具不误发闪电事件，且声音只连 env.input', async () =
 });
 
 test('火堆 / 蛙鸣 / 风铃等随机调度工具触发后仍可安全停止与重启', async () => {
-  for (const id of ['campfire', 'fireplace', 'stream', 'wind-chimes', 'frogs', 'distant-rumble']) {
+  for (const id of ['campfire', 'fireplace', 'stream', 'wind-chimes', 'frogs', 'distant-rumble', 'umbrella-rain', 'rain-drop', 'cicadas', 'cat-purr']) {
     const tool = SYNTH_TOOLS.find((t) => t.id === id);
     const env = makeEnv();
     const inst = tool.create(env);

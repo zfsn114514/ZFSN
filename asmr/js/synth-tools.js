@@ -626,6 +626,161 @@ function frogsBuild(kit, cfg) {
   return { stop() { /* 定时器随 kit 清理 */ } };
 }
 
+// 伞上雨：密集敲打紧绷伞面的织物雨幕 + 成串快速雨点
+function umbrellaRainBuild(kit, cfg) {
+  const ctx = kit.ctx;
+  const src = noiseSource(ctx, whiteNoise(ctx, 2));
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = cfg.canopyFreq; bp.Q.value = 0.8;
+  const canopy = ctx.createGain(); canopy.gain.value = cfg.canopy;
+  src.connect(bp); bp.connect(canopy); canopy.connect(kit.out);
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = cfg.hissFreq;
+  const hiss = ctx.createGain(); hiss.gain.value = cfg.hiss;
+  src.connect(hp); hp.connect(hiss); hiss.connect(kit.out);
+  src.start();
+  const lfoOsc = lfo(ctx, 0.18, cfg.canopy * 0.2, canopy.gain);
+  repeat(kit, () => {
+    const n = cfg.burst[0] + Math.floor(Math.random() * (cfg.burst[1] - cfg.burst[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const f0 = cfg.dropF0[0] + Math.random() * (cfg.dropF0[1] - cfg.dropF0[0]);
+      const vol = cfg.dropVol * (0.45 + Math.random() * 0.6);
+      const fire = () => dropPing(ctx, kit.out, { f0, vol, dur: cfg.dropDur });
+      if (i === 0) fire();
+      else later(kit, fire, 14 + Math.random() * 50);
+    }
+  }, cfg.dropGap);
+  return {
+    stop() {
+      try { src.stop(); } catch { /* 忽略 */ }
+      try { lfoOsc.stop(); } catch { /* 忽略 */ }
+    },
+  };
+}
+
+// 雨滴入水：短促上滑的「plop」水滴声 + 小气泡回声
+function waterPlop(ctx, dest, { f0 = 420, vol = 0.2, dur = 0.22, bubble = true } = {}) {
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(f0 * 0.55, t);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 1.45, t + dur * 0.34);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 0.9, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  osc.connect(g); g.connect(dest);
+  osc.start(t); osc.stop(t + dur + 0.04);
+  if (bubble) {
+    const o2 = ctx.createOscillator();
+    o2.type = 'sine';
+    const t2 = t + dur * 0.28;
+    o2.frequency.setValueAtTime(f0 * 1.2, t2);
+    o2.frequency.exponentialRampToValueAtTime(f0 * 2.1, t2 + dur * 0.3);
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0, t2);
+    g2.gain.linearRampToValueAtTime(vol * 0.45, t2 + 0.004);
+    g2.gain.exponentialRampToValueAtTime(0.0005, t2 + dur * 0.45);
+    o2.connect(g2); g2.connect(dest);
+    o2.start(t2); o2.stop(t2 + dur * 0.5);
+  }
+}
+
+// 雨滴入水：极轻水面底噪 + 随机单滴 / 连滴落水声
+function rainDropBuild(kit, cfg) {
+  const ctx = kit.ctx;
+  const bed = noiseSource(ctx, brownNoise(ctx, 3));
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = cfg.bedLp; lp.Q.value = 0.4;
+  const bedGain = ctx.createGain(); bedGain.gain.value = cfg.bed;
+  bed.connect(lp); lp.connect(bedGain); bedGain.connect(kit.out);
+  bed.start();
+  const plop = () => {
+    const n = Math.random() < cfg.doubleChance ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const f0 = cfg.f0[0] + Math.random() * (cfg.f0[1] - cfg.f0[0]);
+      const vol = cfg.vol * (0.55 + Math.random() * 0.55);
+      const dur = cfg.dur[0] + Math.random() * (cfg.dur[1] - cfg.dur[0]);
+      const fire = () => waterPlop(ctx, kit.out, { f0, vol, dur, bubble: Math.random() < 0.65 });
+      if (i === 0) fire();
+      else later(kit, fire, 160 + Math.random() * 260);
+    }
+  };
+  repeat(kit, plop, cfg.gap);
+  return {
+    stop() { try { bed.stop(); } catch { /* 忽略 */ } },
+  };
+}
+
+// 蝉鸣单声部：高频带通噪声 + 锯齿波脉冲调幅，形成快速颤鸣
+function cicadaVoice(ctx, dest, f0, rate, vol) {
+  const src = noiseSource(ctx, whiteNoise(ctx, 2));
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = f0; bp.Q.value = 5.5;
+  const g = ctx.createGain(); g.gain.value = vol * 0.5;
+  src.connect(bp); bp.connect(g); g.connect(dest);
+  src.start();
+  const pulse = ctx.createOscillator();
+  pulse.type = 'sawtooth'; pulse.frequency.value = rate;
+  const depth = ctx.createGain(); depth.gain.value = vol * 0.48;
+  pulse.connect(depth); depth.connect(g.gain);
+  pulse.start();
+  return { src, pulse, gain: g };
+}
+
+// 蝉鸣：多声部高频颤鸣 + 慢速强弱起伏（summer 盛夏 / dusk 黄昏）
+function cicadasBuild(kit, cfg) {
+  const ctx = kit.ctx;
+  const nodes = [];
+  for (const v of cfg.voices) {
+    const voice = cicadaVoice(ctx, kit.out, v.f0, v.rate, v.vol);
+    const swell = ctx.createOscillator();
+    swell.type = 'sine'; swell.frequency.value = v.swellRate;
+    const swellDepth = ctx.createGain(); swellDepth.gain.value = v.vol * 0.32;
+    swell.connect(swellDepth); swellDepth.connect(voice.gain.gain);
+    swell.start();
+    nodes.push(voice.src, voice.pulse, swell);
+  }
+  return {
+    stop() { for (const n of nodes) { try { n.stop(); } catch { /* 忽略 */ } } },
+  };
+}
+
+// 猫呼噜：低通噪声 + 20–30Hz 三角波脉冲调幅 + 呼吸慢起伏
+function catPurrBuild(kit, cfg) {
+  const ctx = kit.ctx;
+  const src = noiseSource(ctx, brownNoise(ctx, 3));
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = cfg.lp; lp.Q.value = 0.7;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = cfg.bodyFreq; bp.Q.value = 0.9;
+  const g = ctx.createGain(); g.gain.value = cfg.gain * 0.45;
+  src.connect(lp); lp.connect(g);
+  lp.connect(bp); bp.connect(g);
+  g.connect(kit.out);
+  src.start();
+  const pulse = ctx.createOscillator();
+  pulse.type = 'triangle'; pulse.frequency.value = cfg.rate;
+  const pDepth = ctx.createGain(); pDepth.gain.value = cfg.gain * 0.42;
+  pulse.connect(pDepth); pDepth.connect(g.gain);
+  pulse.start();
+  const breath = ctx.createOscillator();
+  breath.type = 'sine'; breath.frequency.value = cfg.breathRate;
+  const bDepth = ctx.createGain(); bDepth.gain.value = cfg.gain * 0.12;
+  breath.connect(bDepth); bDepth.connect(g.gain);
+  breath.start();
+  const hs = noiseSource(ctx, whiteNoise(ctx, 2));
+  const hbp = ctx.createBiquadFilter();
+  hbp.type = 'bandpass'; hbp.frequency.value = 900; hbp.Q.value = 0.8;
+  const hg = ctx.createGain(); hg.gain.value = cfg.hiss;
+  hs.connect(hbp); hbp.connect(hg); hg.connect(kit.out);
+  hs.start();
+  return {
+    stop() { [src, pulse, breath, hs].forEach((n) => { try { n.stop(); } catch { /* 忽略 */ } }); },
+  };
+}
+
 /* ---------- 工具实例工厂 ---------- */
 
 function createAmbient(env, def) {
@@ -1277,6 +1432,151 @@ export const SYNTH_TOOLS = [
           };
         },
         build: frogsBuild,
+      });
+    },
+  },
+
+  /* ── 再次扩充：weather 伞上雨 / 雨滴入水，nature 蝉鸣 / 猫呼噜 ── */
+  {
+    id: 'umbrella-rain',
+    name: '伞上雨',
+    category: 'weather',
+    icon: '☔',
+    kind: 'synth',
+    variants: [
+      { id: 'canopy', name: '伞面细雨' },
+      { id: 'downpour', name: '伞面暴雨' },
+    ],
+    create(env) {
+      return createAmbient(env, {
+        params(variant, speed) {
+          const v = pickVariant({
+            canopy: { canopyFreq: 3200, canopy: 0.26, hissFreq: 5200, hiss: 0.05, dropF0: [1200, 2800], dropVol: 0.12, dropDur: 0.045, burst: [1, 2], dropGap: [45, 120] },
+            downpour: { canopyFreq: 2600, canopy: 0.36, hissFreq: 4600, hiss: 0.09, dropF0: [900, 2200], dropVol: 0.2, dropDur: 0.05, burst: [2, 4], dropGap: [22, 60] },
+          }, variant);
+          const sp = 1 + (speed - 1) * 0.25;
+          return {
+            canopyFreq: v.canopyFreq * sp,
+            canopy: v.canopy * (0.9 + (speed - 1) * 0.2),
+            hissFreq: v.hissFreq * sp,
+            hiss: v.hiss,
+            dropF0: v.dropF0,
+            dropVol: v.dropVol,
+            dropDur: v.dropDur,
+            burst: v.burst,
+            dropGap: () => v.dropGap[0] + Math.random() * (v.dropGap[1] - v.dropGap[0]),
+          };
+        },
+        build: umbrellaRainBuild,
+      });
+    },
+  },
+  {
+    id: 'rain-drop',
+    name: '雨滴入水',
+    category: 'weather',
+    icon: '💧',
+    kind: 'synth',
+    trigger: 'hold',
+    variants: [
+      { id: 'plink', name: '清亮水滴' },
+      { id: 'pond', name: '小池涟漪' },
+    ],
+    create(env) {
+      return createAmbient(env, {
+        params(variant, speed) {
+          const v = pickVariant({
+            plink: { f0: [520, 1100], vol: 0.24, dur: [0.18, 0.3], gap: [420, 1100], doubleChance: 0.3, bed: 0.02, bedLp: 280 },
+            pond: { f0: [300, 700], vol: 0.28, dur: [0.24, 0.42], gap: [220, 640], doubleChance: 0.55, bed: 0.035, bedLp: 220 },
+          }, variant);
+          const sp = 1 + (speed - 1) * 0.25;
+          return {
+            ...v,
+            f0: [v.f0[0] * sp, v.f0[1] * sp],
+            vol: v.vol * (0.9 + (speed - 1) * 0.2),
+            gap: () => v.gap[0] + Math.random() * (v.gap[1] - v.gap[0]),
+          };
+        },
+        build: rainDropBuild,
+        onTrigger(kit, cfg) {
+          const f0 = cfg.f0[0] + Math.random() * (cfg.f0[1] - cfg.f0[0]);
+          const dur = cfg.dur[0] + Math.random() * (cfg.dur[1] - cfg.dur[0]);
+          waterPlop(kit.ctx, kit.out, { f0, vol: cfg.vol, dur, bubble: true });
+        },
+      });
+    },
+  },
+  {
+    id: 'cicadas',
+    name: '蝉鸣',
+    category: 'nature',
+    icon: '🌳',
+    kind: 'synth',
+    variants: [
+      { id: 'summer', name: '盛夏蝉鸣' },
+      { id: 'dusk', name: '黄昏蝉歇' },
+    ],
+    create(env) {
+      return createAmbient(env, {
+        params(variant, speed) {
+          const v = pickVariant({
+            summer: {
+              voices: [
+                { f0: 5200, rate: 56, vol: 0.11, swellRate: 0.17 },
+                { f0: 6100, rate: 74, vol: 0.07, swellRate: 0.23 },
+                { f0: 4600, rate: 48, vol: 0.06, swellRate: 0.11 },
+              ],
+            },
+            dusk: {
+              voices: [
+                { f0: 4800, rate: 44, vol: 0.08, swellRate: 0.13 },
+                { f0: 5600, rate: 58, vol: 0.05, swellRate: 0.19 },
+              ],
+            },
+          }, variant);
+          const sp = 0.85 + (speed - 1) * 0.35;
+          const fSp = 0.95 + (speed - 1) * 0.1;
+          return {
+            voices: v.voices.map((x) => ({
+              f0: x.f0 * fSp,
+              rate: x.rate * sp,
+              vol: x.vol * (0.9 + (speed - 1) * 0.25),
+              swellRate: x.swellRate * (0.8 + (speed - 1) * 0.3),
+            })),
+          };
+        },
+        build: cicadasBuild,
+      });
+    },
+  },
+  {
+    id: 'cat-purr',
+    name: '猫呼噜',
+    category: 'nature',
+    icon: '🐱',
+    kind: 'synth',
+    variants: [
+      { id: 'soft', name: '轻柔呼噜' },
+      { id: 'deep', name: '深沉呼噜' },
+    ],
+    create(env) {
+      return createAmbient(env, {
+        params(variant, speed) {
+          const v = pickVariant({
+            soft: { lp: 260, bodyFreq: 140, gain: 0.5, rate: 26, breathRate: 0.42, hiss: 0.018 },
+            deep: { lp: 190, bodyFreq: 105, gain: 0.62, rate: 21, breathRate: 0.3, hiss: 0.012 },
+          }, variant);
+          const sp = 0.85 + (speed - 1) * 0.35;
+          return {
+            ...v,
+            lp: v.lp * (0.9 + (speed - 1) * 0.2),
+            bodyFreq: v.bodyFreq * (0.92 + (speed - 1) * 0.16),
+            gain: v.gain * (0.9 + (speed - 1) * 0.2),
+            rate: v.rate * sp,
+            breathRate: v.breathRate * (0.8 + (speed - 1) * 0.3),
+          };
+        },
+        build: catPurrBuild,
       });
     },
   },

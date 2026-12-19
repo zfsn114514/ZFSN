@@ -7,9 +7,12 @@
 
 import { AudioEngine, clamp } from './engine.js';
 import { loadTools, groupTools } from './catalog.js';
+import { loadPresets, savePresets, normalizePreset, encodeShareCode, decodeShareCode, uniquePresetName } from './presets.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const STORE_KEY = 'zfsn:asmr:prefs:v1';
+const SPEAKER_HINT_KEY = 'zfsn:asmr:speaker-hint-shown:v1';
+const RECENT_MAX = 12;
 const SPEED_MIN = 0.5, SPEED_MAX = 1.5, SPEED_STEP = 0.05;
 const LONG_PRESS_MS = 480;
 
@@ -37,7 +40,16 @@ let prefs = loadPrefs();
 let uidSeq = 0;
 
 function loadPrefs() {
-  const def = { tool: {}, ear: { L: 1, R: 1 }, master: 0.85, nsfw: false, scene: '', amb: 1 };
+  const def = { tool: {}, ear: { L: 1, R: 1 }, master: 0.85, nsfw: false, scene: '', amb: 1, favorites: [], recent: [] };
+  const cleanIds = (arr, max) => {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    for (const x of arr) {
+      if (typeof x === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x) && !out.includes(x)) out.push(x);
+      if (out.length >= max) break;
+    }
+    return out;
+  };
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return def;
@@ -48,23 +60,53 @@ function loadPrefs() {
       nsfw: !!raw.nsfw,
       scene: typeof raw.scene === 'string' ? raw.scene : '',
       amb: clamp(Number(raw.amb ?? 1), 0, 1.5),
+      favorites: cleanIds(raw.favorites, 200),
+      recent: cleanIds(raw.recent, RECENT_MAX),
     };
   } catch { return def; }
 }
 function savePrefs() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch {}
 }
+function toolMaxVolume(id) {
+  const t = state.toolById?.get?.(id);
+  const mv = t && Number.isFinite(t.maxVolume) ? t.maxVolume : 1.2;
+  return clamp(mv, 0.1, 1.5);
+}
 function toolPref(id) {
   const p = prefs.tool[id] || {};
   return {
-    volume: clamp(Number(p.volume ?? 0.8), 0, 1.2),
+    volume: clamp(Number(p.volume ?? 0.8), 0, toolMaxVolume(id)),
     speed: clamp(Number(p.speed ?? 1), SPEED_MIN, SPEED_MAX),
     variant: p.variant ?? null,
   };
 }
 function setToolPref(id, patch) {
-  prefs.tool[id] = { ...toolPref(id), ...patch };
+  const next = { ...toolPref(id), ...patch };
+  next.volume = clamp(Number(next.volume ?? 0.8), 0, toolMaxVolume(id));
+  next.speed = clamp(Number(next.speed ?? 1), SPEED_MIN, SPEED_MAX);
+  prefs.tool[id] = next;
   if (prefs.tool[id].variant == null) delete prefs.tool[id].variant;
+  savePrefs();
+}
+
+// ── 收藏 / 最近使用 ─────────────────────────────────────────────────
+function isFavorite(id) { return prefs.favorites.includes(id); }
+function toggleFavorite(id) {
+  const tool = state.toolById.get(id);
+  if (!tool) return;
+  const idx = prefs.favorites.indexOf(id);
+  if (idx >= 0) prefs.favorites.splice(idx, 1);
+  else prefs.favorites.unshift(id);
+  savePrefs();
+  if (state.activeCat === 'fav') renderPanel();
+  else refreshToolCards();
+  showToast(`${idx >= 0 ? '已取消收藏' : '已收藏'}「${tool.name}」`, 1000);
+}
+function markRecent(id) {
+  if (!id || !state.toolById.has(id)) return;
+  const next = [id, ...prefs.recent.filter((x) => x !== id)].slice(0, RECENT_MAX);
+  prefs.recent = next;
   savePrefs();
 }
 
@@ -116,16 +158,24 @@ function panLabel(pan) {
 }
 
 // ── 工具栏：分类 & 工具卡片 ───────────────────────────────────────
+// 工具栏快捷入口（不是真实工具分类，仅用于过滤展示）
+const SPECIAL_TABS = [
+  { id: 'fav', name: '收藏', icon: '⭐', special: true },
+  { id: 'recent', name: '最近', icon: '🕘', special: true },
+];
+
 function renderCats() {
   catsEl.innerHTML = '';
   const frag = document.createDocumentFragment();
-  for (const c of state.cats) {
+  for (const c of [...SPECIAL_TABS, ...state.cats]) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `tool-cat${c.id === state.activeCat ? ' is-active' : ''}${c.nsfw ? ' is-nsfw' : ''}`;
+    btn.className = `tool-cat${c.id === state.activeCat ? ' is-active' : ''}${c.nsfw ? ' is-nsfw' : ''}${c.special ? ' tool-cat--special' : ''}`;
     btn.dataset.cat = c.id;
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', c.id === state.activeCat ? 'true' : 'false');
+    if (c.id === 'fav') btn.title = '收藏的工具';
+    else if (c.id === 'recent') btn.title = '最近拿取 / 放置过的工具';
     btn.innerHTML = `<span class="tool-cat__ico">${escapeHtml(c.icon || '')}</span><span>${escapeHtml(c.name)}</span>`;
     btn.addEventListener('click', () => selectCategory(c.id));
     frag.appendChild(btn);
@@ -135,8 +185,28 @@ function renderCats() {
 
 const catRenderers = new Map(); // 自定义分类面板渲染器（#6「我的音频」等）
 
+/** 收藏 / 最近使用面板 */
+function renderSpecialPanel(kind) {
+  panelEl.classList.remove('is-scene');
+  const ids = kind === 'fav' ? prefs.favorites : prefs.recent;
+  const tools = ids.map((id) => state.toolById.get(id)).filter(Boolean);
+  if (!tools.length) {
+    panelEl.innerHTML = `<div class="tool-empty">${kind === 'fav'
+      ? '还没有收藏：点击工具卡片左上角的 ☆ 即可收藏，常用工具会出现在这里'
+      : '还没有最近使用：拿取或放置过的工具会自动记录在这里'}</div>`;
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const t of tools) frag.appendChild(createToolCard(t));
+  panelEl.appendChild(frag);
+}
+
 function renderPanel() {
   panelEl.innerHTML = '';
+  if (state.activeCat === 'fav' || state.activeCat === 'recent') {
+    renderSpecialPanel(state.activeCat);
+    return;
+  }
   const c = state.cats.find((x) => x.id === state.activeCat);
   if (!c) return;
   panelEl.classList.toggle('is-scene', !!c.scene);
@@ -168,8 +238,9 @@ function renderPanel() {
 
 function createToolCard(tool) {
   const pf = toolPref(tool.id);
+  const fav = isFavorite(tool.id);
   const card = document.createElement('div');
-  card.className = `tool-card${state.held?.toolId === tool.id ? ' is-held' : ''}${tool.nsfw ? ' is-nsfw' : ''}`;
+  card.className = `tool-card${state.held?.toolId === tool.id ? ' is-held' : ''}${tool.nsfw ? ' is-nsfw' : ''}${fav ? ' is-fav' : ''}`;
   card.dataset.id = tool.id;
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
@@ -179,6 +250,7 @@ function createToolCard(tool) {
     <span class="tool-card__icon">${escapeHtml(tool.icon || '🎛')}</span>
     <span class="tool-card__name">${escapeHtml(tool.name)}</span>
     <span class="tool-card__meta" data-meta></span>
+    <button type="button" class="tool-card__fav" title="收藏 / 取消收藏" aria-label="${escapeHtml(tool.name)} 收藏" aria-pressed="${fav ? 'true' : 'false'}">${fav ? '★' : '☆'}</button>
     <button type="button" class="tool-card__vol" title="音量 / 速度 / 变体" aria-label="${escapeHtml(tool.name)} 的音量与速度">⚙</button>
   `;
   updateCardMeta(card, pf);
@@ -186,6 +258,7 @@ function createToolCard(tool) {
 
   card.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.tool-card__vol')) return;
+    if (e.target.closest('.tool-card__fav')) return;
     if (e.button === 0 || e.pointerType === 'touch') {
       e.preventDefault();
       pickUpTool(tool.id);
@@ -193,6 +266,13 @@ function createToolCard(tool) {
   });
   card.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickUpTool(tool.id); }
+  });
+  const favBtn = $('.tool-card__fav', card);
+  favBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  favBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.locked) { showToast('AI 模式运行中，工具栏已锁定', 1400); return; }
+    toggleFavorite(tool.id);
   });
   const volBtn = $('.tool-card__vol', card);
   volBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -219,11 +299,25 @@ function refreshToolCards() {
   for (const card of panelEl.querySelectorAll('.tool-card')) {
     const id = card.dataset.id;
     card.classList.toggle('is-held', state.held?.toolId === id);
+    const fav = isFavorite(id);
+    card.classList.toggle('is-fav', fav);
+    const favBtn = card.querySelector('.tool-card__fav');
+    if (favBtn) {
+      favBtn.textContent = fav ? '★' : '☆';
+      favBtn.setAttribute('aria-pressed', fav ? 'true' : 'false');
+    }
     updateCardMeta(card, toolPref(id));
   }
 }
 
 function selectCategory(id) {
+  if (id === 'fav' || id === 'recent') {
+    if (state.locked) { showToast('AI 模式运行中，工具栏已锁定', 1400); return; }
+    state.activeCat = id;
+    renderCats();
+    renderPanel();
+    return;
+  }
   const c = state.cats.find((x) => x.id === id);
   if (!c) return;
   if (c.nsfw && !state.nsfwConfirmed) {
@@ -267,6 +361,7 @@ function pickUpTool(toolId) {
   const pf = toolPref(tool.id);
   const chain = engine.createChain(tool, { volume: pf.volume, speed: pf.speed, variant: pf.variant ?? undefined });
   state.held = { toolId: tool.id, chain, using: false, volume: pf.volume, speed: pf.speed, variant: chain.variant };
+  markRecent(tool.id);
   showGhost();
   refreshToolCards();
   updateStatus();
@@ -401,6 +496,7 @@ function placeHeldAt(clientX, clientY) {
   state.held = null;
   ghost.hidden = true;
   item.chain.start();
+  markRecent(item.toolId);
   refreshToolCards();
   updateStatus();
   const tool = state.toolById.get(item.toolId);
@@ -526,6 +622,10 @@ function openToolPopover(target, anchor) {
     <div class="pop__variants" role="group" aria-label="变体">
       ${variants.map((v) => `<button type="button" class="pop__chip${v.id === st.variant ? ' is-on' : ''}" data-variant="${escapeHtml(v.id)}">${escapeHtml(v.name)}</button>`).join('')}
     </div>` : '';
+  const volMax = Math.round((tool.maxVolume != null ? Math.min(tool.maxVolume, 1.2) : 1.2) * 100);
+  const volSafeNote = tool.maxVolume != null
+    ? `<div class="pop__safe">🛡 已启用防爆音限幅保护：音量上限 ${volMax}%${tool.id === 'speaker' ? '（麦克风回环已加限幅 + 软削波）' : ''}</div>`
+    : '';
   const hint = target.kind === 'placed'
     ? `<div class="pop__foot"><span>${panLabel(st.pan ?? 0)}</span><span>左键开关 · 右键拿起 · 滚轮调速</span></div>`
     : target.kind === 'held'
@@ -540,8 +640,8 @@ function openToolPopover(target, anchor) {
     </div>
     <label class="pop__row">
       <span class="pop__k">音量</span>
-      <input type="range" min="0" max="120" step="1" value="${Math.round(st.volume * 100)}" data-k="volume" aria-label="音量" />
-      <output>${Math.round(st.volume * 100)}%</output>
+      <input type="range" min="0" max="${volMax}" step="1" value="${Math.min(volMax, Math.round(st.volume * 100))}" data-k="volume" aria-label="音量" />
+      <output>${Math.min(volMax, Math.round(st.volume * 100))}%</output>
     </label>
     <label class="pop__row">
       <span class="pop__k">速度</span>
@@ -549,6 +649,7 @@ function openToolPopover(target, anchor) {
       <output>${Math.round(st.speed * 100)}%</output>
     </label>
     ${variantHtml}
+    ${volSafeNote}
     ${hint}
   `;
   openPopover(anchor, html, {
@@ -647,6 +748,246 @@ function openMasterPopover(anchor) {
       });
     },
   });
+}
+
+// ── 混音预设（保存 / 应用 / 重命名 / 删除 / 分享码）──────────────────
+let presetList = loadPresets();
+let presetEditingIdx = -1;
+
+function presetTimeText(iso) {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const p2 = (n) => String(n).padStart(2, '0');
+    return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  } catch { return ''; }
+}
+
+function sceneDisplayName(id) {
+  return state.scene?.scenes?.find((s) => s.id === id)?.name || id;
+}
+
+/** 采集当前混音快照：场景 + 环境底噪 + 左右耳音量 + 总音量 + 已放置工具位置/开关/音量/速度/变体 */
+function buildCurrentPreset(name) {
+  const now = new Date();
+  const p2 = (n) => String(n).padStart(2, '0');
+  const auto = `混音 ${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
+  return normalizePreset({
+    name: String(name ?? '').trim() || auto,
+    createdAt: now.toISOString(),
+    scene: state.scene?.current?.id || null,
+    amb: prefs.amb,
+    ear: { ...prefs.ear },
+    master: prefs.master,
+    placed: state.placed.map((p) => ({
+      toolId: p.toolId,
+      x: p.x,
+      y: p.y,
+      on: !!p.on,
+      volume: p.chain.volume,
+      speed: p.chain.speed,
+      variant: p.chain.variant || null,
+    })),
+  });
+}
+
+function renderPresetList() {
+  const listEl = $('#preset-list');
+  if (!listEl) return;
+  if (!presetList.length) {
+    listEl.innerHTML = '<div class="preset-empty">还没有预设：先把场景和工具摆好，再点「保存当前混音」。</div>';
+    return;
+  }
+  listEl.innerHTML = '';
+  presetList.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'preset-item';
+    row.dataset.idx = String(idx);
+    const editing = presetEditingIdx === idx;
+    const meta = `${p.scene ? `场景 ${sceneDisplayName(p.scene)}` : '默认场景'} · ${p.placed.length} 个工具${p.placed.some((x) => !x.on) ? '（含关闭）' : ''}${presetTimeText(p.createdAt) ? ` · ${presetTimeText(p.createdAt)}` : ''}`;
+    row.innerHTML = `
+      <div class="preset-item__main">
+        ${editing
+          ? `<input type="text" class="preset-item__rename" maxlength="40" value="${escapeHtml(p.name)}" aria-label="预设新名称" />`
+          : `<b class="preset-item__name">${escapeHtml(p.name)}</b>`}
+        <small class="preset-item__meta">${escapeHtml(meta)}</small>
+      </div>
+      <div class="preset-item__ops">
+        ${editing
+          ? `<button type="button" class="preset-btn preset-btn--primary" data-act="rename-save">保存</button><button type="button" class="preset-btn" data-act="rename-cancel">取消</button>`
+          : `<button type="button" class="preset-btn preset-btn--primary" data-act="apply">应用</button><button type="button" class="preset-btn" data-act="rename">重命名</button><button type="button" class="preset-btn" data-act="share">分享码</button><button type="button" class="preset-btn preset-btn--danger" data-act="delete">删除</button>`}
+      </div>`;
+    listEl.appendChild(row);
+  });
+  if (presetEditingIdx >= 0) {
+    const inp = listEl.querySelector('.preset-item__rename');
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+
+function refreshPresetsUI() {
+  presetList = loadPresets();
+  presetEditingIdx = -1;
+  renderPresetList();
+}
+
+function openPresetsModal() {
+  refreshPresetsUI();
+  openModal($('#presets-modal'));
+}
+
+function saveCurrentPreset() {
+  if (state.locked) { showToast('AI 模式运行中，请先停止 AI 再保存预设', 2000); return null; }
+  const inp = $('#preset-name');
+  const p = buildCurrentPreset(inp?.value || '');
+  if (!p) { showToast('保存预设失败', 1800); return null; }
+  p.name = uniquePresetName(p.name, presetList);
+  presetList.push(p);
+  presetList = savePresets(presetList);
+  if (inp) inp.value = '';
+  renderPresetList();
+  showToast(`已保存预设「${p.name}」`, 1600);
+  return p;
+}
+
+/** 一键应用预设：恢复场景 / 耳音量 / 总音量 / 环境底噪 / 已放置工具 */
+function applyPreset(preset) {
+  const p = normalizePreset(preset);
+  if (!p) { showToast('预设内容无效', 1800); return false; }
+  if (state.locked) { showToast('AI 模式运行中，请先停止 AI 再应用预设', 2200); return false; }
+  engine.resume();
+  putBackHeld(true);
+  closePopover();
+  if (p.scene) {
+    const sc = state.scene?.scenes?.find((s) => s.id === p.scene);
+    if (sc) state.scene.apply(sc);
+  }
+  for (const side of ['L', 'R']) {
+    const nv = clamp(p.ear[side], 0, 1.5);
+    prefs.ear[side] = nv;
+    engine.setEarVolume(side, nv);
+  }
+  updateEarUI();
+  prefs.master = clamp(p.master, 0, 1.5);
+  engine.setMasterVolume(prefs.master);
+  updateMasterUI();
+  state.scene?.setAmbVolume?.(p.amb);
+  for (const item of [...state.placed]) removePlacedByUid(item.uid);
+  let ok = 0, skipped = 0;
+  for (const it of p.placed) {
+    if (!state.toolById.has(it.toolId)) { skipped++; continue; }
+    const h = appApi.placeTool(it.toolId, it.x, it.y, { on: it.on, volume: it.volume, speed: it.speed, variant: it.variant ?? undefined });
+    if (h) ok++; else skipped++;
+  }
+  updateStatus();
+  showToast(`已应用预设「${p.name}」· ${ok} 个工具${skipped ? `（${skipped} 个不可用已跳过）` : ''}`, 2200);
+  return true;
+}
+
+async function sharePreset(p) {
+  let code;
+  try { code = encodeShareCode(p); } catch (err) { showToast(err?.message || '生成分享码失败', 2000); return ''; }
+  const out = $('#preset-share-out');
+  if (out) { out.value = code; try { out.focus(); out.select(); } catch {} }
+  let copied = false;
+  try { await navigator.clipboard?.writeText(code); copied = true; } catch { copied = false; }
+  showToast(copied ? '分享码已复制，可发给朋友导入' : '分享码已生成，请从下方文本框手动复制', 2000);
+  return code;
+}
+
+function importPresetCode(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) { showToast('请先粘贴分享码', 1600); return null; }
+  try {
+    const p = decodeShareCode(text);
+    p.name = uniquePresetName(p.name, presetList);
+    p.createdAt = new Date().toISOString();
+    presetList.push(p);
+    presetList = savePresets(presetList);
+    renderPresetList();
+    showToast(`已导入预设「${p.name}」`, 1800);
+    return p;
+  } catch (err) {
+    showToast(err?.message || '分享码无法解析', 2400);
+    return null;
+  }
+}
+
+function bindPresetsEvents() {
+  $('#btn-presets')?.addEventListener('click', openPresetsModal);
+  $('#preset-save')?.addEventListener('click', () => saveCurrentPreset());
+  $('#preset-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveCurrentPreset(); } });
+  $('#preset-import-btn')?.addEventListener('click', () => {
+    const inp = $('#preset-import');
+    const p = importPresetCode(inp?.value || '');
+    if (p && inp) inp.value = '';
+  });
+  $('#preset-import')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#preset-import-btn')?.click(); }
+  });
+  $('#preset-share-out')?.addEventListener('click', (e) => { try { e.target.select(); } catch {} });
+  const listEl = $('#preset-list');
+  if (!listEl) return;
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const itemEl = btn.closest('.preset-item');
+    const idx = Number(itemEl?.dataset.idx);
+    const p = presetList[idx];
+    if (!p) return;
+    const act = btn.dataset.act;
+    if (act === 'apply') {
+      if (applyPreset(p)) closeModal($('#presets-modal'));
+    } else if (act === 'rename') {
+      presetEditingIdx = idx;
+      renderPresetList();
+    } else if (act === 'rename-cancel') {
+      presetEditingIdx = -1;
+      renderPresetList();
+    } else if (act === 'rename-save') {
+      const inp = $('.preset-item__rename', itemEl);
+      const name = inp?.value.trim();
+      if (!name) { showToast('名称不能为空', 1400); return; }
+      p.name = uniquePresetName(name, presetList.filter((_, i) => i !== idx));
+      presetList = savePresets(presetList);
+      presetEditingIdx = -1;
+      renderPresetList();
+      showToast(`已重命名为「${p.name}」`, 1400);
+    } else if (act === 'delete') {
+      const nm = p.name;
+      presetList.splice(idx, 1);
+      presetList = savePresets(presetList);
+      presetEditingIdx = -1;
+      renderPresetList();
+      showToast(`已删除预设「${nm}」`, 1400);
+    } else if (act === 'share') {
+      sharePreset(p);
+    }
+  });
+  listEl.addEventListener('keydown', (e) => {
+    const inp = e.target.closest?.('.preset-item__rename');
+    if (!inp) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      inp.closest('.preset-item')?.querySelector('[data-act="rename-save"]')?.click();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      presetEditingIdx = -1;
+      renderPresetList();
+    }
+  });
+}
+
+// ── 小音箱首次戴耳机使用提示 ────────────────────────────────────────
+async function maybeShowSpeakerHint() {
+  try { if (localStorage.getItem(SPEAKER_HINT_KEY)) return; } catch {}
+  let hp = false;
+  try { hp = await engine.isHeadphoneOutput(); } catch { hp = false; }
+  if (!hp) return;
+  try { localStorage.setItem(SPEAKER_HINT_KEY, '1'); } catch {}
+  const modal = $('#speaker-safe-modal');
+  if (modal) openModal(modal);
 }
 
 // ── 状态更新 ────────────────────────────────────────────────────────
@@ -787,7 +1128,8 @@ function bindEvents() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!popover.hidden) { closePopover(); return; }
-      if (!$('#device-modal').hidden) { closeModal($('#device-modal')); return; }
+      const openModalEl = document.querySelector('.modal:not([hidden])');
+      if (openModalEl && openModalEl.id !== 'nsfw-modal') { closeModal(openModalEl); return; }
       if (state.held) putBackHeld();
     }
   });
@@ -811,11 +1153,13 @@ function bindEvents() {
   // 设备面板
   $('#btn-devices').addEventListener('click', openDeviceModal);
   initModals();
+  bindPresetsEvents();
 
   // 引擎事件
   window.addEventListener('asmr:mic-error', (e) => {
     showToast(e.detail?.message || '麦克风不可用', 2600);
   });
+  window.addEventListener('asmr:speaker-active', () => { maybeShowSpeakerHint(); });
   window.addEventListener('asmr:lightning', (e) => {
     flashLightning(e.detail?.strength ?? 0.7);
     state.scene?.flash?.(e.detail?.strength ?? 0.7);
@@ -911,6 +1255,7 @@ function initModals() {
     try {
       await engine.setOutputDevice(id);
       showToast(id ? `输出设备：${e.target.selectedOptions[0]?.textContent || '已切换'}` : '已恢复系统默认输出');
+      if (engine.micOwners.size) maybeShowSpeakerHint();
     } catch (err) {
       showToast(err?.message || '切换输出设备失败', 2400);
       e.target.value = engine.outputDeviceId || '';
@@ -953,8 +1298,8 @@ async function refreshDevices(requestPerm = false) {
   fillSelect(inSel, inputs, engine.inputDeviceId, '系统默认麦克风');
   const hasSink = !!(engine.ctx && typeof engine.ctx.setSinkId === 'function');
   note.textContent = hasSink
-    ? '输出切换依赖浏览器 AudioContext.setSinkId（Chrome / Edge 110+）。麦克风声音只在放置「小音箱」工具后从音箱所在位置放出，不会直接进入耳机。'
-    : '当前浏览器不支持切换输出扬声器（需 Chrome / Edge 110+），输入麦克风仍可切换。麦克风声音只在放置「小音箱」工具后从音箱位置放出。';
+    ? '输出切换依赖浏览器 AudioContext.setSinkId（Chrome / Edge 110+）。麦克风声音只在放置「小音箱」工具后从音箱所在位置放出，不会直接进耳机；小音箱已加限幅 + 软削波保护，音量上限 80%，防止爆音/啸叫。'
+    : '当前浏览器不支持切换输出扬声器（需 Chrome / Edge 110+），输入麦克风仍可切换。麦克风声音只在放置「小音箱」工具后从音箱位置放出；小音箱已加限幅 + 软削波保护，音量上限 80%。';
   if (!outputs.length && !inputs.length) note.textContent += ' 设备列表为空：请检查浏览器音频权限或点击「刷新设备」。';
   function fillSelect(sel, list, current, defLabel) {
     sel.innerHTML = '';
@@ -1032,6 +1377,7 @@ const appApi = {
     item.el = createPlacedEl(item);
     placedLayer.appendChild(item.el);
     state.placed.push(item);
+    markRecent(toolId);
     if (item.on) chain.start();
     updateStatus();
     return {
@@ -1096,6 +1442,25 @@ const appApi = {
     const sc = state.scene?.scenes?.find((s) => s.id === id);
     if (sc) state.scene.apply(sc);
     return !!sc;
+  },
+  /** 混音预设：保存 / 应用 / 分享码 / 列表 */
+  openPresets: openPresetsModal,
+  refreshPresets: refreshPresetsUI,
+  getPresets() { return presetList.slice(); },
+  buildCurrentPreset,
+  saveCurrentPreset,
+  applyPreset,
+  sharePreset,
+  importPresetCode,
+  /** 收藏 / 最近使用 */
+  toggleFavorite,
+  isFavorite,
+  markRecent,
+  /** 小音箱首次戴耳机提示（测试可直接触发） */
+  maybeShowSpeakerHint,
+  toolsForSpecial(kind) {
+    const ids = kind === 'fav' ? prefs.favorites : prefs.recent;
+    return ids.map((id) => state.toolById.get(id)).filter(Boolean).map((t) => t.id);
   },
   /** 18+ 确认门：返回 Promise，确认后 resolve(true)，取消 resolve(false) */
   ensureNsfw() {
@@ -1248,10 +1613,10 @@ function createSceneController(scenes, fxMod) {
         group.appendChild(grid);
         wrap.appendChild(group);
       }
-      // CC BY / CC BY-SA 底图署名要求：在场景面板给出授权清单入口
+      // 底图来源与授权清单入口（当前 12 张底图均为 AI 生成、无第三方版权）
       const credits = document.createElement('div');
       credits.className = 'scene-credits';
-      credits.innerHTML = '底图来源：Wikimedia Commons（CC BY / CC BY-SA）与 AI 生成 · <a href="/asmr/scenes/SOURCES.md" target="_blank" rel="noopener">来源与授权清单</a>';
+      credits.innerHTML = '底图来源：AI 生成（Doubao / Seedream 5.5），无第三方版权 · <a href="/asmr/scenes/SOURCES.md" target="_blank" rel="noopener">来源与授权清单</a>';
       wrap.appendChild(credits);
       container.appendChild(wrap);
     },

@@ -142,6 +142,9 @@ function createAmbience(env, presetKey) {
 
 const PERIOD_LABEL = { day: '白天', night: '夜晚' };
 
+// 底图版本号：重做底图时递增，让同名 webp 绕过浏览器/CDN 的长缓存（_headers 对 *.webp 设 30 天缓存）。
+export const SCENE_IMAGE_VERSION = '20261219';
+
 const WEATHER_DEFS = [
   { id: 'sunny',        label: '晴', music: 'none',     ambience: 'air' },
   { id: 'light-rain',   label: '小雨', music: 'rain',    ambience: 'rain' },
@@ -161,7 +164,7 @@ for (const period of ['day', 'night']) {
       period,
       weather: w.id,
       name: `${PERIOD_LABEL[period]} · ${w.label}`,
-      image: new URL(`../scenes/${period}-${w.id}.webp`, import.meta.url).href,
+      image: new URL(`../scenes/${period}-${w.id}.webp`, import.meta.url).href + `?v=${SCENE_IMAGE_VERSION}`,
       music: w.music,
       createAmbience(env) {
         return createAmbience(env, w.ambience);

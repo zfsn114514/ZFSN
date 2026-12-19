@@ -36,6 +36,7 @@ const PURPOSE_SCORE = {
       'rain-light': 3, 'snow-calm': 3, wind: 2, 'ear-whisper': 3, 'ear-feather': 3, 'ear-blow': 2, 'ear-cotton': 2,
       'eaves-drip': 2, 'ear-brush': 2, waves: 1,
       'fireplace': 3, 'campfire': 2, 'stream': 2, 'roof-rain': 2, 'frogs': 1, 'wind-chimes': 1, 'waterfall': 1,
+      'cat-purr': 3, 'umbrella-rain': 2, 'rain-drop': 2, 'cicadas': 1,
     },
   },
   relax: {
@@ -44,6 +45,8 @@ const PURPOSE_SCORE = {
       waves: 3, birds: 3, 'water-pour': 2, wind: 2, 'rain-light': 2, crickets: 1, 'bottle-glug': 1,
       'campfire': 3, 'stream': 3, 'wind-chimes': 3, 'fireplace': 2, 'waterfall': 2, 'frogs': 1, 'roof-rain': 2,
       'car-rain': 2, 'sparkling': 2, 'ice-clink': 1, 'page-turn': 1, 'hair-comb': 2, 'scalp': 2, 'bubble-wrap': 1,
+      'cat-purr': 3, 'tea-pour': 2, 'coffee-machine': 2, 'umbrella-rain': 2, 'rain-drop': 2,
+      'paper-tear': 1, 'spoon-clink': 1, 'keyboard-typing': 1, 'cicadas': 1, 'hair-clipper': 1,
     },
   },
   focus: {
@@ -52,6 +55,8 @@ const PURPOSE_SCORE = {
       'rain-mid': 3, wind: 3, crickets: 3, 'rain-light': 2, waves: 2, 'eaves-drip': 1,
       'stream': 3, 'roof-rain': 3, 'car-rain': 3, 'fireplace': 2, 'campfire': 2, 'wind-chimes': 1,
       'distant-rumble': 1, 'waterfall': 2, 'page-turn': 2, 'wood-tap': 1, 'hair-comb': 1,
+      'keyboard-typing': 3, 'rain-drop': 2, 'umbrella-rain': 2, 'coffee-machine': 2,
+      'tea-pour': 1, 'paper-tear': 2, 'spoon-clink': 1, 'hair-clipper': 1,
     },
   },
   unwind: {
@@ -61,6 +66,8 @@ const PURPOSE_SCORE = {
       'campfire': 3, 'fireplace': 3, 'bubble-wrap': 3, 'glass-tap': 2, 'wood-tap': 2, 'ice-clink': 2,
       'sparkling': 2, 'distant-rumble': 2, 'car-rain': 2, 'roof-rain': 1, 'hair-comb': 2, 'scalp': 1, 'straw': 1,
       'stream': 2, 'waterfall': 1,
+      'paper-tear': 3, 'hair-clipper': 3, 'spoon-clink': 3, 'keyboard-typing': 2, 'tea-pour': 2,
+      'coffee-machine': 2, 'rain-drop': 2, 'umbrella-rain': 2, 'cicadas': 2, 'cat-purr': 2,
     },
   },
 };

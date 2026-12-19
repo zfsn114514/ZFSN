@@ -6,6 +6,18 @@ export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 const FADE = 0.03;
 
+/** 软削波曲线：输出严格限制在 [-1, 1] 内，防止瞬态过载爆音 */
+export function softClipCurve(k = 1.2) {
+  const n = 1025;
+  const curve = new Float32Array(n);
+  const norm = Math.tanh(k);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(k * x) / norm;
+  }
+  return curve;
+}
+
 export class ToolChain {
   /**
    * @param {import('./engine.js').AudioEngine} engine
@@ -16,7 +28,9 @@ export class ToolChain {
     this.engine = engine;
     this.tool = tool;
     this.uid = opts.uid || `${tool.id}-${Math.random().toString(36).slice(2, 8)}`;
-    this.volume = opts.volume ?? tool.defaultVolume ?? 0.8;
+    // 单工具音量上限：默认 1.5；小音箱等回环/高反馈风险工具可声明更低上限（防爆音/啸叫）
+    this.maxVolume = Number.isFinite(tool?.maxVolume) ? clamp(tool.maxVolume, 0.1, 1.5) : 1.5;
+    this.volume = clamp(opts.volume ?? tool.defaultVolume ?? 0.8, 0, this.maxVolume);
     this.speed = opts.speed ?? 1;
     this.variant = opts.variant ?? tool.variants?.[0]?.id ?? null;
     this.pan = opts.pan ?? 0;
@@ -29,7 +43,7 @@ export class ToolChain {
     this.input = ctx.createGain();
     this.input.gain.value = 0;
     // 平滑上电，避免起播爆音
-    try { this.input.gain.setTargetAtTime(clamp(this.volume, 0, 1.5), ctx.currentTime, 0.02); } catch { this.input.gain.value = this.volume; }
+    try { this.input.gain.setTargetAtTime(clamp(this.volume, 0, this.maxVolume), ctx.currentTime, 0.02); } catch { this.input.gain.value = this.volume; }
 
     this.panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
     if (this.panner) {
@@ -71,7 +85,7 @@ export class ToolChain {
     const ctx = this.engine.ctx;
     try {
       this.input.gain.cancelScheduledValues(ctx.currentTime);
-      this.input.gain.setTargetAtTime(clamp(this.volume, 0, 1.5), ctx.currentTime, 0.02);
+      this.input.gain.setTargetAtTime(clamp(this.volume, 0, this.maxVolume), ctx.currentTime, 0.02);
     } catch { this.input.gain.value = this.volume; }
     if (this.isInstant) {
       this._triggerOnce();
@@ -137,7 +151,7 @@ export class ToolChain {
 
   setVolume(v) {
     if (this.disposed) return;
-    this.volume = clamp(v, 0, 1.5);
+    this.volume = clamp(v, 0, this.maxVolume);
     const ctx = this.engine.ctx;
     if (this.playing) {
       try { this.input.gain.setTargetAtTime(this.volume, ctx.currentTime, 0.015); } catch { this.input.gain.value = this.volume; }
@@ -185,6 +199,8 @@ export class AudioEngine {
     this.earGainR = null;
     this.earMerger = null;
     this.master = null;
+    this.limiter = null;       // 总输出限幅（DynamicsCompressor）
+    this.outClip = null;       // 总输出软削波（WaveShaper，严格 ±1）
     this.volumeAnalyser = null;
     this.masterVolume = 0.85;
     this.earVolume = { L: 1, R: 1 };
@@ -192,6 +208,8 @@ export class AudioEngine {
     this.inputDeviceId = '';
     this.micStream = null;
     this.micSource = null;
+    this.micLimiter = null;    // 麦克风回环限幅（防爆音/啸叫）
+    this.micClip = null;       // 麦克风回环软削波
     this.micOwners = new Set();
     this._buffers = new Map();
     this._micAcquiring = null;
@@ -225,10 +243,25 @@ export class AudioEngine {
     this.earGainR.connect(this.earMerger, 0, 1);
     this.earMerger.connect(this.master);
 
+    // 总输出保护链：限幅器 → 软削波 → 分析器 / 耳机输出
+    this.limiter = ctx.createDynamicsCompressor();
+    try {
+      this.limiter.threshold.value = -3;
+      this.limiter.knee.value = 0;
+      this.limiter.ratio.value = 20;
+      this.limiter.attack.value = 0.002;
+      this.limiter.release.value = 0.2;
+    } catch { /* 个别实现参数受限，忽略 */ }
+    this.outClip = ctx.createWaveShaper();
+    this.outClip.curve = softClipCurve(1.25);
+    try { this.outClip.oversample = '2x'; } catch { /* 忽略 */ }
+    this.master.connect(this.limiter);
+    this.limiter.connect(this.outClip);
+
     this.volumeAnalyser = ctx.createAnalyser();
     this.volumeAnalyser.fftSize = 256;
-    this.master.connect(this.volumeAnalyser);
-    this.master.connect(ctx.destination);
+    this.outClip.connect(this.volumeAnalyser);
+    this.outClip.connect(ctx.destination);
 
     this.ctx.addEventListener?.('statechange', () => {
       window.dispatchEvent(new CustomEvent('asmr:ctx-state', { detail: { state: ctx.state } }));
@@ -297,7 +330,11 @@ export class AudioEngine {
 
   _releaseMic() {
     try { this.micSource?.disconnect(); } catch {}
+    try { this.micLimiter?.disconnect(); } catch {}
+    try { this.micClip?.disconnect(); } catch {}
     this.micSource = null;
+    this.micLimiter = null;
+    this.micClip = null;
     if (this.micStream) {
       try { this.micStream.getTracks().forEach((t) => t.stop()); } catch {}
     }
@@ -330,8 +367,22 @@ export class AudioEngine {
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
         this.micStream = stream;
         this.micSource = this.ctx.createMediaStreamSource(stream);
+        // 麦克风回环保护链：限幅器 → 软削波，再分发给各小音箱（防止耳机回授啸叫/爆音）
+        this.micLimiter = this.ctx.createDynamicsCompressor();
+        try {
+          this.micLimiter.threshold.value = -12;
+          this.micLimiter.knee.value = 0;
+          this.micLimiter.ratio.value = 20;
+          this.micLimiter.attack.value = 0.002;
+          this.micLimiter.release.value = 0.12;
+        } catch { /* 忽略 */ }
+        this.micClip = this.ctx.createWaveShaper();
+        this.micClip.curve = softClipCurve(1.1);
+        try { this.micClip.oversample = '2x'; } catch { /* 忽略 */ }
+        this.micSource.connect(this.micLimiter);
+        this.micLimiter.connect(this.micClip);
         for (const node of this.micOwners) {
-          try { this.micSource.connect(node); } catch {}
+          try { this.micClip.connect(node); } catch {}
         }
         return stream;
       } finally {
@@ -344,10 +395,11 @@ export class AudioEngine {
   /** 把麦克风接到某个节点（小音箱 chain.input）—— 只从这里出声，不直通耳机 */
   connectMic(node) {
     this.micOwners.add(node);
-    if (this._micLive() && this.micSource) {
-      try { this.micSource.connect(node); } catch {}
+    if (this._micLive() && this.micClip) {
+      try { this.micClip.connect(node); } catch {}
     }
     this.ensure();
+    try { window.dispatchEvent(new CustomEvent('asmr:speaker-active')); } catch { /* 非浏览器环境忽略 */ }
     this.acquireMic().catch((err) => {
       this.micOwners.delete(node);
       const msg = micErrorMessage(err);
@@ -357,7 +409,21 @@ export class AudioEngine {
 
   disconnectMic(node) {
     this.micOwners.delete(node);
+    try { this.micClip?.disconnect(node); } catch {}
     try { this.micSource?.disconnect(node); } catch {}
+  }
+
+  /** 当前输出设备是否为耳机/耳麦（用于首次使用小音箱时的防啸叫提示） */
+  async isHeadphoneOutput() {
+    if (!navigator.mediaDevices?.enumerateDevices) return false;
+    let devices = [];
+    try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { return false; }
+    const outs = devices.filter((d) => d.kind === 'audiooutput');
+    if (!outs.length) return false;
+    const target = (this.outputDeviceId && outs.find((d) => d.deviceId === this.outputDeviceId))
+      || outs.find((d) => d.deviceId === 'default')
+      || outs[0];
+    return /耳机|耳麦|头戴|耳塞|耳返|headphone|headset|earphone|earbud|airpods|buds/i.test(target?.label || '');
   }
 
   forwardToolEvent(type, detail, chain) {

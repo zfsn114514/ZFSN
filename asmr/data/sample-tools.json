@@ -3,8 +3,8 @@
   "generatedBy": "tools/dev/build-asmr-samples.mjs",
   "base": "/asmr/audio/",
   "license": "AI-generated",
-  "totalTools": 25,
-  "totalBytes": 3127673,
+  "totalTools": 31,
+  "totalBytes": 3491561,
   "tools": [
     {
       "id": "ear-pick",
@@ -685,6 +685,138 @@
           "name": "标准",
           "src": "/asmr/audio/water/straw/straw-01.mp3",
           "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "paper-tear",
+      "name": "撕纸",
+      "category": "tactile",
+      "icon": "📄",
+      "nsfw": false,
+      "desc": "双手缓慢撕开一张干燥纸张，纸纤维被拉断的清晰沙沙撕裂声，由慢到快，末尾轻轻撕下一条。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/paper_tear/paper_tear-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "spoon-clink",
+      "name": "金属勺轻碰",
+      "category": "tactile",
+      "icon": "🥄",
+      "nsfw": false,
+      "desc": "金属小勺轻碰瓷杯口与轻敲杯壁，清脆金属叮铃声，轻重交替、余韵短促。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/spoon_clink/spoon_clink-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "hair-clipper",
+      "name": "理发推子",
+      "category": "tactile",
+      "icon": "💈",
+      "nsfw": false,
+      "desc": "电动理发推子在耳边低频嗡鸣运转，间歇轻触修剪发丝的细碎咔嚓声，干净利落。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/hair_clipper/hair_clipper-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "keyboard-typing",
+      "name": "键盘打字",
+      "category": "tactile",
+      "icon": "⌨️",
+      "nsfw": false,
+      "desc": "机械键盘快速而有节奏的打字声，键帽敲击与回弹清脆分明，节奏自然。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/tactile/keyboard_typing/keyboard_typing-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "tea-pour",
+      "name": "倒茶",
+      "category": "bottle",
+      "icon": "🍵",
+      "nsfw": false,
+      "desc": "把热茶从茶壶缓缓倒入瓷杯，细长水流声逐渐升高并转为轻快滴落，杯壁微微共鸣。",
+      "loop": false,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/tea_pour/tea_pour-01.mp3",
+          "loop": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "coffee-machine",
+      "name": "咖啡机",
+      "category": "bottle",
+      "icon": "☕",
+      "nsfw": false,
+      "desc": "意式咖啡机萃取的规律泵压声与蒸汽嘶嘶声，伴随咖啡液滴入杯中的细密滴滤声。",
+      "loop": true,
+      "duration": 6.03,
+      "license": "AI-generated",
+      "source": "ai",
+      "attribution": null,
+      "variants": [
+        {
+          "id": "a",
+          "name": "标准",
+          "src": "/asmr/audio/water/coffee_machine/coffee_machine-01.mp3",
+          "loop": true,
           "note": ""
         }
       ]

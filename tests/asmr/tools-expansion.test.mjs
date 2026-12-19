@@ -24,7 +24,7 @@ const attributions = fs.readFileSync(path.join(ROOT, 'asmr/ATTRIBUTIONS.md'), 'u
 const tools = await loadTools();
 const byId = new Map(tools.map((t) => [t.id, t]));
 
-// 本次扩充的 9 个程序合成工具
+// 工具库扩充程序合成工具（第一次 9 个 + 第二次 4 个）
 const NEW_SYNTH = {
   'roof-rain': 'weather',
   'car-rain': 'weather',
@@ -35,9 +35,13 @@ const NEW_SYNTH = {
   'waterfall': 'flow',
   'wind-chimes': 'nature',
   'frogs': 'nature',
+  'umbrella-rain': 'weather',
+  'rain-drop': 'weather',
+  'cicadas': 'nature',
+  'cat-purr': 'nature',
 };
 
-// 本次扩充的 9 个 AI 素材工具 → [素材 id, 工具分类]
+// 工具库扩充 AI 素材工具 → [素材 id, 工具分类]（第一次 9 个 + 第二次 6 个）
 const NEW_SAMPLE = {
   'bubble-wrap': ['bubble_wrap', 'tactile'],
   'page-turn': ['page_turn', 'tactile'],
@@ -48,6 +52,12 @@ const NEW_SAMPLE = {
   'ice-clink': ['ice_clink', 'bottle'],
   'sparkling': ['sparkling', 'bottle'],
   'straw': ['straw', 'bottle'],
+  'paper-tear': ['paper_tear', 'tactile'],
+  'spoon-clink': ['spoon_clink', 'tactile'],
+  'keyboard-typing': ['keyboard_typing', 'tactile'],
+  'hair-clipper': ['hair_clipper', 'tactile'],
+  'tea-pour': ['tea_pour', 'bottle'],
+  'coffee-machine': ['coffee_machine', 'bottle'],
 };
 
 const MAX_FILE_BYTES = 300 * 1024;
@@ -73,8 +83,8 @@ describe('分类与工具目录', () => {
     assert.deepEqual(nsfwCats, ['nsfw'], '仅 nsfw 分类需要 18+ 确认');
   });
 
-  test('内置工具总数 46，loadTools 结果与 builtin-tools.json 一一对应（id/名称/分类）', () => {
-    assert.equal(tools.length, 46, '内置工具 = 20 合成 + 25 素材 + 1 小音箱');
+  test('内置工具总数 56，loadTools 结果与 builtin-tools.json 一一对应（id/名称/分类）', () => {
+    assert.equal(tools.length, 56, '内置工具 = 24 合成 + 31 素材 + 1 小音箱');
     const ids = tools.map((t) => t.id);
     assert.equal(new Set(ids).size, ids.length, '工具 id 不得重复');
     assert.deepEqual([...ids].sort(), builtin.map((t) => t.id).sort(), 'builtin-tools.json 必须注册全部内置工具');
@@ -92,7 +102,7 @@ describe('分类与工具目录', () => {
   });
 });
 
-describe('新增程序合成工具（9 个）', () => {
+describe('扩充程序合成工具（13 个）', () => {
   test('全部存在、归类正确、kind=synth、至少 2 个变体', () => {
     for (const [id, cat] of Object.entries(NEW_SYNTH)) {
       const t = SYNTH_TOOLS.find((x) => x.id === id);
@@ -103,11 +113,11 @@ describe('新增程序合成工具（9 个）', () => {
       assert.ok(Array.isArray(t.variants) && t.variants.length >= 2, `${id} 至少 2 个变体`);
       assert.equal(byId.get(id), tools.find((x) => x.id === id), `${id} 应被 loadTools 加载`);
     }
-    assert.equal(SYNTH_TOOLS.length, 20, '合成工具 11 原有 + 9 扩充');
+    assert.equal(SYNTH_TOOLS.length, 24, '合成工具 11 原有 + 13 扩充');
   });
 });
 
-describe('新增 AI 素材工具（9 个）', () => {
+describe('扩充 AI 素材工具（15 个）', () => {
   test('全部存在、归类正确、kind=sample、非 NSFW、带署名与变体', () => {
     for (const [id, [audioId, cat]] of Object.entries(NEW_SAMPLE)) {
       const t = SAMPLE_TOOLS.find((x) => x.id === id);
@@ -129,7 +139,7 @@ describe('新增 AI 素材工具（9 个）', () => {
       assert.ok(mTool, `manifest.json 缺少素材 ${audioId}`);
       assert.ok(mTool.primary && !mTool.primary.startsWith('/') && !mTool.primary.includes('..'), 'primary 应为 asmr/audio 下的相对路径');
     }
-    assert.equal(SAMPLE_TOOLS.length, 25, '素材工具 16 原有 + 9 扩充');
+    assert.equal(SAMPLE_TOOLS.length, 31, '素材工具 16 原有 + 15 扩充');
   });
 
   test('manifest 中素材文件均存在、字节一致，且每个 mp3 ≤ 300KB', () => {
@@ -186,18 +196,20 @@ describe('新增 AI 素材工具（9 个）', () => {
       }
       assert.ok(credits.includes('AI 文生音频'), 'CREDITS 应说明素材来源');
     }
-    assert.ok(credits.includes('25 项'), 'CREDITS 素材总数应更新为 25 项');
-    assert.ok(attributions.includes('25 项'), 'ATTRIBUTIONS 素材总数应更新为 25 项');
+    assert.ok(credits.includes('31 项'), 'CREDITS 素材总数应更新为 31 项');
+    assert.ok(attributions.includes('31 项'), 'ATTRIBUTIONS 素材总数应更新为 31 项');
+    assert.ok(credits.includes('3411 KB'), 'CREDITS 总大小应为全部 50 个文件的 3411 KB');
+    assert.ok(attributions.includes('3411 KB'), 'ATTRIBUTIONS 总大小应与 CREDITS 同步');
   });
 });
 
 describe('AI 模式（真实内置工具清单）', () => {
   const BASE = { intensity: 'medium', duration: '30', ear: 'both', prefer: [], avoid: [] };
 
-  test('4 种目的 × 12 个种子均可规划，且全部扩充工具都能被调度到', () => {
+  test('4 种目的 × 20 个种子均可规划，且全部扩充工具都能被调度到', () => {
     const seen = new Set();
     for (const purpose of ['sleep', 'relax', 'focus', 'unwind']) {
-      for (let seed = 1; seed <= 12; seed++) {
+      for (let seed = 1; seed <= 20; seed++) {
         const res = buildPlan({ ...BASE, purpose, intensity: 'strong' }, tools, seed);
         assert.equal(res.ok, true, `${purpose}/${seed} 应成功`);
         for (const stage of res.stages) {

@@ -90,10 +90,12 @@ step("name 为「白天/夜晚 · 天气」中文格式", () => {
   }
 });
 
-step("image 指向 ../scenes/<id>.webp 相对路径", () => {
+step("image 指向 ../scenes/<id>.webp 相对路径并带版本参数 ?v=", () => {
   for (const s of SCENES) {
-    assert.ok(s.image.includes("/scenes/"), `image 路径: ${s.image}`);
-    assert.ok(s.image.endsWith(`${s.id}.webp`), `image 文件名: ${s.image}`);
+    const [base, query] = s.image.split("?");
+    assert.ok(base.includes("/scenes/"), `image 路径: ${s.image}`);
+    assert.ok(base.endsWith(`${s.id}.webp`), `image 文件名: ${s.image}`);
+    assert.match(query || "", /^v=\d+$/, `image 版本参数: ${s.image}`);
   }
 });
 

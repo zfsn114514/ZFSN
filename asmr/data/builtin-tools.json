@@ -9,6 +9,8 @@
     { "id": "roof-rain", "name": "屋顶雨", "category": "weather", "icon": "🏠" },
     { "id": "car-rain", "name": "车窗雨", "category": "weather", "icon": "🚗" },
     { "id": "distant-rumble", "name": "远处闷雷", "category": "weather", "icon": "🌩" },
+    { "id": "umbrella-rain", "name": "伞上雨", "category": "weather", "icon": "☔" },
+    { "id": "rain-drop", "name": "雨滴入水", "category": "weather", "icon": "💧" },
 
     { "id": "wind", "name": "风", "category": "nature", "icon": "🌬" },
     { "id": "waves", "name": "海浪", "category": "nature", "icon": "🌊" },
@@ -17,6 +19,8 @@
     { "id": "snow-calm", "name": "雪 / 静风", "category": "nature", "icon": "❄️" },
     { "id": "wind-chimes", "name": "风铃", "category": "nature", "icon": "🎐" },
     { "id": "frogs", "name": "蛙鸣", "category": "nature", "icon": "🐸" },
+    { "id": "cicadas", "name": "蝉鸣", "category": "nature", "icon": "🌳" },
+    { "id": "cat-purr", "name": "猫呼噜", "category": "nature", "icon": "🐱" },
 
     { "id": "campfire", "name": "篝火", "category": "fire", "icon": "🔥" },
     { "id": "fireplace", "name": "壁炉", "category": "fire", "icon": "🪵" },
@@ -38,6 +42,8 @@
     { "id": "ice-clink", "name": "冰块", "category": "bottle", "icon": "🧊" },
     { "id": "sparkling", "name": "气泡水", "category": "bottle", "icon": "💦" },
     { "id": "straw", "name": "吸管", "category": "bottle", "icon": "🥤" },
+    { "id": "tea-pour", "name": "倒茶", "category": "bottle", "icon": "🍵" },
+    { "id": "coffee-machine", "name": "咖啡机", "category": "bottle", "icon": "☕" },
 
     { "id": "bubble-wrap", "name": "气泡纸", "category": "tactile", "icon": "💭" },
     { "id": "page-turn", "name": "翻书", "category": "tactile", "icon": "📖" },
@@ -45,6 +51,10 @@
     { "id": "scalp", "name": "头皮", "category": "tactile", "icon": "💆" },
     { "id": "glass-tap", "name": "玻璃敲击", "category": "tactile", "icon": "🥃" },
     { "id": "wood-tap", "name": "木质敲击", "category": "tactile", "icon": "🪑" },
+    { "id": "paper-tear", "name": "撕纸", "category": "tactile", "icon": "📄" },
+    { "id": "spoon-clink", "name": "金属勺轻碰", "category": "tactile", "icon": "🥄" },
+    { "id": "keyboard-typing", "name": "键盘打字", "category": "tactile", "icon": "⌨️" },
+    { "id": "hair-clipper", "name": "理发推子", "category": "tactile", "icon": "💈" },
 
     { "id": "nsfw-whisper", "name": "耳语", "category": "nsfw", "icon": "🤫" },
     { "id": "nsfw-breath", "name": "呼吸", "category": "nsfw", "icon": "💨" },

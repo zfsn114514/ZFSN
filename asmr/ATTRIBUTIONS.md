@@ -3,11 +3,11 @@
 > 本文件由 `tools/dev/build-asmr-samples.mjs` 从 `asmr/audio/CREDITS.md` 自动生成。
 > 场景底图（#4）的来源与授权见 `asmr/data/scene-licenses.md`（原始文件：`asmr/scenes/SOURCES.md`）。
 
-_生成时间：2026-12-19T19:43:26+08:00_
+_生成时间：2026-12-19T20:11:23+08:00_
 
-- AI 文生音频（筛选后入库）：25 项
+- AI 文生音频（筛选后入库）：31 项
 - CC0 / CC-BY 外部素材：0 项
-- 素材总数：25 项，文件数：44，总大小：3054 KB
+- 素材总数：31 项，文件数：50，总大小：3411 KB
 
 ## 外部素材署名（CC0 / CC-BY）
 
@@ -42,8 +42,15 @@ _生成时间：2026-12-19T19:43:26+08:00_
 | 冰块 (`ice_clink`) | water | `water/ice_clink/ice_clink-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
 | 气泡水 (`sparkling`) | water | `water/sparkling/sparkling-01.mp3` | 6.03 | 59.2 | 是 | ai | AI-generated | 1 |
 | 吸管 (`straw`) | water | `water/straw/straw-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 撕纸 (`paper_tear`) | tactile | `tactile/paper_tear/paper_tear-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 金属勺轻碰 (`spoon_clink`) | tactile | `tactile/spoon_clink/spoon_clink-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 理发推子 (`hair_clipper`) | tactile | `tactile/hair_clipper/hair_clipper-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 键盘打字 (`keyboard_typing`) | tactile | `tactile/keyboard_typing/keyboard_typing-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 倒茶 (`tea_pour`) | water | `water/tea_pour/tea_pour-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | 1 |
+| 咖啡机 (`coffee_machine`) | water | `water/coffee_machine/coffee_machine-01.mp3` | 6.03 | 59.2 | 是 | ai | AI-generated | 1 |
 
 ## 内容说明
 
 - NSFW 分类素材仅为亲密暗示氛围声（耳语、呼吸、吹气、轻吻、心跳、床单摩擦），不含任何露骨色情内容。
-- 工具库扩充新增 9 个 AI 素材（tactile 触发音 6：气泡纸 / 翻书 / 梳头 / 头皮 / 玻璃敲击 / 木质敲击；water→bottle 冰饮 3：冰块 / 气泡水 / 吸管），均由 `text_to_audio_plus` 文生音频后经 44.1kHz 单声道 80kbps mp3 压缩入库，单文件 ≤ 61KB。
+- 第一次工具扩充新增 9 个 AI 素材（tactile 触发音 6：气泡纸 / 翻书 / 梳头 / 头皮 / 玻璃敲击 / 木质敲击；water→bottle 冰饮 3：冰块 / 气泡水 / 吸管），均由 `text_to_audio_plus` 文生音频后经 44.1kHz 单声道 80kbps mp3 压缩入库，单文件 ≤ 61KB。
+- 第二次工具扩充新增 6 个 AI 素材（tactile 触发音 4：撕纸 / 金属勺轻碰 / 键盘打字 / 理发推子；water→bottle 饮品 2：倒茶 / 咖啡机），转码规格同上；另有 4 个新工具（伞上雨 / 雨滴入水 / 蝉鸣 / 猫呼噜）为程序合成，不占音频素材文件。

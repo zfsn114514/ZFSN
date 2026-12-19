@@ -24,7 +24,8 @@ export function createSpeakerTool() {
     kind: 'synth',
     builtin: true,
     noVolumeDefaults: true,
-    desc: '放置后把麦克风的声音从音箱所在位置放出来（不直通耳机）',
+    maxVolume: 0.8,
+    desc: '放置后把麦克风的声音从音箱所在位置放出来（不直通耳机）；已加防爆音限幅，音量上限 80%',
     create(env) {
       let on = false;
       return {

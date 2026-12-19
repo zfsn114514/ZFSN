@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-19T19:43:26+08:00",
+  "generatedAt": "2026-12-19T20:11:23+08:00",
   "base": "asmr/audio/",
   "categories": {
     "ear": [
@@ -18,7 +18,9 @@
       "water_stir",
       "ice_clink",
       "sparkling",
-      "straw"
+      "straw",
+      "tea_pour",
+      "coffee_machine"
     ],
     "nsfw": [
       "nsfw_whisper",
@@ -34,7 +36,11 @@
       "hair_comb",
       "scalp",
       "glass_tap",
-      "wood_tap"
+      "wood_tap",
+      "paper_tear",
+      "spoon_clink",
+      "hair_clipper",
+      "keyboard_typing"
     ]
   },
   "tools": [
@@ -707,6 +713,144 @@
       "attribution": null,
       "source_url": null,
       "prompt": "ASMR close-up binaural recording, dry intimate sound, sipping a cold drink through a plastic straw: light straw touching the glass wall, soft sucking and gentle slurping through the straw, faint gurgle of the last few sips at the bottom of the cup, no voices, no talking, no music, no background hum, 6 seconds"
+    },
+    {
+      "id": "paper_tear",
+      "category": "tactile",
+      "name_zh": "撕纸",
+      "description": "双手缓慢撕开一张干燥纸张，纸纤维被拉断的清晰沙沙撕裂声，由慢到快，末尾轻轻撕下一条。",
+      "primary": "tactile/paper_tear/paper_tear-01.mp3",
+      "files": [
+        {
+          "path": "tactile/paper_tear/paper_tear-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry intimate sound, hands slowly tearing a sheet of crisp dry paper: crisp fibrous ripping and papery tearing sounds, a few short tears and one longer slow tear, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "spoon_clink",
+      "category": "tactile",
+      "name_zh": "金属勺轻碰",
+      "description": "金属小勺轻碰瓷杯口与轻敲杯壁，清脆金属叮铃声，轻重交替、余韵短促。",
+      "primary": "tactile/spoon_clink/spoon_clink-01.mp3",
+      "files": [
+        {
+          "path": "tactile/spoon_clink/spoon_clink-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry intimate sound, a small metal teaspoon gently tapping the rim and side of a ceramic cup: light crisp metallic clinks and soft porcelain ring, delicate short resonances, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "hair_clipper",
+      "category": "tactile",
+      "name_zh": "理发推子",
+      "description": "电动理发推子在耳边低频嗡鸣运转，间歇轻触修剪发丝的细碎咔嚓声，干净利落。",
+      "primary": "tactile/hair_clipper/hair_clipper-01.mp3",
+      "files": [
+        {
+          "path": "tactile/hair_clipper/hair_clipper-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry intimate sound, electric hair clippers buzzing softly, gentle low hum with a few short crisp trimming snips through hair, steady clipper vibration, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "keyboard_typing",
+      "category": "tactile",
+      "name_zh": "键盘打字",
+      "description": "机械键盘快速而有节奏的打字声，键帽敲击与回弹清脆分明，节奏自然。",
+      "primary": "tactile/keyboard_typing/keyboard_typing-01.mp3",
+      "files": [
+        {
+          "path": "tactile/keyboard_typing/keyboard_typing-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, dry intimate sound, fast rhythmic typing on a mechanical keyboard: crisp keycap clicks and clacks with natural rhythm, occasional slightly softer key press, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "tea_pour",
+      "category": "water",
+      "name_zh": "倒茶",
+      "description": "把热茶从茶壶缓缓倒入瓷杯，细长水流声逐渐升高并转为轻快滴落，杯壁微微共鸣。",
+      "primary": "water/tea_pour/tea_pour-01.mp3",
+      "files": [
+        {
+          "path": "water/tea_pour/tea_pour-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, clean dry sound, hot tea being poured slowly from a teapot into a small ceramic cup: gentle liquid stream filling the cup, pitch rising as cup fills, soft warm trickle and slight porcelain resonance at the end, no music, no narration, no voices, no background hum, 6 seconds"
+    },
+    {
+      "id": "coffee_machine",
+      "category": "water",
+      "name_zh": "咖啡机",
+      "description": "意式咖啡机萃取的规律泵压声与蒸汽嘶嘶声，伴随咖啡液滴入杯中的细密滴滤声。",
+      "primary": "water/coffee_machine/coffee_machine-01.mp3",
+      "files": [
+        {
+          "path": "water/coffee_machine/coffee_machine-01.mp3",
+          "bytes": 60648,
+          "duration_sec": 6.03
+        }
+      ],
+      "loop": true,
+      "duration_sec": 6.03,
+      "size_bytes": 60648,
+      "format": "mp3",
+      "source": "ai",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "ASMR close-up binaural recording, clean dry sound, espresso machine brewing: steady soft pump hum, gentle steam hiss and rhythmic coffee dripping into a cup, even continuous texture, loopable, no music, no narration, no voices, no background hum, 6 seconds"
     }
   ],
   "credits": []

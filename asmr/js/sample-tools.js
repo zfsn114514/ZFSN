@@ -1,7 +1,7 @@
 // ZF ASMR · 拟声素材工具（AI 文生音频融合产物）
 // 自动生成：node tools/dev/build-asmr-samples.mjs —— 请勿手改；素材改动后重跑脚本。
 // 音频文件：asmr/audio/<category>/<tool>/<file>.mp3（AI 文生音频筛选入库，见 asmr/ATTRIBUTIONS.md）
-// 25 个工具：pleasure 7 · bottle 6 · nsfw 6 · tactile 6
+// 31 个工具：pleasure 7 · bottle 8 · nsfw 6 · tactile 10
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -488,6 +488,84 @@ export const SAMPLE_TOOLS = [
     variants: [{"id":"a","name":"标准"}],
     audio: {
       "a": { file: "../audio/water/straw/straw-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "paper-tear",
+    name: "撕纸",
+    category: "tactile",
+    icon: "📄",
+    nsfw: false,
+    desc: "双手缓慢撕开一张干燥纸张，纸纤维被拉断的清晰沙沙撕裂声，由慢到快，末尾轻轻撕下一条。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/tactile/paper_tear/paper_tear-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "spoon-clink",
+    name: "金属勺轻碰",
+    category: "tactile",
+    icon: "🥄",
+    nsfw: false,
+    desc: "金属小勺轻碰瓷杯口与轻敲杯壁，清脆金属叮铃声，轻重交替、余韵短促。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/tactile/spoon_clink/spoon_clink-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "hair-clipper",
+    name: "理发推子",
+    category: "tactile",
+    icon: "💈",
+    nsfw: false,
+    desc: "电动理发推子在耳边低频嗡鸣运转，间歇轻触修剪发丝的细碎咔嚓声，干净利落。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/tactile/hair_clipper/hair_clipper-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "keyboard-typing",
+    name: "键盘打字",
+    category: "tactile",
+    icon: "⌨️",
+    nsfw: false,
+    desc: "机械键盘快速而有节奏的打字声，键帽敲击与回弹清脆分明，节奏自然。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/tactile/keyboard_typing/keyboard_typing-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "tea-pour",
+    name: "倒茶",
+    category: "bottle",
+    icon: "🍵",
+    nsfw: false,
+    desc: "把热茶从茶壶缓缓倒入瓷杯，细长水流声逐渐升高并转为轻快滴落，杯壁微微共鸣。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/water/tea_pour/tea_pour-01.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "coffee-machine",
+    name: "咖啡机",
+    category: "bottle",
+    icon: "☕",
+    nsfw: false,
+    desc: "意式咖啡机萃取的规律泵压声与蒸汽嘶嘶声，伴随咖啡液滴入杯中的细密滴滤声。",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"}],
+    audio: {
+      "a": { file: "../audio/water/coffee_machine/coffee_machine-01.mp3", loop: true },
     },
   }),
 ];

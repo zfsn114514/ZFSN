@@ -53,6 +53,17 @@ const TOOLS = [
   { id: 'ice-clink', category: 'bottle', name: '冰块', variants: [] },
   { id: 'sparkling', category: 'bottle', name: '气泡水', variants: [] },
   { id: 'straw', category: 'bottle', name: '吸管', variants: [] },
+  // 二次扩充：weather 伞上雨 / 雨滴入水，nature 蝉鸣 / 猫呼噜，tactile 撕纸 / 勺 / 键盘 / 推子，bottle 倒茶 / 咖啡机
+  { id: 'umbrella-rain', category: 'weather', name: '伞上雨', variants: [{ id: 'canopy', name: '伞面细雨' }] },
+  { id: 'rain-drop', category: 'weather', name: '雨滴入水', variants: [{ id: 'plink', name: '清亮水滴' }] },
+  { id: 'cicadas', category: 'nature', name: '蝉鸣', variants: [{ id: 'summer', name: '盛夏蝉鸣' }] },
+  { id: 'cat-purr', category: 'nature', name: '猫呼噜', variants: [{ id: 'soft', name: '轻柔呼噜' }] },
+  { id: 'paper-tear', category: 'tactile', name: '撕纸', variants: [{ id: 'a', name: '标准' }] },
+  { id: 'spoon-clink', category: 'tactile', name: '金属勺轻碰', variants: [{ id: 'a', name: '标准' }] },
+  { id: 'keyboard-typing', category: 'tactile', name: '键盘打字', variants: [{ id: 'a', name: '标准' }] },
+  { id: 'hair-clipper', category: 'tactile', name: '理发推子', variants: [{ id: 'a', name: '标准' }] },
+  { id: 'tea-pour', category: 'bottle', name: '倒茶', variants: [{ id: 'a', name: '标准' }] },
+  { id: 'coffee-machine', category: 'bottle', name: '咖啡机', variants: [{ id: 'a', name: '标准' }] },
   // 应被规划器自动排除的分类
   { id: 'speaker', category: 'device', name: '小音箱', variants: [] },
   { id: 'scene-amb-day-sunny', category: 'scene', name: '场景底噪', variants: [] },
@@ -270,5 +281,58 @@ describe('工具库扩充：新分类与新工具可被 AI 模式调度', () => 
     for (const cat of ['fire', 'flow', 'tactile']) {
       assert.ok([...seen].some((id) => byId.get(id)?.category === cat), `新分类 ${cat} 应出现在计划中`);
     }
+  });
+});
+
+describe('工具库二次扩充：10 个新工具可被 AI 模式调度且不违反边界', () => {
+  const NEW2_IDS = [
+    'umbrella-rain', 'rain-drop', 'cicadas', 'cat-purr',
+    'paper-tear', 'spoon-clink', 'keyboard-typing', 'hair-clipper',
+    'tea-pour', 'coffee-machine',
+  ];
+
+  test('所有种子合计可覆盖全部 10 个新工具，且字段合法', () => {
+    const seen = new Set();
+    for (const purpose of ['sleep', 'relax', 'focus', 'unwind']) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const res = buildPlan({ ...BASE, purpose, duration: '30', intensity: 'strong' }, TOOLS, seed);
+        assert.equal(res.ok, true);
+        for (const stage of res.stages) {
+          for (const p of stage.placements) {
+            seen.add(p.toolId);
+            assert.ok(p.x >= 0.08 && p.x <= 0.92 && p.y >= 0.15 && p.y <= 0.85, '位置应在工作区内');
+            assert.ok(p.volume > 0 && p.volume <= 1 && p.speed >= 0.5 && p.speed <= 1.5, '音量/速度合法');
+            assert.equal(p.on, true, 'AI 放置的工具默认开启');
+            const def = byId.get(p.toolId);
+            assert.ok(def, `未知工具 ${p.toolId}`);
+            assert.notEqual(def.category, 'nsfw', 'AI 模式不应自动选 nsfw 工具');
+            assert.notEqual(def.category, 'device', 'AI 模式不应自动选设备工具');
+            assert.notEqual(def.category, 'scene', 'AI 模式不应自动选场景底噪');
+            if (def.variants.length) {
+              assert.ok(def.variants.some((v) => v.id === p.variant), `变体 ${p.variant} 应属于 ${p.toolId}`);
+            }
+          }
+        }
+      }
+    }
+    const missing = NEW2_IDS.filter((id) => !seen.has(id));
+    assert.deepEqual(missing, [], `二次扩充工具应全部可被 AI 模式选中：${missing.join(', ')}`);
+  });
+
+  test('避开 tactile 时撕纸 / 勺 / 键盘 / 推子 / 猫呼噜都不出现', () => {
+    const res = planOverrides({ avoid: ['tactile'], duration: '30' });
+    const ids = res.stages.flatMap((s) => s.placements.map((p) => p.toolId));
+    for (const bad of ['paper-tear', 'spoon-clink', 'keyboard-typing', 'hair-clipper', 'bubble-wrap']) {
+      assert.ok(!ids.includes(bad), `避开 tactile 后不应出现 ${bad}`);
+    }
+  });
+
+  test('prefer keyboard-typing 类别中的 focus 目的会命中触感类工具', () => {
+    let hit = false;
+    for (let seed = 1; seed <= 12 && !hit; seed++) {
+      const res = buildPlan({ ...BASE, purpose: 'focus', prefer: ['tactile'], duration: '30' }, TOOLS, seed);
+      hit = res.stages.some((s) => s.placements.some((p) => byId.get(p.toolId)?.category === 'tactile'));
+    }
+    assert.ok(hit, 'focus + 偏好 tactile 应能命中触感类工具');
   });
 });

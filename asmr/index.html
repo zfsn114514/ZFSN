@@ -90,6 +90,9 @@
           <span class="status__text" id="status-text">点击下方工具开始</span>
         </div>
         <div class="stage-top__actions">
+          <button type="button" class="tbtn" id="btn-presets" title="混音预设：保存 / 应用 / 重命名 / 分享码">
+            <span class="tbtn__ico" aria-hidden="true">📦</span><span>预设</span>
+          </button>
           <button type="button" class="tbtn" id="btn-master" title="调节总输出音量">
             <span class="tbtn__ico" aria-hidden="true">🔉</span><span>总音量</span><b id="master-val">85%</b>
           </button>
@@ -213,6 +216,50 @@
       <div class="modal__foot">
         <button type="button" class="btn btn--ghost" id="nsfw-cancel">取消</button>
         <button type="button" class="btn btn--danger" id="nsfw-ok">我已满 18 岁，进入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 混音预设 -->
+  <div class="modal" id="presets-modal" hidden>
+    <div class="modal__card modal__card--wide" role="dialog" aria-modal="true" aria-labelledby="presets-title">
+      <div class="modal__head">
+        <h3 id="presets-title">📦 混音预设</h3>
+        <button type="button" class="modal__x" data-close aria-label="关闭">✕</button>
+      </div>
+      <div class="modal__body">
+        <div class="preset-save-row">
+          <input type="text" id="preset-name" maxlength="40" placeholder="给当前混音起个名字（留空自动命名）" aria-label="预设名称" autocomplete="off" />
+          <button type="button" class="btn" id="preset-save">保存当前混音</button>
+        </div>
+        <p class="dev-note">保存当前场景、已放置工具的位置 / 开关 / 音量 / 速度、左右耳接收音量、总音量与环境底噪；可一键应用、重命名、删除，或生成分享码发给朋友导入。</p>
+        <div class="preset-list" id="preset-list" aria-live="polite"></div>
+        <div class="preset-share">
+          <div class="preset-share__row">
+            <input type="text" id="preset-import" placeholder="粘贴分享码（ZFASMR1.…）后点导入" aria-label="导入分享码" autocomplete="off" />
+            <button type="button" class="btn btn--ghost" id="preset-import-btn">导入分享码</button>
+          </div>
+          <textarea id="preset-share-out" rows="2" readonly placeholder="点击某个预设的「分享码」后在这里显示，可手动复制" aria-label="分享码输出"></textarea>
+        </div>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--ghost" data-close>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 小音箱戴耳机防爆音提示 -->
+  <div class="modal" id="speaker-safe-modal" hidden>
+    <div class="modal__card modal__card--warn" role="dialog" aria-modal="true" aria-labelledby="speaker-safe-title">
+      <div class="modal__head">
+        <h3 id="speaker-safe-title">🎧 小音箱防爆音提示</h3>
+        <button type="button" class="modal__x" data-close aria-label="关闭">✕</button>
+      </div>
+      <div class="modal__body">
+        <p class="nsfw-text">检测到当前正在使用耳机：<strong>小音箱</strong>会把麦克风声音从放置位置放出，戴耳机时容易形成回授导致<strong>啸叫或爆音</strong>。<br />已自动启用限幅 + 软削波保护，并把小音箱音量上限锁定在 <strong>80%</strong>；仍建议先调低总音量 / 左右耳接收音量，或改用外放再使用。</p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn" data-close>知道了</button>
       </div>
     </div>
   </div>
