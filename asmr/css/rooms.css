@@ -112,17 +112,34 @@
 .asmr-room-panel-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
 }
 
 .asmr-room-panel-title {
-  flex: 1;
+  flex: 1 1 120px;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
   color: #f2f2f5;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asmr-room-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+.asmr-room-head-actions > button {
+  flex: none;
   white-space: nowrap;
 }
 
@@ -139,6 +156,84 @@
 
 .asmr-room-leave-btn:hover {
   background: rgba(255, 59, 92, 0.3);
+}
+
+/* 作者面板操作按钮：套用预设（中性）/ 关闭房间（危险红） */
+.asmr-room-preset-btn,
+.asmr-room-close-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.asmr-room-preset-btn {
+  color: #ffd9e0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 59, 92, 0.3);
+  border-radius: 8px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.asmr-room-preset-btn:hover {
+  background: rgba(255, 59, 92, 0.16);
+  border-color: rgba(255, 59, 92, 0.55);
+}
+
+.asmr-room-btn-danger {
+  color: #fff;
+  background: linear-gradient(135deg, #e0243f, #c9182f);
+  border: 1px solid rgba(255, 59, 92, 0.75);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(255, 59, 92, 0.25);
+  transition: filter 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.asmr-room-btn-danger:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 3px 14px rgba(255, 59, 92, 0.42);
+}
+
+.asmr-room-btn-danger:active {
+  filter: brightness(0.95);
+}
+
+.asmr-room-btn:disabled,
+.asmr-room-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+  box-shadow: none;
+}
+
+/* 断线自动重连提示条 */
+.asmr-room-reconnect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #ffd9a0;
+  background: rgba(255, 176, 59, 0.1);
+  border: 1px solid rgba(255, 176, 59, 0.35);
+  border-radius: 8px;
+}
+
+.asmr-room-reconnect::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffb03b;
+  box-shadow: 0 0 8px rgba(255, 176, 59, 0.8);
+  animation: asmr-room-reconnect-pulse 1s ease-in-out infinite;
+}
+
+@keyframes asmr-room-reconnect-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
 .asmr-room-members {
@@ -272,6 +367,24 @@
 
 .asmr-room-btn-primary:hover { filter: brightness(1.1); }
 
+/* 二次确认弹窗（关闭房间等危险操作） */
+.asmr-room-confirm-modal {
+  border-color: rgba(255, 59, 92, 0.5);
+}
+
+.asmr-room-confirm-body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #c9c9d2;
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
+.asmr-room-confirm-actions {
+  margin-top: 16px;
+  gap: 10px;
+}
+
 .asmr-room-login-link {
   display: inline-block;
   margin-top: 8px;
@@ -311,6 +424,10 @@
 }
 
 .asmr-room-audio-warn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 2px 0 10px;
   padding: 8px 10px;
   font-size: 12px;
@@ -319,4 +436,99 @@
   border: 1px solid rgba(255, 59, 92, 0.3);
   border-radius: 8px;
   line-height: 1.5;
+}
+
+.asmr-room-audio-warn-text {
+  flex: 1 1 160px;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* 重试按钮（失败态） */
+.asmr-room-audio-retry {
+  flex: none;
+  padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #ffe3e8;
+  background: rgba(255, 59, 92, 0.18);
+  border: 1px solid rgba(255, 59, 92, 0.55);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.asmr-room-audio-retry:hover {
+  background: rgba(255, 59, 92, 0.32);
+  border-color: rgba(255, 59, 92, 0.8);
+}
+
+.asmr-room-audio-retry:active {
+  filter: brightness(0.95);
+}
+
+.asmr-room-audio-retry:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+
+/* 音频被自动播放策略阻塞：醒目解锁条 */
+.asmr-room-audio-blocked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 10px;
+  padding: 8px 10px;
+  background: rgba(255, 59, 92, 0.12);
+  border: 1px solid rgba(255, 59, 92, 0.55);
+  border-radius: 8px;
+  box-shadow: 0 0 12px rgba(255, 59, 92, 0.25);
+  animation: asmr-room-audio-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes asmr-room-audio-pulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 59, 92, 0.2); }
+  50% { box-shadow: 0 0 16px rgba(255, 59, 92, 0.5); }
+}
+
+.asmr-room-audio-unlock {
+  flex: 1 1 auto;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  background: linear-gradient(135deg, #ff3b5c, #ff2d55);
+  border: 1px solid rgba(255, 59, 92, 0.75);
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(255, 59, 92, 0.3);
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.asmr-room-audio-unlock:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 3px 14px rgba(255, 59, 92, 0.45);
+}
+
+.asmr-room-audio-unlock:active {
+  filter: brightness(0.95);
+}
+
+/* 连接中 / 等待作者开启声音 小字提示 */
+.asmr-room-audio-connecting,
+.asmr-room-audio-wait {
+  margin: 0 0 8px;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9a9aa6;
+}
+
+.asmr-room-audio-wait::before {
+  content: "♪ ";
+  color: #ff8fa3;
 }

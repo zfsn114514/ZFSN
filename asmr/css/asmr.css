@@ -859,3 +859,156 @@ body.zen-mode .headset { filter: drop-shadow(0 34px 54px rgba(0, 0, 0, 0.6)) dro
 @keyframes iconPop { 0% { transform: scale(.55) rotate(-8deg); opacity: .45; } 62% { transform: scale(1.12) rotate(2deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
 @keyframes iconSpring { 0% { transform: scale(.84); } 55% { transform: scale(1.16); } 100% { transform: scale(1.08); } }
 .placed.is-on .placed__icon { animation: iconSpring .42s var(--spring); }
+
+/* ══════════════════════════════════════════════════════════════
+   听者镜像（多人房间 · 只读跟随作者）
+   展示层 #author-mirror-layer 及其子元素永不接收指针事件；
+   只读展示：作者光标 / 作者手持幽灵条 / 只读参数弹窗 / 卡片高亮
+   ══════════════════════════════════════════════════════════════ */
+#author-mirror-layer,
+.author-mirror-layer {
+  position: fixed; inset: 0; z-index: 58; overflow: hidden;
+  pointer-events: none !important; user-select: none; -webkit-user-select: none;
+  contain: layout style;
+}
+#author-mirror-layer *,
+#author-mirror-layer *::before,
+#author-mirror-layer *::after { pointer-events: none !important; }
+
+/* 作者光标（常显）：圆点 + 「作者」小标 */
+.author-cursor {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px;
+  pointer-events: none; will-change: transform;
+  transition: transform .08s linear, opacity .18s ease;
+}
+.author-cursor__dot {
+  width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, var(--red) 55%, var(--red-deep));
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 255, 59, 92), .28), 0 0 16px rgba(var(--accent-rgb, 255, 59, 92), .85);
+  animation: authorCursorPulse 1.6s ease-in-out infinite;
+}
+.author-cursor__label {
+  position: absolute; left: 9px; top: 8px; padding: 1px 7px 2px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .5px; line-height: 1.45; color: #fff; white-space: nowrap;
+  background: rgba(var(--accent-rgb, 255, 59, 92), .82);
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .45), 0 0 12px rgba(var(--accent-rgb, 255, 59, 92), .42);
+}
+@keyframes authorCursorPulse {
+  50% { box-shadow: 0 0 0 5px rgba(var(--accent-rgb, 255, 59, 92), .12), 0 0 22px rgba(var(--accent-rgb, 255, 59, 92), 1); }
+}
+
+/* 作者手持幽灵条（只读）：虚线边框 + 磨砂玻璃，is-using 复用使用涟漪 */
+.author-ghost {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px;
+  padding: 7px 11px 7px 8px; border-radius: 18px;
+  border: 1px dashed rgba(var(--accent-rgb, 255, 59, 92), .78);
+  background: linear-gradient(160deg, rgba(28, 24, 42, .72), rgba(10, 12, 24, .78));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .52), 0 0 22px rgba(var(--accent-rgb, 255, 59, 92), .28), inset 0 1px 0 rgba(255, 255, 255, .16);
+  backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; will-change: transform;
+  transition: transform .08s linear, box-shadow .18s ease, opacity .15s ease;
+}
+.author-ghost[hidden] { display: none !important; }
+.author-ghost__icon {
+  width: 30px; height: 30px; display: grid; place-items: center; border-radius: 11px; font-size: 18px; line-height: 1;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .05));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 5px 12px rgba(0, 0, 0, .3);
+}
+.author-ghost__name { font-weight: 600; color: #fff; max-width: 128px; overflow: hidden; text-overflow: ellipsis; }
+.author-ghost__tag {
+  padding: 1px 6px; border-radius: 999px; font-size: 9px; letter-spacing: .5px; line-height: 1.5; color: #ffe1e7;
+  background: rgba(var(--accent-rgb, 255, 59, 92), .24); border: 1px solid rgba(var(--accent-rgb, 255, 59, 92), .5);
+}
+.author-ghost__hint { font-size: 10px; color: var(--red-soft); opacity: .92; }
+.author-ghost.is-using {
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .55), 0 0 38px rgba(var(--accent-rgb, 255, 59, 92), .6),
+    0 0 0 1px rgba(var(--accent-rgb, 255, 59, 92), .55), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.author-ghost.is-using::before,
+.author-ghost.is-using::after {
+  content: ""; position: absolute; inset: -5px; border-radius: 22px;
+  border: 1px solid rgba(var(--accent-rgb, 255, 59, 92), .62); pointer-events: none;
+  animation: ghostRipple 1.15s ease-out infinite;
+}
+.author-ghost.is-using::after { animation-delay: .55s; }
+
+/* 作者只读参数弹窗（镜像 .popover 质感；虚线边框 + 只读标） */
+.author-mirror-pop {
+  position: absolute; left: 0; top: 0; z-index: 2;
+  width: 272px; max-width: calc(100vw - 16px); padding: 12px 14px 10px; border-radius: 16px;
+  border: 1px dashed rgba(var(--accent-rgb, 255, 59, 92), .62);
+  background: rgba(13, 13, 22, .9);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, .55), 0 0 26px rgba(var(--accent-rgb, 255, 59, 92), .16), inset 0 1px 0 rgba(255, 255, 255, .06);
+  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  font-size: 13px; pointer-events: none;
+}
+.author-mirror-pop .pop__title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.author-mirror-pop .pop__title small { white-space: normal; overflow: visible; }
+.author-mirror-pop__ro {
+  flex: none; align-self: flex-start; padding: 2px 7px; border-radius: 999px;
+  font-size: 9.5px; letter-spacing: 1px; white-space: nowrap; color: #ffd1da;
+  border: 1px solid rgba(var(--accent-rgb, 255, 59, 92), .55);
+  background: rgba(var(--accent-rgb, 255, 59, 92), .16);
+}
+.author-mirror-pop__row { margin-top: 10px; }
+.author-mirror-bar {
+  position: relative; height: 6px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, .09); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45);
+}
+.author-mirror-bar > i {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: inherit;
+  background: linear-gradient(90deg, var(--red-deep), var(--red));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb, 255, 59, 92), .65);
+  transition: width .12s linear;
+}
+.author-mirror-bar--spd > i {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb, 255, 59, 92), .55), var(--red-soft));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb, 255, 59, 92), .45);
+}
+.author-mirror-pop__variants { margin-top: 10px; }
+.author-mirror-chip { cursor: default; }
+.author-mirror-pop__pan { color: var(--red-soft); }
+.author-mirror-pop .pop__foot { color: #8686a0; }
+
+/* 工具栏卡片：作者手持 / 使用中 / 弹窗指向（只读高亮，不改交互） */
+.tool-card.is-mirror-held {
+  border-color: rgba(var(--accent-rgb, 255, 59, 92), .85);
+  background: linear-gradient(160deg, rgba(var(--accent-rgb, 255, 59, 92), .26), rgba(18, 14, 26, .9));
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 255, 59, 92), .34), 0 0 20px rgba(var(--accent-rgb, 255, 59, 92), .3), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.tool-card.is-mirror-held::after {
+  content: "作者手持"; position: absolute; left: 50%; top: -6px; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 999px; font-size: 8.5px; line-height: 1.5; letter-spacing: .4px;
+  white-space: nowrap; color: #fff; pointer-events: none;
+  background: rgba(var(--accent-rgb, 255, 59, 92), .88);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+}
+.tool-card.is-mirror-using {
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 255, 59, 92), .6), 0 0 26px rgba(var(--accent-rgb, 255, 59, 92), .55), inset 0 1px 0 rgba(255, 255, 255, .22);
+  animation: mirrorCardUsing 1.15s ease-in-out infinite;
+}
+@keyframes mirrorCardUsing {
+  50% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 255, 59, 92), .85), 0 0 34px rgba(var(--accent-rgb, 255, 59, 92), .8), inset 0 1px 0 rgba(255, 255, 255, .3); }
+}
+.tool-card.is-mirror-active {
+  border-color: rgba(var(--accent-rgb, 255, 59, 92), .78);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 255, 59, 92), .3), 0 0 18px rgba(var(--accent-rgb, 255, 59, 92), .32);
+}
+.placed.is-mirror-active {
+  border-color: rgba(var(--accent-rgb, 255, 59, 92), .9);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 255, 59, 92), .45), 0 0 26px rgba(var(--accent-rgb, 255, 59, 92), .5);
+}
+
+@media (max-width: 860px) {
+  .author-ghost__hint { display: none; }
+  .author-ghost { padding: 6px 9px 6px 7px; border-radius: 15px; }
+  .author-ghost__icon { width: 26px; height: 26px; font-size: 16px; border-radius: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .author-cursor__dot,
+  .author-ghost.is-using::before,
+  .author-ghost.is-using::after,
+  .tool-card.is-mirror-using { animation: none !important; }
+  .author-cursor, .author-ghost, .author-mirror-bar > i { transition-duration: 0.001s !important; }
+}

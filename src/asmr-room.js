@@ -23,9 +23,9 @@ const ROOM_NAME_MAX = 24;
 const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 16;
 const PASSWORD_MAX = 32;
-const EMPTY_ROOM_TTL = 10 * 60 * 1000;   // 空房 10 分钟自动关闭
+export const EMPTY_ROOM_TTL = 10 * 60 * 1000;   // 空房 10 分钟自动关闭
 const HEARTBEAT_TIMEOUT = 3 * 60 * 1000; // 3 分钟毫无音信的连接视为失效
-const AUTHOR_TTL = 60 * 1000;           // 作者离开 60 秒未归则转移身份
+export const AUTHOR_TTL = 60 * 1000;           // 作者离开 60 秒未归则转移身份
 const LOBBY_NAME = "lobby";
 
 /* ══ 纯校验函数（可脱离 Worker 单测）═══════════════════════════ */
@@ -124,8 +124,63 @@ export function authorTimedOut(now, leftAt, ttl) {
 }
 
 /**
- * 校验并规范化作者状态快照（场景 id + 已放置工具列表）。
- * 返回 { ok, state: { sceneId, tools, ts } } 或 { ok:false, error }。
+ * 空房计时决策（纯函数，10 分钟规则）：
+ *   · emptySince 缺失/非法：从现在开始计时，返回 wait（start=true），下次复查 now + ttl；
+ *   · 未满 ttl：wait，下次复查 emptySince + ttl（截止时间从首次变空起算）；
+ *   · 已满/超过 ttl：close（交给 alarm 关房并移出大厅）。
+ * 返回 { action: "wait" | "close", at: 下次复查 / 截止时间戳, start: 是否需要记录 emptySince }。
+ */
+export function emptyRoomAction(now, emptySince, ttl) {
+  const n = Number(now);
+  const t = Number(ttl) > 0 ? Number(ttl) : EMPTY_ROOM_TTL;
+  if (!Number.isFinite(n)) return { action: "wait", at: null, start: true };
+  const since = emptySince == null ? NaN : Number(emptySince);
+  if (!Number.isFinite(since)) return { action: "wait", at: n + t, start: true };
+  const deadline = since + t;
+  if (n - since < t) return { action: "wait", at: deadline, start: false };
+  return { action: "close", at: deadline, start: false };
+}
+
+/**
+ * 下一次 alarm 延迟（毫秒，纯函数）：
+ *   · 有 authorLeftAt：距 60s 作者转移截止的剩余（优先）；
+ *   · 否则有 emptySince：距 10 分钟空房到期剩余；
+ *   · 否则：EMPTY_ROOM_TTL 作为维护检查。
+ * 剩余不足 1s 时下限 1s，避免 0/负数导致 alarm 紧循环。
+ */
+export function computeAlarmDelay(now, authorLeftAt, emptySince) {
+  const n = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  let deadline = null;
+  if (authorLeftAt != null && Number.isFinite(Number(authorLeftAt))) {
+    deadline = Number(authorLeftAt) + AUTHOR_TTL;
+  } else if (emptySince != null && Number.isFinite(Number(emptySince))) {
+    deadline = Number(emptySince) + EMPTY_ROOM_TTL;
+  }
+  if (deadline == null) return EMPTY_ROOM_TTL;
+  return Math.max(1000, deadline - n);
+}
+
+function isRecord(v) {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+/** 只接受有限数值或非空数字字符串，其余（null / "" / 对象 / 数组）按缺省处理。 */
+function numOrNaN(v) {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && v.trim() !== "") return Number(v);
+  return NaN;
+}
+
+/** 标识类字符串字段：仅接受字符串 / 数字，其余回落 ""，截断到 max。 */
+function idField(v, max) {
+  if (typeof v === "string" || typeof v === "number") return String(v).slice(0, max);
+  return "";
+}
+
+/**
+ * 校验并规范化作者状态快照（场景 id + 已放置工具列表 + 手持 / 指针 / 浮层）。
+ * 返回 { ok, state: { sceneId, tools, category, held, pointer, popover, ts } }
+ * 或 { ok:false, error }。旧快照缺新字段时全部补齐缺省值，保持向后兼容。
  */
 export function normalizeAuthorState(raw) {
   if (!raw || typeof raw !== "object") return { ok: false, error: "作者状态缺失" };
@@ -148,7 +203,50 @@ export function normalizeAuthorState(raw) {
       y: clampNum(Number(t.y), 0, 1, 0.5)
     });
   }
-  return { ok: true, state: { sceneId, tools, ts: Date.now() } };
+
+  const category = String(raw.category ?? "").slice(0, 40);
+
+  // 作者手持工具（拖拽 / 使用中）；held 非对象或 toolId 为空 → null
+  let held = null;
+  if (isRecord(raw.held)) {
+    const toolId = idField(raw.held.toolId, 40);
+    if (toolId) held = { toolId, using: !!raw.held.using };
+  }
+
+  // 作者在场景里的指针位置（归一化坐标 0..1）；非对象 → null
+  let pointer = null;
+  if (isRecord(raw.pointer)) {
+    pointer = {
+      x: clampNum(numOrNaN(raw.pointer.x), 0, 1, 0.5),
+      y: clampNum(numOrNaN(raw.pointer.y), 0, 1, 0.5)
+    };
+  }
+
+  // 工具浮层：kind 仅 tool / held / placed，toolId 为空或 kind 非法 → null
+  let popover = null;
+  if (isRecord(raw.popover)) {
+    const p = raw.popover;
+    const kind = p.kind === "tool" || p.kind === "held" || p.kind === "placed" ? p.kind : "";
+    const toolId = idField(p.toolId, 40);
+    if (kind && toolId) {
+      popover = {
+        kind,
+        toolId,
+        uid: idField(p.uid, 40),
+        x: clampNum(numOrNaN(p.x), 0, 1, 0.5),
+        y: clampNum(numOrNaN(p.y), 0, 1, 0.5),
+        volume: clampNum(numOrNaN(p.volume), 0, 1.5, 0.8),
+        speed: clampNum(numOrNaN(p.speed), 0.5, 1.5, 1),
+        variant: idField(p.variant, 40),
+        pan: clampNum(numOrNaN(p.pan), -1, 1, 0)
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    state: { sceneId, tools, category, held, pointer, popover, ts: Date.now() }
+  };
 }
 
 /**
@@ -187,6 +285,7 @@ export class AsmrRoomDO {
     this.meta = null;
     this.authorState = null;
     this.authorLeftAt = null;
+    this.emptySince = null;
   }
 
   async fetch(request) {
@@ -265,7 +364,36 @@ export class AsmrRoomDO {
         this.authorLeftAt = left ? Number(left.leftAt) : null;
       } catch (_) { this.authorLeftAt = null; }
     }
+    if (this.emptySince == null) {
+      try {
+        const since = await this.state.storage.get("emptySince");
+        const n = since == null ? NaN : Number(since);
+        this.emptySince = Number.isFinite(n) ? n : null;
+      } catch (_) { this.emptySince = null; }
+    }
     return this.meta;
+  }
+
+  /** 记录空房起始时间（内存 + storage），供 alarm 在唤醒后继续计时。 */
+  async persistEmptySince(ts) {
+    const n = Number(ts);
+    this.emptySince = Number.isFinite(n) ? n : Date.now();
+    try { await this.state.storage.put("emptySince", this.emptySince); } catch (_) {}
+    return this.emptySince;
+  }
+
+  /** 清除空房计时（内存 + storage）；有人进房或房间重新有人时调用。 */
+  async clearEmptySince() {
+    this.emptySince = null;
+    try { await this.state.storage.delete("emptySince"); } catch (_) {}
+  }
+
+  /** 写入 alarm；本地测试 / 无 alarm 实现的环境静默忽略，不阻断业务。 */
+  setAlarmSafe(ts) {
+    try {
+      const p = this.state.storage.setAlarm(ts);
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
   }
 
   async roomFetch(request, url, p) {
@@ -284,7 +412,10 @@ export class AsmrRoomDO {
       await this.state.storage.put("meta", body);
       await this.state.storage.delete("authorState");
       await this.state.storage.delete("authorLeft");
-      await this.state.storage.setAlarm(Date.now() + EMPTY_ROOM_TTL);
+      // 新房间初始为空：从此刻开始计 10 分钟空房保留期。
+      const now = Date.now();
+      await this.persistEmptySince(now);
+      this.setAlarmSafe(now + EMPTY_ROOM_TTL);
       return L.json({ ok: true, id: body.id });
     }
 
@@ -305,7 +436,7 @@ export class AsmrRoomDO {
       const meta = await this.loadMeta();
       if (!meta) return L.fail("房间不存在或已关闭", 404);
       if (actor.id !== meta.authorId) return L.fail("只有房间作者可以关闭房间", 403);
-      await this.closeRoom(String((body && body.reason) || "房间已被作者关闭"));
+      await this.closeRoom(String((body && body.reason) || "房间已被作者关闭"), "author");
       return L.json({ ok: true });
     }
 
@@ -316,7 +447,7 @@ export class AsmrRoomDO {
       const meta = await this.loadMeta();
       if (!meta) return L.fail("房间不存在或已关闭", 404);
       if (actor.id !== meta.authorId) return L.fail("只有房间作者可以踢出成员", 403);
-      this.kick(String((body && body.userId) || ""),
+      await this.kick(String((body && body.userId) || ""),
         String((body && body.reason) || "作者将你移出了房间"));
       return L.json({ ok: true });
     }
@@ -324,7 +455,7 @@ export class AsmrRoomDO {
     if (p.endsWith("/leave") && method === "POST") {
       const body = await readBody(request);
       const target = this.find(String((body && body.userId) || ""));
-      if (target) this.onClose(target);
+      if (target) await this.onClose(target);
       return L.json({ ok: true });
     }
 
@@ -400,6 +531,8 @@ export class AsmrRoomDO {
       this.authorLeftAt = null;
       try { await this.state.storage.delete("authorLeft"); } catch (_) {}
     }
+    // 有人进房：取消 10 分钟空房倒计时（内存 + storage），房间重新“有人”。
+    await this.clearEmptySince();
     this.send(ws, {
       t: "hello",
       self: publicMember(member),
@@ -412,13 +545,13 @@ export class AsmrRoomDO {
     });
     this.broadcastMembers();
     this.syncLobby();
-    this.rescheduleAlarm();
+    await this.rescheduleAlarm();
   }
 
   /* ── WebSocket Hibernation 回调 ──────────────────────────── */
-  async webSocketMessage(ws, message) { this.onMessage(ws, String(message || "")); }
-  async webSocketClose(ws) { this.onClose(ws); }
-  async webSocketError(ws) { this.onClose(ws); }
+  async webSocketMessage(ws, message) { await this.onMessage(ws, String(message || "")); }
+  async webSocketClose(ws) { await this.onClose(ws); }
+  async webSocketError(ws) { await this.onClose(ws); }
 
   async onMessage(ws, raw) {
     let msg;
@@ -434,13 +567,13 @@ export class AsmrRoomDO {
         this.send(ws, { t: "pong", ts: msg.ts || 0, serverTime: Date.now() });
         return;
       case "leave":
-        this.onClose(ws);
+        await this.onClose(ws);
         return;
       case "kick":
-        this.handleKick(ws, String(msg.userId || ""));
+        await this.handleKick(ws, String(msg.userId || ""));
         return;
       case "close":
-        this.handleClose(ws);
+        await this.handleClose(ws);
         return;
       case "take_author":
         await this.promoteAuthor(ws, "take");
@@ -469,7 +602,7 @@ export class AsmrRoomDO {
       this.send(ws, { t: "error", text: "只有房间作者可以踢出成员" });
       return;
     }
-    this.kick(targetId, "作者将你移出了房间");
+    await this.kick(targetId, "作者将你移出了房间");
   }
 
   async handleClose(ws) {
@@ -480,7 +613,7 @@ export class AsmrRoomDO {
       this.send(ws, { t: "error", text: "只有房间作者可以关闭房间" });
       return;
     }
-    await this.closeRoom("房间已被作者关闭");
+    await this.closeRoom("房间已被作者关闭", "author");
   }
 
   /** 作者下发房间状态快照（场景 + 已放置工具），DO 留存并同步给其他成员。 */
@@ -558,23 +691,51 @@ export class AsmrRoomDO {
     this.broadcastMembers();
   }
 
-  onClose(ws) {
+  /** 休眠唤醒后内存 emptySince 为 null 时，从 storage 恢复上次记录的“首次变空”时间。 */
+  async ensureEmptySince() {
+    if (this.emptySince != null) return this.emptySince;
+    try {
+      const raw = await this.state.storage.get("emptySince");
+      const n = raw == null ? NaN : Number(raw);
+      if (Number.isFinite(n)) this.emptySince = n;
+    } catch (_) {}
+    return this.emptySince;
+  }
+
+  async onClose(ws) {
     const me = this.attachment(ws);
     try { ws.serializeAttachment(null); } catch (_) {}
     if (!me) return;
-    // 作者断线：记 60 秒离开计时，到期由 alarm() 转移身份；听者断线不影响作者。
+    // 先从 storage 兜底恢复空房起始时间，避免休眠唤醒后把“首次变空”误重置成现在。
+    await this.ensureEmptySince();
+    const now = Date.now();
+    // 作者断线：记 60 秒离开计时，房内仍有听者时由 alarm() 转移身份；听者断线不影响作者。
     if (me.role === "author") {
-      this.authorLeftAt = Date.now();
-      this.state.storage.put("authorLeft", { leftAt: this.authorLeftAt }).catch(() => {});
+      this.authorLeftAt = now;
+      try { await this.state.storage.put("authorLeft", { leftAt: now }); } catch (_) {}
+    }
+    const remaining = this.members().length;
+    if (remaining === 0) {
+      // 房内无人（作者离开 / 最后一人离开 / 全员异常掉线）：统一保留 10 分钟。
+      // emptySince 只在首次变空时记录，之后保持原值，到期时间始终从首次变空起算。
+      if (this.emptySince == null) {
+        this.emptySince = now;
+        try { await this.state.storage.put("emptySince", now); } catch (_) {}
+      }
+      // 空房只等 10 分钟到期：作者离开计时不在这里触发 60 秒关房 / 转移。
+      this.setAlarmSafe(this.emptySince + EMPTY_ROOM_TTL);
+    } else {
+      // 仍有人：清掉可能残留的空房计时，按作者离开剩余时间（60s 转移）或 10 分钟维护排闹钟。
+      if (this.emptySince != null) await this.clearEmptySince();
+      this.setAlarmSafe(now + this.nextAlarmDelay(now));
     }
     this.broadcastMembers();
-    this.syncLobby();
-    this.state.storage.setAlarm(Date.now() + this.nextAlarmDelay()).catch(() => {});
+    await this.syncLobby();
   }
 
-  /** 下一次闹钟延迟：作者离开未归走 60s 转移，否则空房 10min 清理。 */
-  nextAlarmDelay() {
-    return this.authorLeftAt != null ? AUTHOR_TTL : EMPTY_ROOM_TTL;
+  /** 下一次闹钟延迟：作者离开未归 → 距 60s 转移剩余；空房 → 距 10 分钟到期剩余；否则 10 分钟维护。 */
+  nextAlarmDelay(now) {
+    return computeAlarmDelay(now == null ? Date.now() : now, this.authorLeftAt, this.emptySince);
   }
 
   /* ── 成员 / 广播 ─────────────────────────────────────────── */
@@ -632,12 +793,12 @@ export class AsmrRoomDO {
     const members = this.members();
     this.broadcast({ t: "members", members: members, count: members.length, serverTime: Date.now() });
   }
-  kick(userId, reason) {
+  async kick(userId, reason) {
     const target = this.find(userId);
     if (!target) return false;
     this.send(target, { t: "kicked", reason: reason || "你已被移出房间" });
     try { target.close(4403, reason || "kicked"); } catch (_) {}
-    this.onClose(target);
+    await this.onClose(target);
     return true;
   }
 
@@ -661,41 +822,87 @@ export class AsmrRoomDO {
   }
 
   async rescheduleAlarm() {
-    try { await this.state.storage.setAlarm(Date.now() + EMPTY_ROOM_TTL); }
+    const now = Date.now();
+    try { await this.state.storage.setAlarm(now + this.nextAlarmDelay(now)); }
     catch (_) { /* 本地测试环境无 alarm 实现时忽略 */ }
   }
 
-  /** DO alarm：作者离开超时先转移身份；无人在线则关房清理；仍有人则顺延。 */
+  /**
+   * DO alarm：Hibernation 唤醒后 this.meta 可能为 null，先 loadMeta() 再决策。
+   *   · 房内无人：按持久化的 emptySince 计满 10 分钟才关房；未到点只顺延；
+   *   · 房内有人：清空房计时；作者离开满 60s 则转移身份；再按下一截止时间排闹钟。
+   */
   async alarm() {
     if (this.isLobby) return;
-    if (this.authorLeftAt != null && authorTimedOut(Date.now(), this.authorLeftAt)) {
-      await this.transferAuthor("timeout");
+    const meta = await this.loadMeta();
+    if (!meta) {
+      // 房间不存在或已关闭：清掉残留内存与闹钟，避免空转。
+      this.meta = null;
+      this.authorState = null;
+      this.authorLeftAt = null;
+      this.emptySince = null;
+      try { await this.state.storage.deleteAlarm(); } catch (_) {}
+      return;
     }
+    const now = Date.now();
     const members = this.members();
     if (members.length === 0) {
-      await this.closeRoom("房间已无人，自动关闭");
-    } else {
-      await this.state.storage.setAlarm(Date.now() + this.nextAlarmDelay());
+      const decision = emptyRoomAction(now, this.emptySince, EMPTY_ROOM_TTL);
+      if (decision.action === "close") {
+        await this.closeRoom("房间已无人，自动关闭");
+        return;
+      }
+      if (decision.start) await this.persistEmptySince(now);
+      if (decision.at != null) this.setAlarmSafe(decision.at);
+      return;
     }
+    // 房内有人：空房计时作废；作者离开超时则把身份转给最早加入的在线听者。
+    if (this.emptySince != null) await this.clearEmptySince();
+    if (this.authorLeftAt != null && authorTimedOut(now, this.authorLeftAt)) {
+      await this.transferAuthor("timeout");
+    }
+    const later = Date.now();
+    this.setAlarmSafe(later + this.nextAlarmDelay(later));
   }
 
-  async closeRoom(reason) {
-    this.broadcast({ t: "closed", reason: reason || "房间已关闭" });
-    this.sockets().forEach(function (ws) {
-      try { ws.close(4404, reason || "closed"); } catch (_) {}
-    });
-    try {
-      if (this.env.ASMR_ROOM) {
+  /**
+   * 关闭房间（幂等）：通知在线连接并断开 → 用真实房间 id 从大厅摘除 → 清 alarm / 存储 / 内存。
+   * 休眠唤醒后 this.meta 可能为 null，必须先 loadMeta() 从 storage 取回 meta.id，
+   * 否则会拿空 id 调 lobby /remove，导致大厅条目永远删不掉；meta 确实不存在则跳过摘除。
+   */
+  async closeRoom(reason, by) {
+    const text = reason || "房间已关闭";
+    const notice = { t: "closed", reason: text };
+    if (by) notice.by = by;
+    this.broadcast(notice);
+    const sockets = this.sockets();
+    for (let i = 0; i < sockets.length; i++) {
+      const ws = sockets[i];
+      // 先摘掉附件，避免随后触发的 webSocketClose → onClose 把已关房间重新写入空房计时 / 闹钟。
+      try { ws.serializeAttachment(null); } catch (_) {}
+      try { ws.close(4404, text); } catch (_) {}
+    }
+
+    let meta = this.meta;
+    if (!meta) {
+      try { meta = await this.loadMeta(); } catch (_) { meta = null; }
+    }
+    const roomId = meta && meta.id ? String(meta.id) : "";
+    if (roomId && this.env && this.env.ASMR_ROOM) {
+      try {
         const lobby = this.env.ASMR_ROOM.get(this.env.ASMR_ROOM.idFromName(LOBBY_NAME));
         await lobby.fetch(new Request("https://asmr.internal/lobby/remove", {
-          method: "POST", body: JSON.stringify({ id: this.meta ? this.meta.id : "" })
+          method: "POST", body: JSON.stringify({ id: roomId })
         }));
-      }
-    } catch (_) {}
+      } catch (_) { /* lobby 暂时不可达不阻断本地清理 */ }
+    }
+
+    try { await this.state.storage.deleteAlarm(); } catch (_) {}
     try { await this.state.storage.deleteAll(); } catch (_) {}
     this.meta = null;
     this.authorState = null;
     this.authorLeftAt = null;
+    this.emptySince = null;
   }
 }
 

@@ -13,7 +13,7 @@
    ⚠ 发布新版本、改了 asmr 前端静态文件后请递增 VERSION（并同步 pwa.js 无需改）。
    ══════════════════════════════════════════════════════════════ */
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CACHE_PREFIX = 'zf-asmr-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;
 const MEDIA_CACHE = `${CACHE_PREFIX}media-${VERSION}`;

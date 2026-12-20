@@ -94,4 +94,122 @@ assert.ok(t3.uid, "缺 uid 自动生成");
 const long = normalizeAuthorState({ sceneId: "s".repeat(80), tools: [] });
 assert.equal(long.state.sceneId.length, 40);
 
+/* ── author_state 新字段：category / held / pointer / popover ──── */
+
+// 向后兼容：旧快照没有新字段，返回仍补齐全部键且缺省为 "" / null
+const legacy = normalizeAuthorState({ sceneId: "old-scene", tools: [{ toolId: "rain", on: true }] });
+assert.equal(legacy.ok, true);
+assert.equal(legacy.state.sceneId, "old-scene");
+assert.equal(legacy.state.tools.length, 1, "旧 tools 仍正常规范化");
+assert.equal(legacy.state.category, "", "category 缺省为空串");
+assert.equal(legacy.state.held, null, "held 缺省为 null");
+assert.equal(legacy.state.pointer, null, "pointer 缺省为 null");
+assert.equal(legacy.state.popover, null, "popover 缺省为 null");
+assert.equal(typeof legacy.state.ts, "number", "ts 仍为时间戳");
+
+// 空对象快照同样补齐缺省键
+const bare = normalizeAuthorState({});
+assert.equal(bare.ok, true);
+assert.equal(bare.state.category, "");
+assert.equal(bare.state.held, null);
+assert.equal(bare.state.pointer, null);
+assert.equal(bare.state.popover, null);
+assert.deepEqual(bare.state.tools, []);
+
+// 合法值：category / held / pointer 越界 clamp / popover 各字段
+const rich = normalizeAuthorState({
+  sceneId: "night-rain",
+  category: "助眠",
+  held: { toolId: "rain-heavy", using: true },
+  pointer: { x: 0.25, y: 1.4 },
+  popover: {
+    kind: "placed", toolId: "waves", uid: "t2",
+    x: -0.3, y: 0.6, volume: 2.2, speed: 0.1, variant: "soft", pan: -3
+  },
+  tools: []
+});
+assert.equal(rich.ok, true);
+assert.equal(rich.state.category, "助眠");
+assert.deepEqual(rich.state.held, { toolId: "rain-heavy", using: true });
+assert.deepEqual(rich.state.pointer, { x: 0.25, y: 1 }, "pointer 上限截到 1");
+assert.deepEqual(rich.state.popover, {
+  kind: "placed", toolId: "waves", uid: "t2",
+  x: 0, y: 0.6, volume: 1.5, speed: 0.5, variant: "soft", pan: -1
+});
+
+// 另一侧越界 + 数字字符串可用；held.using 按布尔归一
+const rich2 = normalizeAuthorState({
+  held: { toolId: "lamp", using: 0 },
+  pointer: { x: "-1", y: "2" },
+  popover: {
+    kind: "held", toolId: "lamp",
+    x: "2", y: "-1", volume: "-0.5", speed: "9", pan: "5"
+  }
+});
+assert.deepEqual(rich2.state.held, { toolId: "lamp", using: false }, "using 缺省/假值归一为 false");
+assert.deepEqual(rich2.state.pointer, { x: 0, y: 1 }, "pointer 下限截到 0、上限截到 1");
+assert.equal(rich2.state.popover.x, 1, "popover.x 上限截到 1");
+assert.equal(rich2.state.popover.y, 0, "popover.y 下限截到 0");
+assert.equal(rich2.state.popover.volume, 0, "popover.volume 下限截到 0");
+assert.equal(rich2.state.popover.speed, 1.5, "popover.speed 上限截到 1.5");
+assert.equal(rich2.state.popover.pan, 1, "popover.pan 上限截到 1");
+
+// 缺省值：只给最小必填字段，其余回填默认
+const dflt = normalizeAuthorState({
+  held: { toolId: "waves" },
+  pointer: {},
+  popover: { kind: "tool", toolId: "lamp" }
+});
+assert.deepEqual(dflt.state.held, { toolId: "waves", using: false });
+assert.deepEqual(dflt.state.pointer, { x: 0.5, y: 0.5 }, "pointer 缺省回填 0.5");
+assert.deepEqual(dflt.state.popover, {
+  kind: "tool", toolId: "lamp", uid: "",
+  x: 0.5, y: 0.5, volume: 0.8, speed: 1, variant: "", pan: 0
+});
+// pointer 字段为 null / 非数字 → 各自回退 0.5
+assert.deepEqual(normalizeAuthorState({ pointer: { x: null, y: "abc" } }).state.pointer, { x: 0.5, y: 0.5 });
+
+// 三种合法 kind 均接受
+for (const kind of ["tool", "held", "placed"]) {
+  const r = normalizeAuthorState({ popover: { kind, toolId: "lamp" } });
+  assert.equal(r.state.popover.kind, kind, "合法 kind: " + kind);
+}
+
+// 非法 kind → popover=null
+for (const kind of ["scene", "TOOL", "", null, undefined, 1, {}]) {
+  assert.equal(normalizeAuthorState({ popover: { kind, toolId: "lamp" } }).state.popover, null,
+    "非法 kind 必须丢弃: " + String(kind));
+}
+assert.equal(normalizeAuthorState({ popover: { toolId: "lamp" } }).state.popover, null, "缺 kind → null");
+
+// toolId 为空 / 非对象 popover → null
+assert.equal(normalizeAuthorState({ popover: { kind: "held", toolId: "" } }).state.popover, null);
+assert.equal(normalizeAuthorState({ popover: { kind: "held" } }).state.popover, null);
+assert.equal(normalizeAuthorState({ popover: "popover" }).state.popover, null);
+assert.equal(normalizeAuthorState({ popover: [] }).state.popover, null);
+
+// held 非法形态 → null
+assert.equal(normalizeAuthorState({ held: { toolId: "" } }).state.held, null, "toolId 为空 → null");
+assert.equal(normalizeAuthorState({ held: {} }).state.held, null);
+assert.equal(normalizeAuthorState({ held: "rain" }).state.held, null);
+assert.equal(normalizeAuthorState({ held: [] }).state.held, null);
+assert.equal(normalizeAuthorState({ held: { toolId: { a: 1 } } }).state.held, null, "对象 toolId 视为非法");
+
+// pointer 非对象 → null
+assert.equal(normalizeAuthorState({ pointer: "0.5,0.5" }).state.pointer, null);
+assert.equal(normalizeAuthorState({ pointer: [0.1, 0.2] }).state.pointer, null);
+assert.equal(normalizeAuthorState({ pointer: 1 }).state.pointer, null);
+
+// 超长字段统一截到 40 字符
+const trunc = normalizeAuthorState({
+  category: "c".repeat(80),
+  held: { toolId: "h".repeat(80) },
+  popover: { kind: "tool", toolId: "p".repeat(80), uid: "u".repeat(80), variant: "v".repeat(80) }
+});
+assert.equal(trunc.state.category.length, 40);
+assert.equal(trunc.state.held.toolId.length, 40);
+assert.equal(trunc.state.popover.toolId.length, 40);
+assert.equal(trunc.state.popover.uid.length, 40);
+assert.equal(trunc.state.popover.variant.length, 40);
+
 console.log("asmr-room-audio.test.mjs: 全部通过");

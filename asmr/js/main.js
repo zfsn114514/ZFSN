@@ -44,6 +44,8 @@ const state = {
   rooms: null,         // 由多人模块挂载
   ai: null,            // 由 AI 模式模块挂载
   listener: false,     // 多人房间听者：本地环境底噪静音，只播远端混音
+  mirror: null,        // 听者镜像：作者下发的展示快照（分类 / 光标 / 手持 / 弹窗）
+  mirrorStatus: null,  // 听者镜像：顶部状态文案（作者正在做什么）
   sleep: null,         // 睡眠定时控制器
   media: null,         // Media Session 控制器
   viz: null,           // 声景可视化控制器
@@ -245,6 +247,12 @@ function renderSpecialPanel(kind) {
 }
 
 function renderPanel() {
+  renderPanelInner();
+  // 镜像卡片高亮（听者跟随作者时）需在每次重渲染后重新应用
+  applyMirrorDecorations();
+}
+
+function renderPanelInner() {
   panelEl.innerHTML = '';
   if (state.activeCat === 'fav' || state.activeCat === 'recent') {
     renderSpecialPanel(state.activeCat);
@@ -314,7 +322,7 @@ function createToolCard(tool) {
   favBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   favBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (state.locked) { showToast('AI 模式运行中，工具栏已锁定', 1400); return; }
+    if (state.locked) { showToast(state.listener ? '听者模式下仅可观看作者操作' : 'AI 模式运行中，工具栏已锁定', 1400); return; }
     toggleFavorite(tool.id);
   });
   const volBtn = $('.tool-card__vol', card);
@@ -354,11 +362,15 @@ function refreshToolCards() {
 }
 
 function selectCategory(id) {
+  if (state.locked) {
+    showToast(state.listener ? '听者模式下跟随作者分类' : 'AI 模式运行中，工具栏已锁定', 1400);
+    return;
+  }
   if (id === 'fav' || id === 'recent') {
-    if (state.locked) { showToast('AI 模式运行中，工具栏已锁定', 1400); return; }
     state.activeCat = id;
     renderCats();
     renderPanel();
+    notifyStateChange('category');
     return;
   }
   const c = state.cats.find((x) => x.id === id);
@@ -371,12 +383,14 @@ function selectCategory(id) {
       state.activeCat = id;
       renderCats();
       renderPanel();
+      notifyStateChange('category');
     });
     return;
   }
   state.activeCat = id;
   renderCats();
   renderPanel();
+  notifyStateChange('category');
 }
 
 // ── 拿着工具（held）─────────────────────────────────────────────────
@@ -421,7 +435,7 @@ function moveGhost(x, y) {
 }
 
 function pickUpTool(toolId) {
-  if (state.locked) { showToast('AI 模式运行中，工具栏已锁定', 1400); return; }
+  if (state.locked) { showToast(state.listener ? '听者模式下仅可观看作者操作' : 'AI 模式运行中，工具栏已锁定', 1400); return; }
   const tool = state.toolById.get(toolId);
   if (!tool) return;
   if (tool.nsfw && !state.nsfwConfirmed) { selectCategory(tool.category); return; }
@@ -477,7 +491,8 @@ function createPlacedEl(item) {
 
   el.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    if (state.locked) { showToast('AI 模式运行中，当前为自动调度', 1200); return; }
+    if (state.locked) { showToast(state.listener ? '听者模式下仅可观看作者操作' : 'AI 模式运行中，当前为自动调度', 1200); return; }
+    if (item._mirror) return; // 只读镜像项：不可交互
     if (e.target.closest('.placed__badge')) return;
     if (e.button === 2) { e.preventDefault(); pickupPlaced(item); return; }
     if (e.button !== 0 && e.pointerType !== 'touch') return;
@@ -515,16 +530,57 @@ function createPlacedEl(item) {
 
 function removePlacedByUid(uid) {
   const item = state.placed.find((p) => p.uid === uid);
-  if (!item) return;
+  if (!item) return false;
+  const mirror = !!item._mirror;
   try { item.chain.dispose(); } catch {}
   try { item.el.remove(); } catch {}
   state.placed = state.placed.filter((p) => p !== item);
-  updateStatus();
-  notifyStateChange('remove');
+  // 镜像项：静默移除（不派发同步事件；仅在镜像态刷新顶部状态）
+  if (mirror) { if (state.mirror) updateStatus(true); }
+  else { updateStatus(); notifyStateChange('remove'); }
+  return true;
+}
+
+/** 已放置项的统一句柄（placeTool / updatePlaced 共用；mirror 项只切视觉、不发声、不回环通知） */
+function makePlacedHandle(item) {
+  if (item._handle) return item._handle;
+  const isMirror = () => !!item._mirror;
+  const refresh = () => { if (!isMirror() || state.mirror) updateStatus(true); };
+  const h = {
+    uid: item.uid,
+    toolId: item.toolId,
+    get item() { return item; },
+    get mirror() { return !!item._mirror; },
+    setOn(on) {
+      const want = !!on;
+      if (item.on === want) { item.el?.classList.toggle('is-on', want); return; }
+      if (!isMirror()) {
+        if (want) { ensureTransportPlay(); item.chain.start(); } else item.chain.stop();
+      }
+      item.on = want;
+      item.el?.classList.toggle('is-on', want);
+      refresh();
+      if (!isMirror()) notifyStateChange('set-on');
+    },
+    setVolume(v) { item.chain.setVolume(isMirror() ? 0 : v); if (!isMirror()) notifyStateChange('set-volume'); },
+    setSpeed(v) { item.chain.setSpeed(v); if (!isMirror()) notifyStateChange('set-speed'); },
+    setPan(pan) { item.chain.setPan(pan); if (!isMirror()) notifyStateChange('set-pan'); },
+    setVariant(id) { item.chain.setVariant(id); if (!isMirror()) notifyStateChange('set-variant'); },
+    remove() { return removePlacedByUid(item.uid); },
+  };
+  item._handle = h;
+  return h;
+}
+
+/** 生成不与现有实例冲突的本地 uid（外部同步可能已占用 pN） */
+function nextPlacedUid() {
+  let uid = '';
+  do { uid = `p${++uidSeq}`; } while (state.placed.some((p) => p && p.uid === uid));
+  return uid;
 }
 
 function togglePlaced(item) {
-  if (!item) return;
+  if (!item || item._mirror) return;
   item.on = !item.on;
   item.el.classList.toggle('is-on', item.on);
   if (item.on) { ensureTransportPlay(); item.chain.start(); } else item.chain.stop();
@@ -534,7 +590,7 @@ function togglePlaced(item) {
 }
 
 function pickupPlaced(item) {
-  if (!item) return;
+  if (!item || item._mirror) return;
   item.chain.stop();
   item.chain.unlockRandomVariant?.();
   item.chain.setPan(0);
@@ -565,7 +621,7 @@ function placeHeldAt(clientX, clientY) {
   held.chain.stop();
   held.chain.setPan(clamp((x - 0.5) * 2, -1, 1));
   const item = {
-    uid: `p${++uidSeq}`,
+    uid: nextPlacedUid(),
     toolId: held.toolId,
     x, y,
     on: true,
@@ -663,18 +719,23 @@ function adjustSpeedTarget(target, deltaY) {
     setToolPref(target.toolId, { speed: next });
     applySpeedToast(next);
     refreshToolCards();
+    notifyStateChange('speed');
   }
 }
 
 // ── 弹窗系统（popover）─────────────────────────────────────────────
 let popoverClose = null;
 let popoverToolId = null;
+// 当前打开的工具参数弹窗上下文（作者侧镜像同步用）：{ kind, toolId, uid, getState }
+let popoverCtx = null;
 function closePopover() {
+  popoverCtx = null;
   if (popover.hidden) return;
   popover.hidden = true;
   popover.innerHTML = '';
   popoverToolId = null;
   if (popoverClose) { popoverClose(); popoverClose = null; }
+  notifyStateChange('popover');
 }
 
 function openPopover(anchor, html, { onMount, onClose } = {}) {
@@ -693,10 +754,15 @@ function openPopover(anchor, html, { onMount, onClose } = {}) {
   popover.style.top = `${Math.round(top)}px`;
   onMount?.(popover);
   popoverClose = onClose || null;
+  notifyStateChange('popover');
 }
 
 /** 工具音量 / 速度 / 变体弹窗。target: {kind:'placed', item} | {kind:'held'} | {kind:'tool', tool} */
 function openToolPopover(target, anchor) {
+  if (state.locked) {
+    showToast(state.listener ? '听者模式下仅可观看，不能调节工具' : 'AI 模式运行中，工具栏已锁定', 1400);
+    return;
+  }
   let tool, getState, setState;
   if (target.kind === 'placed') {
     const item = target.item;
@@ -726,6 +792,7 @@ function openToolPopover(target, anchor) {
         if (!isRandomVariantTool(tool)) setToolPref(tool.id, { variant: patch.variant });
       }
       refreshToolCards();
+      notifyStateChange('tool-param');
     };
   } else {
     tool = target.tool;
@@ -735,6 +802,7 @@ function openToolPopover(target, anchor) {
       if (patch.variant != null && isRandomVariantTool(tool)) return;
       setToolPref(tool.id, patch);
       refreshToolCards();
+      notifyStateChange('tool-param');
     };
   }
   if (!tool) return;
@@ -800,6 +868,12 @@ function openToolPopover(target, anchor) {
     },
   });
   popoverToolId = tool.id;
+  popoverCtx = {
+    kind: target.kind,
+    toolId: tool.id,
+    uid: target.kind === 'placed' ? (target.item?.uid || '') : '',
+    getState,
+  };
   function applyVariantRefresh() { closePopover(); openToolPopover(target, anchor); }
 }
 
@@ -1291,11 +1365,21 @@ function updateMasterUI() {
   if (el) el.textContent = pct(prefs.master);
 }
 
-function updateStatus() {
+function updateStatus(silent = false) {
+  // silent=true：仅刷新 UI，不派发同步事件（更新接口避免回环时使用）
+  // 听者镜像：状态文案跟随作者（见 applyAuthorMirrorState）
+  if (state.mirror) refreshMirrorStatus();
+  if (state.mirrorStatus != null) {
+    statusText.textContent = state.mirrorStatus;
+    statusDot.classList.toggle('is-on', /正在使用/.test(state.mirrorStatus));
+    document.body.classList.toggle('is-holding', !!state.mirror?.held);
+    return;
+  }
   if (state.aiStatus) {
     statusText.textContent = state.aiStatus;
     statusDot.classList.add('is-on');
     document.body.classList.toggle('is-holding', !!state.held);
+    if (!silent) notifyStateChange('status');
     return;
   }
   const names = [];
@@ -1314,11 +1398,351 @@ function updateStatus() {
     statusDot.classList.remove('is-on');
   }
   document.body.classList.toggle('is-holding', !!state.held);
+  if (!silent) notifyStateChange('status');
 }
 
 /** 通知多人房间等监听方：作者混音状态发生变化（实时同步用） */
 function notifyStateChange(reason = '') {
   try { window.dispatchEvent(new CustomEvent('asmr:state-dirty', { detail: { reason, ts: Date.now() } })); } catch {}
+}
+
+// ── 听者镜像（多人房间 · 只读跟随作者）────────────────────────────────
+// 展示层：#author-mirror-layer（fixed inset 0 / pointer-events none），只读展示作者光标、
+// 手持幽灵条、只读参数弹窗；不拦截任何本地交互。
+let mirrorUi = null; // { layer, cursor, ghost, ghostIcon, ghostName, ghostHint, pop, popKey, ... }
+
+/** 计算听者顶部状态文案：作者正在使用 / 拿着 / 仅观看 */
+function computeMirrorStatus(mirror) {
+  if (!mirror) return null;
+  const names = [];
+  const placedOnIds = new Set();
+  for (const p of state.placed || []) {
+    if (!p || !p.on) continue;
+    placedOnIds.add(p.toolId);
+    names.push(state.toolById.get(p.toolId)?.name || p.toolId);
+  }
+  // 容错：兼容把 on 标记挂在工具定义上的场景
+  for (const t of state.tools || []) {
+    if (t && t.on === true && !placedOnIds.has(t.id)) names.push(t.name || t.id);
+  }
+  if (mirror.held?.using && mirror.held.toolId) {
+    names.push(`${state.toolById.get(mirror.held.toolId)?.name || mirror.held.toolId}（手持）`);
+  }
+  if (names.length) return `正在使用：${names.join(' · ')}`;
+  if (mirror.held?.toolId) {
+    const hname = state.toolById.get(mirror.held.toolId)?.name || mirror.held.toolId;
+    return `拿着：${hname} — 左键按住使用，右键放置`;
+  }
+  return '听者模式 · 正在观看作者操作';
+}
+
+function refreshMirrorStatus() {
+  if (!state.mirror) { state.mirrorStatus = null; return null; }
+  state.mirrorStatus = computeMirrorStatus(state.mirror);
+  return state.mirrorStatus;
+}
+
+/** 给工具栏卡片 / 已放置项加只读镜像高亮（不拦截点击） */
+function applyMirrorDecorations() {
+  const mirror = state.mirror;
+  const heldId = mirror?.held?.toolId || '';
+  const using = !!mirror?.held?.using;
+  const pop = mirror?.popover || null;
+  const popKind = pop ? pop.kind : '';
+  const popToolId = pop ? pop.toolId : '';
+  if (panelEl) {
+    for (const card of panelEl.querySelectorAll('.tool-card')) {
+      const id = card.dataset.id;
+      card.classList.toggle('is-mirror-held', !!heldId && id === heldId);
+      card.classList.toggle('is-mirror-using', !!heldId && id === heldId && using);
+      card.classList.toggle('is-mirror-active', !!popToolId && id === popToolId && (popKind === 'tool' || popKind === 'held'));
+    }
+  }
+  if (placedLayer) {
+    for (const el of placedLayer.querySelectorAll('.placed.is-mirror-active')) el.classList.remove('is-mirror-active');
+    if (popKind === 'placed' && pop?.uid) {
+      const target = state.placed.find((p) => p.uid === pop.uid && p.el);
+      if (target) target.el.classList.add('is-mirror-active');
+    }
+  }
+}
+
+function ensureMirrorLayer() {
+  if (mirrorUi && mirrorUi.layer && mirrorUi.layer.isConnected) return mirrorUi;
+  let layer = document.getElementById('author-mirror-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'author-mirror-layer';
+    layer.className = 'author-mirror-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(layer);
+  }
+  layer.hidden = false;
+  layer.innerHTML = '';
+  const cursor = document.createElement('div');
+  cursor.className = 'author-cursor';
+  cursor.hidden = true;
+  cursor.innerHTML = '<span class="author-cursor__dot"></span><span class="author-cursor__label">作者</span>';
+  const ghostEl = document.createElement('div');
+  ghostEl.className = 'author-ghost';
+  ghostEl.hidden = true;
+  ghostEl.innerHTML = '<span class="author-ghost__icon"></span><span class="author-ghost__name"></span><span class="author-ghost__tag">作者</span><span class="author-ghost__hint"></span>';
+  layer.append(cursor, ghostEl);
+  mirrorUi = {
+    layer,
+    cursor,
+    ghost: ghostEl,
+    ghostIcon: ghostEl.querySelector('.author-ghost__icon'),
+    ghostName: ghostEl.querySelector('.author-ghost__name'),
+    ghostHint: ghostEl.querySelector('.author-ghost__hint'),
+    pop: null,
+    popKey: '',
+    popVolOut: null,
+    popVolBar: null,
+    popSpdOut: null,
+    popSpdBar: null,
+    popPan: null,
+    popChips: [],
+  };
+  return mirrorUi;
+}
+
+function destroyMirrorPopover(ui) {
+  if (!ui) return;
+  if (ui.pop) { try { ui.pop.remove(); } catch {} }
+  ui.pop = null;
+  ui.popKey = '';
+  ui.popVolOut = null;
+  ui.popVolBar = null;
+  ui.popSpdOut = null;
+  ui.popSpdBar = null;
+  ui.popPan = null;
+  ui.popChips = [];
+}
+
+function buildMirrorPopover(ui, pop, tool, key) {
+  destroyMirrorPopover(ui);
+  const el = document.createElement('div');
+  el.className = 'author-mirror-pop';
+  el.dataset.mirrorKey = key;
+  const variants = Array.isArray(tool.variants) && tool.variants.length > 1 ? tool.variants : null;
+  const variantHtml = variants ? `
+    <div class="pop__variants author-mirror-pop__variants" role="group" aria-label="变体（只读）">
+      ${variants.map((v) => `<span class="pop__chip author-mirror-chip" data-variant="${escapeHtml(v.id)}">${escapeHtml(v.name)}</span>`).join('')}
+    </div>` : '';
+  const footLeft = pop.kind === 'placed'
+    ? '<span class="author-mirror-pop__pan" data-pan>居中</span>'
+    : pop.kind === 'held' ? '<span>手持中</span>' : '<span>该工具默认参数</span>';
+  const footRight = pop.kind === 'placed'
+    ? '<span>作者已放置 · 仅观看</span>'
+    : pop.kind === 'held' ? '<span>作者正在调节</span>' : '<span>作者正在调节</span>';
+  el.innerHTML = `
+    <div class="pop__head">
+      <span class="pop__ico">${escapeHtml(tool.icon || '🎛')}</span>
+      <div class="pop__title"><b>${escapeHtml(tool.name)}</b><small>作者正在调节 · 只读镜像</small></div>
+      <span class="author-mirror-pop__ro" title="只读镜像，不可操作">只读</span>
+    </div>
+    <div class="pop__row author-mirror-pop__row" aria-label="作者音量">
+      <span class="pop__k">音量</span>
+      <div class="author-mirror-bar author-mirror-bar--vol"><i data-vol-bar></i></div>
+      <output data-vol-out>0%</output>
+    </div>
+    <div class="pop__row author-mirror-pop__row" aria-label="作者速度">
+      <span class="pop__k">速度</span>
+      <div class="author-mirror-bar author-mirror-bar--spd"><i data-spd-bar></i></div>
+      <output data-spd-out>100%</output>
+    </div>
+    ${variantHtml}
+    <div class="pop__foot">${footLeft}${footRight}</div>
+  `;
+  ui.layer.appendChild(el);
+  ui.pop = el;
+  ui.popKey = key;
+  ui.popVolOut = el.querySelector('[data-vol-out]');
+  ui.popVolBar = el.querySelector('[data-vol-bar]');
+  ui.popSpdOut = el.querySelector('[data-spd-out]');
+  ui.popSpdBar = el.querySelector('[data-spd-bar]');
+  ui.popPan = el.querySelector('[data-pan]');
+  ui.popChips = [...el.querySelectorAll('.author-mirror-chip')];
+}
+
+function placeMirrorPopover(ui, pop) {
+  const el = ui.pop;
+  if (!el) return;
+  const vw = Math.max(1, window.innerWidth || 1);
+  const vh = Math.max(1, window.innerHeight || 1);
+  const nx = clamp(Number.isFinite(Number(pop.x)) ? Number(pop.x) : 0.5, 0, 1);
+  const ny = clamp(Number.isFinite(Number(pop.y)) ? Number(pop.y) : 0.5, 0, 1);
+  const r = el.getBoundingClientRect();
+  let left = nx * vw;
+  let top = ny * vh;
+  left = clamp(left, 8, Math.max(8, vw - r.width - 8));
+  top = clamp(top, 8, Math.max(8, vh - r.height - 8));
+  el.style.left = `${Math.round(left)}px`;
+  el.style.top = `${Math.round(top)}px`;
+}
+
+function updateMirrorPopover(ui, pop, tool) {
+  const key = `${pop.kind}|${pop.toolId}|${pop.uid || ''}`;
+  // 仅当 kind|toolId|uid 变化时重建 DOM；其余原地更新数值/进度条/chip/位置
+  if (ui.popKey !== key || !ui.pop || !ui.pop.isConnected) buildMirrorPopover(ui, pop, tool, key);
+  const maxVolRaw = tool.maxVolume != null ? Math.min(Math.max(Number(tool.maxVolume) || 1.2, 0.1), 1.2) : 1.2;
+  const vol = clamp(Number.isFinite(Number(pop.volume)) ? Number(pop.volume) : 0, 0, maxVolRaw);
+  const volPct = Math.min(Math.round(maxVolRaw * 100), Math.round(vol * 100));
+  if (ui.popVolOut) ui.popVolOut.textContent = `${volPct}%`;
+  if (ui.popVolBar) ui.popVolBar.style.width = `${(clamp(vol / maxVolRaw, 0, 1) * 100).toFixed(1)}%`;
+  const spd = clamp(Number.isFinite(Number(pop.speed)) ? Number(pop.speed) : 1, SPEED_MIN, SPEED_MAX);
+  if (ui.popSpdOut) ui.popSpdOut.textContent = `${Math.round(spd * 100)}%`;
+  if (ui.popSpdBar) ui.popSpdBar.style.width = `${(clamp((spd - SPEED_MIN) / (SPEED_MAX - SPEED_MIN), 0, 1) * 100).toFixed(1)}%`;
+  const activeVariant = typeof pop.variant === 'string' ? pop.variant : '';
+  for (const chip of ui.popChips) chip.classList.toggle('is-on', chip.dataset.variant === activeVariant);
+  if (ui.popPan) {
+    const pan = clamp(Number.isFinite(Number(pop.pan)) ? Number(pop.pan) : 0, -1, 1);
+    ui.popPan.textContent = panLabel(pan);
+  }
+  placeMirrorPopover(ui, pop);
+}
+
+/** 按 state.mirror 渲染全部镜像 UI（光标 / 幽灵条 / 只读弹窗 / 卡片高亮） */
+function renderAuthorMirror() {
+  const mirror = state.mirror;
+  if (!mirror) return;
+  const ui = ensureMirrorLayer();
+  ui.layer.hidden = false;
+
+  // 作者光标（pointer 缺失则隐藏）
+  const vw = Math.max(1, window.innerWidth || 1);
+  const vh = Math.max(1, window.innerHeight || 1);
+  const ptr = mirror.pointer;
+  const hasPtr = !!(ptr && Number.isFinite(Number(ptr.x)) && Number.isFinite(Number(ptr.y)));
+  const px = hasPtr ? clamp(Number(ptr.x), 0, 1) * vw : 0;
+  const py = hasPtr ? clamp(Number(ptr.y), 0, 1) * vh : 0;
+  ui.cursor.hidden = !hasPtr;
+  if (hasPtr) ui.cursor.style.transform = `translate3d(${Math.round(px)}px, ${Math.round(py)}px, 0)`;
+
+  // 作者手持幽灵条（只读）
+  const held = mirror.held;
+  if (held && held.toolId) {
+    const tool = state.toolById.get(held.toolId);
+    const icon = tool?.icon || '🎛';
+    const name = tool?.name || held.toolId;
+    if (ui.ghostIcon.textContent !== icon) ui.ghostIcon.textContent = icon;
+    if (ui.ghostName.textContent !== name) ui.ghostName.textContent = name;
+    ui.ghostHint.textContent = held.using ? '使用中' : '手持中';
+    ui.ghost.classList.toggle('is-using', !!held.using);
+    ui.ghost.hidden = !hasPtr;
+    if (hasPtr) ui.ghost.style.transform = `translate3d(${Math.round(px + 16)}px, ${Math.round(py + 14)}px, 0)`;
+  } else {
+    ui.ghost.hidden = true;
+    ui.ghost.classList.remove('is-using');
+  }
+
+  // 作者只读参数弹窗
+  const pop = mirror.popover;
+  if (pop && pop.toolId) {
+    const tool = state.toolById.get(pop.toolId);
+    if (tool) updateMirrorPopover(ui, pop, tool);
+    else destroyMirrorPopover(ui);
+  } else {
+    destroyMirrorPopover(ui);
+  }
+
+  applyMirrorDecorations();
+}
+
+/**
+ * 听者镜像入口：快照 state.listener === true 时渲染；否则清除全部镜像 UI 与状态。
+ * 兼容：服务器下发的 authorState 快照不带 listener 字段时，以本地 state.listener 为准
+ * （听者进房/切角色时 rooms.js 会先 setListenerMode(true) 再 applyAuthorMirror）。
+ */
+function applyAuthorMirrorState(author) {
+  const wanted = !!author && typeof author === 'object' &&
+    (author.listener === true || (author.listener !== false && state.listener === true));
+  if (!wanted) {
+    clearAuthorMirror();
+    return;
+  }
+  const category = typeof author.category === 'string' ? author.category : '';
+  let held = null;
+  if (author.held && typeof author.held === 'object' && typeof author.held.toolId === 'string' && author.held.toolId) {
+    held = { toolId: author.held.toolId, using: !!author.held.using };
+  }
+  let pointer = null;
+  if (author.pointer && typeof author.pointer === 'object') {
+    const px = Number(author.pointer.x), py = Number(author.pointer.y);
+    if (Number.isFinite(px) && Number.isFinite(py)) pointer = { x: clamp(px, 0, 1), y: clamp(py, 0, 1) };
+  }
+  let popover = null;
+  const rawPop = author.popover;
+  if (rawPop && typeof rawPop === 'object' && typeof rawPop.toolId === 'string' && rawPop.toolId) {
+    const kind = rawPop.kind === 'placed' || rawPop.kind === 'held' ? rawPop.kind : 'tool';
+    const nx = Number(rawPop.x), ny = Number(rawPop.y);
+    popover = {
+      kind,
+      toolId: rawPop.toolId,
+      uid: typeof rawPop.uid === 'string' ? rawPop.uid : '',
+      x: Number.isFinite(nx) ? clamp(nx, 0, 1) : 0.5,
+      y: Number.isFinite(ny) ? clamp(ny, 0, 1) : 0.5,
+      volume: Number.isFinite(Number(rawPop.volume)) ? clamp(Number(rawPop.volume), 0, 1.5) : 0.8,
+      speed: Number.isFinite(Number(rawPop.speed)) ? clamp(Number(rawPop.speed), SPEED_MIN, SPEED_MAX) : 1,
+      variant: typeof rawPop.variant === 'string' ? rawPop.variant : '',
+      pan: Number.isFinite(Number(rawPop.pan)) ? clamp(Number(rawPop.pan), -1, 1) : 0,
+    };
+    if (kind === 'held' && !held) popover = null; // 作者已放下工具，忽略陈旧弹窗
+  }
+  state.mirror = {
+    sceneId: typeof author.sceneId === 'string' ? author.sceneId : '',
+    category,
+    held,
+    pointer,
+    popover,
+    ts: Number.isFinite(Number(author.ts)) ? Number(author.ts) : 0,
+  };
+  document.body.classList.add('is-mirroring');
+
+  // 跟随作者分类（合法分类且与当前不同；18+ 分类不绕过年龄门）
+  if (category && category !== state.activeCat) {
+    let cat = null;
+    if (category === 'fav' || category === 'recent') cat = { id: category, special: true };
+    else cat = state.cats.find((c) => c.id === category) || null;
+    if (cat && !(cat.nsfw && !state.nsfwConfirmed)) {
+      state.activeCat = category;
+      renderCats();
+      renderPanel(); // 内部会重新应用卡片镜像高亮
+    }
+  }
+
+  refreshMirrorStatus();
+  renderAuthorMirror();
+  updateStatus();
+}
+
+/** 清除全部镜像 UI 与状态（重复调用安全） */
+function clearAuthorMirror() {
+  state.mirror = null;
+  state.mirrorStatus = null;
+  document.body.classList.remove('is-mirroring');
+  if (mirrorUi) {
+    destroyMirrorPopover(mirrorUi);
+    try { mirrorUi.layer.innerHTML = ''; mirrorUi.layer.hidden = true; } catch {}
+    mirrorUi = null;
+  }
+  const layer = document.getElementById('author-mirror-layer');
+  if (layer) {
+    layer.innerHTML = '';
+    layer.hidden = true;
+  }
+  // 清掉只读镜像的已放置项（听者本地不保留作者的工具实例）
+  const mirrorItems = state.placed.filter((p) => p && p._mirror);
+  if (mirrorItems.length) {
+    for (const item of mirrorItems) {
+      try { item.chain.dispose(); } catch {}
+      try { item.el?.remove(); } catch {}
+    }
+    state.placed = state.placed.filter((p) => !(p && p._mirror));
+  }
+  applyMirrorDecorations();
+  updateStatus();
 }
 
 // ── 全局播放 / 暂停 + 睡眠定时 + 锁屏 Media Session ──────────────────
@@ -1763,6 +2187,11 @@ function bindEvents() {
     }
   }, { passive: true });
 
+  // 视口尺寸变化：按归一化坐标重排听者镜像（光标 / 幽灵条 / 只读弹窗）
+  window.addEventListener('resize', () => {
+    if (state.mirror) renderAuthorMirror();
+  }, { passive: true });
+
   // 工作区：左键按住使用 / 右键放置 / 触屏长按=放置
   workspace.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.ear-pad')) return;
@@ -2181,46 +2610,154 @@ const appApi = {
   /** 创建与默认一致的工具栏卡片（拿取/放置/调速全部交互通用） */
   createToolCardEl(tool) { return createToolCard(tool); },
 
-  /** 程序化放置工具（AI 模式 / 多人同步用）。返回可操作句柄 */
+  /**
+   * 作者侧镜像数据：当前要同步给听者的展示状态（分类 / 手持 / 指针 / 当前打开的工具弹窗）
+   * @returns {{category:string, held:null|{toolId:string,using:boolean}, pointer:{x:number,y:number}, popover:null|{kind:'tool'|'held'|'placed',toolId:string,uid:string,x:number,y:number,volume:number,speed:number,variant:string,pan:number}}}
+   */
+  getMirrorData() {
+    const vw = Math.max(1, window.innerWidth || 1);
+    const vh = Math.max(1, window.innerHeight || 1);
+    const rawX = Number(state.pointer?.x), rawY = Number(state.pointer?.y);
+    const pointer = {
+      x: clamp(Number.isFinite(rawX) ? rawX / vw : 0.5, 0, 1),
+      y: clamp(Number.isFinite(rawY) ? rawY / vh : 0.5, 0, 1),
+    };
+    const held = state.held ? { toolId: state.held.toolId, using: !!state.held.using } : null;
+    let pop = null;
+    if (popoverCtx && !popover.hidden) {
+      const ctx = popoverCtx;
+      const tool = state.toolById.get(ctx.toolId);
+      let alive = !!tool && typeof ctx.getState === 'function';
+      if (alive && ctx.kind === 'held') alive = !!state.held && state.held.toolId === ctx.toolId;
+      if (alive && ctx.kind === 'placed') alive = state.placed.some((p) => p.uid === ctx.uid);
+      if (alive) {
+        let st = {};
+        try { st = ctx.getState() || {}; } catch { st = {}; }
+        const r = popover.getBoundingClientRect();
+        const posOk = Number.isFinite(r.left) && Number.isFinite(r.top);
+        const volume = Number(st.volume), speed = Number(st.speed), pan = Number(st.pan);
+        pop = {
+          kind: ctx.kind,
+          toolId: ctx.toolId,
+          uid: ctx.uid || '',
+          x: clamp(posOk ? r.left / vw : 0.5, 0, 1),
+          y: clamp(posOk ? r.top / vh : 0.5, 0, 1),
+          volume: clamp(Number.isFinite(volume) ? volume : 0.8, 0, 1.5),
+          speed: clamp(Number.isFinite(speed) ? speed : 1, SPEED_MIN, SPEED_MAX),
+          variant: typeof st.variant === 'string' ? st.variant : '',
+          pan: clamp(Number.isFinite(pan) ? pan : 0, -1, 1),
+        };
+      }
+    }
+    return { category: state.activeCat || '', held, pointer, popover: pop };
+  },
+
+  /**
+   * 听者镜像：按服务器下发的作者快照渲染只读画面。
+   * 仅当 state 非空且 state.listener === true 时渲染；否则清除全部镜像 UI 与状态。
+   * （快照未带 listener 字段时回退看本地 state.listener；显式 listener:false 一律清除）
+   */
+  applyAuthorMirror(stateOrNull) {
+    applyAuthorMirrorState(stateOrNull);
+  },
+
+  /**
+   * 程序化放置工具（AI 模式 / 多人同步用）。返回可操作句柄。
+   * opts: { on, volume, speed, variant, pan, uid, mirror }
+   *   - uid：有效且不重复时用作用实例 uid
+   *   - pan：显式声像（缺省沿用 (x-0.5)*2）
+   *   - mirror：听者镜像项——不唤醒音频、不 start、不记最近、不派发同步事件、volume 恒 0
+   */
   placeTool(toolId, x, y, opts = {}) {
     const tool = state.toolById.get(toolId);
     if (!tool) return null;
-    ensureTransportPlay();
-    engine.resume();
-    const xf = clamp(Number(x), 0.04, 0.96);
-    const yf = clamp(Number(y), 0.1, 0.92);
-    const volume = clamp(Number(opts.volume ?? tool.defaultVolume ?? 0.8), 0, 1.5);
-    const speed = clamp(Number(opts.speed ?? tool.defaultSpeed ?? 1), SPEED_MIN, SPEED_MAX);
+    const mirror = opts.mirror === true;
+    if (!mirror) {
+      ensureTransportPlay();
+      engine.resume();
+    }
+    const xf = clamp(Number.isFinite(Number(x)) ? Number(x) : 0.5, 0.04, 0.96);
+    const yf = clamp(Number.isFinite(Number(y)) ? Number(y) : 0.5, 0.1, 0.92);
+    const volIn = opts.volume ?? tool.defaultVolume ?? 0.8;
+    const spdIn = opts.speed ?? tool.defaultSpeed ?? 1;
+    const rawVolume = clamp(Number.isFinite(Number(volIn)) ? Number(volIn) : 0.8, 0, 1.5);
+    const volume = mirror ? 0 : rawVolume; // 镜像项静音：只展示，不发声
+    const speed = clamp(Number.isFinite(Number(spdIn)) ? Number(spdIn) : 1, SPEED_MIN, SPEED_MAX);
     const explicitVariant = typeof opts.variant === 'string' && opts.variant ? opts.variant : undefined;
     const variant = explicitVariant || (isRandomVariantTool(tool) ? undefined : (tool.variants?.[0]?.id ?? undefined));
-    const chain = engine.createChain(tool, { volume, speed, variant, pan: clamp((xf - 0.5) * 2, -1, 1) });
-    const item = { uid: `p${++uidSeq}`, toolId, x: xf, y: yf, on: opts.on !== false, chain };
+    const pan = Number.isFinite(Number(opts.pan)) ? clamp(Number(opts.pan), -1, 1) : clamp((xf - 0.5) * 2, -1, 1);
+    const chain = engine.createChain(tool, { volume, speed, variant, pan });
+    const wantUid = typeof opts.uid === 'string' && opts.uid && !state.placed.some((p) => p.uid === opts.uid) ? opts.uid : '';
+    const item = { uid: wantUid || nextPlacedUid(), toolId, x: xf, y: yf, on: opts.on !== false, chain };
+    if (mirror) item._mirror = true;
     item.el = createPlacedEl(item);
     placedLayer.appendChild(item.el);
     state.placed.push(item);
-    markRecent(toolId);
-    if (item.on) chain.start();
-    updateStatus();
-    notifyStateChange('place-tool');
-    return {
-      uid: item.uid,
-      toolId,
-      get item() { return item; },
-      setOn(on) {
-        const want = !!on;
-        if (item.on === want) return;
-        if (want) { ensureTransportPlay(); chain.start(); } else chain.stop();
+    if (item.on) {
+      if (mirror) item.el.classList.add('is-on'); // 镜像项只切视觉，不 start 音频
+      else chain.start();
+    }
+    if (!mirror) markRecent(toolId);
+    if (mirror) { if (state.mirror) updateStatus(true); }
+    else { updateStatus(); notifyStateChange('place-tool'); }
+    return makePlacedHandle(item);
+  },
+
+  /**
+   * 增量更新已放置项（听者镜像增量同步用）。按 uid 查找，不存在返回 null。
+   * patch: { x, y, on, volume, speed, pan, variant }；不派发 notifyStateChange（避免回环）
+   */
+  updatePlaced(uid, patch = {}) {
+    const item = state.placed.find((p) => p.uid === uid);
+    if (!item) return null;
+    const mirror = !!item._mirror;
+    const p = patch && typeof patch === 'object' ? patch : {};
+    let statusDirty = false;
+    if (p.x != null && Number.isFinite(Number(p.x))) {
+      item.x = clamp(Number(p.x), 0.04, 0.96);
+      if (item.el) item.el.style.left = `${(item.x * 100).toFixed(2)}%`;
+      statusDirty = true;
+    }
+    if (p.y != null && Number.isFinite(Number(p.y))) {
+      item.y = clamp(Number(p.y), 0.1, 0.92);
+      if (item.el) item.el.style.top = `${(item.y * 100).toFixed(2)}%`;
+      statusDirty = true;
+    }
+    if (p.on != null) {
+      const want = !!p.on;
+      if (item.on !== want) {
         item.on = want;
-        item.el.classList.toggle('is-on', want);
-        updateStatus();
-        notifyStateChange('set-on');
-      },
-      setVolume(v) { chain.setVolume(v); notifyStateChange('set-volume'); },
-      setSpeed(v) { chain.setSpeed(v); notifyStateChange('set-speed'); },
-      setPan(pan) { chain.setPan(pan); notifyStateChange('set-pan'); },
-      setVariant(id) { chain.setVariant(id); notifyStateChange('set-variant'); },
-      remove() { removePlacedByUid(item.uid); },
-    };
+        item.el?.classList.toggle('is-on', want);
+        if (!mirror) {
+          if (want) { ensureTransportPlay(); item.chain.start(); } else item.chain.stop();
+        }
+      } else {
+        item.el?.classList.toggle('is-on', want);
+      }
+      statusDirty = true;
+    }
+    if (p.volume != null && Number.isFinite(Number(p.volume))) {
+      item.chain.setVolume(mirror ? 0 : clamp(Number(p.volume), 0, 1.5));
+    }
+    if (p.speed != null && Number.isFinite(Number(p.speed))) {
+      item.chain.setSpeed(clamp(Number(p.speed), SPEED_MIN, SPEED_MAX));
+    }
+    if (p.pan != null && Number.isFinite(Number(p.pan))) {
+      item.chain.setPan(clamp(Number(p.pan), -1, 1));
+    }
+    if (typeof p.variant === 'string') {
+      // 空串同样落到链上（还原默认变体）；忽略空串会让 rooms.js 的增量 diff 永远判定为脏
+      item.chain.setVariant(p.variant);
+    }
+    // 不调用 notifyStateChange：镜像项仅在镜像态刷新顶部作者状态
+    if (mirror) { if (state.mirror) updateStatus(true); }
+    else if (statusDirty) updateStatus(true);
+    return makePlacedHandle(item);
+  },
+
+  /** 按 uid 移除已放置项（镜像项静默：无 toast、不派发同步事件） */
+  removePlaced(uid) {
+    return removePlacedByUid(uid);
   },
   clearPlaced() {
     for (const item of [...state.placed]) removePlacedByUid(item.uid);
@@ -2237,8 +2774,11 @@ const appApi = {
   /** 多人房间听者模式：静音本地场景环境底噪（工具链由 rooms.js 负责静音）；作者/离房还原。 */
   setListenerMode(v) {
     state.listener = !!v;
+    document.body.classList.toggle('is-listener', state.listener);
     const amb = state.scene?.amb?.chain;
     if (amb) amb.setVolume(state.listener ? 0 : prefs.amb);
+    // 退出听者模式：清除镜像展示（只读 UI / 只读已放置项）
+    if (!state.listener) clearAuthorMirror();
     updateStatus();
     return state.listener;
   },
