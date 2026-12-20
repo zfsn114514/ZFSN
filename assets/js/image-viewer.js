@@ -1,7 +1,7 @@
 /*!
  * ZFSN 统一图片查看器
  * 视觉与交互对齐相册灯箱（.glb）：
- *   滚轮 / 按钮 / 双击 / 双指捏合缩放，放大后拖动平移，
+ *   滚轮 / 按钮 / 双击 / 双指捏合缩放，任意缩放比例下鼠标左键可拖动平移，
  *   多图可上一张 / 下一张（左右键、箭头、触屏左右滑），Esc 关闭。
  * 自动接入：
  *   作品详情大图 #wd-img、留言图片 .msg-imgs img、AI Hub 附件图 .message-attachments img
@@ -37,7 +37,8 @@
     lastTap: 0,
     tapX: 0,
     tapY: 0,
-    suppressClick: false
+    suppressClick: false,
+    downBlank: false
   };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -99,13 +100,19 @@
   function clampPan() {
     var r = refs();
     if (!r.stage || !r.img) return;
-    /* 小于等于适配尺寸（100%）时一律居中；放大超过适配尺寸后才允许平移并夹紧 */
-    if (S.view.scale <= BASE_SCALE + 0.001) { S.view.tx = 0; S.view.ty = 0; return; }
     var rect = r.stage.getBoundingClientRect();
     var w = r.img.clientWidth * S.view.scale;
     var h = r.img.clientHeight * S.view.scale;
-    var maxX = Math.max(0, (w - rect.width) / 2);
-    var maxY = Math.max(0, (h - rect.height) / 2);
+    var maxX, maxY;
+    if (S.view.scale > BASE_SCALE + 0.001) {
+      /* 放大超过 100%：边缘对齐、不露底（原规则） */
+      maxX = Math.max(0, (w - rect.width) / 2);
+      maxY = Math.max(0, (h - rect.height) / 2);
+    } else {
+      /* ≤100%：中心点规则——图片中心始终留在舞台内，至少保留部分可见 */
+      maxX = rect.width / 2;
+      maxY = rect.height / 2;
+    }
     S.view.tx = clamp(S.view.tx, -maxX, maxX);
     S.view.ty = clamp(S.view.ty, -maxY, maxY);
   }
@@ -137,12 +144,17 @@
     S.view.tx = ox - (ox - S.view.tx) * ratio;
     S.view.ty = oy - (oy - S.view.ty) * ratio;
     S.view.scale = next;
-    /* 低于适配尺寸（100%）时不再吸附回 100%，只归零平移保持居中；1%→600% 连续可调 */
-    if (S.view.scale <= BASE_SCALE) {
-      S.view.tx = 0;
-      S.view.ty = 0;
-    }
+    /* 不再在 ≤100% 时强制回中/吸附：保留以指针为锚点的偏移，1%→600% 连续可调且拖动位置保持 */
     clampPan();
+    applyView();
+    showTip();
+  }
+
+  /* 还原到适配尺寸 100% 并居中（双击放大状态 / 0 键还原用） */
+  function resetZoom() {
+    S.view.scale = BASE_SCALE;
+    S.view.tx = 0;
+    S.view.ty = 0;
     applyView();
     showTip();
   }
@@ -239,8 +251,9 @@
     /* 双击放大 / 还原（仅图片上，避免误触背景关闭） */
     img.addEventListener("dblclick", function (e) {
       e.preventDefault();
-      /* 放大状态双击还原到适配尺寸（100%）；100% 及以下双击放大到 DBL_SCALE */
-      zoomTo(S.view.scale > BASE_SCALE + 0.01 ? BASE_SCALE : DBL_SCALE, e.clientX, e.clientY);
+      /* 放大超过 100% 时双击还原到 100% 并居中；100% 及以下双击放大到 DBL_SCALE */
+      if (S.view.scale > BASE_SCALE + 0.01) resetZoom();
+      else zoomTo(DBL_SCALE, e.clientX, e.clientY);
     });
 
     /* 单指/鼠标拖动平移 + 双指捏合 + 触屏左右滑切图 + 触屏双击缩放 */
@@ -255,6 +268,7 @@
         S.downY = e.clientY;
         S.pinchDist = 0;
         S.suppressClick = false;
+        S.downBlank = (e.target === stage);
       } else if (S.pointers.size === 2) {
         var a = Array.from(S.pointers.values());
         S.pinchDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
@@ -278,9 +292,11 @@
         S.moved = true;
         return;
       }
-      /* 超过适配尺寸（100%）才允许拖动平移 */
-      if (S.view.scale > BASE_SCALE + 0.001) {
-        if (Math.abs(e.clientX - S.downX) > 3 || Math.abs(e.clientY - S.downY) > 3) S.moved = true;
+      /* 鼠标左键：任意缩放比例（1%–600%）都可拖动平移；触屏/笔：仍只在放大超过 100% 后可拖 */
+      var isMouse = e.pointerType === "mouse";
+      if (isMouse || S.view.scale > BASE_SCALE + 0.001) {
+        var dragPx = isMouse ? 4 : 3;
+        if (Math.abs(e.clientX - S.downX) > dragPx || Math.abs(e.clientY - S.downY) > dragPx) S.moved = true;
         S.view.tx += dx;
         S.view.ty += dy;
         clampPan();
@@ -314,6 +330,11 @@
             S.tapY = e.clientY;
           }
         }
+        /* 鼠标拖动结束：吞掉随后的 click，避免被当成"点击空白"关闭查看器 */
+        if (e.pointerType === "mouse" && S.moved) {
+          S.suppressClick = true;
+          setTimeout(function () { S.suppressClick = false; }, 80);
+        }
       }
     }
     stage.addEventListener("pointerup", endPointer);
@@ -338,10 +359,11 @@
       e.preventDefault();
     });
 
-    /* 点图片外的空白关闭 */
+    /* 点图片外的空白关闭；拖动结束、点图片本身都不关闭 */
     mask.addEventListener("click", function (e) {
       if (S.suppressClick) { S.suppressClick = false; return; }
-      if (e.target === mask || e.target === stage) close();
+      if (e.target === mask) { close(); return; }
+      if (e.target === stage && S.downBlank) { S.downBlank = false; close(); }
     });
   }
 
@@ -375,7 +397,7 @@
       } else if (k === "-" || k === "_") {
         e.preventDefault(); e.stopPropagation(); zoomTo(S.view.scale / ZOOM_STEP);
       } else if (k === "0") {
-        e.preventDefault(); e.stopPropagation(); zoomTo(BASE_SCALE);
+        e.preventDefault(); e.stopPropagation(); resetZoom();
       }
     };
     document.addEventListener("keydown", S.onKey, true);

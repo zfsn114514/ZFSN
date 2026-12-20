@@ -26,8 +26,9 @@ html.ziv-open,html.ziv-open body{overflow:hidden}
   transition:opacity .18s ease;
   user-select:none;-webkit-user-drag:none;
   box-shadow:0 24px 70px rgba(0,0,0,.6);
-  cursor:zoom-in;
+  cursor:grab;
 }
+.ziv-stage:active .ziv-img{cursor:grabbing}
 .ziv-img.is-broken{opacity:0}
 .ziv-err{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);

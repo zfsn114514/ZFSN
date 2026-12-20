@@ -813,12 +813,19 @@
     function apply() { lbApply(); }
 
     function clampPan() {
-      /* 只允许在放大后平移，且不许把图拖出视口 */
       var r = stage.getBoundingClientRect();
       var w = img.clientWidth * lbView.scale;
       var h = img.clientHeight * lbView.scale;
-      var maxX = Math.max(0, (w - r.width) / 2);
-      var maxY = Math.max(0, (h - r.height) / 2);
+      var maxX, maxY;
+      if (lbView.scale > LB_BASE + 0.001) {
+        /* 放大超过 100%：边缘对齐、不露底（原规则） */
+        maxX = Math.max(0, (w - r.width) / 2);
+        maxY = Math.max(0, (h - r.height) / 2);
+      } else {
+        /* ≤100%：中心点规则——图片中心始终留在舞台内，至少保留部分可见 */
+        maxX = r.width / 2;
+        maxY = r.height / 2;
+      }
       lbView.tx = Math.max(-maxX, Math.min(maxX, lbView.tx));
       lbView.ty = Math.max(-maxY, Math.min(maxY, lbView.ty));
     }
@@ -833,8 +840,14 @@
       lbView.tx = ox - (ox - lbView.tx) * ratio;
       lbView.ty = oy - (oy - lbView.ty) * ratio;
       lbView.scale = next;
-      if (lbView.scale <= LB_BASE + 0.001) { lbView.tx = 0; lbView.ty = 0; }
+      /* 不再在 ≤100% 时强制回中/吸附：保留以指针为锚点的偏移，拖动位置保持 */
       clampPan();
+      apply();
+      showTip();
+    }
+    /* 还原到适配尺寸 100% 并居中（双击放大状态 / 0 键还原用） */
+    function resetZoom() {
+      lbView.scale = LB_BASE; lbView.tx = 0; lbView.ty = 0;
       apply();
       showTip();
     }
@@ -854,18 +867,23 @@
     }, { passive: false });
 
     /* 双击放大 / 还原 */
+    /* 双击：放大超过 100% 时还原到 100% 并居中；100% 及以下双击放大到 250% */
     stage.addEventListener("dblclick", function (e) {
       e.preventDefault();
-      zoomTo(lbView.scale > LB_BASE + 0.01 ? LB_BASE : 2.5, e.clientX, e.clientY);
+      if (lbView.scale > LB_BASE + 0.01) resetZoom();
+      else zoomTo(2.5, e.clientX, e.clientY);
     });
 
-    /* 单指拖动 + 双指捏合 */
+    /* 单指/鼠标左键拖动 + 双指捏合 */
     var pts = new Map();
     var startDist = 0, startScale = 1, lastX = 0, lastY = 0;
+    var downX = 0, downY = 0, dragMoved = false, suppressClick = false;
     stage.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest("button, a")) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      stage.setPointerCapture(e.pointerId);
-      if (pts.size === 1) { lastX = e.clientX; lastY = e.clientY; }
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+      if (pts.size === 1) { lastX = e.clientX; lastY = e.clientY; downX = e.clientX; downY = e.clientY; dragMoved = false; suppressClick = false; }
       if (pts.size === 2) {
         var a = Array.from(pts.values());
         startDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
@@ -881,16 +899,25 @@
         zoomTo(startScale * (d / startDist), (a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2);
         return;
       }
-      if (lbView.scale <= LB_BASE + 0.001) return;
+      /* 鼠标左键：任意缩放比例（1%–600%）都可拖动；触屏/笔：仍只在放大超过 100% 后可拖 */
+      var isMouse = e.pointerType === "mouse";
+      if (!isMouse && lbView.scale <= LB_BASE + 0.001) return;
       lbView.tx += e.clientX - lastX;
       lbView.ty += e.clientY - lastY;
+      if (isMouse && !dragMoved && (Math.abs(e.clientX - downX) > 4 || Math.abs(e.clientY - downY) > 4)) dragMoved = true;
       lastX = e.clientX; lastY = e.clientY;
       clampPan();
       apply();
     });
     function endPointer(e) {
+      if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
       if (pts.size < 2) { startDist = 0; }
+      /* 鼠标拖动结束：吞掉随后的 click，避免误触关闭 */
+      if (pts.size === 0 && e.pointerType === "mouse" && dragMoved) {
+        suppressClick = true;
+        setTimeout(function () { suppressClick = false; }, 80);
+      }
     }
     stage.addEventListener("pointerup", endPointer);
     stage.addEventListener("pointercancel", endPointer);
@@ -899,7 +926,10 @@
     mask.querySelector("[data-zin]").addEventListener("click", function () { zoomTo(lbView.scale * 1.35); });
     mask.querySelector("[data-zout]").addEventListener("click", function () { zoomTo(lbView.scale / 1.35); });
     mask.querySelector("[data-close]").addEventListener("click", closeLightbox);
-    mask.addEventListener("click", function (e) { if (e.target === mask) closeLightbox(); });
+    mask.addEventListener("click", function (e) {
+      if (suppressClick) { suppressClick = false; return; }
+      if (e.target === mask) closeLightbox();
+    });
 
     /* 下载：同源媒体直接交给浏览器，避免二次请求 */
     var dl = mask.querySelector("[data-dl]");
@@ -953,7 +983,8 @@
       if (e.key === "ArrowLeft") { step(-1); return; }
       if (e.key === "ArrowRight") { step(1); return; }
       if (e.key === "+" || e.key === "=") { zoomTo(lbView.scale * 1.35); return; }
-      if (e.key === "-") { zoomTo(lbView.scale / 1.35); }
+      if (e.key === "-") { zoomTo(lbView.scale / 1.35); return; }
+      if (e.key === "0") { resetZoom(); }
     }
     document.addEventListener("keydown", onKey);
     mask.__onKey = onKey;

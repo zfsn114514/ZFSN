@@ -266,7 +266,9 @@ body.glb-open{overflow:hidden}
   transform-origin:center center;
   user-select:none;-webkit-user-drag:none;
   box-shadow:0 24px 70px rgba(0,0,0,.6);
+  cursor:grab;
 }
+.glb-stage:active .glb-img{cursor:grabbing}
 .glb-arrow{
   position:absolute;top:50%;transform:translateY(-50%);
   width:44px;height:64px;display:grid;place-items:center;
