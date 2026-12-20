@@ -454,6 +454,36 @@ export async function initRooms(opts = {}) {
   const DEFAULT_AUDIO_OFFLINE =
     "本机语音后端离线，暂时无法进行多人音频；单人 / AI 模式不受影响";
 
+  // 房间音频（LiveKit）连接参数：自建 LiveKit 走家里宽带的 Cloudflare 隧道，
+  // 信令握手偶发 10s+，SDK 默认 15s 超时太紧；放宽并把可重试错误自动重连。
+  const AUDIO_CONNECT_ATTEMPTS = 3;
+  const AUDIO_CONNECT_TIMEOUT_MS = 40000;
+  const AUDIO_PEER_TIMEOUT_MS = 25000;
+
+  /**
+   * 把 LiveKit connect 抛出的错误翻译成可操作的中文提示，并判断是否值得自动重试。
+   * ConnectionErrorReason: 0=NotAllowed 1=ServerUnreachable 2=InternalError 3=Cancelled。
+   */
+  function describeAudioConnectError(err) {
+    const msg = err && err.message ? String(err.message) : "";
+    const low = msg.toLowerCase();
+    const reason = err && typeof err.reason === "number" ? err.reason : null;
+    if (/duplicate[ _]?identity/.test(low)) {
+      return { retryable: false, message: "当前账号已在其他页面或设备进入房间，请关闭重复窗口后重试" };
+    }
+    if (/timed out|timeout/.test(low)) {
+      return { retryable: true, message: "连接房间音频超时，音频服务器响应过慢，请检查网络后重试" };
+    }
+    if (reason === 0 ||
+        /invalid token|permission|not allowed|unauthorized|expired|rejected/.test(low)) {
+      return { retryable: false, message: "进入房间音频被拒绝（登录状态或权限异常），请刷新页面后重试" };
+    }
+    if (/could not establish signal|failed to fetch|network|websocket|connection/.test(low) || reason === 1) {
+      return { retryable: true, message: "无法连接房间音频服务器，请检查网络后重试" };
+    }
+    return { retryable: true, message: "连接房间音频失败，请点击重试" };
+  }
+
   /**
    * 统一更新音频状态并重绘面板。
    * status: "idle" | "connecting" | "live" | "blocked" | "failed" | "no-track"
@@ -830,6 +860,7 @@ export async function initRooms(opts = {}) {
     if (!session) return;
     const gen = ++session.audioGen;
     session.audioBusy = true;
+    session.audioRetry = null;
     if (current === session) {
       session.audioError = null;
       session.audioStatus = "connecting";
@@ -838,22 +869,22 @@ export async function initRooms(opts = {}) {
       renderPanel();
     }
     const stale = () => gen !== session.audioGen || current !== session;
-    let lk = null;
-    const cleanupLk = (handlers) => {
-      if (!lk) return;
+    const cleanupRoom = (room, handlers) => {
+      if (!room) return;
       try {
-        if (handlers && typeof lk.off === "function") {
-          handlers.forEach(({ ev, cb }) => { try { lk.off(ev, cb); } catch (_) {} });
+        if (handlers && typeof room.off === "function") {
+          handlers.forEach(({ ev, cb }) => { try { room.off(ev, cb); } catch (_) {} });
         }
-        if (typeof lk.disconnect === "function") lk.disconnect();
+        if (typeof room.disconnect === "function") room.disconnect();
       } catch (_) {}
-      if (session.lkRoom === lk) {
+      if (session.lkRoom === room) {
         session.lkRoom = null;
         session.lkHandlers = null;
       }
     };
     const fail = (message, notifyMsg) => {
       if (stale()) return;
+      session.audioRetry = null;
       setAudioState(session, "failed", message);
       notify(notifyMsg || message);
     };
@@ -897,57 +928,87 @@ export async function initRooms(opts = {}) {
         return;
       }
 
-      // 3) 新建 Room 并注册事件（事件名存在性判断）
-      try {
-        lk = new SDK.Room({ adaptiveStream: true, dynacast: true });
-      } catch (e) {
-        fail("连接房间音频失败", "连接房间音频失败");
-        return;
-      }
-      session.lkRoom = lk;
+      // 3) 新建 Room 并注册事件（事件名存在性判断）；连接带超时放宽 + 自动重试
       const ev = SDK.RoomEvent || {};
-      const handlers = [];
-      const bind = (name, fn) => {
-        if (!name || typeof lk.on !== "function") return;
-        lk.on(name, fn);
-        handlers.push({ ev: name, cb: fn });
-      };
-      bind(ev.TrackSubscribed, (track) => {
-        if (gen !== session.audioGen || current !== session) return;
-        attachRemote(session, track);
-      });
-      bind(ev.TrackUnsubscribed, (track) => {
-        if (gen !== session.audioGen || current !== session) return;
-        detachRemote(session, track);
-        if (current === session) renderPanel();
-      });
-      bind(ev.TrackSubscriptionFailed, () => {
-        if (gen !== session.audioGen || current !== session) return;
-        if (session.audioTearingDown || session.intentional) return;
-        setAudioState(session, "failed", "订阅作者音频失败，请点击重试");
-        notify("订阅房间音频失败，请点击「重试音频」");
-      });
-      bind(ev.Disconnected, () => {
-        if (gen !== session.audioGen || current !== session) return;
-        if (session.audioTearingDown || session.intentional) return;
-        if (session.audioStatus === "failed") return;
-        setAudioState(session, "failed", "与房间音频服务的连接已断开");
-        notify("房间音频连接已断开，请点击「重试音频」");
-      });
-      session.lkHandlers = handlers;
+      let lastErr = null;
+      for (let attempt = 0; attempt < AUDIO_CONNECT_ATTEMPTS; attempt++) {
+        if (stale()) return;
+        if (attempt > 0) {
+          session.audioRetry = { attempt: attempt + 1, max: AUDIO_CONNECT_ATTEMPTS };
+          if (current === session) renderPanel();
+          await new Promise((r) => setTimeout(r, attempt === 1 ? 1200 : 2600));
+          if (stale()) return;
+        }
+        let room = null;
+        try {
+          room = new SDK.Room({
+            adaptiveStream: true,
+            dynacast: true,
+            websocketTimeout: AUDIO_CONNECT_TIMEOUT_MS,
+            peerConnectionTimeout: AUDIO_PEER_TIMEOUT_MS,
+            maxRetries: 2
+          });
+        } catch (e) {
+          lastErr = e;
+          break; // Room 都构造不出来，重试无意义
+        }
+        const handlers = [];
+        const bind = (name, fn) => {
+          if (!name || typeof room.on !== "function") return;
+          room.on(name, fn);
+          handlers.push({ ev: name, cb: fn });
+        };
+        bind(ev.TrackSubscribed, (track) => {
+          if (gen !== session.audioGen || current !== session) return;
+          attachRemote(session, track);
+        });
+        bind(ev.TrackUnsubscribed, (track) => {
+          if (gen !== session.audioGen || current !== session) return;
+          detachRemote(session, track);
+          if (current === session) renderPanel();
+        });
+        bind(ev.TrackSubscriptionFailed, () => {
+          if (gen !== session.audioGen || current !== session) return;
+          if (session.audioTearingDown || session.intentional) return;
+          setAudioState(session, "failed", "订阅作者音频失败，请点击重试");
+          notify("订阅房间音频失败，请点击「重试音频」");
+        });
+        bind(ev.Disconnected, () => {
+          if (gen !== session.audioGen || current !== session) return;
+          if (session.audioTearingDown || session.intentional) return;
+          if (session.audioStatus === "failed") return;
+          setAudioState(session, "failed", "与房间音频服务的连接已断开");
+          notify("房间音频连接已断开，请点击「重试音频」");
+        });
+        session.lkRoom = room;
+        session.lkHandlers = handlers;
 
-      // 4) 连接
-      try {
-        await lk.connect(body.url, body.token);
-      } catch (e) {
-        if (stale()) { cleanupLk(handlers); return; }
-        cleanupLk(handlers);
-        fail("连接房间音频失败", "连接房间音频失败");
+        // 4) 连接（失败则销毁本次 Room，按错误类型决定是否重试）
+        try {
+          await room.connect(body.url, body.token);
+          lastErr = null;
+          break;
+        } catch (e) {
+          lastErr = e;
+          cleanupRoom(room, handlers);
+          if (stale()) return;
+          const info = describeAudioConnectError(e);
+          if (!info.retryable) {
+            fail(info.message, info.message);
+            return;
+          }
+        }
+      }
+      if (!session.lkRoom || lastErr) {
+        const info = describeAudioConnectError(lastErr);
+        const suffix = AUDIO_CONNECT_ATTEMPTS > 1 ? `（已自动重试 ${AUDIO_CONNECT_ATTEMPTS - 1} 次）` : "";
+        fail(info.message + suffix, info.message + suffix);
         return;
       }
+      session.audioRetry = null;
       if (stale()) {
         // 已被 teardown / 重试 / 离房 / 角色切换：清理本次连接
-        cleanupLk(handlers);
+        cleanupRoom(session.lkRoom, session.lkHandlers);
         return;
       }
 
@@ -970,8 +1031,10 @@ export async function initRooms(opts = {}) {
       }
     } catch (e) {
       if (stale()) return;
-      cleanupLk(session.lkHandlers);
-      fail("连接房间音频失败", "连接房间音频失败");
+      cleanupRoom(session.lkRoom, session.lkHandlers);
+      const detail = e && e.message ? String(e.message).slice(0, 80) : "未知错误";
+      const msg = "房间音频初始化异常：" + detail;
+      fail(msg, "房间音频初始化失败，请点击「重试音频」");
     } finally {
       if (gen === session.audioGen) {
         session.audioBusy = false;
@@ -987,6 +1050,7 @@ export async function initRooms(opts = {}) {
     session.audioTearingDown = true;
     session.audioBlocked = false;
     session.audioUnlocking = false;
+    session.audioRetry = null;
     try {
       const engine = getApi() && getApi().engine;
       if (engine && engine.master && session.localDest) {
@@ -1402,7 +1466,7 @@ export async function initRooms(opts = {}) {
       lkRoom: null, localDest: null, localTrack: null,
       remote: [], engineWrapped: false, audioFailed: false, canPublish: false,
       // 音频状态机：idle | connecting | live | blocked | failed | no-track
-      audioStatus: "idle", audioError: null, audioBlocked: false,
+      audioStatus: "idle", audioError: null, audioBlocked: false, audioRetry: null,
       audioGen: 0, audioBusy: false, audioTearingDown: false, audioUnlocking: false,
       lkHandlers: null, ctxStateHandler: null
     };
@@ -1895,7 +1959,9 @@ export async function initRooms(opts = {}) {
     } else if (audioSt === "connecting") {
       const con = document.createElement("div");
       con.className = "asmr-room-audio-connecting";
-      con.textContent = "正在连接房间音频…";
+      con.textContent = current.audioRetry
+        ? "正在重新连接房间音频（第 " + current.audioRetry.attempt + "/" + current.audioRetry.max + " 次尝试）…"
+        : "正在连接房间音频…";
       panel.appendChild(con);
     } else if (audioSt === "live" && current.role !== "author" &&
         (!current.remote || current.remote.length === 0)) {
