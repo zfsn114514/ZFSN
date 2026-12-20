@@ -457,7 +457,7 @@ export async function initRooms(opts = {}) {
   // 房间音频（LiveKit）连接参数：自建 LiveKit 走家里宽带的 Cloudflare 隧道，
   // 信令握手偶发 10s+，SDK 默认 15s 超时太紧；放宽并把可重试错误自动重连。
   const AUDIO_CONNECT_ATTEMPTS = 3;
-  const AUDIO_CONNECT_TIMEOUT_MS = 40000;
+  const AUDIO_CONNECT_TIMEOUT_MS = 30000;
   const AUDIO_PEER_TIMEOUT_MS = 25000;
 
   /**
