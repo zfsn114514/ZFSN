@@ -549,6 +549,13 @@ export async function initRooms(opts = {}) {
         if (p && typeof p.catch === "function") p.catch(() => {});
       }
     } catch (_) {}
+    // 用户点击手势内重试被拦截的静音解码驱动元素
+    let driversPromise = Promise.resolve(true);
+    try {
+      const list = Array.isArray(session.remote) ? session.remote : [];
+      driversPromise = Promise.all(list.map((r) => primeRemoteAudioDriver(r && r.audioEl)))
+        .then((arr) => arr.every(Boolean), () => false);
+    } catch (_) {}
     session.audioBlocked = false;
     if (session.audioStatus === "blocked") {
       session.audioStatus = session.lkRoom ? "live" : "idle";
@@ -559,10 +566,13 @@ export async function initRooms(opts = {}) {
     if (engine && typeof engine.resume === "function" && !resumePromise) {
       try { await engine.resume(); } catch (_) {}
     }
+    let driversOk = true;
+    try { driversOk = await driversPromise; } catch (_) { driversOk = false; }
     session.audioUnlocking = false;
     if (current !== session || gen !== session.audioGen) return;
     const ctx = engine && engine.ctx;
-    if (ctx && ctx.state !== "running" && session.audioStatus !== "failed") {
+    if (session.audioStatus !== "failed" &&
+        ((ctx && ctx.state !== "running") || !driversOk)) {
       session.audioBlocked = true;
       session.audioStatus = "blocked";
       renderPanel();
@@ -582,6 +592,75 @@ export async function initRooms(opts = {}) {
     if (!session || current !== session) return;
     teardownAudio(session);
     setupAudio(session);
+  }
+
+  /**
+   * 远端音轨“解码驱动”：隐藏静音 <audio> 元素。
+   * Chrome 的 WebRTC 接收端只有在远端音轨被某个 HTMLMediaElement 持续播放时才会驱动音频解码；
+   * 只建 WebAudio 的 MediaStreamAudioSourceNode 时 RTP 包会到达，但 totalSamplesReceived 恒为 0，
+   * 听者端听到的是一片静音。这里用 muted + volume 0 的隐藏元素触发解码（静音元素允许自动播放），
+   * 实际声音仍只走上面的 WebAudio 左右耳 / 总音量链，不会双份出声；
+   * 不使用 track.attach()，避免 LiveKit startAudio() 把它取消静音后原生叠加播放。
+   */
+  function createRemoteAudioDriver() {
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+    let el = null;
+    try {
+      el = document.createElement("audio");
+      el.autoplay = true;
+      el.playsInline = true;
+      if ("muted" in el) el.muted = true;
+      el.volume = 0;
+      el.setAttribute("aria-hidden", "true");
+      if (el.dataset) el.dataset.asmrRemote = "1";
+      if (el.style) el.style.display = "none";
+    } catch (_) { return null; }
+    return el;
+  }
+
+  function primeRemoteAudioDriver(el) {
+    if (!el) return Promise.resolve(true);
+    try {
+      const p = el.play();
+      if (p && typeof p.then === "function") {
+        return p.then(() => true, () => false);
+      }
+      return Promise.resolve(el.paused === false);
+    } catch (_) {
+      return Promise.resolve(false);
+    }
+  }
+
+  function startRemoteAudioDriver(el, mst) {
+    if (!el || !mst) return Promise.resolve(true);
+    try {
+      el.srcObject = new MediaStream([mst]);
+      const host = document.body || document.documentElement;
+      if (host && !el.parentNode) host.appendChild(el);
+    } catch (_) {
+      return Promise.resolve(false);
+    }
+    return primeRemoteAudioDriver(el);
+  }
+
+  function destroyRemoteAudioDriver(el) {
+    if (!el) return;
+    try { el.pause(); } catch (_) {}
+    try { el.srcObject = null; } catch (_) {}
+    try { el.remove(); } catch (_) {}
+  }
+
+  function destroyRemoteNodes(r) {
+    if (!r) return;
+    try {
+      if (r.source) r.source.disconnect();
+      if (r.splitter) r.splitter.disconnect();
+      if (r.gL) r.gL.disconnect();
+      if (r.gR) r.gR.disconnect();
+      if (r.merger) r.merger.disconnect();
+      if (r.remoteMaster) r.remoteMaster.disconnect();
+    } catch (_) {}
+    destroyRemoteAudioDriver(r.audioEl);
   }
 
   /** 把远端 Track 接进听者独立 WebAudio 链：source → splitter → 左右耳增益 → 总音量 → destination。 */
@@ -614,7 +693,7 @@ export async function initRooms(opts = {}) {
     }
     if (!ctx) return;
 
-    let nodes;
+    let nodes, driverReady = Promise.resolve(true);
     try {
       const source = ctx.createMediaStreamSource(new MediaStream([mst]));
       const splitter = ctx.createChannelSplitter(2);
@@ -632,7 +711,10 @@ export async function initRooms(opts = {}) {
       gR.connect(merger, 0, 1);
       merger.connect(remoteMaster);
       remoteMaster.connect(ctx.destination);
-      nodes = { track, mediaStreamTrack: mst, source, splitter, gL, gR, merger, remoteMaster };
+      // 静音驱动元素：让 Chrome 真正解码远端 RTP；实际出声仍走上面这条 WebAudio 链
+      const audioEl = createRemoteAudioDriver();
+      nodes = { track, mediaStreamTrack: mst, source, splitter, gL, gR, merger, remoteMaster, audioEl };
+      driverReady = startRemoteAudioDriver(audioEl, mst);
     } catch (e) {
       if (current !== session) return;
       setAudioState(session, "failed", "远端音轨接入失败，请点击重试");
@@ -659,6 +741,14 @@ export async function initRooms(opts = {}) {
     } else {
       setAudioState(session, "live", null);
     }
+    // 极少数环境静音元素也被自动播放策略拦截：回退到 blocked，由用户点击手势重试 play
+    driverReady.then((ok) => {
+      if (!ok && current === session && gen === session.audioGen &&
+          session.audioStatus !== "failed" && session.audioStatus !== "blocked") {
+        session.audioBlocked = true;
+        setAudioState(session, "blocked", null);
+      }
+    });
     // 状态可能未变（如 live → live 新订阅音轨），但仍需重绘以去掉「等待作者开启声音」
     if (current === session) renderPanel();
   }
@@ -670,14 +760,7 @@ export async function initRooms(opts = {}) {
       (track && r.mediaStreamTrack && r.mediaStreamTrack === track.mediaStreamTrack));
     if (idx < 0) return;
     const r = session.remote.splice(idx, 1)[0];
-    try {
-      if (r.source) r.source.disconnect();
-      if (r.splitter) r.splitter.disconnect();
-      if (r.gL) r.gL.disconnect();
-      if (r.gR) r.gR.disconnect();
-      if (r.merger) r.merger.disconnect();
-      if (r.remoteMaster) r.remoteMaster.disconnect();
-    } catch (_) {}
+    destroyRemoteNodes(r);
   }
 
   /** 作者侧：取 engine.master 整条混音推一路立体声（dest 是终点，不回采，无回声/翻倍）。 */
@@ -928,16 +1011,7 @@ export async function initRooms(opts = {}) {
       }
     } catch (_) {}
     if (Array.isArray(session.remote)) {
-      session.remote.forEach((r) => {
-        try {
-          if (r.source) r.source.disconnect();
-          if (r.splitter) r.splitter.disconnect();
-          if (r.gL) r.gL.disconnect();
-          if (r.gR) r.gR.disconnect();
-          if (r.merger) r.merger.disconnect();
-          if (r.remoteMaster) r.remoteMaster.disconnect();
-        } catch (_) {}
-      });
+      session.remote.forEach((r) => destroyRemoteNodes(r));
     }
     audioVolWrap.sessions.delete(session);
     unbindCtxState(session);
