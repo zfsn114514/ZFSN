@@ -79,12 +79,12 @@
 /ulb/assets/img/*.png
   Cache-Control: public, max-age=2592000
 
-# 音乐 / 音效体积大，缓存 7 天
+# 音乐 / 音效体积大，站点统一 30 天
 /ulb/assets/audio/*.ogg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /ulb/assets/audio/*.wav
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 # ZF语音：独立页面，无扩展名路径要单独列（/ 不等于 /index.html）
 /voice
@@ -109,7 +109,7 @@
 /ai/
   Content-Type: text/html; charset=utf-8
 
-# ── 图片长缓存 ────────────────────────────────────────────────
+# ── 图片与媒体长缓存（统一 30 天）────────────────────────────
 #
 # Workers 的静态资源层默认直接返回文件（**优先于** Worker 代码），
 # 所以在 src/index.js 里给图片加 Cache-Control 是不生效的 —— 那个请求
@@ -118,8 +118,9 @@
 # 为什么要加：默认是 public, max-age=0, must-revalidate，
 # 每次访问都要回源验证一次，PageSpeed「使用高效的缓存生命周期」查的就是它。
 #
-# 只给图片加。作品图文件名带时间戳、平台封面和 favicon 基本不会更名，
-# 缓存 30 天安全。JS / CSS / HTML 不加 Cache-Control —— 改完要能立刻生效。
+# 站点策略：图片、字体、音视频等不常更名的静态媒体统一 30 天；
+# 作品图文件名带时间戳、平台封面和 favicon 基本不会更名。
+# JS / CSS / HTML 不加长缓存 —— 改完要能立刻生效（哈希化产物除外）。
 
 /assets/*.jpg
   Cache-Control: public, max-age=2592000
@@ -154,17 +155,16 @@
 # —— 我的世界的贴图与创造栏图标 ——
 # 1300+ 张贴图 + 390 个图标，如果不加缓存，每次进游戏都要逐个回源验证一遍
 # （默认 public, max-age=0, must-revalidate），首屏会被拖慢一个数量级。
-# 这些图来自原版客户端，几乎不会变；真换了贴图需要用户强刷一次。
-# ★ 不用 30 天而用 7 天：万一某个图标画错了要重发，一周内能自然过期，
-#   不用等一个月，也不必给文件名加哈希（那会让 game.js 的动态引用全要改）。
+# 这些图来自原版客户端，几乎不会变。按站点统一策略缓存 30 天；
+# 真换了贴图需要用户强刷一次（或给文件名加 ?v=）。
 /minecraft/textures/*.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /minecraft/textures/armor/*.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /minecraft/icons/*.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /assets/*.gif
   Cache-Control: public, max-age=2592000
@@ -256,10 +256,10 @@
 /asmr/scenes/*.webp
   Cache-Control: public, max-age=2592000
 
-# 拟声音频（/asmr/audio/<category>/<tool>/<file>.mp3）：文件名不带哈希，缓存 7 天。
+# 拟声音频（/asmr/audio/<category>/<tool>/<file>.mp3）：站点统一缓存 30 天。
 # Cloudflare _headers 的尾部 splat 覆盖其下任意层级目录。
 /asmr/audio/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 # PWA：Service Worker 脚本必须每次协商，避免旧 SW 卡住更新；
 # 同时像 fizzdoc/sw.js 一样收紧：只允许它请求本站。
@@ -271,9 +271,9 @@
 /asmr/manifest.webmanifest
   Content-Type: application/manifest+json
 
-# PWA 图标（/asmr/icons/*.png）：文件名不带哈希，缓存 7 天。
+# PWA 图标（/asmr/icons/*.png）：站点统一缓存 30 天。
 /asmr/icons/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 
 
@@ -329,7 +329,7 @@
 /assets/css/guest-media.c4f8d2a0.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/app.3a322b59.js
+/assets/js/app.d811f85e.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/danmaku.de1add44.js
@@ -416,15 +416,15 @@
 /fizzdoc/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# 模型与 ONNX 运行时：URL 跨版本不变，缓存一天、后台刷新。
+# 模型与 ONNX 运行时：URL 跨版本不变，站点统一缓存 30 天、后台刷新。
 /fizzdoc/bg/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 
 /fizzdoc/whisper/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 
 /fizzdoc/ocr/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 
 # Service Worker 不跟随页面 CSP，单独收紧：只允许它请求本站。
 /fizzdoc/sw.js
@@ -438,12 +438,12 @@
 
 # ── FNF-Web（/fnf/ 游戏）────────────────────────────────────────
 # Workers 静态资源 _headers 总规则上限 100 条，这里只保留 2 条最关键的：
-#   /fnf/*.js    引擎与运行时脚本（文件名不带哈希，缓存 1 天 + 后台异步刷新）
-#   /fnf/assets/* lime 资源（带 ?<cacheBreak>，缓存 7 天 + 后台异步刷新）
+#   /fnf/*.js    引擎与运行时脚本（文件名不带哈希，缓存 30 天 + 后台异步刷新）
+#   /fnf/assets/* lime 资源（带 ?<cacheBreak>，缓存 30 天 + 后台异步刷新）
 # 目录入口 HTML 由页面内 <meta charset> 兜底；/fnf-web/ 是带内容哈希的 Vue 产物，
 # 走默认协商缓存即可。详细说明见 D:\FNF-Web\docs\stage-10-report.md。
 /fnf/*.js
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 
 /fnf/assets/*
-  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800

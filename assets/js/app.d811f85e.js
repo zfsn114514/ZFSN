@@ -23,6 +23,36 @@
     return fetch(file.charAt(0) === "/" ? file : "/" + file, { cache: "no-cache" });
   }
 
+  /* ═══ 公开数据本地缓存（作品 / 留言）═══
+   * 作品与留言接口返回 no-store，每次进页面都要全量重拉。这里沿用相册那套
+   * stale-while-revalidate：把公开数据存 localStorage 30 天，先秒开缓存，
+   * 再后台回源更新；私密作品、管理后台接口一律不缓存。
+   * 缓存只存数据本身，交互（点赞/评论/新留言）会同步写回，避免数字回退。 */
+  var DATA_CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
+  var DATA_CACHE_VER = 1;
+  function dataCacheKey(name){ return "zfsn_" + name + "_cache_v" + DATA_CACHE_VER; }
+  function dataCacheGet(name){
+    try {
+      var obj = JSON.parse(localStorage.getItem(dataCacheKey(name)) || "null");
+      if (!obj || obj.v !== DATA_CACHE_VER || !obj.ts || !obj.data) return null;
+      if (Date.now() - Number(obj.ts) > DATA_CACHE_TTL) return null;
+      return obj.data;
+    } catch (e) { return null; }
+  }
+  function dataCacheSet(name, data){
+    try {
+      localStorage.setItem(dataCacheKey(name), JSON.stringify({
+        v: DATA_CACHE_VER, ts: Date.now(), data: data
+      }));
+    } catch (e) { /* 配额满 / 隐私模式：静默跳过，不影响功能 */ }
+  }
+  function dataCachePatch(name, fn){
+    var d = dataCacheGet(name);
+    if (!d) return;
+    fn(d);
+    dataCacheSet(name, d);
+  }
+
   /* 把「首屏不急着要」的重活推迟到浏览器空闲时再做。
    * Steam/B站/Xbox 三份 JSON 加起来约 370 KB，旧版在脚本一执行就同步
    * fetch + 解析 + 渲染上千张卡片，正好和首屏绘制、入场动画抢主线程，
@@ -1022,15 +1052,25 @@
     '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>' +
     '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 
-  /** 拉取作品列表并渲染 */
+  /** 拉取作品列表并渲染（本地缓存秒开，后台静默刷新） */
   function loadGallery(){
+    // 缓存先出图：30 天内再次进入作品页不必等接口往返。
+    var cached = dataCacheGet("works");
+    if (cached && Array.isArray(cached.items)){
+      GALLERY_CACHE = cached.items;
+      buildTagBar(GALLERY_CACHE);
+      gApplyFilter();
+    }
     // 统一走 api()：它内部会先确保后端地址已探测出来，
     // 不会出现"探测还没完成就发请求"的竞态。
     api("/api/works").then(function(d){
+      if (d && Array.isArray(d.items)) dataCacheSet("works", d);
       GALLERY_CACHE = (d && d.items) || [];
       buildTagBar(GALLERY_CACHE);
       gApplyFilter();
     }).catch(function(e){
+      // 有缓存时后台刷新失败就保留旧数据，不把已渲染的作品墙覆盖成错误页。
+      if (cached && Array.isArray(cached.items)) return;
       // 作品墙是多列布局，占满宽度要用 column-span（不能用 grid-column）
       gallery.innerHTML = '<div class="wcmt-empty" style="column-span:all">' +
         '<div>作品加载失败：' + esc(e.message || "未知错误") + '</div>' +
@@ -1709,6 +1749,10 @@
         btn.classList.add(btn.classList.contains("wd-like") ? "bump" : "like-bump");
         // 更新内存里的数据，切换页面回来时数字不会回退
         GALLERY_CACHE.forEach(function(x){ if (x.id === workId) x.likes = d.likes; });
+        // 同步写回本地缓存，避免 30 天内从缓存秒开时点赞数回退
+        dataCachePatch("works", function(data){
+          (data.items || []).forEach(function(x){ if (x.id === workId) x.likes = d.likes; });
+        });
       })
       .catch(function(e){
         btn.disabled = false;
@@ -3503,10 +3547,18 @@
   var msgRequested = false;
   function loadMessages(){
     msgRequested = true;
+    // 缓存先出内容：留言页不必等接口往返；后台刷新失败时也能看到上次的留言。
+    var cached = dataCacheGet("messages");
+    if (cached && Array.isArray(cached.items)){
+      renderMessages(cached.items);
+      if (gcount) gcount.textContent = cached.count;
+    }
     api("/api/messages").then(function(d){
+      if (d && Array.isArray(d.items)) dataCacheSet("messages", d);
       renderMessages(d.items);
       if (gcount) gcount.textContent = d.count;
     }).catch(function(e){
+      if (cached && Array.isArray(cached.items)) return;
       glist.innerHTML = '<div class="gempty"><span class="ic">⚠</span>' +
         '<div class="t">留言服务暂时连不上</div>' +
         '<div style="margin-top:12px;font-size:11.5px;color:var(--muted);line-height:2;text-align:left;max-width:460px;margin-left:auto;margin-right:auto">' +
@@ -3779,6 +3831,12 @@
         };
       }
       prependMessage(item);
+      // 同步进本地缓存：30 天内再次进留言页，从缓存秒开时也能看到刚发的留言。
+      dataCachePatch("messages", function(data){
+        if (!Array.isArray(data.items)) return;
+        if (!data.items.some(function(x){ return x && x.id === item.id; })) data.items.unshift(item);
+        data.count = (Number(data.count) || 0) + 1;
+      });
       // 让「我的位置」也刷新一下
       if (!myGeo) loadMyGeo();
     }).catch(function(e){
