@@ -27,6 +27,10 @@ export const EMPTY_ROOM_TTL = 10 * 60 * 1000;   // 空房 10 分钟自动关闭
 const HEARTBEAT_TIMEOUT = 3 * 60 * 1000; // 3 分钟毫无音信的连接视为失效
 export const AUTHOR_TTL = 60 * 1000;           // 作者离开 60 秒未归则转移身份
 const LOBBY_NAME = "lobby";
+/** 大厅条目超过该时长既无房间同步也无复核 → 视为陈旧，向房间 DO 复核（空房 10 分钟 + 2 分钟宽限）。 */
+export const LOBBY_STALE_MS = EMPTY_ROOM_TTL + 2 * 60 * 1000;
+const LOBBY_VERIFY_LIMIT = 4;                 // 单次 /list 最多复核的陈旧条目数
+const LOBBY_VERIFY_TIMEOUT_MS = 3000;         // 复核单个房间 DO 的超时
 
 /* ══ 纯校验函数（可脱离 Worker 单测）═══════════════════════════ */
 
@@ -88,6 +92,33 @@ export function publicRoom(meta, online) {
     authorName: meta.authorName,
     online: Number(online) || 0
   };
+}
+
+/** 房间 meta → 大厅条目里由房间维护的那部分字段。 */
+export function lobbyMeta(meta) {
+  return {
+    id: meta.id,
+    name: meta.name,
+    maxMembers: meta.maxMembers,
+    locked: !!meta.locked,
+    authorId: meta.authorId,
+    authorName: meta.authorName
+  };
+}
+
+/** 大厅条目最近一次被确认有效的时间（updatedAt / checkedAt 取大者）。 */
+export function lobbyEntrySeenAt(entry) {
+  const a = Number(entry && entry.updatedAt);
+  const b = Number(entry && entry.checkedAt);
+  return Math.max(Number.isFinite(a) ? a : 0, Number.isFinite(b) ? b : 0);
+}
+
+/** 大厅条目是否已陈旧到需要向房间 DO 复核。 */
+export function isLobbyEntryStale(entry, now, staleMs) {
+  const ttl = Number(staleMs) > 0 ? Number(staleMs) : LOBBY_STALE_MS;
+  const n = Number(now);
+  if (!Number.isFinite(n)) return false;
+  return n - lobbyEntrySeenAt(entry) >= ttl;
 }
 
 /** 成员对外公开视图。role 仅 author / listener 两种。 */
@@ -286,6 +317,7 @@ export class AsmrRoomDO {
     this.authorState = null;
     this.authorLeftAt = null;
     this.emptySince = null;
+    this._lobbyChain = null; // 大厅读-改-写串行队列
   }
 
   async fetch(request) {
@@ -306,11 +338,79 @@ export class AsmrRoomDO {
     await this.state.storage.put("rooms", rooms);
   }
 
+  /** 大厅读-改-写串行化：DO 请求会在 await 处交错，避免并发 upsert / remove / 复核互相覆盖。 */
+  runLobbyExclusive(fn) {
+    const prev = this._lobbyChain || Promise.resolve();
+    const run = prev.then(fn, fn);
+    this._lobbyChain = run.then(() => {}, () => {});
+    return run;
+  }
+
+  /**
+   * 向房间 DO 复核一个陈旧大厅条目：
+   *   dead  → 房间 DO 已无 meta（或空房被立即回收），从大厅删除；
+   *   alive → 返回房间真实 meta 与在线人数，刷新大厅条目；
+   *   error → 复核超时/异常，只记 checkedAt，稍后重试。
+   */
+  async verifyLobbyRoom(id) {
+    if (!this.env || !this.env.ASMR_ROOM) return { id: id, state: "error" };
+    try {
+      const stub = this.env.ASMR_ROOM.get(this.env.ASMR_ROOM.idFromName("room:" + id));
+      const res = await withTimeout(
+        stub.fetch(new Request("https://asmr.internal/alive?reap=1")),
+        LOBBY_VERIFY_TIMEOUT_MS
+      );
+      if (!res || !res.ok) return { id: id, state: "error" };
+      const body = await res.json();
+      if (!body || !body.alive || !body.meta) return { id: id, state: "dead" };
+      return { id: id, state: "alive", meta: body.meta, online: Number(body.online) || 0 };
+    } catch (_) {
+      return { id: id, state: "error" };
+    }
+  }
+
   async lobbyFetch(request, url, p) {
     const method = request.method.toUpperCase();
 
     if ((p.endsWith("/list") || p === "/lobby" || p === "/") && method === "GET") {
-      const rooms = await this.lobbyRead();
+      const now = Date.now();
+      // 1) 找出陈旧条目（只读快照，不阻塞其他大厅写入）
+      const candidates = await this.runLobbyExclusive(async () => {
+        const snapshot = await this.lobbyRead();
+        return Object.values(snapshot)
+          .filter((r) => r && r.id && isLobbyEntryStale(r, now))
+          .sort((a, b) => lobbyEntrySeenAt(a) - lobbyEntrySeenAt(b))
+          .slice(0, LOBBY_VERIFY_LIMIT)
+          .map((r) => r.id);
+      });
+      // 2) 逐个向房间 DO 复核（在锁外做网络请求，避免死锁/长时间占锁）
+      const verdicts = [];
+      for (let i = 0; i < candidates.length; i++) {
+        verdicts.push(await this.verifyLobbyRoom(candidates[i]));
+      }
+      // 3) 写回：删死条目、刷新活条目、失败条目只推进 checkedAt
+      const rooms = await this.runLobbyExclusive(async () => {
+        const cur = await this.lobbyRead();
+        let changed = false;
+        for (let i = 0; i < verdicts.length; i++) {
+          const v = verdicts[i];
+          const entry = cur[v.id];
+          if (!entry) continue;
+          const at = Date.now();
+          if (v.state === "dead") {
+            delete cur[v.id];
+          } else if (v.state === "alive" && v.meta) {
+            cur[v.id] = Object.assign({}, entry, lobbyMeta(v.meta), {
+              online: v.online, updatedAt: at, checkedAt: at
+            });
+          } else {
+            cur[v.id] = Object.assign({}, entry, { checkedAt: at });
+          }
+          changed = true;
+        }
+        if (changed) await this.lobbyWrite(cur);
+        return cur;
+      });
       return L.json({ rooms: Object.values(rooms).map((r) => publicRoom(r, r.online)) });
     }
 
@@ -318,18 +418,16 @@ export class AsmrRoomDO {
       const body = await readBody(request);
       const meta = body && body.meta;
       if (!meta || !meta.id) return L.fail("房间信息缺失", 400);
-      const rooms = await this.lobbyRead();
-      rooms[meta.id] = {
-        id: meta.id,
-        name: meta.name,
-        maxMembers: meta.maxMembers,
-        locked: !!meta.locked,
-        authorId: meta.authorId,
-        authorName: meta.authorName,
-        online: Number(body.online) || 0,
-        updatedAt: Date.now()
-      };
-      await this.lobbyWrite(rooms);
+      await this.runLobbyExclusive(async () => {
+        const rooms = await this.lobbyRead();
+        const now = Date.now();
+        rooms[meta.id] = Object.assign(lobbyMeta(meta), {
+          online: Number(body.online) || 0,
+          updatedAt: now,
+          checkedAt: now
+        });
+        await this.lobbyWrite(rooms);
+      });
       return L.json({ ok: true });
     }
 
@@ -337,9 +435,12 @@ export class AsmrRoomDO {
       const body = await readBody(request);
       const id = String((body && body.id) || "");
       if (id) {
-        const rooms = await this.lobbyRead();
-        delete rooms[id];
-        await this.lobbyWrite(rooms);
+        await this.runLobbyExclusive(async () => {
+          const rooms = await this.lobbyRead();
+          if (!rooms[id]) return;
+          delete rooms[id];
+          await this.lobbyWrite(rooms);
+        });
       }
       return L.json({ ok: true });
     }
@@ -417,6 +518,29 @@ export class AsmrRoomDO {
       await this.persistEmptySince(now);
       this.setAlarmSafe(now + EMPTY_ROOM_TTL);
       return L.json({ ok: true, id: body.id });
+    }
+
+    if (p.endsWith("/alive") && method === "GET") {
+      const meta = await this.loadMeta();
+      if (!meta) {
+        try { await this.state.storage.deleteAlarm(); } catch (_) {}
+        return L.json({ alive: false });
+      }
+      await this.ensureEmptySince();
+      const members = this.members();
+      if (members.length === 0) {
+        // 大厅判定该条目已陈旧（超过 10 分钟保留期仍无同步）：空房直接关房并摘除大厅条目
+        if (url.searchParams.get("reap") === "1") {
+          await this.closeRoom("房间已无人，自动关闭");
+          return L.json({ alive: false });
+        }
+        if (this.emptySince == null) await this.persistEmptySince(Date.now());
+        await this.ensureAlarmScheduled();
+        return L.json({ alive: true, online: 0, meta: lobbyMeta(meta) });
+      }
+      if (this.emptySince != null) await this.clearEmptySince();
+      await this.ensureAlarmScheduled();
+      return L.json({ alive: true, online: members.length, meta: lobbyMeta(meta) });
     }
 
     if (p.endsWith("/meta") && method === "GET") {
@@ -811,14 +935,19 @@ export class AsmrRoomDO {
       await lobby.fetch(new Request("https://asmr.internal/lobby/upsert", {
         method: "POST",
         body: JSON.stringify({
-          meta: {
-            id: meta.id, name: meta.name, maxMembers: meta.maxMembers,
-            locked: meta.locked, authorId: meta.authorId, authorName: meta.authorName
-          },
+          meta: lobbyMeta(meta),
           online: this.members().length
         })
       }));
     } catch (_) { /* lobby 暂时不可达不阻断房间流程 */ }
+  }
+
+  /** alarm 缺失时补排一次（自愈旧版本遗留的、没有任何闹钟的僵尸房间）。 */
+  async ensureAlarmScheduled() {
+    try {
+      const cur = await this.state.storage.getAlarm();
+      if (cur == null) await this.rescheduleAlarm();
+    } catch (_) { /* 本地测试环境无 getAlarm 时忽略 */ }
   }
 
   async rescheduleAlarm() {
@@ -854,6 +983,8 @@ export class AsmrRoomDO {
       }
       if (decision.start) await this.persistEmptySince(now);
       if (decision.at != null) this.setAlarmSafe(decision.at);
+      // 空房等待期内也刷新大厅：修正掉线/被回收后残留的错误在线人数
+      await this.syncLobby();
       return;
     }
     // 房内有人：空房计时作废；作者离开超时则把身份转给最早加入的在线听者。
@@ -861,6 +992,9 @@ export class AsmrRoomDO {
     if (this.authorLeftAt != null && authorTimedOut(now, this.authorLeftAt)) {
       await this.transferAuthor("timeout");
     }
+    // 有人房间的维护闹钟顺带刷新大厅 updatedAt：证明房间 DO 仍在正常运转，
+    // 避免被大厅当成陈旧条目；同时把在线人数修正为真实值。
+    await this.syncLobby();
     const later = Date.now();
     this.setAlarmSafe(later + this.nextAlarmDelay(later));
   }
@@ -911,6 +1045,17 @@ export class AsmrRoomDO {
 async function readBody(request) {
   try { return await L.readJSON(request, 64 * 1024); }
   catch (_) { return null; }
+}
+
+/** 给 Promise 加超时（用于大厅向房间 DO 复核时的兜底，避免单个房间拖垮整个列表）。 */
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    Promise.resolve(promise).then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (e) => { clearTimeout(timer); reject(e); }
+    );
+  });
 }
 
 function b64url(obj) {
@@ -1007,10 +1152,7 @@ export async function handleAsmrAPI(request, env, ctx, url) {
     await lobby.fetch(new Request("https://asmr.internal/lobby/upsert", {
       method: "POST",
       body: JSON.stringify({
-        meta: {
-          id: room.id, name: room.name, maxMembers: room.maxMembers,
-          locked: room.locked, authorId: room.authorId, authorName: room.authorName
-        },
+        meta: lobbyMeta(room),
         online: 0
       })
     }));

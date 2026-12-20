@@ -1373,6 +1373,7 @@ export async function initRooms(opts = {}) {
   const RECONNECT_MAX = 3;
   const RECONNECT_DELAYS = [1000, 2000, 4000]; // 1s → 2s → 4s
   const HELLO_TIMEOUT_MS = 8000;              // 8s 内未收到 hello 视为该次连接失败
+  const PING_INTERVAL_MS = 60000;             // 60s 一次心跳：后端 3 分钟收不到消息会判定连接失效
 
   function joinRoom(room, password) {
     primeAudio(); // 进房入口再解锁一次（点击手势内）
@@ -1397,7 +1398,7 @@ export async function initRooms(opts = {}) {
       closeTimer: null,      // 关闭请求 1.5s 兜底清理
       closeMode: null,       // "ws" | "http"
       listenerWas: false,    // 离开前是否为听者（closeSession 清本地工具用）
-      wsCleanup: null,       // 当前 ws 的 hello 超时清理句柄
+      wsCleanup: null,       // 当前 ws 的 hello 超时 / 心跳清理句柄
       lkRoom: null, localDest: null, localTrack: null,
       remote: [], engineWrapped: false, audioFailed: false, canPublish: false,
       // 音频状态机：idle | connecting | live | blocked | failed | no-track
@@ -1418,7 +1419,16 @@ export async function initRooms(opts = {}) {
     const clearHelloTimer = () => {
       if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; }
     };
-    session.wsCleanup = clearHelloTimer;
+    // 心跳：听者平时不给服务端发消息，没有心跳会被后端的 3 分钟 HEARTBEAT_TIMEOUT 当成失效连接
+    let pingTimer = null;
+    const stopPing = () => {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    };
+    pingTimer = setInterval(() => {
+      if (session.ws !== ws || ws.readyState !== 1) { stopPing(); return; }
+      try { ws.send(JSON.stringify({ t: "ping", ts: Date.now() })); } catch (_) {}
+    }, PING_INTERVAL_MS);
+    session.wsCleanup = () => { clearHelloTimer(); stopPing(); };
 
     // hello 超时：8s 未收到 hello 视为本次连接失败（关闭后由 close 处理重连）
     helloTimer = setTimeout(() => {
