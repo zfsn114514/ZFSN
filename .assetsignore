@@ -94,3 +94,6 @@ resonance/tools/
 
 # ZF ASMR 音频素材的生产过程分片清单（审核/溯源用，不用上线；总清单 asmr/audio/manifest.json 公开）
 asmr/audio/_manifests/
+
+# 本地整站备份压缩包（1.67 GiB，超过 Workers 25 MiB 单文件上限，不随静态资源部署）
+ZFSNwebsite.zip
