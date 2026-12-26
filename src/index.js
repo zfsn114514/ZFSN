@@ -598,6 +598,11 @@ const worker = {
             const jwtUser = await userFromTrustJwt(env, request);
             if (!jwtUser) return L.fail("房间票据无效或已过期，请重新进入频道", 401);
             ticket = await signRoomTicket(env, {
+              /* c 必须带上：DO 侧 verifyRoomTicket(env, ticket, channel) 会校验
+                 body.c === 频道号，缺这一项会被判成「票据不属于本频道」直接 4401。
+                 浏览器走 /join 拿到的票据本来就带 c，所以只有本地客户端这条
+                 Bearer 互信通道会踩到。 */
+              c: channelId,
               u: jwtUser.id,
               n: jwtUser.display_name,
               r: jwtUser.role,
