@@ -119,7 +119,10 @@
 # 作品图文件名带时间戳、平台封面和 favicon 基本不会更名。
 # JS / CSS / HTML 不加长缓存 —— 改完要能立刻生效（哈希化产物除外）。
 
-/assets/*.jp*g
+/assets/*.jpg
+  Cache-Control: public, max-age=2592000
+
+/assets/*.jpeg
   Cache-Control: public, max-age=2592000
 
 /assets/*.png
