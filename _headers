@@ -80,10 +80,7 @@
   Cache-Control: public, max-age=2592000
 
 # 音乐 / 音效体积大，站点统一 30 天
-/ulb/assets/audio/*.ogg
-  Cache-Control: public, max-age=2592000
-
-/ulb/assets/audio/*.wav
+/ulb/assets/audio/*
   Cache-Control: public, max-age=2592000
 
 # ZF语音：独立页面，无扩展名路径要单独列（/ 不等于 /index.html）
@@ -122,10 +119,7 @@
 # 作品图文件名带时间戳、平台封面和 favicon 基本不会更名。
 # JS / CSS / HTML 不加长缓存 —— 改完要能立刻生效（哈希化产物除外）。
 
-/assets/*.jpg
-  Cache-Control: public, max-age=2592000
-
-/assets/*.jpeg
+/assets/*.jp*g
   Cache-Control: public, max-age=2592000
 
 /assets/*.png
@@ -340,12 +334,6 @@
 /assets/js/markdown.42400e06.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/work-editor.2d6d9f95.js
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/js/admin-studio.5db594fe.js
-  Cache-Control: public, max-age=31536000, immutable
-
 /assets/css/app.a5e95516.css
   Cache-Control: public, max-age=31536000, immutable
 
@@ -373,19 +361,7 @@
 /assets/css/visitor-theme.a4dea24c.css
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/work-editor.f25be757.css
-  Cache-Control: public, max-age=31536000, immutable
-
 /assets/css/appearance-admin.149b648b.css
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/css/admin-studio.601f4b1f.css
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/css/typing.b782a84e.css
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/js/typing.de6108f9.js
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/gallery.ce08837c.js
