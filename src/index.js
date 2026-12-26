@@ -833,6 +833,35 @@ async function handleMedia(request, env, url) {
   }
   const key = safeKey(url.pathname);
   if (!key) return L.fail("非法路径", 400);
+
+  // 作品媒体必须反查 D1 归属并执行与作品详情相同的私密访问校验。
+  // 不允许仅凭猜到 KV key 就绕过 PIN；GET / HEAD / Range 共用此入口。
+  if (key.indexOf("media/works/") === 0) {
+    let decodedKey = key;
+    try { decodedKey = decodeURIComponent(key); } catch (_) {
+      return new Response("Not Found", { status: 404 });
+    }
+    const rows = await env.DB.prepare(
+      "SELECT private, images, video, files FROM works"
+    ).all();
+    let matched = false;
+    let privateWork = false;
+    for (const row of rows.results || []) {
+      const paths = normPaths(parseJSON(row.images, []), 30);
+      const videoRaw = typeof row.video === "string" ? row.video : (row.video && row.video.path);
+      const video = normalizeMediaPath(videoRaw);
+      if (video) paths.push(video);
+      for (const file of normFileList(parseJSON(row.files, []), 10)) paths.push(file.path);
+      if (paths.indexOf(decodedKey) < 0 && paths.indexOf(key) < 0) continue;
+      matched = true;
+      if (Number(row.private)) privateWork = true;
+    }
+    // 孤立对象不应因为仍残留在 KV 中而继续公开。
+    if (!matched || (privateWork && !(await canSeePrivate(env, request)))) {
+      return new Response("Not Found", { status: 404 });
+    }
+  }
+
   const res = await M.serveObject(request, env, key);
   if (!res) return new Response("Not Found", { status: 404 });
   return res;
