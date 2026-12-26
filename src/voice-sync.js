@@ -177,8 +177,16 @@ async function applyEvent(env, event) {
     const cols = def.columns;
     const marks = cols.map(() => "?").join(", ");
     const args = cols.map(c => (rec[c] == null ? null : rec[c]));
-    await env.DB.prepare("INSERT INTO " + def.table + " (" + cols.join(", ") + ") VALUES (" + marks + ")")
-      .bind(...args).run();
+    let insertCols = cols;
+    let insertArgs = args;
+    // voice_users.password_rec 为 NOT NULL 且属敏感字段、不在快照投影列内；
+    // 镜像回写的新游客账号补一个占位口令记录，站点侧从不以游客口令登录。
+    if (event.entity === "voice_users") {
+      insertCols = [...cols, "password_rec"];
+      insertArgs = [...args, rec.password_rec == null ? '{"salt":"","hash":"guest","iter":0}' : rec.password_rec];
+    }
+    await env.DB.prepare("INSERT INTO " + def.table + " (" + insertCols.join(", ") + ") VALUES (" + insertCols.map(() => "?").join(", ") + ")")
+      .bind(...insertArgs).run();
   }
   await recordEvent(env, event);
   return { applied: true };

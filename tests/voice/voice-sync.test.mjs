@@ -17,7 +17,7 @@ const db = new DatabaseSync(":memory:");
 db.exec(
   "CREATE TABLE voice_users (id TEXT PRIMARY KEY, username TEXT, display_name TEXT, " +
   "avatar_ref TEXT, avatar_color TEXT, role TEXT, status TEXT, created_at INTEGER, " +
-  "last_login_at INTEGER, token_epoch INTEGER DEFAULT 0);" +
+  "last_login_at INTEGER, token_epoch INTEGER DEFAULT 0, password_rec TEXT);" +
   "CREATE TABLE channels (id TEXT PRIMARY KEY, name TEXT, backend TEXT, visibility TEXT, " +
   "owner_id TEXT, updated_at INTEGER);" +
   "CREATE TABLE channel_settings (channel_id TEXT, audio_json TEXT, screen_json TEXT, updated_at INTEGER);" +
