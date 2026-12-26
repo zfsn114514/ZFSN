@@ -19,9 +19,11 @@ html.ziv-open,html.ziv-open body{overflow:hidden}
   user-select:none;-webkit-user-select:none;
 }
 .ziv-stage:active{cursor:grabbing}
+/* 宽高由 JS 按舞台算好写进来（适配 contain），max-* 只作兜底：
+   只写 max-height:100% 时百分比在网格行里没解析，1024 高的图会溢出 82px 被裁。 */
 .ziv-img{
   max-width:100%;max-height:100%;
-  object-fit:contain;
+  width:auto;height:auto;
   transform-origin:center center;
   transition:opacity .18s ease;
   user-select:none;-webkit-user-drag:none;
@@ -30,6 +32,44 @@ html.ziv-open,html.ziv-open body{overflow:hidden}
 }
 .ziv-stage:active .ziv-img{cursor:grabbing}
 .ziv-img.is-broken{opacity:0}
+
+/* 加载态：切到未缓存的大图时给个转圈，别让舞台空白 */
+.ziv-load{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:34px;height:34px;display:grid;place-items:center;pointer-events:none;
+}
+.ziv-load span{
+  width:26px;height:26px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.72);
+  animation:zivSpin .8s linear infinite;
+}
+@keyframes zivSpin{to{transform:rotate(360deg)}}
+
+/* 底部信息 + 点赞（相册灯箱合并进来后共用同一套） */
+.ziv-info{
+  flex:1 1 auto;min-width:0;display:flex;align-items:baseline;gap:10px;
+  padding:0 4px;pointer-events:none;
+}
+.ziv-info-name{
+  color:#f2f2f7;font-size:13px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ziv-info-meta{
+  color:rgba(233,233,242,.62);font-size:11.5px;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ziv-like{
+  display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;
+  border:1px solid rgba(255,255,255,.14);border-radius:11px;
+  background:rgba(255,255,255,.04);color:#e9e9f2;
+  font:inherit;font-size:12px;line-height:1;cursor:pointer;
+  font-variant-numeric:tabular-nums;
+  transition:border-color .16s,background .16s,color .16s;
+}
+.ziv-like:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.09)}
+.ziv-like.on{color:#ff7b93;border-color:rgba(255,123,147,.45);background:rgba(255,123,147,.1)}
+.ziv-like i{font-style:normal;font-size:14px;line-height:1}
+.ziv-like:disabled{opacity:.6;cursor:default}
 .ziv-err{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   padding:10px 18px;border-radius:12px;
@@ -114,6 +154,8 @@ html.ziv-open,html.ziv-open body{overflow:hidden}
   .ziv-bar{padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
   .ziv-acts{gap:7px}
   .ziv-ico{width:36px;height:36px}
+  .ziv-like{height:36px;padding:0 10px}
+  .ziv-info-meta{display:none}
   .ziv-arrow{width:36px;height:52px;font-size:20px}
   .ziv-arrow.prev{left:6px}
   .ziv-arrow.next{right:6px}

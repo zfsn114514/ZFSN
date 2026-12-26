@@ -630,13 +630,13 @@
     $$(".gallery-photo", box).forEach(function (fig) {
       fig.addEventListener("click", function () {
         var p = (state.photos || []).find(function (x) { return x.id === fig.dataset.photo; });
-        if (p) openLightbox(p);
+        if (p) openPhotoViewer(p);
       });
       fig.addEventListener("keydown", function (e) {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           var p = (state.photos || []).find(function (x) { return x.id === fig.dataset.photo; });
-          if (p) openLightbox(p);
+          if (p) openPhotoViewer(p);
         }
       });
     });
@@ -742,33 +742,13 @@
     });
   }
 
-  /* ═══ 照片灯箱 ═══
-   * 以前点缩略图是 window.open 新标签页 —— 手机上等于把整站跳走了。
-   * 现在盖一层黑幕在当前页看：滚轮/按钮/双击/双指缩放，放大后可拖动，
-   * 底部一条信息栏给名字、大小、下载和点赞。
+  /* ═══ 照片灯箱（统一查看器）═══
+   * 以前这里自己写了一套 .glb 灯箱：不能点空白关闭、没有张数、加载失败只剩原生裂图、
+   * 手机上不能左右滑切图，和站内其它图片的查看器完全两套行为。
+   * 现在统一交给 ZFSNImageViewer（image-viewer.js），只有点赞/下载这种相册自己的
+   * 业务动作通过 onLike / download 传进去。
    */
-  var LB_MIN = 0.01, LB_MAX = 6;   /* 最小可缩放 1%，最大 600% */
-  var LB_BASE = 1;                 /* 适配尺寸 100%：居中基准 / 平移起算点 / 双击与切图还原点 */
   var LIKED_KEY = "zfsn_gallery_liked";
-  var lbEl = null, lbPhoto = null, lbOpener = null;
-  /* 缩放状态提到模块级：切上一张/下一张时要从外面重置视图 */
-  var lbView = { scale: LB_BASE, tx: 0, ty: 0 };
-
-  function lbApply() {
-    if (!lbEl) return;
-    var img = lbEl.querySelector(".glb-img");
-    if (!img) return;
-    img.style.transform = "translate(" + lbView.tx + "px," + lbView.ty + "px) scale(" + lbView.scale + ")";
-  }
-  function lbResetView() {
-    lbView.scale = LB_BASE; lbView.tx = 0; lbView.ty = 0;
-    if (lbEl) {
-      var img = lbEl.querySelector(".glb-img");
-      if (img) img.style.transform = "";
-      var tip = lbEl.querySelector(".glb-zoomtip");
-      if (tip) tip.hidden = true;
-    }
-  }
 
   function likedList() {
     try { return JSON.parse(localStorage.getItem(LIKED_KEY) || "[]") || []; } catch (e) { return []; }
@@ -791,267 +771,52 @@
     return t;
   }
 
-  function openLightbox(photo) {
-    lbOpener = document.activeElement;
-    closeLightbox();
-    lbPhoto = photo;
-
-    var mask = document.createElement("div");
-    mask.className = "glb-mask";
-    mask.innerHTML =
-      '<div class="glb" role="dialog" aria-modal="true" aria-label="照片预览">' +
-        '<div class="glb-stage">' +
-          '<img class="glb-img" alt="" draggable="false">' +
-          '<button type="button" class="glb-arrow prev" data-prev aria-label="上一张">‹</button>' +
-          '<button type="button" class="glb-arrow next" data-next aria-label="下一张">›</button>' +
-          '<div class="glb-zoomtip" hidden></div>' +
-        '</div>' +
-        '<div class="glb-bar">' +
-          '<div class="glb-info"><b class="glb-name"></b><span class="glb-size"></span></div>' +
-          '<div class="glb-acts">' +
-            '<button type="button" class="glb-ico" data-zout title="缩小" aria-label="缩小">−</button>' +
-            '<button type="button" class="glb-ico" data-zin title="放大" aria-label="放大">＋</button>' +
-            '<button type="button" class="glb-like" data-like aria-pressed="false"><i>♡</i><span>0</span></button>' +
-            '<a class="glb-ico" data-dl download title="下载原图" aria-label="下载原图">⤓</a>' +
-            '<button type="button" class="glb-ico" data-close title="关闭" aria-label="关闭">✕</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(mask);
-    document.body.classList.add("glb-open");
-    lbEl = mask;
-
-    fillLightbox(photo);
-    bindLightbox(mask);
-    var closeBtn = mask.querySelector("[data-close]");
-    if (closeBtn) closeBtn.focus();
+  /* 打开统一查看器：把当前层级的照片整串交给它，左右键/箭头/触屏滑动都能切 */
+  function galleryViewerItem(p) {
+    var liked = likedList().indexOf(p.id) >= 0;
+    var href = mediaUrl(p.url);
+    return {
+      src: href,
+      alt: photoLabel(p),
+      name: photoLabel(p),
+      meta: photoSizeText(p),
+      like: { count: Number(p.likes) || 0, on: liked },
+      download: { href: href, filename: p.originName || photoLabel(p) },
+      photoId: p.id
+    };
   }
 
-  function fillLightbox(p) {
-    if (!lbEl || !p) return;
-    var img = lbEl.querySelector(".glb-img");
-    img.src = mediaUrl(p.url);
-    img.alt = photoLabel(p);
-    lbEl.querySelector(".glb-name").textContent = photoLabel(p);
-    lbEl.querySelector(".glb-size").textContent = photoSizeText(p);
-
-    var dl = lbEl.querySelector("[data-dl]");
-    dl.href = mediaUrl(p.url);
-    dl.setAttribute("download", p.originName || photoLabel(p));
-
-    var like = lbEl.querySelector("[data-like]");
-    var on = likedList().indexOf(p.id) >= 0;
-    like.classList.toggle("on", on);
-    like.setAttribute("aria-pressed", on ? "true" : "false");
-    like.querySelector("i").textContent = on ? "♥" : "♡";
-    like.querySelector("span").textContent = String(p.likes || 0);
-
-    /* 首尾张不显示对应箭头 */
-    var idx = state.photos.findIndex(function (x) { return x.id === p.id; });
-    var prev = lbEl.querySelector("[data-prev]");
-    var next = lbEl.querySelector("[data-next]");
-    prev.hidden = idx <= 0;
-    next.hidden = idx < 0 || idx >= state.photos.length - 1;
-
-    lbResetView();
+  function galleryViewerItems() {
+    return (state.photos || []).map(galleryViewerItem);
   }
 
-  function bindLightbox(mask) {
-    var stage = mask.querySelector(".glb-stage");
-    var img = mask.querySelector(".glb-img");
-    var tip = mask.querySelector(".glb-zoomtip");
-
-    function apply() { lbApply(); }
-
-    function clampPan() {
-      var r = stage.getBoundingClientRect();
-      var w = img.clientWidth * lbView.scale;
-      var h = img.clientHeight * lbView.scale;
-      var maxX, maxY;
-      if (lbView.scale > LB_BASE + 0.001) {
-        /* 放大超过 100%：边缘对齐、不露底（原规则） */
-        maxX = Math.max(0, (w - r.width) / 2);
-        maxY = Math.max(0, (h - r.height) / 2);
-      } else {
-        /* ≤100%：中心点规则——图片中心始终留在舞台内，至少保留部分可见 */
-        maxX = r.width / 2;
-        maxY = r.height / 2;
-      }
-      lbView.tx = Math.max(-maxX, Math.min(maxX, lbView.tx));
-      lbView.ty = Math.max(-maxY, Math.min(maxY, lbView.ty));
+  function openPhotoViewer(photo) {
+    var viewer = window.ZFSNImageViewer;
+    if (!viewer || typeof viewer.open !== "function") {
+      toast("图片查看器还没加载好，请刷新页面重试", true);
+      return;
     }
-    function zoomTo(next, cx, cy) {
-      next = Math.min(LB_MAX, Math.max(LB_MIN, next));
-      if (next === lbView.scale) return;
-      var r = stage.getBoundingClientRect();
-      /* 以指针位置为锚点缩放：先算锚点相对中心，再按比例挪平移量 */
-      var ox = (cx == null ? 0 : cx - r.left - r.width / 2);
-      var oy = (cy == null ? 0 : cy - r.top - r.height / 2);
-      var ratio = next / lbView.scale;
-      lbView.tx = ox - (ox - lbView.tx) * ratio;
-      lbView.ty = oy - (oy - lbView.ty) * ratio;
-      lbView.scale = next;
-      /* 不再在 ≤100% 时强制回中/吸附：保留以指针为锚点的偏移，拖动位置保持 */
-      clampPan();
-      apply();
-      showTip();
-    }
-    /* 还原到适配尺寸 100% 并居中（双击放大状态 / 0 键还原用） */
-    function resetZoom() {
-      lbView.scale = LB_BASE; lbView.tx = 0; lbView.ty = 0;
-      apply();
-      showTip();
-    }
-    var tipTimer = null;
-    function showTip() {
-      if (!tip) return;
-      tip.hidden = false;
-      tip.textContent = Math.round(lbView.scale * 100) + "%";
-      clearTimeout(tipTimer);
-      tipTimer = setTimeout(function () { tip.hidden = true; }, 900);
-    }
-
-    /* 滚轮缩放 */
-    stage.addEventListener("wheel", function (e) {
-      e.preventDefault();
-      zoomTo(lbView.scale * (e.deltaY < 0 ? 1.16 : 0.86), e.clientX, e.clientY);
-    }, { passive: false });
-
-    /* 双击放大 / 还原 */
-    /* 双击：放大超过 100% 时还原到 100% 并居中；100% 及以下双击放大到 250% */
-    stage.addEventListener("dblclick", function (e) {
-      e.preventDefault();
-      if (lbView.scale > LB_BASE + 0.01) resetZoom();
-      else zoomTo(2.5, e.clientX, e.clientY);
-    });
-
-    /* 单指/鼠标左键拖动 + 双指捏合 */
-    var pts = new Map();
-    var startDist = 0, startScale = 1, lastX = 0, lastY = 0;
-    var downX = 0, downY = 0, dragMoved = false, suppressClick = false;
-    stage.addEventListener("pointerdown", function (e) {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (e.target && e.target.closest && e.target.closest("button, a")) return;
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-      if (pts.size === 1) { lastX = e.clientX; lastY = e.clientY; downX = e.clientX; downY = e.clientY; dragMoved = false; suppressClick = false; }
-      if (pts.size === 2) {
-        var a = Array.from(pts.values());
-        startDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
-        startScale = lbView.scale;
+    var list = state.photos || [];
+    var idx = list.findIndex(function (x) { return x.id === photo.id; });
+    /* 后台「查看」点的是管理列表里的照片，未必在当前公开层级里 —— 那就单张开，别切错图 */
+    var items = idx < 0 ? [galleryViewerItem(photo)] : galleryViewerItems();
+    viewer.open(items, idx < 0 ? 0 : idx, {
+      label: "照片预览",
+      onLike: function (item) {
+        return api("/api/gallery/photos/" + encodeURIComponent(item.photoId) + "/like", { method: "POST" })
+          .then(function (d) {
+            var on = !!(d && d.liked);
+            var n = (d && typeof d.likes === "number") ? d.likes : (item.like.count || 0);
+            markLiked(item.photoId, on);
+            list.forEach(function (x) { if (x.id === item.photoId) x.likes = n; });
+            return { on: on, count: n };
+          })
+          .catch(function (err) {
+            toast(err && err.message ? err.message : "点赞失败", true);
+            throw err;
+          });
       }
     });
-    stage.addEventListener("pointermove", function (e) {
-      if (!pts.has(e.pointerId)) return;
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size >= 2) {
-        var a = Array.from(pts.values());
-        var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
-        zoomTo(startScale * (d / startDist), (a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2);
-        return;
-      }
-      /* 鼠标左键：任意缩放比例（1%–600%）都可拖动；触屏/笔：仍只在放大超过 100% 后可拖 */
-      var isMouse = e.pointerType === "mouse";
-      if (!isMouse && lbView.scale <= LB_BASE + 0.001) return;
-      lbView.tx += e.clientX - lastX;
-      lbView.ty += e.clientY - lastY;
-      if (isMouse && !dragMoved && (Math.abs(e.clientX - downX) > 4 || Math.abs(e.clientY - downY) > 4)) dragMoved = true;
-      lastX = e.clientX; lastY = e.clientY;
-      clampPan();
-      apply();
-    });
-    function endPointer(e) {
-      if (!pts.has(e.pointerId)) return;
-      pts.delete(e.pointerId);
-      if (pts.size < 2) { startDist = 0; }
-      /* 鼠标拖动结束：吞掉随后的 click，避免误触关闭 */
-      if (pts.size === 0 && e.pointerType === "mouse" && dragMoved) {
-        suppressClick = true;
-        setTimeout(function () { suppressClick = false; }, 80);
-      }
-    }
-    stage.addEventListener("pointerup", endPointer);
-    stage.addEventListener("pointercancel", endPointer);
-
-    /* 工具条 */
-    mask.querySelector("[data-zin]").addEventListener("click", function () { zoomTo(lbView.scale * 1.35); });
-    mask.querySelector("[data-zout]").addEventListener("click", function () { zoomTo(lbView.scale / 1.35); });
-    mask.querySelector("[data-close]").addEventListener("click", closeLightbox);
-    mask.addEventListener("click", function (e) {
-      if (suppressClick) { suppressClick = false; return; }
-      if (e.target === mask) closeLightbox();
-    });
-
-    /* 下载：同源媒体直接交给浏览器，避免二次请求 */
-    var dl = mask.querySelector("[data-dl]");
-    dl.addEventListener("click", function (e) {
-      if (!dl.href) { e.preventDefault(); toast("这张照片没有可下载的地址", true); }
-    });
-
-    /* 点赞：服务端按 IP 去重，返回最终计数 */
-    var like = mask.querySelector("[data-like]");
-    var pending = false;
-    like.addEventListener("click", function () {
-      if (pending || !lbPhoto) return;
-      pending = true;
-      like.disabled = true;
-      api("/api/gallery/photos/" + encodeURIComponent(lbPhoto.id) + "/like", { method: "POST" })
-        .then(function (d) {
-          var on = !!(d && d.liked);
-          var n = (d && typeof d.likes === "number") ? d.likes : (lbPhoto.likes || 0);
-          lbPhoto.likes = n;
-          markLiked(lbPhoto.id, on);
-          like.classList.toggle("on", on);
-          like.setAttribute("aria-pressed", on ? "true" : "false");
-          like.querySelector("i").textContent = on ? "♥" : "♡";
-          like.querySelector("span").textContent = String(n);
-        })
-        .catch(function (err) { toast(err && err.message ? err.message : "点赞失败", true); })
-        .then(function () { pending = false; like.disabled = false; });
-    });
-
-    /* 上一张 / 下一张 */
-    function step(dir) {
-      var idx = state.photos.findIndex(function (x) { return x.id === (lbPhoto && lbPhoto.id); });
-      var next = state.photos[idx + dir];
-      if (next) { lbPhoto = next; fillLightbox(next); }
-    }
-    mask.querySelector("[data-prev]").addEventListener("click", function (e) { e.stopPropagation(); step(-1); });
-    mask.querySelector("[data-next]").addEventListener("click", function (e) { e.stopPropagation(); step(1); });
-
-    /* 键盘 */
-    function onKey(e) {
-      if (e.key === "Tab") {
-        var focusables = mask.querySelectorAll("button,a[href]");
-        if (focusables.length) {
-          var first = focusables[0], last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-        }
-        return;
-      }
-      if (e.key === "Escape") { closeLightbox(); return; }
-      if (e.key === "ArrowLeft") { step(-1); return; }
-      if (e.key === "ArrowRight") { step(1); return; }
-      if (e.key === "+" || e.key === "=") { zoomTo(lbView.scale * 1.35); return; }
-      if (e.key === "-") { zoomTo(lbView.scale / 1.35); return; }
-      if (e.key === "0") { resetZoom(); }
-    }
-    document.addEventListener("keydown", onKey);
-    mask.__onKey = onKey;
-  }
-
-  function closeLightbox() {
-    if (!lbEl) return;
-    if (lbEl.__onKey) document.removeEventListener("keydown", lbEl.__onKey);
-    if (lbEl.parentNode) lbEl.parentNode.removeChild(lbEl);
-    lbEl = null;
-    lbPhoto = null;
-    document.body.classList.remove("glb-open");
-    if (lbOpener && typeof lbOpener.focus === "function") {
-      try { lbOpener.focus(); } catch (_) {}
-    }
-    lbOpener = null;
   }
 
   async function refreshAdminState() {
@@ -1197,7 +962,7 @@
           }
           if (act === "view") {
             var photo = state.adminItems.find(function (x) { return x.kind === "photo" && x.id === id; });
-            if (photo) openLightbox(photo);
+            if (photo) openPhotoViewer(photo);
           }
           if (act === "delete-photo") deletePhoto(id);
         });

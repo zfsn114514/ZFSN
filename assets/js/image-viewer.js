@@ -1,18 +1,28 @@
 /*!
  * ZFSN 统一图片查看器
- * 视觉与交互对齐相册灯箱（.glb）：
- *   滚轮 / 按钮 / 双击 / 双指捏合缩放，任意缩放比例下鼠标左键可拖动平移，
- *   多图可上一张 / 下一张（左右键、箭头、触屏左右滑），Esc 关闭。
+ *   滚轮 / 按钮 / 双击 / 双指捏合缩放，任意比例可拖动平移，多图可上一张/下一张
+ *   （左右键、箭头、触屏左右滑），Esc 关闭，0 / 适应按钮回到「铺满屏幕」。
+ *
+ *   尺寸策略：打开时先按舞台算一个「适配尺寸」（contain，小图会放大、大图会缩小），
+ *   写进 img 的 width/height，之后所有缩放都是相对这个适配尺寸的倍数。
+ *   以前只写 max-width/max-height，百分比在网格行里没解析成功 ——
+ *   1024×1024 的图在 960 高的舞台里会溢出被裁掉 82px，这是本次修掉的主缺陷。
+ *
  * 自动接入：
  *   作品详情大图 #wd-img、留言图片 .msg-imgs img、AI Hub 附件图 .message-attachments img
- * 也可手动调用：ZFSNImageViewer.open([{src, alt, caption}], index, {label, wrap})
+ * 也可手动调用：
+ *   ZFSNImageViewer.open(
+ *     [{src, alt, caption, name, meta, like:{count,on}, download:{href,filename}}],
+ *     index,
+ *     {label, wrap, onLike(item), onClose}
+ *   )
  */
 (function () {
   "use strict";
   if (window.ZFSNImageViewer) return;
 
-  var MIN_SCALE = 0.01;   /* 最小可缩放 1% */
-  var BASE_SCALE = 1;     /* 适配尺寸 100%：居中基准 / 平移起算点 / 双击与 0 键还原点 */
+  var MIN_SCALE = 0.02;   /* 相对适配尺寸的最小 2%（再小就只剩几个像素的点） */
+  var BASE_SCALE = 1;     /* 1 = 适配屏幕 */
   var MAX_SCALE = 6;
   var DBL_SCALE = 2.5;
   var ZOOM_STEP = 1.35;
@@ -25,8 +35,11 @@
     opts: {},
     el: null,
     view: { scale: BASE_SCALE, tx: 0, ty: 0 },
+    fit: { w: 0, h: 0 },
     lastFocus: null,
     onKey: null,
+    onResize: null,
+    onPop: null,
     tipTimer: 0,
     pointers: new Map(),
     pinchDist: 0,
@@ -38,12 +51,12 @@
     tapX: 0,
     tapY: 0,
     suppressClick: false,
-    downBlank: false
+    downBlank: false,
+    likeBusy: false
   };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-  /* 容器内当前可聚焦元素（按钮/链接/表单/显式 tabindex），隐藏或禁用的不计入 */
   function focusables(root) {
     return Array.prototype.slice.call(root.querySelectorAll(
       'button:not([hidden]):not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -59,8 +72,12 @@
       if (!src) return;
       out.push({
         src: src,
-        alt: it.alt || it.title || it.caption || "图片预览",
-        caption: it.caption || ""
+        alt: it.alt || it.title || it.caption || it.name || "图片预览",
+        caption: it.caption || "",
+        name: it.name || "",
+        meta: it.meta || "",
+        like: it.like || null,
+        download: it.download || null
       });
     });
     return out;
@@ -74,9 +91,17 @@
       stage: root.querySelector(".ziv-stage"),
       img: root.querySelector(".ziv-img"),
       err: root.querySelector(".ziv-err"),
+      load: root.querySelector(".ziv-load"),
       tip: root.querySelector(".ziv-zoomtip"),
       counter: root.querySelector(".ziv-counter"),
       caption: root.querySelector(".ziv-caption"),
+      info: root.querySelector(".ziv-info"),
+      infoName: root.querySelector(".ziv-info-name"),
+      infoMeta: root.querySelector(".ziv-info-meta"),
+      like: root.querySelector(".ziv-like"),
+      likeIcon: root.querySelector(".ziv-like i"),
+      likeNum: root.querySelector(".ziv-like span"),
+      dl: root.querySelector(".ziv-dl"),
       prev: root.querySelector("[data-ziv-prev]"),
       next: root.querySelector("[data-ziv-next]")
     };
@@ -86,6 +111,33 @@
     var r = refs();
     if (!r.img) return;
     r.img.style.transform = "translate(" + S.view.tx + "px," + S.view.ty + "px) scale(" + S.view.scale + ")";
+  }
+
+  /* 按舞台算适配尺寸：contain，小图放大、大图缩小，写死 px 供后续倍数缩放 */
+  function refit(keepView) {
+    var r = refs();
+    if (!r.stage || !r.img) return;
+    var iw = r.img.naturalWidth, ih = r.img.naturalHeight;
+    if (!iw || !ih) return;
+    var st = r.stage.getBoundingClientRect();
+    var cs = window.getComputedStyle(r.stage);
+    var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var availW = Math.max(40, st.width - padX);
+    var availH = Math.max(40, st.height - padY);
+    var k = Math.min(availW / iw, availH / ih);
+    S.fit.w = Math.round(iw * k);
+    S.fit.h = Math.round(ih * k);
+    r.img.style.width = S.fit.w + "px";
+    r.img.style.height = S.fit.h + "px";
+    if (!keepView) {
+      S.view.scale = BASE_SCALE;
+      S.view.tx = 0;
+      S.view.ty = 0;
+    } else {
+      clampPan();
+    }
+    applyView();
   }
 
   function resetView() {
@@ -101,17 +153,18 @@
     var r = refs();
     if (!r.stage || !r.img) return;
     var rect = r.stage.getBoundingClientRect();
-    var w = r.img.clientWidth * S.view.scale;
-    var h = r.img.clientHeight * S.view.scale;
+    var w = (S.fit.w || r.img.clientWidth) * S.view.scale;
+    var h = (S.fit.h || r.img.clientHeight) * S.view.scale;
     var maxX, maxY;
     if (S.view.scale > BASE_SCALE + 0.001) {
-      /* 放大超过 100%：边缘对齐、不露底（原规则） */
+      /* 放大超过适配尺寸：边缘对齐、不露底 */
       maxX = Math.max(0, (w - rect.width) / 2);
       maxY = Math.max(0, (h - rect.height) / 2);
     } else {
-      /* ≤100%：中心点规则——图片中心始终留在舞台内，至少保留部分可见 */
-      maxX = rect.width / 2;
-      maxY = rect.height / 2;
+      /* 缩到适配尺寸以下：最多把图片拖到舞台边，至少留一半在图内，
+         以前是半个舞台，能把小图拖成"完全看不见" */
+      maxX = Math.max(0, rect.width / 2 - w / 2);
+      maxY = Math.max(0, rect.height / 2 - h / 2);
     }
     S.view.tx = clamp(S.view.tx, -maxX, maxX);
     S.view.ty = clamp(S.view.ty, -maxY, maxY);
@@ -131,32 +184,67 @@
 
   function zoomTo(next, cx, cy) {
     next = clamp(next, MIN_SCALE, MAX_SCALE);
-    /* 只在真正没有变化时跳过（含已在 1% / 600% 边界被夹住的情况），
-       避免用绝对阈值在极小缩放下形成缩放死区 */
     if (next === S.view.scale) return;
     var r = refs();
     if (!r.stage) return;
     var rect = r.stage.getBoundingClientRect();
-    /* 以指针位置为锚点缩放：先算锚点相对中心，再按比例挪平移量 */
     var ox = (cx == null ? 0 : cx - rect.left - rect.width / 2);
     var oy = (cy == null ? 0 : cy - rect.top - rect.height / 2);
     var ratio = next / S.view.scale;
     S.view.tx = ox - (ox - S.view.tx) * ratio;
     S.view.ty = oy - (oy - S.view.ty) * ratio;
     S.view.scale = next;
-    /* 不再在 ≤100% 时强制回中/吸附：保留以指针为锚点的偏移，1%→600% 连续可调且拖动位置保持 */
     clampPan();
     applyView();
     showTip();
   }
 
-  /* 还原到适配尺寸 100% 并居中（双击放大状态 / 0 键还原用） */
   function resetZoom() {
     S.view.scale = BASE_SCALE;
     S.view.tx = 0;
     S.view.ty = 0;
     applyView();
     showTip();
+  }
+
+  /* ── 预加载相邻图片，切图不再白屏 ── */
+  var preloaded = {};
+  function preload(i) {
+    var it = S.items[i];
+    if (!it || preloaded[it.src]) return;
+    preloaded[it.src] = true;
+    var im = new Image();
+    im.decoding = "async";
+    im.src = it.src;
+  }
+
+  function syncItemUI(item) {
+    var r = refs();
+    if (r.info) {
+      var hasInfo = !!(item.name || item.meta);
+      r.info.hidden = !hasInfo;
+      if (r.infoName) r.infoName.textContent = item.name || "";
+      if (r.infoMeta) r.infoMeta.textContent = item.meta || "";
+    }
+    if (r.like) {
+      var lk = item.like;
+      r.like.hidden = !lk;
+      if (lk) {
+        r.like.classList.toggle("on", !!lk.on);
+        r.like.setAttribute("aria-pressed", lk.on ? "true" : "false");
+        r.like.setAttribute("aria-label", lk.on ? "取消点赞" : "点赞");
+        if (r.likeIcon) r.likeIcon.textContent = lk.on ? "♥" : "♡";
+        if (r.likeNum) r.likeNum.textContent = String(lk.count || 0);
+      }
+    }
+    if (r.dl) {
+      var dl = item.download;
+      r.dl.hidden = !dl;
+      if (dl) {
+        r.dl.href = dl.href || item.src;
+        r.dl.setAttribute("download", dl.filename || item.name || "image");
+      }
+    }
   }
 
   function show(index) {
@@ -173,7 +261,10 @@
     r.img.classList.remove("is-broken");
     if (r.err) r.err.hidden = true;
     r.img.alt = item.alt;
-    if (r.img.getAttribute("src") !== item.src) r.img.src = item.src;
+    if (r.img.getAttribute("src") !== item.src) {
+      if (r.load) r.load.hidden = false;
+      r.img.src = item.src;
+    }
     var multi = n > 1;
     if (r.counter) {
       r.counter.hidden = !multi;
@@ -184,6 +275,14 @@
     if (r.caption) {
       r.caption.textContent = item.caption || "";
       r.caption.hidden = !item.caption;
+    }
+    syncItemUI(item);
+    preload(index - 1);
+    preload(index + 1);
+    /* 命中缓存时 load 事件可能已经过去了，直接按当前尺寸排版 */
+    if (r.img.complete && r.img.naturalWidth) {
+      if (r.load) r.load.hidden = true;
+      refit(false);
     }
   }
 
@@ -205,6 +304,7 @@
     mask.innerHTML =
       '<div class="ziv-stage">' +
         '<img class="ziv-img" alt="" draggable="false" decoding="async">' +
+        '<div class="ziv-load" hidden><span></span></div>' +
         '<div class="ziv-err" hidden>图片加载失败</div>' +
         '<button type="button" class="ziv-arrow prev" data-ziv-prev aria-label="上一张">‹</button>' +
         '<button type="button" class="ziv-arrow next" data-ziv-next aria-label="下一张">›</button>' +
@@ -213,10 +313,14 @@
         '<div class="ziv-zoomtip" hidden></div>' +
       '</div>' +
       '<div class="ziv-bar">' +
+        '<div class="ziv-info" hidden><b class="ziv-info-name"></b><span class="ziv-info-meta"></span></div>' +
         '<div class="ziv-acts">' +
+          '<button type="button" class="ziv-ico" data-ziv-fit title="适应屏幕（0）" aria-label="适应屏幕">⤢</button>' +
           '<button type="button" class="ziv-ico" data-ziv-zout title="缩小" aria-label="缩小">−</button>' +
           '<button type="button" class="ziv-ico" data-ziv-zin title="放大" aria-label="放大">＋</button>' +
-          '<button type="button" class="ziv-ico" data-ziv-close title="关闭" aria-label="关闭">✕</button>' +
+          '<button type="button" class="ziv-like" hidden><i>♡</i><span>0</span></button>' +
+          '<a class="ziv-ico ziv-dl" download title="下载原图" aria-label="下载原图" hidden>⤓</a>' +
+          '<button type="button" class="ziv-ico" data-ziv-close title="关闭（Esc）" aria-label="关闭">✕</button>' +
         '</div>' +
       '</div>';
     return mask;
@@ -230,10 +334,13 @@
     img.addEventListener("load", function () {
       img.classList.remove("is-broken");
       if (r.err) r.err.hidden = true;
+      if (r.load) r.load.hidden = true;
+      refit(false);
     });
     img.addEventListener("error", function () {
       if (!img.getAttribute("src")) return;
       img.classList.add("is-broken");
+      if (r.load) r.load.hidden = true;
       if (r.err) r.err.hidden = false;
     });
 
@@ -248,18 +355,15 @@
       zoomTo(S.view.scale * factor, e.clientX, e.clientY);
     }, { passive: false });
 
-    /* 双击放大 / 还原（仅图片上，避免误触背景关闭） */
     img.addEventListener("dblclick", function (e) {
       e.preventDefault();
-      /* 放大超过 100% 时双击还原到 100% 并居中；100% 及以下双击放大到 DBL_SCALE */
       if (S.view.scale > BASE_SCALE + 0.01) resetZoom();
       else zoomTo(DBL_SCALE, e.clientX, e.clientY);
     });
 
-    /* 单指/鼠标拖动平移 + 双指捏合 + 触屏左右滑切图 + 触屏双击缩放 */
     stage.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (e.target && e.target.closest && e.target.closest("button")) return;
+      if (e.target && e.target.closest && e.target.closest("button, a")) return;
       S.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { stage.setPointerCapture(e.pointerId); } catch (err) {}
       if (S.pointers.size === 1) {
@@ -292,7 +396,7 @@
         S.moved = true;
         return;
       }
-      /* 鼠标左键：任意缩放比例（1%–600%）都可拖动平移；触屏/笔：仍只在放大超过 100% 后可拖 */
+      /* 鼠标左键：任意缩放比例都可拖动平移；触屏/笔：放大超过适配尺寸后也能拖 */
       var isMouse = e.pointerType === "mouse";
       if (isMouse || S.view.scale > BASE_SCALE + 0.001) {
         var dragPx = isMouse ? 4 : 3;
@@ -330,7 +434,6 @@
             S.tapY = e.clientY;
           }
         }
-        /* 鼠标拖动结束：吞掉随后的 click，避免被当成"点击空白"关闭查看器 */
         if (e.pointerType === "mouse" && S.moved) {
           S.suppressClick = true;
           setTimeout(function () { S.suppressClick = false; }, 80);
@@ -340,14 +443,35 @@
     stage.addEventListener("pointerup", endPointer);
     stage.addEventListener("pointercancel", endPointer);
 
-    /* 工具条 */
     r.prev.addEventListener("click", function (e) { e.stopPropagation(); step(-1); });
     r.next.addEventListener("click", function (e) { e.stopPropagation(); step(1); });
     mask.querySelector("[data-ziv-zin]").addEventListener("click", function () { zoomTo(S.view.scale * ZOOM_STEP); });
     mask.querySelector("[data-ziv-zout]").addEventListener("click", function () { zoomTo(S.view.scale / ZOOM_STEP); });
+    mask.querySelector("[data-ziv-fit]").addEventListener("click", function () { resetZoom(); });
     mask.querySelector("[data-ziv-close]").addEventListener("click", function () { close(); });
 
-    /* 焦点陷阱：Tab / Shift+Tab 在查看器遮罩内循环，焦点不跑到背景页面 */
+    /* 点赞：具体请求交给调用方（相册走 /api/gallery/photos/:id/like） */
+    if (r.like) {
+      r.like.addEventListener("click", function () {
+        var item = S.items[S.index];
+        if (!item || !item.like || S.likeBusy) return;
+        var fn = S.opts.onLike;
+        if (typeof fn !== "function") return;
+        S.likeBusy = true;
+        r.like.disabled = true;
+        Promise.resolve(fn(item)).then(function (d) {
+          if (!d) return;
+          item.like.on = !!d.on;
+          if (typeof d.count === "number") item.like.count = d.count;
+          syncItemUI(item);
+        }).catch(function () { /* 失败时保持原状，调用方自己 toast */ })
+          .then(function () {
+            S.likeBusy = false;
+            if (r.like) r.like.disabled = false;
+          });
+      });
+    }
+
     mask.addEventListener("keydown", function (e) {
       if (!S.open || e.key !== "Tab") return;
       var f = focusables(mask);
@@ -396,11 +520,21 @@
         e.preventDefault(); e.stopPropagation(); zoomTo(S.view.scale * ZOOM_STEP);
       } else if (k === "-" || k === "_") {
         e.preventDefault(); e.stopPropagation(); zoomTo(S.view.scale / ZOOM_STEP);
-      } else if (k === "0") {
+      } else if (k === "0" || k === "f" || k === "F") {
         e.preventDefault(); e.stopPropagation(); resetZoom();
       }
     };
     document.addEventListener("keydown", S.onKey, true);
+
+    /* 窗口尺寸变了要重算适配尺寸，否则图片按旧舞台排布会错位 */
+    S.onResize = function () { refit(true); };
+    window.addEventListener("resize", S.onResize);
+    window.addEventListener("orientationchange", S.onResize);
+
+    /* 浏览器后退/前进时不再让灯箱盖在换过的页面上 */
+    S.onPop = function () { close(true); };
+    window.addEventListener("popstate", S.onPop);
+    window.addEventListener("hashchange", S.onPop);
 
     var f0 = focusables(S.el);
     if (f0.length) {
@@ -416,12 +550,23 @@
       document.removeEventListener("keydown", S.onKey, true);
       S.onKey = null;
     }
+    if (S.onResize) {
+      window.removeEventListener("resize", S.onResize);
+      window.removeEventListener("orientationchange", S.onResize);
+      S.onResize = null;
+    }
+    if (S.onPop) {
+      window.removeEventListener("popstate", S.onPop);
+      window.removeEventListener("hashchange", S.onPop);
+      S.onPop = null;
+    }
     clearTimeout(S.tipTimer);
     S.pointers.clear();
     if (S.el && S.el.parentNode) S.el.parentNode.removeChild(S.el);
     S.el = null;
     S.open = false;
     S.items = [];
+    S.fit = { w: 0, h: 0 };
     docEl.classList.remove("ziv-open");
     var back = S.lastFocus;
     S.lastFocus = null;
