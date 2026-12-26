@@ -213,6 +213,13 @@ TZ_OFFSET = 8
 #   ipapi  —— 回落到 ip-api.com（中文省/市更全，但有 45 次/分钟限流）
 GEO_SOURCE = "cf"
 
+# ══ ZFVoice 客户端同步镜像 ═════════════════════════════════════════
+# 站点写操作（注册/改密/资料/头像/频道增删改/自建后端）成功后，会向该地址推
+#   POST <base>/internal/sync/event（HMAC-SHA256，X-ZF-Timestamp 毫秒 + X-ZF-Signature）
+# 留空 = 静默跳过推送（客户端仍可走 cron 主动拉 snapshot 对账）。
+# 这是**公开地址**，不是密钥；签名密钥 VOICE_SYNC_SECRET 走 `wrangler secret put`。
+VOICE_SYNC_MIRROR_BASE = "https://zfvoice-control-plane.zfsn114514.workers.dev"
+
 # ══ AI 后端（本地 AI Hub）═════════════════════════════════════════
 # 后台「AI 设置」标签页把接口地址、Key、LLM/VLM 模型存进 D1（config 表，k = ai_api）。
 # 本地 local-ai 网关用 AI_BRIDGE_SECRET 调 GET /api/ai/settings 读取同一份配置。
