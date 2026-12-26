@@ -55,6 +55,7 @@
     "lib:security:test": "node --no-warnings tests/lib-security.test.mjs",
     "admin:ui:test": "node --no-warnings tests/admin-login.cdp.mjs",
     "ai:test:all": "npm run ai:test && npm run ai:test:openai && npm run ai:test:settings && npm run gallery:test && node --no-warnings tests/voice/voice-ai-assertion.test.mjs",
+    "security:test": "npm run admin:test && npm run media:security:test && npm run voice:test:secret && npm run lib:security:test",
 
     "kv:create": "wrangler kv namespace create zfsn-media",
     "kv:list": "wrangler kv key list --binding MEDIA --remote",
