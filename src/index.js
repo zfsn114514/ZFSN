@@ -2102,8 +2102,11 @@ export async function handleAPI(request, env, ctx, url) {
 
     let rec = await L.getPasswordRecord(env);
     if (!rec) {
-      // 库里还没有密码记录（比如还没灌种子数据）——用默认值初始化一次
-      rec = await L.hashPassword(env.DEFAULT_ADMIN_PASSWORD || "zfsn114514.", null, ITER);
+      // 登录接口不得创建公开默认密码。仅允许显式配置了部署 Secret 时进行首次引导。
+      if (typeof env.DEFAULT_ADMIN_PASSWORD !== "string" || !env.DEFAULT_ADMIN_PASSWORD.trim()) {
+        return L.fail("管理员密码尚未初始化，请先通过安全的初始化流程设置密码", 503);
+      }
+      rec = await L.hashPassword(env.DEFAULT_ADMIN_PASSWORD, null, ITER);
       await L.setPasswordRecord(env, rec);
     }
 
