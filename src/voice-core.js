@@ -90,12 +90,18 @@ function fromB64Url(s) {
 
 /** 房间签名密钥：必须用 wrangler secret put VOICE_ROOM_SECRET 配置。 */
 export function roomSecret(env) {
-  return (env && (env.VOICE_ROOM_SECRET || env.VOICE_CAPTCHA_SECRET)) ||
-    "zf-voice-dev-only-room-secret";
+  // 房间票据必须使用独立的高熵密钥；缺失时 fail closed，绝不回退到公开常量
+  // 或验证码密钥，避免不同安全域之间发生密钥复用。
+  const secret = env && env.VOICE_ROOM_SECRET;
+  return typeof secret === "string" && secret.trim() ? secret.trim() : null;
 }
 
 async function hmacKey(env) {
-  return crypto.subtle.importKey("raw", new TextEncoder().encode(roomSecret(env)),
+  const secret = roomSecret(env);
+  if (!secret || secret.length < 32) {
+    throw new Error("VOICE_ROOM_SECRET 未配置或长度不足（至少 32 个字符）");
+  }
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
