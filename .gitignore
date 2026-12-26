@@ -27,6 +27,8 @@ local-ai/logs/
 # （部署本身不需要这两个目录 —— Worker 代码零第三方依赖。）
 node_modules/
 .wrangler/
+# Worker 本地开发变量（含真实密钥），不进仓库
+.dev.vars
 
 # ── 图片优化前的原图备份 ───────────────────────────────────────
 # tools/optimize_images.py 会把优化前的原图备份到这里（约 42 MB）。

@@ -20,7 +20,10 @@ import { handleAISettings, readAISettings, handleAISiteAction } from "./ai-setti
 // 不影响 handleAPI 的任何既有分支。
 import { handleVoiceAPI, currentUser, verifyCaptchaChallenge } from "./voice-auth.js";
 import { handleVoiceRealtime } from "./voice-realtime.js";
-import { verifyRoomTicket, publicUser } from "./voice-core.js";
+import { handleSyncAPI } from "./voice-sync.js";
+import { handleLiveAPI } from "./voice-live.js";
+import { verifyRoomTicket, publicUser, signRoomTicket } from "./voice-core.js";
+import { userFromTrustJwt } from "./voice-trust.js";
 import { handleGalleryAPI, photoAccessible } from "./gallery.js";
 import { handleSiteAvatarsAPI } from "./site-avatars.js";
 import { handleGameAPI } from "./games.js";
@@ -588,12 +591,35 @@ const worker = {
           const channelId = decodeURIComponent(roomMatch[1]);
           // 官方文档建议：升级请求先在 Worker 里校验，无效请求不要转发给 DO，
           // 否则会为攻击者连发垃圾 WebSocket 付费。DO 内部仍会再校验一次（纵深防御）。
-          const ticket = await verifyRoomTicket(env, url.searchParams.get("ticket"), channelId);
-          if (!ticket) return L.fail("房间票据无效或已过期，请重新进入频道", 401);
+          let ticket = await verifyRoomTicket(env, url.searchParams.get("ticket"), channelId);
+          if (!ticket) {
+            // 本地客户端可只带 Bearer 互信 JWT：在边缘换成短期房间票据再转发 DO，
+            // DO 内的成员/消息信令逻辑保持不变。
+            const jwtUser = await userFromTrustJwt(env, request);
+            if (!jwtUser) return L.fail("房间票据无效或已过期，请重新进入频道", 401);
+            ticket = await signRoomTicket(env, {
+              u: jwtUser.id,
+              n: jwtUser.display_name,
+              r: jwtUser.role,
+              color: jwtUser.avatar_color,
+              avatarUrl: jwtUser.avatar_ref ? "/api/voice/avatars/" + encodeURIComponent(jwtUser.id) : null
+            });
+          }
           const doId = env.VOICE_ROOM.idFromName("zf-voice:" + channelId);
           const toDO = new URL(request.url);
           toDO.searchParams.set("channel", channelId);
+          toDO.searchParams.set("ticket", ticket);
           return await env.VOICE_ROOM.get(doId).fetch(new Request(toDO.toString(), request));
+        }
+        // 内部同步端点（HMAC 鉴权），独立于 /api/voice/*。
+        if (p.indexOf("/api/internal/sync/") === 0) {
+          const syncRes = await handleSyncAPI(request, env, ctx, url);
+          if (syncRes) return syncRes;
+        }
+        // 直播模块（开播 / 列表 / 观众令牌 / 结束）。
+        if (p.indexOf("/api/voice/live") === 0) {
+          const liveRes = await handleLiveAPI(request, env, ctx, url);
+          if (liveRes) return liveRes;
         }
         if (p.indexOf("/api/voice/") === 0) {
           // 实时 / 频道 / 管理接口优先，未命中才回落到阶段 2 的账号接口。

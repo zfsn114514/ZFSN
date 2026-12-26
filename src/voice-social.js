@@ -15,6 +15,7 @@
 
 import * as L from "./lib.js";
 import * as C from "./voice-core.js";
+import { normalizeLoopbackReturnTo } from "./voice-trust.js";
 
 const STATE_COOKIE = "zf_voice_oauth_state";
 const PENDING_COOKIE = "zf_voice_oauth_pending";
@@ -292,14 +293,16 @@ async function finishSteam(env, url) {
 
 /* ── 对外：发起 / 完成 ───────────────────────────────────────── */
 
-export async function startSocialLogin(env, request, provider, invite) {
+export async function startSocialLogin(env, request, provider, invite, returnTo) {
   await ensureSocialSchema(env);
   const cfg = providerConfig(env, provider);
   const callback = new URL(request.url);
   callback.pathname = "/api/voice/social/" + provider + "/callback";
   callback.search = "";
   const redirectUri = callback.toString();
-  const stateInfo = await putState(env, request, provider, invite, { returnTo: redirectUri });
+  // 回环回调（客户端）只存规范化后的白名单地址；网页登录不传该参数。
+  const loopback = normalizeLoopbackReturnTo(returnTo) || "";
+  const stateInfo = await putState(env, request, provider, invite, { returnTo: loopback });
   let target;
 
   if (provider === "google") {
@@ -356,18 +359,21 @@ export async function finishSocialLogin(env, request, provider, url) {
   const redirectUri = callback.toString();
 
   if (provider === "steam") {
-    return { identity: await finishSteam(env, url), invite: stateRow.invite || "", stateCookie: clearStateCookie(request) };
+    return { identity: await finishSteam(env, url), invite: stateRow.invite || "",
+      returnTo: stateRow.return_to || "", stateCookie: clearStateCookie(request) };
   }
   if (provider === "github") {
     const code = url.searchParams.get("code");
     if (!code) throw new SocialError("GitHub 没有返回授权码");
-    return { identity: await finishGithub(env, cfg, code, redirectUri), invite: stateRow.invite || "", stateCookie: clearStateCookie(request) };
+    return { identity: await finishGithub(env, cfg, code, redirectUri), invite: stateRow.invite || "",
+      returnTo: stateRow.return_to || "", stateCookie: clearStateCookie(request) };
   }
   const code = url.searchParams.get("code");
   if (!code) throw new SocialError("平台没有返回授权码");
   const verifier = stateRow.verifier || "";
   const identity = await finishGoogle(env, cfg, code, redirectUri, verifier);
-  return { identity, invite: stateRow.invite || "", stateCookie: clearStateCookie(request) };
+  return { identity, invite: stateRow.invite || "", returnTo: stateRow.return_to || "",
+    stateCookie: clearStateCookie(request) };
 }
 
 /* ── 身份 / pending ──────────────────────────────────────────── */

@@ -40,7 +40,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   guestLoginOpen: true,             // 是否允许「游客登录」（免注册，自动分配昵称）
   allowUserSelfHosted: false,       // 普通用户能否添加「自建 SFU」频道（可选高级模式）
   allowUserPrivateChannels: true,   // 普通用户能否添加私有频道（默认允许）
-  maxPrivateChannelsPerUser: 10
+  maxPrivateChannelsPerUser: 10,
+  allowUserLive: true              // 普通用户能否开播（客户端内推 LiveKit，网页可看）
 });
 
 /** 游客账号保留时长：超过这个时间且没有活跃会话的游客会被清掉。 */

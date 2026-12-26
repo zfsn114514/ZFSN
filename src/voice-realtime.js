@@ -34,6 +34,7 @@
 import * as L from "./lib.js";
 import * as C from "./voice-core.js";
 import { currentUser, touchSession, adminContext, getSettings, saveSettings, audit } from "./voice-auth.js";
+import { buildSyncEvent, pushSyncEvent } from "./voice-sync.js";
 
 const PREFIX = "/api/voice/";
 const OWNED = [
@@ -165,6 +166,42 @@ function publicChannel(row, user, st, members) {
     online: members ? members.count : 0,
     members: members ? members.members : []
   };
+}
+
+function channelRecord(row) {
+  return {
+    id: row.id, name: row.name, descr: row.descr || "", icon: row.icon || "",
+    backend: row.backend, server_id: row.server_id, visibility: row.visibility,
+    allowed_users: row.allowed_users, owner_id: row.owner_id, ord: row.ord,
+    join_scope: row.join_scope, join_roles: row.join_roles, max_users: row.max_users,
+    revision: row.revision, created_at: row.created_at, updated_at: row.updated_at
+  };
+}
+
+async function emitChannelSync(env, ctx, id, type) {
+  try {
+    const row = await env.DB.prepare("SELECT * FROM channels WHERE id = ?").bind(id).first();
+    if (!row) {
+      await pushSyncEvent(env, ctx, buildSyncEvent("delete", "channels", id, {}, Date.now()));
+      return;
+    }
+    await pushSyncEvent(env, ctx, buildSyncEvent("upsert", "channels", row.id, channelRecord(row),
+      Number(row.updated_at || Date.now())));
+  } catch (e) { console.warn("[voice] emitChannelSync: %s", e && e.message); }
+}
+
+async function emitServerSync(env, ctx, id, type) {
+  try {
+    const row = await env.DB.prepare("SELECT * FROM self_hosted_servers WHERE id = ?").bind(id).first();
+    if (!row) {
+      await pushSyncEvent(env, ctx, buildSyncEvent("delete", "self_hosted_servers", id, {}, Date.now()));
+      return;
+    }
+    await pushSyncEvent(env, ctx, buildSyncEvent("upsert", "self_hosted_servers", row.id, {
+      id: row.id, name: row.name, host: row.host, port: row.port, tls: row.tls,
+      screen_host: row.screen_host, status: row.status, created_by: row.created_by, created_at: row.created_at
+    }, Number(row.created_at || Date.now())));
+  } catch (e) { console.warn("[voice] emitServerSync: %s", e && e.message); }
 }
 
 function wsUrl(request, channelId, ticket) {
@@ -328,9 +365,9 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
 
   /* ── 频道列表 ─────────────────────────────────────────────── */
   if (p === "/api/voice/channels" && m === "GET") {
-    const wr = await requireUser(env, request);
-    if (wr.error) return wr.error;
-    return ok({ items: await listChannels(env, wr.user) });
+    // 可选登录：匿名只看到公开频道；登录后看到自己可见的全部频道。
+    const u = await currentUser(env, request);
+    return ok({ items: await listChannels(env, u) });
   }
 
   /* ── 添加私有频道（用户电脑只做这件事） ───────────────────── */
@@ -377,6 +414,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       ).bind(serverId, nv.value, String(b.host).trim().slice(0, 120),
         Number(b.port) || 7880, b.tls === false ? 0 : 1, b.screenHost || null,
         "LIVEKIT_API_SECRET", "unknown", wr.user.id, now).run();
+      await emitServerSync(env, ctx, serverId, "upsert");
     }
     const pwdHash = visibility === "private" && b.password
       ? await C.sha256Hex("zfch|" + id + "|" + String(b.password)) : null;
@@ -391,6 +429,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       "INSERT INTO channel_settings (channel_id,audio_json,screen_json,updated_at) VALUES (?,?,?,?)"
     ).bind(id, JSON.stringify(C.normalizeAudioSettings({})),
       JSON.stringify(C.normalizeScreenSettings({})), now).run();
+    await emitChannelSync(env, ctx, id, "upsert");
     await audit(env, ctx, request, wr.user.username, "channel.create", id,
       { name: nv.value, visibility: visibility, backend: isSelf ? "self_hosted" : "cloudflare" });
     return ok({ channel: (await listChannels(env, wr.user)).filter(function (c) { return c.id === id; })[0] }, 201);
@@ -415,6 +454,8 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       await env.DB.prepare("DELETE FROM voice_sfu_sessions WHERE channel_id = ?").bind(id).run();
       if (row.server_id) await env.DB.prepare("DELETE FROM self_hosted_servers WHERE id = ? AND created_by = ?")
         .bind(row.server_id, row.owner_id).run();
+      await emitChannelSync(env, ctx, id, "delete");
+      if (row.server_id) await emitServerSync(env, ctx, row.server_id, "delete");
       await roomCall(env, id, "/close", "POST", {});
       await audit(env, ctx, request, wr.user.username, "channel.delete", id, { ownerId: row.owner_id });
       return ok({});
@@ -451,6 +492,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
     const st = await settingsFor(env, id);
     const rs = await roomState(env, id);
     await roomCall(env, id, "/channel", "POST", { name: fresh.name });
+    await emitChannelSync(env, ctx, id, "upsert");
     const visible = await listChannels(env, wr.user);
     const updated = visible.filter(function (c) { return c.id === id; })[0] || publicChannel(fresh, wr.user, st, rs);
     await audit(env, ctx, request, wr.user.username, "channel.update", id, { fields: Object.keys(b) });
@@ -700,6 +742,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
         await env.DB.prepare("DELETE FROM channels WHERE id = ?").bind(id).run();
         await env.DB.prepare("DELETE FROM channel_settings WHERE channel_id = ?").bind(id).run();
         await env.DB.prepare("DELETE FROM voice_sfu_sessions WHERE channel_id = ?").bind(id).run();
+        await emitChannelSync(env, ctx, id, "delete");
         await roomCall(env, id, "/close", "POST", {});
         await audit(env, ctx, request, adm.actor, "channel.delete", id, {});
         return ok({});
@@ -749,6 +792,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       await roomCall(env, id, "/settings", "POST", {
         settings: st, revision: Number(fresh && fresh.revision) || 1
       });
+      await emitChannelSync(env, ctx, id, "upsert");
       await audit(env, ctx, request, adm.actor, "channel.update", id,
         { audio: st.audio, screen: st.screen, fields: Object.keys(b) });
       return ok({ revision: Number(fresh && fresh.revision) || 1, settings: st });
@@ -783,6 +827,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       ).bind(id, L.clean(b.name, 40), String(b.host).trim().slice(0, 120),
         Number(b.port) || 7880, b.tls === false ? 0 : 1, b.screenHost || null,
         L.clean(b.secretRef || "LIVEKIT_API_SECRET", 60), "unknown", adm.actor, Date.now()).run();
+      await emitServerSync(env, ctx, id, "upsert");
       await audit(env, ctx, request, adm.actor, "server.create", id, { host: b.host, port: b.port });
       return ok({ id: id }, 201);
     }
@@ -791,6 +836,7 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
       const id = decodeURIComponent(srvMatch[1]);
       await env.DB.prepare("UPDATE channels SET backend = 'cloudflare', server_id = NULL WHERE server_id = ?").bind(id).run();
       await env.DB.prepare("DELETE FROM self_hosted_servers WHERE id = ?").bind(id).run();
+      await emitServerSync(env, ctx, id, "delete");
       await audit(env, ctx, request, adm.actor, "server.delete", id, {});
       return ok({});
     }
@@ -835,6 +881,7 @@ async function createChannel(env, ctx, request, b, actor, isAdmin) {
     ).bind(serverId, nv.value, String(b.host).trim().slice(0, 120),
       Number(b.port) || 7880, b.tls === false ? 0 : 1, b.screenHost || null,
       L.clean(b.secretRef || "LIVEKIT_API_SECRET", 60), "unknown", actor, Date.now()).run();
+    await emitServerSync(env, ctx, serverId, "upsert");
   }
   const id = "ch-" + L.randomHex(8);
   const now = Date.now();
@@ -853,6 +900,7 @@ async function createChannel(env, ctx, request, b, actor, isAdmin) {
   await env.DB.prepare(
     "INSERT INTO channel_settings (channel_id,audio_json,screen_json,updated_at) VALUES (?,?,?,?)"
   ).bind(id, JSON.stringify(audio), JSON.stringify(screen), now).run();
+  await emitChannelSync(env, ctx, id, "upsert");
   await audit(env, ctx, request, actor, "channel.create", id, { name: nv.value, backend: backend });
   return ok({ id: id, settings: { audio: audio, screen: screen } }, 201);
 }
@@ -860,13 +908,18 @@ async function createChannel(env, ctx, request, b, actor, isAdmin) {
 /* ── 频道列表（含在线成员） ─────────────────────────────────── */
 async function listChannels(env, user) {
   let rows;
-  try {
-    rows = await env.DB.prepare(
-      "SELECT * FROM channels WHERE visibility = 'public' OR owner_id = ? OR allowed_users LIKE ? " +
-      (user.role === "admin" ? "OR 1 = 1 " : "") + "ORDER BY ord, created_at"
-    ).bind(user.id, "%" + user.id + "%").all();
-  } catch (_) {
-    rows = await env.DB.prepare("SELECT * FROM channels ORDER BY ord, created_at").all();
+  if (!user) {
+    // 匿名访问：只返回公开频道，私有频道与口令字段一律不下发。
+    rows = await env.DB.prepare("SELECT * FROM channels WHERE visibility = 'public' ORDER BY ord, created_at").all();
+  } else {
+    try {
+      rows = await env.DB.prepare(
+        "SELECT * FROM channels WHERE visibility = 'public' OR owner_id = ? OR allowed_users LIKE ? " +
+        (user.role === "admin" ? "OR 1 = 1 " : "") + "ORDER BY ord, created_at"
+      ).bind(user.id, "%" + user.id + "%").all();
+    } catch (_) {
+      rows = await env.DB.prepare("SELECT * FROM channels ORDER BY ord, created_at").all();
+    }
   }
   const visible = (rows.results || []).filter(function (row) { return canSee(row, user); });
   /* 每个频道都要查一次设置 + 房间状态。以前串行 await，频道一多就线性变慢；

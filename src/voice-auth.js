@@ -20,6 +20,8 @@ import {
   clearStateCookie, takePending, clearPendingCookie,
   findIdentity, linkIdentity
 } from "./voice-social.js";
+import { userFromTrustJwt, signTrustJwt, normalizeLoopbackReturnTo } from "./voice-trust.js";
+import { buildSyncEvent, pushSyncEvent } from "./voice-sync.js";
 
 const SETTINGS_KEY = "voice:settings";
 const PREFIX = "/api/voice/";
@@ -169,13 +171,59 @@ export async function saveSettings(env, patch) {
 
 export async function currentUser(env, request) {
   const token = C.parseCookies(request.headers.get("cookie"))[C.COOKIE_NAME];
-  if (!token) return null;
-  const th = await C.sha256Hex(token);
-  const row = await env.DB.prepare(
-    "SELECT u.* FROM voice_sessions s JOIN voice_users u ON u.id = s.user_id " +
-    "WHERE s.token_hash = ? AND s.exp > ?"
-  ).bind(th, Date.now()).first();
-  return row || null;
+  if (token) {
+    const th = await C.sha256Hex(token);
+    const row = await env.DB.prepare(
+      "SELECT u.* FROM voice_sessions s JOIN voice_users u ON u.id = s.user_id " +
+      "WHERE s.token_hash = ? AND s.exp > ?"
+    ).bind(th, Date.now()).first();
+    if (row) return row;
+  }
+  // Cookie 缺失 / 失效：回落互信 JWT（Bearer）。Cookie 登录路径完全保留，
+  // 只有在 Cookie 拿不到身份时才会走到这里。
+  return await userFromTrustJwt(env, request);
+}
+
+/** 幂等补列 / 补表：与 0015/0016 迁移保持一致，重复调用不破坏既有数据。 */
+export async function ensureVoiceClientSchema(env) {
+  try {
+    const cols = await env.DB.prepare("PRAGMA table_info(voice_users)").all();
+    const names = (cols.results || []).map(function (c) { return c.name; });
+    if (names.indexOf("token_epoch") < 0) {
+      await env.DB.prepare("ALTER TABLE voice_users ADD COLUMN token_epoch INTEGER NOT NULL DEFAULT 0").run();
+    }
+    const ddl = [
+      "CREATE TABLE IF NOT EXISTS client_auth_codes (" +
+        "code TEXT PRIMARY KEY, user_id TEXT NOT NULL, provider TEXT NOT NULL, " +
+        "expires_at INTEGER NOT NULL, used_at INTEGER)",
+      "CREATE TABLE IF NOT EXISTS sync_events (" +
+        "event_id TEXT PRIMARY KEY, entity TEXT NOT NULL, record_id TEXT, " +
+        "updated_at INTEGER NOT NULL, received_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS sync_cursor (k TEXT PRIMARY KEY, v TEXT, updated_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS live_streams (" +
+        "id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, channel_id TEXT, title TEXT NOT NULL, " +
+        "cover_ref TEXT, status TEXT NOT NULL DEFAULT 'live', started_at INTEGER NOT NULL, " +
+        "ended_at INTEGER, last_heartbeat INTEGER, viewer_peak INTEGER NOT NULL DEFAULT 0, " +
+        "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)"
+    ];
+    for (const sql of ddl) await env.DB.prepare(sql).run();
+  } catch (e) { console.warn("[voice] ensureVoiceClientSchema: %s", e && e.message); }
+}
+
+/** 把一条用户写入事件推给镜像（站点为权威源；失败不阻断主流程）。 */
+async function emitUserSync(env, ctx, user, type) {
+  try {
+    const fresh = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(user.id).first();
+    if (!fresh) return;
+    const record = {
+      id: fresh.id, username: fresh.username, display_name: fresh.display_name,
+      avatar_ref: fresh.avatar_ref, avatar_color: fresh.avatar_color, role: fresh.role,
+      status: fresh.status, created_at: fresh.created_at, last_login_at: fresh.last_login_at,
+      token_epoch: Number(fresh.token_epoch || 0)
+    };
+    await pushSyncEvent(env, ctx, buildSyncEvent(type || "upsert", "voice_users", fresh.id, record,
+      Number(fresh.last_login_at || fresh.created_at || Date.now())));
+  } catch (e) { console.warn("[voice] emitUserSync: %s", e && e.message); }
 }
 
 /**
@@ -499,6 +547,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
   const p = url.pathname;
   if (p.indexOf(PREFIX) !== 0) return null;
   const m = request.method.toUpperCase();
+  await ensureVoiceClientSchema(env);
   const ip = L.clientIP(request) || "local";
   const settings = await getSettings(env);
 
@@ -530,6 +579,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
       inviteRequired: settings.inviteRequired !== false,
       captchaEnabled: captchaEnabled,
       guestLoginOpen: settings.guestLoginOpen !== false,
+      allowUserLive: settings.allowUserLive !== false,
       captchaMode: captchaEnabled && settings.captchaMode === "turnstile" ? "turnstile" : "image",
       turnstileSiteKey: captchaEnabled && settings.captchaMode === "turnstile"
         ? (env.VOICE_TURNSTILE_SITE_KEY || env.TURNSTILE_SITE_KEY || "") : "",
@@ -550,8 +600,14 @@ export async function handleVoiceAPI(request, env, ctx, url) {
       if (!(await guard(env, ["voice:social:start:" + ip], 30, 60 * 1000))) {
         return err("登录请求过于频繁，请稍后再试", 429);
       }
+      const returnToRaw = url.searchParams.get("return_to") || "";
+      let loopback = "";
+      if (returnToRaw) {
+        loopback = normalizeLoopbackReturnTo(returnToRaw);
+        if (!loopback) return err("回调地址不合法（仅允许 127.0.0.1:49152-65535/zfvoice/callback）", 400);
+      }
       try {
-        const out = await startSocialLogin(env, request, provider, url.searchParams.get("invite") || "");
+        const out = await startSocialLogin(env, request, provider, url.searchParams.get("invite") || "", loopback);
         const res = new Response(null, { status: 302, headers: { location: out.url } });
         res.headers.append("Set-Cookie", out.cookie);
         return res;
@@ -577,6 +633,23 @@ export async function handleVoiceAPI(request, env, ctx, url) {
       await env.DB.prepare(
         "UPDATE voice_identities SET last_login_at = ? WHERE provider = ? AND subject = ?"
       ).bind(Date.now(), out.identity.provider, out.identity.subject).run();
+
+      const loopback = normalizeLoopbackReturnTo(out.returnTo);
+      if (loopback) {
+        // 客户端回环：签发一次性 code（60 秒、单次、绑定 provider + userId），
+        // 302 回环地址；此场景不下发网站会话 Cookie。
+        const code = L.randomHex(24);
+        await env.DB.prepare(
+          "INSERT INTO client_auth_codes (code, user_id, provider, expires_at, used_at) VALUES (?,?,?,?,NULL)"
+        ).bind(code, user.id, provider, Date.now() + 60 * 1000).run();
+        await audit(env, ctx, request, user.username, "login.social.code", user.id,
+          { provider: out.identity.provider });
+        const sep = loopback.indexOf("?") >= 0 ? "&" : "?";
+        const back = loopback + sep + "code=" + encodeURIComponent(code) +
+          "&provider=" + encodeURIComponent(provider);
+        return redirectWithCookies(back, cookies);
+      }
+
       const sess = await issueSession(env, request, user, true);
       await audit(env, ctx, request, user.username, "login.social", user.id,
         { provider: out.identity.provider });
@@ -588,6 +661,29 @@ export async function handleVoiceAPI(request, env, ctx, url) {
         [clearStateCookie(request)]
       );
     }
+  }
+
+  /* ── 公开：社交回环一次性 code 换互信令牌（客户端使用，不下发 Cookie） ── */
+  if (p === "/api/voice/social/exchange" && m === "POST") {
+    const body = await readBody(request);
+    if (!body || !body.code) return err("缺少授权码", 400);
+    const code = String(body.code).trim();
+    const row = await env.DB.prepare("SELECT * FROM client_auth_codes WHERE code = ?")
+      .bind(code).first();
+    if (!row || row.used_at || Number(row.expires_at) <= Date.now()) {
+      return err("授权码无效或已过期", 400);
+    }
+    const claimed = await env.DB.prepare(
+      "UPDATE client_auth_codes SET used_at = ? WHERE code = ? AND used_at IS NULL"
+    ).bind(Date.now(), code).run();
+    const changes = claimed && claimed.meta ? claimed.meta.changes : claimed && claimed.changes;
+    if (!changes) return err("授权码已被使用", 400);
+    const target = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(row.user_id).first();
+    if (!target || target.status !== "active") return err("账号不可用", 403);
+    const token = await signTrustJwt(env, target, { ttlMs: 30 * 24 * 3600 * 1000 });
+    await audit(env, ctx, request, target.username, "social.exchange", target.id,
+      { provider: row.provider });
+    return ok({ token: token, user: C.publicUser(target) });
   }
 
   /* ── 公开：生成验证码图片 ─────────────────────────────────── */
@@ -640,6 +736,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     await env.DB.prepare("UPDATE voice_users SET " + sets.join(", ") + " WHERE id = ?").bind(...args).run();
     const fresh = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(u.id).first();
     await audit(env, ctx, request, u.username, "profile.update", u.id, { fields: Object.keys(body) });
+    await emitUserSync(env, ctx, fresh, "upsert");
     return ok({ user: C.publicUser(fresh) });
   }
 
@@ -662,11 +759,13 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     const vp = C.validatePassword(body.newPassword);
     if (!vp.ok) return err(vp.error);
     const hash = await C.sha256Hex(token);
-    await env.DB.prepare("UPDATE voice_users SET password_rec = ? WHERE id = ?")
+    // token_epoch +1：旧互信 JWT 立即 401（改密后其他端全部失效）。
+    await env.DB.prepare("UPDATE voice_users SET password_rec = ?, token_epoch = token_epoch + 1 WHERE id = ?")
       .bind(JSON.stringify(await C.hashPasswordRecord(vp.value)), u.id).run();
     await env.DB.prepare("DELETE FROM voice_sessions WHERE user_id = ? AND token_hash <> ?")
       .bind(u.id, hash).run();
     await audit(env, ctx, request, u.username, "password.change", u.id, { otherSessionsRevoked: true });
+    await emitUserSync(env, ctx, u, "upsert");
     return ok({});
   }
 
@@ -760,6 +859,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     const pendingCookies = await linkPendingOnAuth(env, ctx, request, id);
     await audit(env, ctx, request, vu.value, "register", id,
       { inviteCodeId: inv.id, captchaMode: settings.captchaMode });
+    await emitUserSync(env, ctx, user, "upsert");
     await audit(env, ctx, request, vu.value, "login", id, { reason: "register" });
     return ok({ user: C.publicUser(user), session: sess.session }, 201, sess.cookies.concat(pendingCookies));
   }
@@ -863,6 +963,7 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     const user = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(id).first();
     const sess = await issueSession(env, request, user, body.remember !== false);
     await audit(env, ctx, request, uname, "login.guest", id, { displayName: name });
+    await emitUserSync(env, ctx, user, "upsert");
     return ok({ user: C.publicUser(user), session: sess.session, guest: true }, 200, sess.cookies);
   }
 
@@ -1144,20 +1245,26 @@ export async function handleVoiceAPI(request, env, ctx, url) {
         sets.push("status = ?"); args.push(body.status);
       }
       let reset = false;
+      const banned = body.status === "disabled" || body.status === "banned";
       if (body.password !== undefined) {
         const vp = C.validatePassword(body.password);
         if (!vp.ok) return err(vp.error);
         sets.push("password_rec = ?"); args.push(JSON.stringify(await C.hashPasswordRecord(vp.value)));
         reset = true;
       }
+      if (banned) {
+        // 封禁 / 停用：令牌纪元 +1，旧互信 JWT 立即 401。
+        sets.push("token_epoch = token_epoch + 1");
+      }
       if (!sets.length) return err("没有需要修改的字段");
       args.push(uid);
       const stmt = env.DB.prepare("UPDATE voice_users SET " + sets.join(", ") + " WHERE id = ?");
       await stmt.bind(...args).run();
-      if (reset || body.status === "disabled" || body.status === "banned") {
+      if (reset || banned) {
         // 改密 / 停用后强制该用户所有会话下线
         await env.DB.prepare("DELETE FROM voice_sessions WHERE user_id = ?").bind(uid).run();
       }
+      await emitUserSync(env, ctx, target, "upsert");
       await audit(env, ctx, request, target.username, "user.update", uid,
         { role: body.role, status: body.status, resetPassword: reset });
       return ok({});

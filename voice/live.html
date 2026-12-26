@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>直播广场 · ZF语音</title>
+<link rel="icon" href="/favicon-32.png">
+<link rel="stylesheet" href="/voice/voice.css?v=20261226a">
+<style>
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .live-top { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .live-top a { color: var(--muted); text-decoration: none; }
+  .live-top h1 { font-size: 17px; margin: 0; flex: 1; }
+  .live-top .sub { color: var(--muted); font-size: 12px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .card .thumb { aspect-ratio: 16/9; background: #000; display: flex; align-items: center; justify-content: center; color: var(--dim); }
+  .card .body { padding: 12px 14px 14px; }
+  .card .title { font-weight: 600; margin: 0 0 4px; }
+  .card .meta { color: var(--muted); font-size: 12px; }
+  .card .actions { margin-top: 10px; display: flex; gap: 8px; }
+  .btn { appearance: none; border: 1px solid var(--line2); background: var(--surface3); color: var(--text); border-radius: 10px; padding: 7px 14px; cursor: pointer; font: inherit; }
+  .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  /* 播放弹窗 */
+  .mask { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .mask.on { display: flex; }
+  .panel { background: #0b0b12; border: 1px solid var(--line); border-radius: 18px; width: min(880px, 100%); overflow: hidden; }
+  .panel .bar { display: flex; align-items: center; padding: 12px 16px; gap: 10px; }
+  .panel .bar strong { flex: 1; }
+  .panel video { width: 100%; aspect-ratio: 16/9; background: #000; display: block; }
+  .panel .status { color: var(--muted); font-size: 12px; padding: 0 16px 12px; }
+</style>
+</head>
+<body>
+  <div class="live-top">
+    <a href="/voice">← 返回语音</a>
+    <h1>直播广场</h1>
+    <span class="sub" id="live-count"></span>
+  </div>
+  <div class="wrap">
+    <div class="grid" id="live-list"><div class="empty">正在加载直播…</div></div>
+  </div>
+
+  <div class="mask" id="watch-mask">
+    <div class="panel">
+      <div class="bar"><strong id="watch-title">直播</strong><button type="button" class="btn" id="watch-close">关闭</button></div>
+      <video id="watch-video" autoplay playsinline controls></video>
+      <div class="status" id="watch-status">正在连接直播…</div>
+    </div>
+  </div>
+
+<script src="/voice/vendor/livekit-client.umd.js?v=20261129a"></script>
+<script src="/voice/live.js?v=20261226a"></script>
+</body>
+</html>
