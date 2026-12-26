@@ -47,6 +47,8 @@ response = await call("media/works/image/private.png");
 assert.equal(response.status, 404, "私密作品媒体未解锁必须隐藏");
 response = await call("media/works/image/private.png", { "x-admin-token": "admin-session-token" });
 assert.equal(response.status, 200, "管理员登录后可访问私密作品媒体");
+assert.equal(response.headers.get("cache-control"), "private, no-store",
+  "私密媒体即使授权访问也不得进入共享缓存");
 response = await call("media/works/image/private.png", { range: "bytes=1-2" });
 assert.equal(response.status, 404, "Range 请求也必须经过私密鉴权");
 response = await call("media/works/image/orphan.png");
