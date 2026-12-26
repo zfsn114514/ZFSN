@@ -827,7 +827,7 @@ async function serveFeed(request, env, url) {
    /media/* —— KV 媒体
    ══════════════════════════════════════════════════════════════ */
 
-async function handleMedia(request, env, url) {
+export async function handleMedia(request, env, url) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return L.fail("不支持的方法", 405);
   }
