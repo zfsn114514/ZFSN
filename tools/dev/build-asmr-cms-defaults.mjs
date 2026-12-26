@@ -89,7 +89,7 @@ export const DEFAULT_CONTENT = {
   brandSubtitle: 'ZFSN // ASMR LAB',
   workspaceHint: '左键按住使用 · 右键放置 · 滚轮调速 · 点击左右耳调接收音量',
   ageTitle: '🔞 18+ 内容确认',
-  ageText: 'NSFW 分类仅包含<strong>亲密暗示向</strong>的耳语、呼吸、轻吻、心跳、床单摩擦等声音，不含任何露骨色情内容。<br />请确认你已年满 18 周岁，并自愿进入该分类。',
+  ageText: 'NSFW 分类仅包含<strong>亲密暗示向</strong>的耳语、呼吸、轻吻、心跳、床单摩擦、轻叹、轻吟等声音，不含任何露骨色情内容与可辨对白。<br />请确认你已年满 18 周岁，并自愿进入该分类。',
   credits: '底图来源：AI 生成（Doubao / Seedream 5.5），无第三方版权 · <a href="/asmr/scenes/SOURCES.md" target="_blank" rel="noopener">来源与授权清单</a>',
   onboardingTitle: '🧭 欢迎使用 ZF ASMR',
   onboardingSteps: [

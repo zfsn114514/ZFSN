@@ -125,10 +125,6 @@
 /assets/*.jpg
   Cache-Control: public, max-age=2592000
 
-# 子目录里的背景图：上面的 `*` 不跨目录分隔符，单独补一条
-/assets/backgrounds/*.jpg
-  Cache-Control: public, max-age=2592000
-
 /assets/*.jpeg
   Cache-Control: public, max-age=2592000
 
@@ -446,4 +442,10 @@
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 
 /fnf/assets/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+# ── Strada（/strada/ 开源赛车游戏）─────────────────────────────
+# Vite 构建产物：JS/CSS 文件名带内容哈希，素材（模型/贴图/音乐）内容固定。
+# 整目录统一 30 天缓存；文件名带哈希的产物即使更长缓存也不会有更新问题。
+/strada/*
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800

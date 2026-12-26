@@ -101,8 +101,9 @@ const PURPOSE_LABEL = {
   unwind: '释放积压情绪，舒缓压力',
 };
 
-// 规划器内部排除的分类：场景（#4 接管）、设备（小音箱依赖麦克风，不自动调度）
-const EXCLUDED_CATS = new Set(['scene', 'device']);
+// 规划器内部排除的分类：场景（#4 接管）、设备（小音箱依赖麦克风，不自动调度）、
+// NSFW（需 18+ 门确认，不自动混入普通 AI 偏好计划）
+const EXCLUDED_CATS = new Set(['scene', 'device', 'nsfw']);
 
 /** 归一化偏好，非法值回退默认 */
 function normalizePrefs(raw) {

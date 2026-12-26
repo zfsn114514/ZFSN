@@ -1,14 +1,14 @@
 # ASMR 音频素材授权与署名清单
 
-_生成时间：2026-12-19T21:15:52+08:00_
+_生成时间：2026-12-25T14:46:26+08:00_
 
-- AI 文生音频（筛选后入库）：37 项
+- AI / 程序生成音频（筛选后入库）：44 项
 - CC0 / CC-BY 外部素材：0 项
-- 素材总数：37 项，文件数：64，总大小：4550 KB
+- 素材总数：44 项，文件数：78，总大小：5983 KB
 
 ## 外部素材署名（CC0 / CC-BY）
 
-无（全部素材为 AI 文生音频筛选入库）。
+无（全部素材为 AI 文生音频或程序合成筛选入库）。
 
 ## 工具与 AI 生成记录
 
@@ -30,12 +30,12 @@ _生成时间：2026-12-19T21:15:52+08:00_
 | 轻吻 (`nsfw_kiss`) | nsfw | `nsfw/nsfw_kiss/nsfw_kiss-01.mp3` | 3.79 | 30.4 | 否 | ai | AI-generated | - |
 | 心跳 (`nsfw_heartbeat`) | nsfw | `nsfw/nsfw_heartbeat/nsfw_heartbeat-01.mp3` | 7.9 | 78.1 | 是 | ai | AI-generated | - |
 | 床单摩擦 (`nsfw_sheets`) | nsfw | `nsfw/nsfw_sheets/nsfw_sheets-01.mp3` | 8 | 79.1 | 是 | ai | AI-generated | - |
-| 气泡纸 (`bubble_wrap`) | trigger | `trigger/bubble_wrap/bubble_wrap-01.mp3` | 7.0 | 83.2 | 否 | ai | AI-generated | 3 |
-| 翻书 (`page_turn`) | trigger | `trigger/page_turn/page_turn-01.mp3` | 7.0 | 68.9 | 否 | ai | AI-generated | 4 |
-| 梳头 (`hair_comb`) | hair | `hair/hair_comb/hair_comb-01.mp3` | 5.5 | 54.4 | 是 | ai | AI-generated | 4 |
-| 头皮按摩 (`scalp_massage`) | hair | `hair/scalp_massage/scalp_massage-01.mp3` | 7.0 | 68.9 | 否 | ai | AI-generated | 4 |
-| 玻璃轻敲 (`glass_tap`) | trigger | `trigger/glass_tap/glass_tap-01.mp3` | 5.94 | 58.8 | 否 | ai | AI-generated | 4 |
-| 木质轻敲 (`wood_tap`) | trigger | `trigger/wood_tap/wood_tap-01.mp3` | 7.91 | 93.4 | 否 | ai | AI-generated | 4 |
+| 气泡纸 (`bubble_wrap`) | trigger | `trigger/bubble_wrap/bubble_wrap-01.mp3` | 7.0 | 83.2 | 否 | ai | AI-generated | - |
+| 翻书 (`page_turn`) | trigger | `trigger/page_turn/page_turn-01.mp3` | 7.0 | 68.9 | 否 | ai | AI-generated | - |
+| 梳头 (`hair_comb`) | hair | `hair/hair_comb/hair_comb-01.mp3` | 5.5 | 54.4 | 是 | ai | AI-generated | - |
+| 头皮按摩 (`scalp_massage`) | hair | `hair/scalp_massage/scalp_massage-01.mp3` | 7.0 | 68.9 | 否 | ai | AI-generated | - |
+| 玻璃轻敲 (`glass_tap`) | trigger | `trigger/glass_tap/glass_tap-01.mp3` | 5.94 | 58.8 | 否 | ai | AI-generated | - |
+| 木质轻敲 (`wood_tap`) | trigger | `trigger/wood_tap/wood_tap-01.mp3` | 7.91 | 93.4 | 否 | ai | AI-generated | - |
 | 冰块 (`ice_clink`) | water | `water/ice_clink/ice_clink-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | - |
 | 气泡水 (`sparkling`) | water | `water/sparkling/sparkling-01.mp3` | 6.03 | 59.2 | 是 | ai | AI-generated | - |
 | 吸管 (`straw`) | water | `water/straw/straw-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | - |
@@ -45,17 +45,25 @@ _生成时间：2026-12-19T21:15:52+08:00_
 | 键盘打字 (`keyboard_typing`) | tactile | `tactile/keyboard_typing/keyboard_typing-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | - |
 | 倒茶 (`tea_pour`) | water | `water/tea_pour/tea_pour-01.mp3` | 6.03 | 59.2 | 否 | ai | AI-generated | - |
 | 咖啡机 (`coffee_machine`) | water | `water/coffee_machine/coffee_machine-01.mp3` | 6.03 | 59.2 | 是 | ai | AI-generated | - |
-| 温柔耳语 (`whisper_soft`) | whisper | `whisper/whisper_soft/whisper_soft-01.mp3` | 5.8 | 57.4 | 否 | ai | AI-generated | 4 |
-| 晚安哄睡耳语 (`whisper_lullaby`) | whisper | `whisper/whisper_lullaby/whisper_lullaby-01.mp3` | 7.66 | 90.7 | 否 | ai | AI-generated | 4 |
-| 贴耳低语 (`whisper_close`) | whisper | `whisper/whisper_close/whisper_close-01.mp3` | 7.0 | 83.2 | 否 | ai | AI-generated | 3 |
-| 左右耳交替耳语 (`whisper_dual`) | whisper | `whisper/whisper_dual/whisper_dual-01.mp3` | 6.0 | 71.1 | 否 | ai | AI-generated | 4 |
-| 气声耳语 (`whisper_breathy`) | whisper | `whisper/whisper_breathy/whisper_breathy-01.mp3` | 7.82 | 77.4 | 是 | ai | AI-generated | 4 |
-| 英文耳语 (`whisper_en`) | whisper | `whisper/whisper_en/whisper_en-01.mp3` | 7.0 | 68.9 | 否 | ai | AI-generated | 4 |
+| 温柔耳语 (`whisper_soft`) | whisper | `whisper/whisper_soft/whisper_soft-01.mp3` | 5.8 | 57.4 | 否 | ai | AI-generated | - |
+| 晚安哄睡耳语 (`whisper_lullaby`) | whisper | `whisper/whisper_lullaby/whisper_lullaby-01.mp3` | 7.66 | 90.7 | 否 | ai | AI-generated | - |
+| 贴耳低语 (`whisper_close`) | whisper | `whisper/whisper_close/whisper_close-01.mp3` | 7.0 | 83.2 | 否 | ai | AI-generated | - |
+| 左右耳交替耳语 (`whisper_dual`) | whisper | `whisper/whisper_dual/whisper_dual-01.mp3` | 6.0 | 71.1 | 否 | ai | AI-generated | - |
+| 气声耳语 (`whisper_breathy`) | whisper | `whisper/whisper_breathy/whisper_breathy-01.mp3` | 7.82 | 77.4 | 是 | ai | AI-generated | - |
+| 英文耳语 (`whisper_en`) | whisper | `whisper/whisper_en/whisper_en-01.mp3` | 7.0 | 68.9 | 否 | ai | AI-generated | - |
+| 轻叹 (`nsfw_sigh`) | nsfw | `nsfw/nsfw_sigh/nsfw_sigh-01.mp3` | 6.2 | 88.2 | 是 | procedural | AI-generated | - |
+| 轻吟 (`nsfw_moan`) | nsfw | `nsfw/nsfw_moan/nsfw_moan-01.mp3` | 7.0 | 113.0 | 是 | procedural | AI-generated | - |
+| 轻喘 (`nsfw_gasp`) | nsfw | `nsfw/nsfw_gasp/nsfw_gasp-01.mp3` | 5.5 | 63.1 | 否 | procedural | AI-generated | - |
+| 贴耳轻蹭 (`nsfw_nuzzle`) | nsfw | `nsfw/nsfw_nuzzle/nsfw_nuzzle-01.mp3` | 6.31 | 109.8 | 是 | procedural | AI-generated | - |
+| 衣料摩挲 (`nsfw_fabric`) | nsfw | `nsfw/nsfw_fabric/nsfw_fabric-01.mp3` | 7.17 | 147.1 | 是 | procedural | AI-generated | - |
+| 低哼 (`nsfw_hum`) | nsfw | `nsfw/nsfw_hum/nsfw_hum-01.mp3` | 6.5 | 103.1 | 是 | procedural | AI-generated | - |
+| 颈侧轻吻 (`nsfw_neck_kiss`) | nsfw | `nsfw/nsfw_neck_kiss/nsfw_neck_kiss-01.mp3` | 6.0 | 102.7 | 否 | procedural | AI-generated | - |
 
 ## 内容说明
 
-- NSFW 分类素材仅为亲密暗示氛围声（耳语、呼吸、吹气、轻吻、心跳、床单摩擦），不含任何露骨色情内容。
-- 第一次工具扩充新增 9 个 AI 素材（tactile 触发音 6：气泡纸 / 翻书 / 梳头 / 头皮 / 玻璃敲击 / 木质敲击；water→bottle 冰饮 3：冰块 / 气泡水 / 吸管），均由 `text_to_audio_plus` 文生音频后经 44.1kHz 单声道 80kbps mp3 压缩入库，单文件 ≤ 61KB。
-- 第二次工具扩充新增 6 个 AI 素材（tactile 触发音 4：撕纸 / 金属勺轻碰 / 键盘打字 / 理发推子；water→bottle 饮品 2：倒茶 / 咖啡机），转码规格同上；另有 4 个新工具（伞上雨 / 雨滴入水 / 蝉鸣 / 猫呼噜）为程序合成，不占音频素材文件。
-- 第三次素材新增：为非色情触发类工具新生产 6 组 AI 音频并入库至 `hair/`（梳头 `hair_comb`、头皮按摩 `scalp_massage`）与 `trigger/`（翻书 `page_turn`、气泡纸 `bubble_wrap`、玻璃轻敲 `glass_tap`、木质轻敲 `wood_tap`）；manifest 中同名 `tactile` 旧条目已由新素材替代（`scalp` 升级为 `scalp_massage`），旧 `tactile/` 音频文件保留在磁盘未删除，以兼容现有页面引用。
-- 第四次素材新增（本次）：为非露骨耳语类工具新增 6 组 AI 音频，统一归入 `whisper/` 分类：温柔耳语 `whisper_soft`、晚安/哄睡耳语 `whisper_lullaby`、贴耳低语 `whisper_close`、左右耳交替耳语 `whisper_dual`、气声耳语 `whisper_breathy`、英文耳语 `whisper_en`；内容保持轻声气声与安抚氛围，不含露骨色情内容。
+- NSFW 分类素材仅为亲密暗示氛围声（耳语、呼吸、吹气、轻吻、心跳、床单摩擦、轻叹、轻吟、轻喘、贴耳轻蹭、衣料摩挲、低哼、颈侧轻吻），不含任何露骨色情内容与可辨对白。
+- 第一次工具扩充新增 9 个 AI 素材（tactile 触发音 6：气泡纸 / 翻书 / 梳头 / 头皮 / 玻璃敲击 / 木质敲击；water→bottle 冰饮 3：冰块 / 气泡水 / 吸管）。
+- 第二次工具扩充新增 6 个 AI 素材（tactile 触发音 4：撕纸 / 金属勺轻碰 / 键盘打字 / 理发推子；water→bottle 饮品 2：倒茶 / 咖啡机）。
+- 第三次素材新增：为非色情触发类工具新生产 6 组 AI 音频并入库至 `hair/` 与 `trigger/`。
+- 第四次素材新增：为非露骨耳语类工具新增 6 组 AI 音频，统一归入 `whisper/`。
+- 第五次素材新增（本次）：程序合成 7 组亲密暗示向 NSFW 氛围声（`nsfw_sigh` / `nsfw_moan` / `nsfw_gasp` / `nsfw_nuzzle` / `nsfw_fabric` / `nsfw_hum` / `nsfw_neck_kiss`），双耳近场、无可辨语音，由 `tools/dev/generate-asmr-nsfw-extra.py` 生成。

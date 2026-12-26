@@ -1,7 +1,7 @@
 // ZF ASMR · 拟声素材工具（AI 文生音频融合产物）
 // 自动生成：node tools/dev/build-asmr-samples.mjs —— 请勿手改；素材改动后重跑脚本。
 // 音频文件：asmr/audio/<category>/<tool>/<file>.mp3（AI 文生音频筛选入库，见 asmr/ATTRIBUTIONS.md）
-// 37 个工具：pleasure 7 · bottle 8 · nsfw 6 · tactile 10 · whisper 6
+// 44 个工具：pleasure 7 · bottle 8 · nsfw 13 · tactile 10 · whisper 6
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -652,6 +652,104 @@ export const SAMPLE_TOOLS = [
     audio: {
       "a": { file: "../audio/whisper/whisper_en/whisper_en-01.mp3", loop: false },
       "b": { file: "../audio/whisper/whisper_en/whisper_en-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-sigh",
+    name: "轻叹",
+    category: "nsfw",
+    icon: "😮‍💨",
+    nsfw: true,
+    desc: "贴近耳侧的柔软叹息与气声，词句不可辨，亲密暗示向",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_sigh/nsfw_sigh-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_sigh/nsfw_sigh-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-moan",
+    name: "轻吟",
+    category: "nsfw",
+    icon: "🫠",
+    nsfw: true,
+    desc: "压抑而柔软的气声轻吟，无歌词无对白，双耳近场",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_moan/nsfw_moan-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_moan/nsfw_moan-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-gasp",
+    name: "轻喘",
+    category: "nsfw",
+    icon: "😲",
+    nsfw: true,
+    desc: "短促的轻喘与吸气，节奏不规则，近耳录音感",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_gasp/nsfw_gasp-01.mp3", loop: false },
+      "b": { file: "../audio/nsfw/nsfw_gasp/nsfw_gasp-02.mp3", loop: false },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-nuzzle",
+    name: "贴耳轻蹭",
+    category: "nsfw",
+    icon: "🥰",
+    nsfw: true,
+    desc: "脸颊/发丝贴耳轻蹭，夹杂极轻呼吸",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_nuzzle/nsfw_nuzzle-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_nuzzle/nsfw_nuzzle-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-fabric",
+    name: "衣料摩挲",
+    category: "nsfw",
+    icon: "👕",
+    nsfw: true,
+    desc: "贴身衣料与床单细微摩挲，慢节奏亲密感",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_fabric/nsfw_fabric-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_fabric/nsfw_fabric-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-hum",
+    name: "低哼",
+    category: "nsfw",
+    icon: "🎵",
+    nsfw: true,
+    desc: "贴近麦克风的低柔哼鸣，安抚式气声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_hum/nsfw_hum-01.mp3", loop: true },
+      "b": { file: "../audio/nsfw/nsfw_hum/nsfw_hum-02.mp3", loop: true },
+    },
+  }),
+  makeSampleTool({
+    id: "nsfw-neck-kiss",
+    name: "颈侧轻吻",
+    category: "nsfw",
+    icon: "💋",
+    nsfw: true,
+    desc: "颈侧与耳下细碎轻吻，带短暂气声",
+    attribution: "AI 生成（本项目内生成）",
+    variants: [{"id":"a","name":"标准"},{"id":"b","name":"备选"}],
+    audio: {
+      "a": { file: "../audio/nsfw/nsfw_neck_kiss/nsfw_neck_kiss-01.mp3", loop: false },
+      "b": { file: "../audio/nsfw/nsfw_neck_kiss/nsfw_neck_kiss-02.mp3", loop: false },
     },
   }),
 ];

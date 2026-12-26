@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-19T21:15:52+08:00",
+  "generatedAt": "2026-12-25T14:45:34+08:00",
   "base": "asmr/audio/",
   "categories": {
     "ear": [
@@ -28,7 +28,14 @@
       "nsfw_blow",
       "nsfw_kiss",
       "nsfw_heartbeat",
-      "nsfw_sheets"
+      "nsfw_sheets",
+      "nsfw_sigh",
+      "nsfw_moan",
+      "nsfw_gasp",
+      "nsfw_nuzzle",
+      "nsfw_fabric",
+      "nsfw_hum",
+      "nsfw_neck_kiss"
     ],
     "trigger": [
       "bubble_wrap",
@@ -1041,6 +1048,202 @@
       "attribution": null,
       "source_url": null,
       "prompt": "ASMR close-up binaural whisper recording, dry and intimate, no music, no background noise. A soft gentle voice whispers short soothing healing English phrases slowly right near the ear: relax, you're doing great, sweet dreams, take a deep breath, it's okay, good night. Breath-focused, warm encouraging calm tone, slow pace, faint mouth sounds, plain ASMR English whisper, non-explicit, no sexual content."
+    },
+    {
+      "id": "nsfw_sigh",
+      "category": "nsfw",
+      "name_zh": "轻叹",
+      "description": "贴近耳侧的柔软叹息与气声，词句不可辨，亲密暗示向",
+      "primary": "nsfw/nsfw_sigh/nsfw_sigh-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_sigh/nsfw_sigh-01.mp3",
+          "bytes": 90333,
+          "duration_sec": 6.2
+        },
+        {
+          "path": "nsfw/nsfw_sigh/nsfw_sigh-02.mp3",
+          "bytes": 91029,
+          "duration_sec": 6.2
+        }
+      ],
+      "loop": true,
+      "duration_sec": 6.2,
+      "size_bytes": 90333,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Intimate binaural ASMR, close dry mic, no music, no intelligible speech. Soft breathy sighs and airy vocal husks near the ear, gentle inhale/exhale, calm bedroom ambience minimal, adult intimate-suggestive but not explicit."
+    },
+    {
+      "id": "nsfw_moan",
+      "category": "nsfw",
+      "name_zh": "轻吟",
+      "description": "压抑而柔软的气声轻吟，无歌词无对白，双耳近场",
+      "primary": "nsfw/nsfw_moan/nsfw_moan-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_moan/nsfw_moan-01.mp3",
+          "bytes": 115677,
+          "duration_sec": 7.0
+        },
+        {
+          "path": "nsfw/nsfw_moan/nsfw_moan-02.mp3",
+          "bytes": 99789,
+          "duration_sec": 7.0
+        }
+      ],
+      "loop": true,
+      "duration_sec": 7.0,
+      "size_bytes": 115677,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close binaural intimate ASMR, wordless soft breathy vocalizations and gentle moans, no words, no dirty talk, no music, dry quiet room, suggestive not graphic."
+    },
+    {
+      "id": "nsfw_gasp",
+      "category": "nsfw",
+      "name_zh": "轻喘",
+      "description": "短促的轻喘与吸气，节奏不规则，近耳录音感",
+      "primary": "nsfw/nsfw_gasp/nsfw_gasp-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_gasp/nsfw_gasp-01.mp3",
+          "bytes": 64653,
+          "duration_sec": 5.5
+        },
+        {
+          "path": "nsfw/nsfw_gasp/nsfw_gasp-02.mp3",
+          "bytes": 67317,
+          "duration_sec": 5.5
+        }
+      ],
+      "loop": false,
+      "duration_sec": 5.5,
+      "size_bytes": 64653,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Binaural ASMR close mic, soft sudden gasps and quick inhales, breath only, no speech, no music, intimate quiet room."
+    },
+    {
+      "id": "nsfw_nuzzle",
+      "category": "nsfw",
+      "name_zh": "贴耳轻蹭",
+      "description": "脸颊/发丝贴耳轻蹭，夹杂极轻呼吸",
+      "primary": "nsfw/nsfw_nuzzle/nsfw_nuzzle-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_nuzzle/nsfw_nuzzle-01.mp3",
+          "bytes": 112389,
+          "duration_sec": 6.31
+        },
+        {
+          "path": "nsfw/nsfw_nuzzle/nsfw_nuzzle-02.mp3",
+          "bytes": 111429,
+          "duration_sec": 6.14
+        }
+      ],
+      "loop": true,
+      "duration_sec": 6.31,
+      "size_bytes": 112389,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Binaural ASMR, soft cheek and hair nuzzling against ear cup, fabric and skin brush, faint breath puffs, no speech, no music."
+    },
+    {
+      "id": "nsfw_fabric",
+      "category": "nsfw",
+      "name_zh": "衣料摩挲",
+      "description": "贴身衣料与床单细微摩挲，慢节奏亲密感",
+      "primary": "nsfw/nsfw_fabric/nsfw_fabric-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_fabric/nsfw_fabric-01.mp3",
+          "bytes": 150621,
+          "duration_sec": 7.17
+        },
+        {
+          "path": "nsfw/nsfw_fabric/nsfw_fabric-02.mp3",
+          "bytes": 140541,
+          "duration_sec": 6.59
+        }
+      ],
+      "loop": true,
+      "duration_sec": 7.17,
+      "size_bytes": 150621,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Close mic ASMR clothing and bedsheet fabric rustle, slow intimate movement, dry recording, no speech, no music."
+    },
+    {
+      "id": "nsfw_hum",
+      "category": "nsfw",
+      "name_zh": "低哼",
+      "description": "贴近麦克风的低柔哼鸣，安抚式气声",
+      "primary": "nsfw/nsfw_hum/nsfw_hum-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_hum/nsfw_hum-01.mp3",
+          "bytes": 105621,
+          "duration_sec": 6.5
+        },
+        {
+          "path": "nsfw/nsfw_hum/nsfw_hum-02.mp3",
+          "bytes": 105021,
+          "duration_sec": 6.5
+        }
+      ],
+      "loop": true,
+      "duration_sec": 6.5,
+      "size_bytes": 105621,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Intimate binaural soft humming close to microphone, breathy quiet hum, no lyrics, no speech, calm ASMR, dry room."
+    },
+    {
+      "id": "nsfw_neck_kiss",
+      "category": "nsfw",
+      "name_zh": "颈侧轻吻",
+      "description": "颈侧与耳下细碎轻吻，带短暂气声",
+      "primary": "nsfw/nsfw_neck_kiss/nsfw_neck_kiss-01.mp3",
+      "files": [
+        {
+          "path": "nsfw/nsfw_neck_kiss/nsfw_neck_kiss-01.mp3",
+          "bytes": 105165,
+          "duration_sec": 6.0
+        },
+        {
+          "path": "nsfw/nsfw_neck_kiss/nsfw_neck_kiss-02.mp3",
+          "bytes": 107997,
+          "duration_sec": 6.0
+        }
+      ],
+      "loop": false,
+      "duration_sec": 6.0,
+      "size_bytes": 105165,
+      "format": "mp3",
+      "source": "procedural",
+      "license": "AI-generated",
+      "attribution": null,
+      "source_url": null,
+      "prompt": "Binaural ASMR soft kisses along neck and under ear, gentle lip sounds and short breaths, no speech, no music, intimate-suggestive."
     }
   ],
   "credits": []

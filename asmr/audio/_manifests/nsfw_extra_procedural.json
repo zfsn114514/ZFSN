@@ -1,0 +1,58 @@
+{
+  "batch": "nsfw_extra_procedural",
+  "generatedAt": "2026-12-25",
+  "source": "procedural",
+  "generator": "tools/dev/generate-asmr-nsfw-extra.py",
+  "note": "亲密暗示向氛围声；无可辨对白；非露骨。",
+  "tools": [
+    {
+      "id": "nsfw_sigh",
+      "variants": [
+        { "file": "nsfw/nsfw_sigh/nsfw_sigh-01.mp3", "note": "标准轻叹气声" },
+        { "file": "nsfw/nsfw_sigh/nsfw_sigh-02.mp3", "note": "备选更宽声像轻叹" }
+      ]
+    },
+    {
+      "id": "nsfw_moan",
+      "variants": [
+        { "file": "nsfw/nsfw_moan/nsfw_moan-01.mp3", "note": "标准气声轻吟" },
+        { "file": "nsfw/nsfw_moan/nsfw_moan-02.mp3", "note": "备选偏低轻吟" }
+      ]
+    },
+    {
+      "id": "nsfw_gasp",
+      "variants": [
+        { "file": "nsfw/nsfw_gasp/nsfw_gasp-01.mp3", "note": "标准轻喘" },
+        { "file": "nsfw/nsfw_gasp/nsfw_gasp-02.mp3", "note": "备选轻喘节奏" }
+      ]
+    },
+    {
+      "id": "nsfw_nuzzle",
+      "variants": [
+        { "file": "nsfw/nsfw_nuzzle/nsfw_nuzzle-01.mp3", "note": "标准贴耳轻蹭" },
+        { "file": "nsfw/nsfw_nuzzle/nsfw_nuzzle-02.mp3", "note": "备选轻蹭" }
+      ]
+    },
+    {
+      "id": "nsfw_fabric",
+      "variants": [
+        { "file": "nsfw/nsfw_fabric/nsfw_fabric-01.mp3", "note": "标准衣料摩挲" },
+        { "file": "nsfw/nsfw_fabric/nsfw_fabric-02.mp3", "note": "备选衣料摩挲" }
+      ]
+    },
+    {
+      "id": "nsfw_hum",
+      "variants": [
+        { "file": "nsfw/nsfw_hum/nsfw_hum-01.mp3", "note": "标准低哼" },
+        { "file": "nsfw/nsfw_hum/nsfw_hum-02.mp3", "note": "备选低哼" }
+      ]
+    },
+    {
+      "id": "nsfw_neck_kiss",
+      "variants": [
+        { "file": "nsfw/nsfw_neck_kiss/nsfw_neck_kiss-01.mp3", "note": "标准颈侧轻吻" },
+        { "file": "nsfw/nsfw_neck_kiss/nsfw_neck_kiss-02.mp3", "note": "备选颈侧轻吻" }
+      ]
+    }
+  ]
+}

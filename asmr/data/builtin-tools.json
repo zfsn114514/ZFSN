@@ -331,6 +331,55 @@
       "icon": "🛏"
     },
     {
+      "id": "nsfw-sigh",
+      "name": "轻叹",
+      "category": "nsfw",
+      "icon": "😮‍💨",
+      "nsfw": true
+    },
+    {
+      "id": "nsfw-moan",
+      "name": "轻吟",
+      "category": "nsfw",
+      "icon": "🫠",
+      "nsfw": true
+    },
+    {
+      "id": "nsfw-gasp",
+      "name": "轻喘",
+      "category": "nsfw",
+      "icon": "😲",
+      "nsfw": true
+    },
+    {
+      "id": "nsfw-nuzzle",
+      "name": "贴耳轻蹭",
+      "category": "nsfw",
+      "icon": "🥰",
+      "nsfw": true
+    },
+    {
+      "id": "nsfw-fabric",
+      "name": "衣料摩挲",
+      "category": "nsfw",
+      "icon": "👕",
+      "nsfw": true
+    },
+    {
+      "id": "nsfw-hum",
+      "name": "低哼",
+      "category": "nsfw",
+      "icon": "🎵",
+      "nsfw": true
+    },
+    {
+      "id": "nsfw-neck-kiss",
+      "name": "颈侧轻吻",
+      "category": "nsfw",
+      "icon": "💋",
+      "nsfw": true
+    },
+    {
       "id": "whisper-soft",
       "name": "温柔耳语",
       "category": "whisper",

@@ -97,7 +97,7 @@
 `#3`
 - pleasure：`ear-pick` 耳勺、`ear-cotton` 棉签、`ear-feather` 羽毛、`ear-brush` 刷子、`ear-blow` 吹气、`ear-tap` 轻敲、`ear-whisper` 耳语
 - bottle：`water-pour` 倒水、`bottle-glug` 水瓶咕嘟、`bottle-stir` 搅拌
-- nsfw：`nsfw-whisper` 耳语、`nsfw-breath` 呼吸、`nsfw-blow` 吹气、`nsfw-kiss` 轻吻、`nsfw-heartbeat` 心跳、`nsfw-sheets` 床单摩擦
+- nsfw：`nsfw-whisper` 耳语、`nsfw-breath` 呼吸、`nsfw-blow` 吹气、`nsfw-kiss` 轻吻、`nsfw-heartbeat` 心跳、`nsfw-sheets` 床单摩擦、`nsfw-sigh` 轻叹、`nsfw-moan` 轻吟、`nsfw-gasp` 轻喘、`nsfw-nuzzle` 贴耳轻蹭、`nsfw-fabric` 衣料摩挲、`nsfw-hum` 低哼、`nsfw-neck-kiss` 颈侧轻吻
 
 ## 5. 场景契约（#4）
 
