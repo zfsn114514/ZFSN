@@ -20,7 +20,7 @@ import {
   clearStateCookie, takePending, clearPendingCookie,
   findIdentity, linkIdentity
 } from "./voice-social.js";
-import { userFromTrustJwt, signTrustJwt, normalizeLoopbackReturnTo } from "./voice-trust.js";
+import { userFromTrustJwt, signTrustJwt, normalizeLoopbackReturnTo, bearerToken } from "./voice-trust.js";
 import { buildSyncEvent, pushSyncEvent } from "./voice-sync.js";
 
 const SETTINGS_KEY = "voice:settings";
@@ -349,39 +349,45 @@ async function linkPendingOnAuth(env, ctx, request, userId) {
  * 返回 { user, cookies, session }；cookies 为空表示这次无需回写。
  */
 export async function touchSession(env, request) {
-  const token = C.parseCookies(request.headers.get("cookie"))[C.COOKIE_NAME];
-  if (!token) return { user: null, cookies: [], session: null };
-  const th = await C.sha256Hex(token);
-  const row = await env.DB.prepare(
-    "SELECT u.*, s.exp AS _exp, s.created_at AS _created FROM voice_sessions s " +
-    "JOIN voice_users u ON u.id = s.user_id WHERE s.token_hash = ?"
-  ).bind(th).first();
-  if (!row) return { user: null, cookies: [], session: null };
-  const now = Date.now();
-  const exp = Number(row._exp) || 0;
-  if (exp <= now) return { user: null, cookies: [], session: null };
-
-  const kind = C.sessionKind(token);
-  let cookies = [];
-  let renewed = false;
-  let finalExp = exp;
-  if (kind === "remember") {
-    // 绝对寿命上限：无论续多少次，令牌最多活 90 天，之后必须重新登录。
-    const limit = (Number(row._created) || now) + C.MAX_SESSION_LIFE;
-    const target = Math.min(now + C.REMEMBER_TTL, limit);
-    if (target > exp && target - exp >= C.RENEW_BELOW) {
-      finalExp = target;
-      await env.DB.prepare("UPDATE voice_sessions SET exp = ? WHERE token_hash = ?")
-        .bind(finalExp, th).run();
-      cookies = C.sessionCookies(request, token, C.REMEMBER_TTL);
-      renewed = true;
+  const cookieToken = C.parseCookies(request.headers.get("cookie"))[C.COOKIE_NAME];
+  if (cookieToken) {
+    const th = await C.sha256Hex(cookieToken);
+    const row = await env.DB.prepare(
+      "SELECT u.*, s.exp AS _exp, s.created_at AS _created FROM voice_sessions s " +
+      "JOIN voice_users u ON u.id = s.user_id WHERE s.token_hash = ?"
+    ).bind(th).first();
+    const now = Date.now();
+    if (row) {
+      const exp = Number(row._exp) || 0;
+      if (exp > now) {
+        const kind = C.sessionKind(cookieToken);
+        let cookies = [];
+        let renewed = false;
+        let finalExp = exp;
+        if (kind === "remember") {
+          // 绝对寿命上限：无论续多少次，令牌最多活 90 天，之后必须重新登录。
+          const limit = (Number(row._created) || now) + C.MAX_SESSION_LIFE;
+          const target = Math.min(now + C.REMEMBER_TTL, limit);
+          if (target > exp && target - exp >= C.RENEW_BELOW) {
+            finalExp = target;
+            await env.DB.prepare("UPDATE voice_sessions SET exp = ? WHERE token_hash = ?")
+              .bind(finalExp, th).run();
+            cookies = C.sessionCookies(request, cookieToken, C.REMEMBER_TTL);
+            renewed = true;
+          }
+        }
+        return {
+          user: row,
+          cookies: cookies,
+          session: { remember: kind === "remember", expiresAt: finalExp, renewed: renewed }
+        };
+      }
     }
   }
-  return {
-    user: row,
-    cookies: cookies,
-    session: { remember: kind === "remember", expiresAt: finalExp, renewed: renewed }
-  };
+  // Cookie 缺失 / 失效：回落互信 JWT（Bearer）。JWT 会话不落 Cookie、不续期。
+  const jwtUser = await userFromTrustJwt(env, request);
+  if (jwtUser) return { user: jwtUser, cookies: [], session: null };
+  return { user: null, cookies: [], session: null };
 }
 
 /**
@@ -705,6 +711,8 @@ export async function handleVoiceAPI(request, env, ctx, url) {
   /* ── 公开：当前登录态 ─────────────────────────────────────── */
   if (p === "/api/voice/me" && m === "GET") {
     const t = await touchSession(env, request);
+    // 带了 Bearer 但校验未通过（签名错 / 过期 / ep 不匹配）→ 401；匿名（无凭据）返回 200 空用户。
+    if (!t.user && bearerToken(request)) return err("令牌无效或已过期，请重新登录", 401);
     return ok({ user: C.publicUser(t.user), session: t.session }, 200, t.cookies);
   }
 
