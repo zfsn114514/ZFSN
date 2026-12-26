@@ -73,6 +73,24 @@ db.prepare(
 const ok = await verifyCaptchaChallenge(env, captchaId2, '54321');
 assert.equal(ok.ok, true);
 
+/* 缺少密码记录且未配置部署 Secret 时，登录必须 fail closed，不能创建公开默认密码。 */
+const noBootstrapCaptchaId = 'captcha-no-bootstrap';
+db.prepare(
+  'INSERT INTO captcha_challenges (id, answer_hash, exp, consumed, ip, created_at) VALUES (?,?,?,0,?,?)'
+).run(noBootstrapCaptchaId, await captchaHash(noBootstrapCaptchaId, '13579', env.VOICE_CAPTCHA_SECRET), exp, '127.0.0.1', Date.now());
+const noBootstrapUrl = 'https://www.zfsnnb.dpdns.org/api/admin/login';
+const noBootstrapRes = await handleAPI(new Request(noBootstrapUrl, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'user-agent': 'test-agent' },
+  body: JSON.stringify({
+    username: 'ZFSN', password: 'anything',
+    captchaId: noBootstrapCaptchaId, captcha: '13579'
+  })
+}), { DB, VOICE_CAPTCHA_SECRET: env.VOICE_CAPTCHA_SECRET, PBKDF2_ITERATIONS: 1000 }, { waitUntil() {} }, new URL(noBootstrapUrl));
+assert.equal(noBootstrapRes.status, 503);
+assert.equal(db.prepare("SELECT v FROM config WHERE k = 'password'").get(), undefined,
+  '未配置部署 Secret 时不得自动创建管理员密码记录');
+
 /* 登录接口：验证码通过 → 发放 30 天 Cookie → 自动登录 → 改密全部失效 */
 const adminEnv = {
   DB, VOICE_CAPTCHA_SECRET: env.VOICE_CAPTCHA_SECRET,

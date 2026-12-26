@@ -827,14 +827,52 @@ async function serveFeed(request, env, url) {
    /media/* —— KV 媒体
    ══════════════════════════════════════════════════════════════ */
 
-async function handleMedia(request, env, url) {
+export async function handleMedia(request, env, url) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return L.fail("不支持的方法", 405);
   }
   const key = safeKey(url.pathname);
   if (!key) return L.fail("非法路径", 400);
+
+  // 作品媒体必须反查 D1 归属并执行与作品详情相同的私密访问校验。
+  // 不允许仅凭猜到 KV key 就绕过 PIN；GET / HEAD / Range 共用此入口。
+  let isPrivateWorkMedia = false;
+  if (key.indexOf("media/works/") === 0) {
+    let decodedKey = key;
+    try { decodedKey = decodeURIComponent(key); } catch (_) {
+      return new Response("Not Found", { status: 404 });
+    }
+    const rows = await env.DB.prepare(
+      "SELECT private, images, video, files FROM works"
+    ).all();
+    let matched = false;
+    let privateWork = false;
+    for (const row of rows.results || []) {
+      const paths = normPaths(parseJSON(row.images, []), 30);
+      const videoRaw = typeof row.video === "string" ? row.video : (row.video && row.video.path);
+      const video = normalizeMediaPath(videoRaw);
+      if (video) paths.push(video);
+      for (const file of normFileList(parseJSON(row.files, []), 10)) paths.push(file.path);
+      if (paths.indexOf(decodedKey) < 0 && paths.indexOf(key) < 0) continue;
+      matched = true;
+      if (Number(row.private)) privateWork = true;
+    }
+    // 孤立对象不应因为仍残留在 KV 中而继续公开。
+    if (!matched || (privateWork && !(await canSeePrivate(env, request)))) {
+      return new Response("Not Found", { status: 404 });
+    }
+    isPrivateWorkMedia = privateWork;
+  }
+
   const res = await M.serveObject(request, env, key);
   if (!res) return new Response("Not Found", { status: 404 });
+  if (isPrivateWorkMedia) {
+    // 私密资源即使已授权，也不能进入共享缓存或被缓存一年。
+    const headers = new Headers(res.headers);
+    headers.set("cache-control", "private, no-store");
+    headers.set("vary", "Cookie, X-Admin-Token, X-Private-Token");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
   return res;
 }
 
@@ -2073,8 +2111,11 @@ export async function handleAPI(request, env, ctx, url) {
 
     let rec = await L.getPasswordRecord(env);
     if (!rec) {
-      // 库里还没有密码记录（比如还没灌种子数据）——用默认值初始化一次
-      rec = await L.hashPassword(env.DEFAULT_ADMIN_PASSWORD || "zfsn114514.", null, ITER);
+      // 登录接口不得创建公开默认密码。仅允许显式配置了部署 Secret 时进行首次引导。
+      if (typeof env.DEFAULT_ADMIN_PASSWORD !== "string" || !env.DEFAULT_ADMIN_PASSWORD.trim()) {
+        return L.fail("管理员密码尚未初始化，请先通过安全的初始化流程设置密码", 503);
+      }
+      rec = await L.hashPassword(env.DEFAULT_ADMIN_PASSWORD, null, ITER);
       await L.setPasswordRecord(env, rec);
     }
 
