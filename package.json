@@ -66,6 +66,7 @@
     "voice:test:gate": "node --no-warnings tests/voice/voice-gate.cdp.mjs",
     "voice:test:mobile": "node --no-warnings tests/voice/voice-mobile.cdp.mjs",
     "voice:test:room": "node --no-warnings tests/voice/voice-room.test.mjs",
+    "voice:test:secret": "node --no-warnings tests/voice/voice-room-secret.test.mjs",
     "voice:test:multi": "node --no-warnings tests/voice/voice-room-multi.cdp.mjs",
     "voice:social:d1": "wrangler d1 execute zfsn-db --remote --file=./schema/0012_voice_social.sql",
     "voice:social:d1:local": "wrangler d1 execute zfsn-db --local --file=./schema/0012_voice_social.sql",
