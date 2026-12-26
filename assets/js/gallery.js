@@ -75,8 +75,12 @@
   /* 图片加载失败：占位兜底，避免裂图占满卡片 */
   function brokenImage(img) {
     var holder = document.createElement("span");
-    holder.className = "img-broken";
-    holder.textContent = "图片加载失败";
+    /* 相册封面指向的照片被删掉后，卡片不该显示「图片加载失败」这种像故障的文案，
+       用一个中性占位说明封面待更新即可，点开相册仍是好的 */
+    var isCover = false;
+    try { isCover = !!(img.closest && img.closest(".gallery-folder-cover")); } catch (e) {}
+    holder.className = isCover ? "img-broken img-broken-cover" : "img-broken";
+    holder.textContent = isCover ? "封面待更新" : "图片加载失败";
     if (img.parentNode) img.parentNode.replaceChild(holder, img);
   }
 
@@ -88,6 +92,33 @@
       if (o && o.token && (!o.exp || Number(o.exp) > Date.now())) return String(o.token);
     } catch (e) { /* 隐私模式读不到就算了 */ }
     return "";
+  }
+
+  /* ═══ 私密票失效兜底 ═══
+   * 服务端会作废票据（改过 PIN、票据到期、清过 sessions），但客户端的票自带 exp，
+   * 本地看起来「还没过期」，于是列表继续用 sessionStorage 里解锁态的缓存渲染私密卡片，
+   * 而图片/目录请求全部 404 —— 用户看到的就是「封面加载失败、点进去什么都没有」。
+   * 这里统一清票 + 清解锁态缓存，并把 PIN 键盘重新拉起来，让用户能立刻重输。 */
+  var staleTicketPrompted = false;
+
+  function dropStaleTicket() {
+    try { sessionStorage.removeItem("zfsn_vault_ticket"); } catch (e) {}
+    try { sessionStorage.removeItem(SCACHE_KEY); } catch (e) {}
+    try {
+      if (window.ZFSN && typeof window.ZFSN.clearVault === "function") window.ZFSN.clearVault();
+    } catch (e) {}
+    state.unlocked = false;
+    state.loadError = "";
+    staleTicketPrompted = false;
+  }
+
+  /* 只在真的还有私密内容时弹一次，避免 401 连发导致键盘反复弹 */
+  function promptPrivateAgain() {
+    if (!state.hasPrivate || state.unlocked || staleTicketPrompted) return;
+    staleTicketPrompted = true;
+    setTimeout(function () {
+      try { openPrivate(); } catch (e) { /* 主站 PIN 模块没就绪就算了 */ }
+    }, 60);
   }
 
   /* 媒体直连主站：8443 镜像的相册图片/GIF 走同源 /media 会被 IIS ARR 反代卡住
@@ -291,6 +322,11 @@
       return d;
     } catch (e) {
       /* 超时/5xx/断网继续用本地缓存兜底；只有 404/鉴权失败才说明缓存真的过期了 */
+      if (privCtx && isCacheFatalError(e)) {
+        dropStaleTicket();
+        renderBrowse();
+        promptPrivateAgain();
+      }
       if (cached && !isCacheFatalError(e)) return cached;
       throw e;
     }
@@ -320,6 +356,14 @@
     } catch (e) {
       /* 已被后续点击/页面切换取代的请求，静默丢弃，不能覆盖新状态 */
       if (seq !== browseSeq) return cached;
+      /* 私密票失效：清票 + 退回锁态 + 重弹 PIN，别让用户卡在「有卡片但什么都打不开」 */
+      if (privCtx && isCacheFatalError(e)) {
+        dropStaleTicket();
+        state.loading = false;
+        renderBrowse();
+        promptPrivateAgain();
+        throw e;
+      }
       if (cached && !isCacheFatalError(e)) {
         state.loading = false;
         return cached;
@@ -403,7 +447,9 @@
       toast("暂时无法解锁私密相册，请刷新页面后重试", true);
       return;
     }
-    window.ZFSN.openPrivatePin("输入 4 位 PIN 查看私密相册", function () {
+    /* 不要再写「输入 4 位 PIN」：站点 PIN 已支持 4/6/8 位，位数由 /api/private/meta 决定，
+       写死数字只会让输 6 位的人对着 4 个圆点发懵（键盘会按真实位数重建） */
+    window.ZFSN.openPrivatePin("输入 PIN 解锁私密相册", function () {
       /* 只重拉当前层级的 browse，不再额外 loadFolders()。
          私密票已经写进 sessionStorage，browse 会直接带回私密文件夹；
          保持滚动位置，避免解锁后视口跳回顶部，像整页刷新了一遍。 */

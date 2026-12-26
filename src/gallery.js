@@ -337,13 +337,30 @@ async function moveEntry(env, kind, id, parentId) {
   if (kind === "photo") {
     const photo = await getPhoto(env, id);
     if (!photo) return { status: 404, message: "照片不存在" };
+    const from = photo.folder_id || "";
     const ord = await nextOrd(env, parentId);
     await env.DB.prepare("UPDATE gallery_photos SET folder_id = ?, ord = ? WHERE id = ?")
       .bind(parentId, ord, photo.id).run();
+    await repairFolderCover(env, from);
+    await repairFolderCover(env, parentId);
     return { ok: true, kind: "photo", id: photo.id, parentId: parentId, order: ord };
   }
 
   return { status: 400, message: "未知条目类型" };
+}
+
+/* 相册封面是 cover 字段里的一个路径快照：照片被删掉或挪走之后它就悬空了，
+   前端只能显示裂图（用户看到的就是「图片加载失败」）。
+   这里把失效的封面换成该相册里还剩的一张照片，没照片就清空，前端会显示「还没有照片」。 */
+async function repairFolderCover(env, folderId) {
+  const id = folderId || "";
+  try {
+    if (!id) return;
+    await env.DB.prepare(
+      "UPDATE gallery_folders SET cover = COALESCE((SELECT MIN(path) FROM gallery_photos WHERE folder_id = gallery_folders.id), '') " +
+      "WHERE id = ? AND cover <> '' AND cover NOT IN (SELECT path FROM gallery_photos WHERE folder_id = gallery_folders.id)"
+    ).bind(id).run();
+  } catch (_) { /* 修封面失败不影响主流程 */ }
 }
 
 async function reorderParent(env, parentId, items) {
@@ -884,6 +901,7 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
       await env.DB.prepare("DELETE FROM gallery_photos WHERE id = ?").bind(photo.id).run();
       await env.DB.prepare("DELETE FROM gallery_likes WHERE photo_id = ?").bind(photo.id).run();
       await M.deleteMedia(env, [photo.path, photo.thumb].filter(Boolean));
+      await repairFolderCover(env, photo.folder_id || "");
       return L.ok({ id: photo.id });
     }
     let body;

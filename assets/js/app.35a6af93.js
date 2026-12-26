@@ -4025,6 +4025,16 @@
   window.ZFSN.openPrivatePin = function(msg, onDone){ pinOpen(msg, onDone); };
   window.ZFSN.getBase = function(){ return API_BASE; };
   window.ZFSN.getMediaBase = function(){ return MEDIA_BASE || API_BASE || ""; };
+  /* 服务端把私密票作废后（改过 PIN / 票据过期），客户端内存里那份还会继续带着发请求，
+     表现就是「私密相册卡片还在、点进去图片全 404」。相册模块发现鉴权失败时会调它，
+     把内存状态和 sessionStorage 一起清干净，再重新弹 PIN 键盘。 */
+  window.ZFSN.clearVault = function(){
+    VAULT.token = "";
+    VAULT.exp = 0;
+    VAULT.open = false;
+    try { sessionStorage.removeItem(VAULT_KEY); } catch (_) {}
+    try { vaultSyncUI(); } catch (_) {}
+  };
 
   /* 8443 是 IIS ARR 镜像：同源 /api/appearance 实测会被代理侧卡住 12s+，
      而直连主站 443 只要 0.6s。外观配置是公开接口，不需要 Cookie，

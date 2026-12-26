@@ -543,6 +543,11 @@ body.glb-open{overflow:hidden}
   display:grid;place-items:center;width:100%;height:100%;min-height:80px;
   background:var(--surface);color:var(--muted);font-size:11px;text-align:center;
 }
+/* 相册封面失效只是「封面待更新」，别做得像报错 */
+.img-broken-cover{
+  background:linear-gradient(135deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+  color:var(--muted);font-size:12px;opacity:.85;
+}
 .gal-retry{margin-left:10px}
 
 /* 灯箱工具条：窄屏允许换行，避免按钮被挤出视口 */
