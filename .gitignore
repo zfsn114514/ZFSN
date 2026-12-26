@@ -93,3 +93,8 @@ tools/_*
 # 体积过大不进 git、也不由主站 Worker 部署；
 # 单独用 wrangler.games.toml 部署成独立 Worker（zfsn-games）。
 gamehub/
+
+# ── TORDAM（网页 3v3 占点射击，951MB/1609 文件）──────────────────
+# 体积过大不进 git、也不由主站 Worker 部署；
+# 单独用 wrangler.tordam.toml 部署成独立 Worker（zfsn-tordam）。
+tordam/

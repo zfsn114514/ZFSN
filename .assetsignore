@@ -89,6 +89,10 @@ cyberpunk-newtab/
 # 若被主站 assets.directory='.' 打包，每次 deploy 都会重传半 GB。
 gamehub/
 
+# TORDAM：951MB / 1609 文件，单独部署成独立 Worker（wrangler.tordam.toml），
+# 若被主站 assets.directory='.' 打包，每次 deploy 都会重传近 1 GB。
+tordam/
+
 # 残响协议的校验脚本（Node 用，不需要公开）
 resonance/tools/
 

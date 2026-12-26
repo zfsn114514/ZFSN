@@ -1,0 +1,36 @@
+#:schema node_modules/wrangler/config-schema.json
+
+# ══════════════════════════════════════════════════════════════
+#  TORDAM（网页 3v3 占点射击）
+#
+#  为什么不并进主站 wrangler.toml：
+#    主站是 assets.directory = "."（整仓库当静态资源），而且接了 GitHub 自动构建。
+#    这个游戏有 951 MB / 1609 个文件，并进去会让每次 `npx wrangler deploy`
+#    和每次 git push 都背着近 1 GB 的二进制跑；自动构建还会按仓库重建，
+#    仓库里没有的文件会被抹掉。
+#  → 所以和 gamehub 一样拆成独立 Worker，单独部署、互不影响。
+#
+#  部署：cd D:\ZFSNwebsite; npx wrangler deploy -c wrangler.tordam.toml
+#  本地目录：D:\ZFSNwebsite\tordam（已在 .gitignore / .assetsignore 里排除）
+#
+#  ── 目录里我们自己加的东西 ────────────────────────────────────
+#    · i18n.js      运行时中文语言层（默认中文，右上角可切英文）。
+#                   只替换 DOM 文本节点和 title/placeholder/aria-label/alt，
+#                   不改动游戏自己的 boot.js / main.*.js / 资源分块。
+#    · index.html   只在 boot.js 后面加了一行 <script src="i18n.js" defer>
+#    · _headers     分块与带哈希的脚本走 immutable 长缓存
+#
+#  ⚠ 已知限制：游戏把联机地址写成「同源推导」（ws(s)://<当前域名>/net/<房间码>），
+#    并且只允许 relay 到 localhost / 127.0.0.1。所以这个部署只能玩单机（打 bot），
+#    “PLAY WITH FRIENDS” 联机房间用不了 —— 那需要作者的房间服务器。
+# ══════════════════════════════════════════════════════════════
+
+name = "zfsn-tordam"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "./tordam"
+
+[[routes]]
+pattern = "tordam.zfsnnb.dpdns.org"
+custom_domain = true
