@@ -185,7 +185,12 @@ async function emitChannelSync(env, ctx, id, type) {
       await pushSyncEvent(env, ctx, buildSyncEvent("delete", "channels", id, {}, Date.now()));
       return;
     }
-    await pushSyncEvent(env, ctx, buildSyncEvent("upsert", "channels", row.id, channelRecord(row),
+    // 频道设置（音频 / 屏幕）一并随频道记录推镜像，密码哈希不下发。
+    const st = await settingsFor(env, id);
+    const record = Object.assign(channelRecord(row), {
+      settings: { audio: st.audio, screen: st.screen }
+    });
+    await pushSyncEvent(env, ctx, buildSyncEvent("upsert", "channels", row.id, record,
       Number(row.updated_at || Date.now())));
   } catch (e) { console.warn("[voice] emitChannelSync: %s", e && e.message); }
 }

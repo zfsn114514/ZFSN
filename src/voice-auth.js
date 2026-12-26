@@ -204,7 +204,10 @@ export async function ensureVoiceClientSchema(env) {
         "id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, channel_id TEXT, title TEXT NOT NULL, " +
         "cover_ref TEXT, status TEXT NOT NULL DEFAULT 'live', started_at INTEGER NOT NULL, " +
         "ended_at INTEGER, last_heartbeat INTEGER, viewer_peak INTEGER NOT NULL DEFAULT 0, " +
-        "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)"
+        "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)",
+      "CREATE TABLE IF NOT EXISTS live_viewers (" +
+        "live_id TEXT NOT NULL, user_id TEXT NOT NULL, last_seen INTEGER NOT NULL, " +
+        "PRIMARY KEY(live_id, user_id))"
     ];
     for (const sql of ddl) await env.DB.prepare(sql).run();
   } catch (e) { console.warn("[voice] ensureVoiceClientSchema: %s", e && e.message); }
