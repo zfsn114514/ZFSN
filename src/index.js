@@ -836,6 +836,7 @@ export async function handleMedia(request, env, url) {
 
   // 作品媒体必须反查 D1 归属并执行与作品详情相同的私密访问校验。
   // 不允许仅凭猜到 KV key 就绕过 PIN；GET / HEAD / Range 共用此入口。
+  let isPrivateWorkMedia = false;
   if (key.indexOf("media/works/") === 0) {
     let decodedKey = key;
     try { decodedKey = decodeURIComponent(key); } catch (_) {
@@ -860,10 +861,18 @@ export async function handleMedia(request, env, url) {
     if (!matched || (privateWork && !(await canSeePrivate(env, request)))) {
       return new Response("Not Found", { status: 404 });
     }
+    isPrivateWorkMedia = privateWork;
   }
 
   const res = await M.serveObject(request, env, key);
   if (!res) return new Response("Not Found", { status: 404 });
+  if (isPrivateWorkMedia) {
+    // 私密资源即使已授权，也不能进入共享缓存或被缓存一年。
+    const headers = new Headers(res.headers);
+    headers.set("cache-control", "private, no-store");
+    headers.set("vary", "Cookie, X-Admin-Token, X-Private-Token");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
   return res;
 }
 
