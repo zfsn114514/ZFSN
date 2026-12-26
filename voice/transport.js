@@ -213,20 +213,23 @@
         if (settled) return;
         settled = true;
         try { ws.close(); } catch (_) {}
-        /* 超时同样先重试一次：10 秒连不上更可能是网络被拦/抖动，
-           静默重连一次比直接甩一句「请切换网络」有用。 */
+        /* 超时同样先重试一次：12 秒连不上更可能是网络被拦/抖动，
+           静默重连一次比直接甩一句「请切换网络」有用。
+           重试结果必须接回本次调用（then(resolve, reject)），
+           否则外层 Promise 永远不结算，界面就卡在「正在建立媒体连接」不动。 */
         if (self._netTries < 1 && !self.closed) {
           self._netTries++;
           self.emit("notice", { text: "连接超时，正在重试…" });
           clearTimeout(self.reconnectTimer);
           self.reconnectTimer = setTimeout(function () {
             self.reconnectTimer = null;
-            if (!self.closed) self.connect(true).catch(function () {});
+            if (self.closed) { reject(new Error("加入流程已取消")); return; }
+            self.connect(true).then(resolve, reject);
           }, 500);
           return;
         }
         reject(new Error("房间连接超时，请切换网络后重试"));
-      }, 10000);
+      }, 12000);
       ws.onopen = function () {
         // 已被新连接取代：立刻关掉自己，且不要 resolve/reject 调用方。
         if (self.ws !== ws) { try { ws.close(1000, "superseded"); } catch (_) {} return; }

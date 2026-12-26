@@ -1114,9 +1114,24 @@
           toast("媒体连接已断开，请重新加入频道");
         }
       });
+      /* 两路连接都必须有硬超时：只要有一路永远不结算，弹窗就会一直转圈，
+         用户除了刷新页面没有任何出路。超时走 catch，弹窗切成失败态，
+         并在文案里明确指出是哪一路卡住，方便对症处理。 */
+      function stageTimeout(promise, ms, label) {
+        return new Promise(function (resolve, reject) {
+          var timer = setTimeout(function () {
+            reject(new Error(label + "超时（" + Math.round(ms / 1000) + " 秒未完成）"));
+          }, ms);
+          promise.then(function (v) { clearTimeout(timer); resolve(v); },
+            function (e) { clearTimeout(timer); reject(e); });
+        });
+      }
       var roomReady = room.connect();
       var mediaReady = transport.connect();
-      var ready = await Promise.all([roomReady, mediaReady]);
+      var ready = await Promise.all([
+        stageTimeout(roomReady, 30000, "房间连接"),
+        stageTimeout(mediaReady, 30000, "媒体连接")
+      ]);
       void ready;
       if (cancelled()) { dispose(); return; }
       state.joining = false;
