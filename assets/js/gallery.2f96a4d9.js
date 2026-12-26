@@ -28,6 +28,8 @@
     editFolderId: "",
     uploadFolder: "",
     uploading: false,
+    thumbBusy: false,
+    thumbsMissing: 0,
     pendingFiles: [],
     /* 私密相册：服务端只告诉「有没有私密文件夹 / 这张 PIN 票有没有解锁」，
        没解锁时私密文件夹整个不会下发，所以前端得自己留一个上锁的入口卡片，
@@ -1005,6 +1007,86 @@
     renderUploadFolders();
   }
 
+  /* ═══ 补缩略图 ═══
+     历史照片的 thumb 字段是空的，网格只能拉原图（37 张 34MB）。
+     Worker 没有 Canvas，所以在这里用浏览器把原图缩到 480 宽再 PUT 回后台。 */
+  async function refreshThumbTools() {
+    var note = $("#gf-thumbs-note");
+    var btn = $("#gf-thumbs");
+    if (!note) return;
+    try {
+      var d = await adminApi("/api/admin/gallery/thumbs/missing");
+      var n = ((d && d.photos) || []).length;
+      note.textContent = n ? n + " 张照片还在用原图当缩略图" : "缩略图已齐";
+      note.classList.toggle("warn", n > 0);
+      if (btn) btn.disabled = n === 0 || state.thumbBusy;
+      state.thumbsMissing = n;
+    } catch (e) {
+      note.textContent = "";
+      note.classList.remove("warn");
+    }
+  }
+
+  /* 二进制 PUT：api() 只按 JSON 处理，缩略图这里单独发 */
+  async function adminSendBlob(path, blob) {
+    var token = "";
+    try { token = localStorage.getItem("zfsn_admin_token") || ""; } catch (e) {}
+    var base = mediaBase() || (window.ZFSN && window.ZFSN.getBase ? window.ZFSN.getBase() : "");
+    var res = await fetch(base + path, {
+      method: "PUT",
+      headers: { "X-Admin-Token": token, "Content-Type": blob.type || "image/webp" },
+      body: blob
+    });
+    var d = {};
+    try { d = await res.json(); } catch (e) { d = {}; }
+    if (!res.ok || d.ok === false) throw new Error(d.error || ("HTTP " + res.status));
+    return d;
+  }
+
+  function thumbFromUrl(url) {
+    return new Promise(function (resolve) {
+      var im = new Image();
+      im.decoding = "async";
+      im.onload = function () {
+        canvasThumb(im, 480).then(function (b) { resolve(b); }).catch(function () { resolve(null); });
+      };
+      im.onerror = function () { resolve(null); };
+      im.src = url;
+    });
+  }
+
+  async function backfillThumbs() {
+    var btn = $("#gf-thumbs");
+    var note = $("#gf-thumbs-note");
+    if (state.thumbBusy) return;
+    state.thumbBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "处理中…"; }
+    var done = 0, fail = 0;
+    try {
+      var d = await adminApi("/api/admin/gallery/thumbs/missing");
+      var list = (d && d.photos) || [];
+      for (var i = 0; i < list.length; i++) {
+        if (note) note.textContent = "生成缩略图 " + (i + 1) + "/" + list.length + "…";
+        try {
+          var blob = await thumbFromUrl(mediaUrl(list[i].url));
+          if (!blob) { fail++; continue; }
+          await adminSendBlob("/api/admin/gallery/photos/" + encodeURIComponent(list[i].id) + "/thumb", blob);
+          done++;
+        } catch (e) { fail++; }
+      }
+      if (note) note.textContent = "完成：成功 " + done + (fail ? "，失败 " + fail : "");
+      toast("缩略图补完：" + done + " 张" + (fail ? "，失败 " + fail : ""), !done);
+      await refreshGalleryAll();
+    } catch (e) {
+      if (note) note.textContent = "";
+      toast(e && e.message ? e.message : "补缩略图失败", true);
+    } finally {
+      state.thumbBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "补缩略图"; }
+      refreshThumbTools();
+    }
+  }
+
   /* ═══ 选择 / 批量操作 ═══
      勾选左侧复选框即可多选；批量条固定在列表下方，只在有选中项时出现。 */
   function selKey(kind, id) { return kind + ":" + id; }
@@ -1764,6 +1846,38 @@
     if (tooBig) toast("单次上传总大小上限 48MB，超出的 " + tooBig + " 张先没加进来，可以分批上传", true);
   }
 
+  /* 缩略图生成（浏览器 canvas）：480 宽、webp q0.72，几十 KB。
+     Worker 里没有 Canvas，所以网格用的缩略图只能在上传端出；
+     失败就返回 null，服务端按「这次没有缩略图」处理，不影响原图上传。 */
+  function canvasThumb(bitmap, maxW) {
+    var k = Math.min(1, maxW / bitmap.width);
+    var w = Math.max(1, Math.round(bitmap.width * k));
+    var h = Math.max(1, Math.round(bitmap.height * k));
+    var c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    var ctx = c.getContext("2d");
+    if (!ctx) return Promise.resolve(null);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    return new Promise(function (resolve) {
+      c.toBlob(function (b) {
+        if (b && b.size) return resolve(b);
+        /* Safari 等不支持 webp 编码时退回 jpeg */
+        c.toBlob(function (b2) { resolve(b2 && b2.size ? b2 : null); }, "image/jpeg", 0.75);
+      }, "image/webp", 0.72);
+    });
+  }
+
+  async function makeThumb(file) {
+    if (!("createImageBitmap" in window)) return null;
+    try {
+      var bitmap = await createImageBitmap(file);
+      var blob = await canvasThumb(bitmap, 480);
+      if (bitmap.close) bitmap.close();
+      return blob;
+    } catch (e) { return null; }
+  }
+
   async function compressIfNeeded(file) {
     /* 动图（GIF / APNG / 动态 WebP）经过 canvas 只会剩第一帧，必须原样上传保留全部帧；
        除 MIME/扩展名外再按文件头魔数判断，兼容被转存成 .jpg 或 MIME 丢失的动图。 */
@@ -1835,6 +1949,10 @@
         setUploadProgress(0, "压缩 " + (i + 1) + "/" + total);
         var compressed = await compressIfNeeded(state.pendingFiles[i].file);
         form.append("file", compressed);
+        /* 缩略图跟原图成对 append：服务端按两条队列的下标配对，
+           没有缩略图时也补一个空 Blob，保证索引不错位 */
+        var thumb = await makeThumb(compressed);
+        form.append("thumb", thumb || new Blob([]), "thumb");
       }
       setUploadProgress(0, "上传中…");
       form.set("folderId", state.uploadFolder || "");
@@ -1917,6 +2035,7 @@
 
       await Promise.all([loadCategories(), loadFolders(true), loadAdminCategories()]);
       loadAdminBrowse(state.adminParent).catch(function (e) { toast(e.message || "管理列表加载失败", true); });
+      refreshThumbTools();
     });
     if (close) close.addEventListener("click", closeAdminModal);
     if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) closeAdminModal(); });
@@ -1984,6 +2103,10 @@
     }
     var folderSelect = $("#gphoto-folder");
     if (folderSelect) folderSelect.addEventListener("change", function () { state.uploadFolder = folderSelect.value; });
+
+    /* 补缩略图：后台文件夹页签里的入口，一次性把缺 thumb 的老照片补齐 */
+    var thumbBtn = $("#gf-thumbs");
+    if (thumbBtn) thumbBtn.addEventListener("click", backfillThumbs);
 
     /* 工具条的搜索与排序都只在前端重排，不重新请求 */
     var search = $("#gallery-search");

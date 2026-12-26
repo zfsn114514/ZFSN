@@ -476,9 +476,13 @@ async function uploadGalleryPhotos(request, env, tz, folderId) {
   }
 
   const files = [];
+  const thumbs = [];
   for (const pair of form.entries()) {
     const v = pair[1];
-    if (v && typeof v === "object" && typeof v.arrayBuffer === "function") files.push(v);
+    if (!v || typeof v !== "object" || typeof v.arrayBuffer !== "function") continue;
+    /* 前端按「原图、缩略图」成对 append，两条队列各自保序，靠下标配对 */
+    if (pair[0] === "thumb") thumbs.push(v);
+    else files.push(v);
   }
   if (!files.length) return L.fail("没有收到图片");
   const totalBytes = files.reduce(function (sum, f) { return sum + (Number(f.size) || 0); }, 0);
@@ -490,9 +494,11 @@ async function uploadGalleryPhotos(request, env, tz, folderId) {
   const title = L.clean(form.get("title") || "", 120);
   const saved = [];
   const skipped = [];
-  for (const file of files) {
+  const pairedThumbs = thumbs.length === files.length ? thumbs : [];
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
     try {
-      saved.push(await saveGalleryImage(env, tz, file, parentId || "", category ? category.id : "", title));
+      saved.push(await saveGalleryImage(env, tz, file, parentId || "", category ? category.id : "", title, pairedThumbs[i] || null));
     } catch (e) {
       skipped.push((file.name || "未命名") + "（" + ((e && e.message) || "上传失败") + "）");
     }
@@ -586,7 +592,7 @@ async function compressImage(u8, ext) {
   return { buf: u8, compressed: false, width: dim.width, height: dim.height };
 }
 
-async function saveGalleryImage(env, tz, file, folderId, categoryId, title) {
+async function saveGalleryImage(env, tz, file, folderId, categoryId, title, thumbBlob) {
   const label = file && file.name || "未命名";
   const buf = new Uint8Array(await file.arrayBuffer());
   if (!buf.length) throw new Error("图片为空");
@@ -600,6 +606,10 @@ async function saveGalleryImage(env, tz, file, folderId, categoryId, title) {
   const rel = "media/gallery/" + name;
   await M.putObject(env, rel, compressed.buf, M.mimeOf(name));
 
+  /* 缩略图由浏览器生成（Worker 里没有 Canvas）：480 宽、几十 KB，
+     网格和相册封面用它，避免首屏去拉几十 MB 原图。 */
+  const thumbRel = await storeThumb(env, thumbBlob, name);
+
   const id = L.randomHex(8);
   const ts = L.now();
   const category = await getCategory(env, categoryId);
@@ -611,7 +621,7 @@ async function saveGalleryImage(env, tz, file, folderId, categoryId, title) {
     "(id, folder_id, category_id, title, path, thumb, mime, size, width, height, compressed, origin_name, ord, ts, time) " +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(
-    id, folderId || "", finalCategoryId, L.clean(title, 120), rel, "",
+    id, folderId || "", finalCategoryId, L.clean(title, 120), rel, thumbRel || "",
     M.mimeOf(name), compressed.buf.length, compressed.width, compressed.height,
     compressed.compressed ? 1 : 0, label, ord, ts, L.stamp(ts, tz)
   ).run();
@@ -621,6 +631,23 @@ async function saveGalleryImage(env, tz, file, folderId, categoryId, title) {
     await env.DB.prepare("UPDATE gallery_folders SET cover = ? WHERE id = ?").bind(rel, folderId).run();
   }
   return rowToPhoto((await getPhoto(env, id)));
+}
+
+/* 保存缩略图：校验是真图片、体积可控，落到 media/gallery/t-<原名>.<ext> */
+const THUMB_LIMIT = 400 * 1024;
+async function storeThumb(env, blob, baseName) {
+  if (!blob || typeof blob.arrayBuffer !== "function") return "";
+  try {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    if (!buf.length || buf.length > THUMB_LIMIT) return "";
+    const ext = M.sniffImage(buf);
+    if (!ext) return "";
+    const rel = "media/gallery/t-" + String(baseName || "thumb").replace(/^media\/gallery\//, "").replace(/\.[^.]+$/, "") + ext;
+    await M.putObject(env, rel, buf, M.mimeOf(rel));
+    return rel;
+  } catch (_) {
+    return "";
+  }
 }
 
 export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
@@ -698,6 +725,34 @@ export async function handleGalleryAPI(request, env, ctx, url, canSeePrivate) {
     if (data.status) return L.fail(data.message || "文件夹不存在", data.status);
     data.unlocked = true;
     return L.ok(data);
+  }
+
+  /* ── 管理员：还没有缩略图的照片（后台「补缩略图」用）── */
+  if (p === "/api/admin/gallery/thumbs/missing" && method === "GET") {
+    if (!(await requireAdmin(env, request))) return L.fail("未登录或会话已过期", 401);
+    const rs = await env.DB.prepare(
+      "SELECT id, path FROM gallery_photos WHERE thumb IS NULL OR thumb = '' ORDER BY ts DESC"
+    ).all();
+    return L.ok({ photos: (rs.results || []).map(function (r) {
+      return { id: r.id, url: "/" + String(r.path || "").replace(/^\/+/, "") };
+    }) });
+  }
+
+  /* ── 管理员：给单张照片补缩略图（浏览器 canvas 生成后 PUT 上来）── */
+  m = /^\/api\/admin\/gallery\/photos\/([A-Za-z0-9]{8,32})\/thumb$/.exec(p);
+  if (m && (method === "POST" || method === "PUT")) {
+    if (!(await requireAdmin(env, request))) return L.fail("未登录或会话已过期", 401);
+    const photo = await getPhoto(env, m[1]);
+    if (!photo) return L.fail("照片不存在", 404);
+    let buf;
+    try { buf = new Uint8Array(await request.arrayBuffer()); } catch (_) { return L.fail("缩略图数据格式错误", 400); }
+    if (!buf.length) return L.fail("缩略图为空", 400);
+    if (buf.length > THUMB_LIMIT) return L.fail("缩略图不能超过 " + Math.round(THUMB_LIMIT / 1024) + "KB", 400);
+    const base = String(photo.path || "").replace(/^media\/gallery\//, "").replace(/\.[^.]+$/, "") || photo.id;
+    const thumbRel = await storeThumb(env, new Blob([buf]), base);
+    if (!thumbRel) return L.fail("不是有效图片", 400);
+    await env.DB.prepare("UPDATE gallery_photos SET thumb = ? WHERE id = ?").bind(thumbRel, photo.id).run();
+    return L.ok({ id: photo.id, thumb: "/" + thumbRel });
   }
 
   /* ── 公开写：照片点赞（同 IP 再点一次即取消）──

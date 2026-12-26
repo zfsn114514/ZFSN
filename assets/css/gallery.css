@@ -11,6 +11,10 @@
 .gallery-crumb:hover{color:var(--text);background:rgba(255,255,255,.06)}
 .gallery-crumb.current{color:var(--text);cursor:default}
 .gallery-crumb-sep{color:var(--line2);font-size:11px}
+/* 补缩略图：只在后台文件夹页签出现，提示还有多少张在用原图当缩略图 */
+.gallery-thumb-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px}
+.gallery-thumb-note{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gallery-thumb-note.warn{color:#ffb86b}
 .gallery-up{margin-left:auto;padding:5px 9px;border:1px dashed var(--line2);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
 .gallery-up:hover,.gallery-up.drop-on{border-color:var(--red);color:var(--text);background:rgba(255,45,74,.08)}
 .gallery-folder{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--surface);cursor:pointer;transition:.18s}
