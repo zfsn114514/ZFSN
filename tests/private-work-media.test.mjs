@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { handleMedia } from "../../src/index.js";
-import { putObject } from "../../src/media.js";
+import { handleMedia } from "../src/index.js";
+import { putObject } from "../src/media.js";
 
 const rows = [
   { private: 0, images: JSON.stringify(["media/works/image/public.png"]), video: "", files: "[]" },
