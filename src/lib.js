@@ -53,17 +53,42 @@ export function fail(msg, status) {
   return json({ ok: false, error: msg }, status || 400);
 }
 
-/** 读 JSON 请求体。超限直接抛，交给调用方转 413。 */
+/** 读 JSON 请求体：同时校验 Content-Length 与实际流量，防止无长度头绕过限制。 */
 export async function readJSON(request, limit) {
-  const len = Number(request.headers.get("content-length") || 0);
-  if (limit && len > limit) {
+  const max = Number(limit) > 0 ? Number(limit) : 0;
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (max && declared > max) {
     const e = new Error("payload too large");
     e.tooBig = true;
     throw e;
   }
   try {
-    return await request.json();
-  } catch (_) {
+    if (!request.body) throw new Error("empty body");
+    const reader = request.body.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      const chunk = part.value instanceof Uint8Array ? part.value : new Uint8Array(part.value);
+      total += chunk.byteLength;
+      if (max && total > max) {
+        try { await reader.cancel(); } catch (_) {}
+        const e = new Error("payload too large");
+        e.tooBig = true;
+        throw e;
+      }
+      chunks.push(chunk);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (error) {
+    if (error && error.tooBig) throw error;
     const e = new Error("bad json");
     throw e;
   }
@@ -123,12 +148,12 @@ export function isPrivateIP(ip) {
 
 export async function rateAllow(env, key, limit, windowMs) {
   const ts = now();
-  const row = await env.DB.prepare(
-    "SELECT COUNT(*) AS c FROM rate WHERE k = ? AND ts > ?"
-  ).bind(key, ts - windowMs).first();
-  if ((row && row.c ? row.c : 0) >= limit) return false;
-  await env.DB.prepare("INSERT INTO rate (k, ts) VALUES (?, ?)").bind(key, ts).run();
-  return true;
+  // 单条条件 INSERT 在 SQLite/D1 中原子执行，避免并发请求同时读到旧计数后全部放行。
+  const result = await env.DB.prepare(
+    "INSERT INTO rate (k, ts) " +
+    "SELECT ?, ? WHERE (SELECT COUNT(*) FROM rate WHERE k = ? AND ts > ?) < ?"
+  ).bind(key, ts, key, ts - windowMs, Math.max(1, Number(limit) || 1)).run();
+  return !!(result && result.meta && Number(result.meta.changes) > 0);
 }
 
 /** 清掉一小时前的计数行，避免表无限增长。用 waitUntil 异步跑，不挡响应。 */
