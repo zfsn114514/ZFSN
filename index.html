@@ -116,22 +116,40 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="assets/css/app.b9fb18dc.css">
+<link rel="stylesheet" href="assets/css/app.a5e95516.css">
 <link rel="stylesheet" href="assets/css/markdown.32a99c4e.css">
 <!-- 四个主题包由 appearance.js 按需动态加载（见 assets/js/appearance.js），此处不再静态预载。 -->
 <link rel="stylesheet" href="assets/css/site-experience.e07393eb.css">
-<link rel="stylesheet" href="assets/css/hero-type.css?v=20261213a">
+<link rel="stylesheet" href="assets/css/hero-type.7c9e481c.css">
 <link rel="stylesheet" href="assets/css/guestbook-themes.70445d9c.css">
 <link rel="stylesheet" href="assets/css/visitor-theme.a4dea24c.css">
 <script src="assets/js/site-settings-browser.8f4959e0.js"></script>
 <script src="assets/js/theme-sync.js?v=20261213b"></script>
 <script src="assets/js/appearance.4c9a66c9.js"></script>
-<script defer src="assets/js/block/textures.js?v=20261213c"></script>
-<script defer src="assets/js/block/sfx.js?v=20261213c"></script>
-<script defer src="assets/js/block/theme.js?v=20261213o"></script>
+<script>
+/* 方块主题脚本：只在当前访客主题为 blockcraft / sakura 时才加载，
+ * 其余主题跳过，省掉约 32KB JS 的下载 + 解析（18KB blockcraft + 14KB 其余）。
+ * 读 localStorage 而不是 Cookie，是因为这段在 theme-sync.js 之后执行，
+ * theme-sync.js 已经把 Cookie 同步回 localStorage 了。 */
+(function(){
+  var k = 'zfsn_visitor_theme_v1';
+  var t;
+  try { t = localStorage.getItem(k); } catch(_){}
+  if (t !== 'blockcraft' && t !== 'sakura') return;
+  var v = '20261213c';
+  var vo = '20261213o';
+  ['assets/js/block/textures.js?v='+v,
+   'assets/js/block/sfx.js?v='+v,
+   'assets/js/block/theme.js?v='+vo].forEach(function(src){
+    var s = document.createElement('script');
+    s.defer = true; s.src = src;
+    document.head.appendChild(s);
+  });
+})();
+</script>
 <link rel="stylesheet" href="assets/css/guest-media.c4f8d2a0.css">
-<link rel="stylesheet" href="assets/css/gallery.css?v=20261213c">
-<link rel="stylesheet" href="assets/css/image-viewer.css?v=20261219a">
+<link rel="stylesheet" href="assets/css/gallery.e39edd37.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="assets/css/image-viewer.6f628b95.css" media="print" onload="this.media='all'">
 <style>.dd-only{display:none!important}</style>
 </head>
 <!-- data-page 标记当前页，供弹幕层判断"是否只在首页显示"。
@@ -542,8 +560,17 @@
         <button type="button" class="btn primary" id="gf-create">新建文件夹</button>
       </div>
       <div class="gallery-breadcrumb" id="gf-breadcrumb" aria-label="管理路径"></div>
-      <div class="gallery-admin-hint">拖动左侧 ⋮⋮ 手柄排序；拖到文件夹中央可移入，拖到“移到上一层”可移出。双击文件夹进入。</div>
+      <div class="gallery-admin-hint">整行可拖：拖到文件夹行中间 = 移入，拖到行间 = 排序，拖到上方路径 = 移到那一层。点「移动」可一步移到任意文件夹；勾选左侧可批量移动或删除。双击文件夹进入。</div>
       <div id="gf-list" class="gallery-admin-list"></div>
+      <div class="gallery-batch" id="gf-batch" hidden>
+        <label class="gallery-batch-all"><input type="checkbox" id="gf-batch-all"> 全选</label>
+        <span class="gallery-batch-count" id="gf-batch-count">已选 0 项</span>
+        <div class="gallery-batch-actions">
+          <button type="button" class="btn sm" id="gf-batch-move">移动到…</button>
+          <button type="button" class="btn sm danger" id="gf-batch-del">删除</button>
+          <button type="button" class="btn sm ghost" id="gf-batch-clear">取消选择</button>
+        </div>
+      </div>
     </section>
 
     <section class="gallery-admin-pane" id="gadmin-categories" hidden>
@@ -1007,11 +1034,11 @@
   <script defer src="assets/vendor/dompurify-3.3.3.js"></script>
   <script defer src="assets/js/markdown.42400e06.js"></script>
   <script defer src="assets/js/app.d811f85e.js"></script>
-<script defer src="assets/js/hero-typewriter.js?v=20261213a"></script>
-  <script defer src="assets/js/gallery.js?v=20261219a"></script>
+<script defer src="assets/js/hero-typewriter.955691d0.js"></script>
+  <script defer src="assets/js/gallery.ce08837c.js"></script>
   <script defer src="assets/js/visitor-theme.21a53d5d.js"></script>
   <script defer src="assets/js/guest-media.4168334e.js"></script>
-  <script defer src="assets/js/image-viewer.js?v=20261219a"></script>
+  <script defer src="assets/js/image-viewer.0cf267b1.js"></script>
   <script defer src="assets/js/danmaku.de1add44.js"></script>
 
   <!--

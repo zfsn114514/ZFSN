@@ -5,7 +5,10 @@
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
-  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  /* 第二个参数可选：限定在某个容器内查询。
+     漏掉它会让「每行各自绑定按钮」变成「每个按钮被绑 N 次」——点一次的移动
+     会弹出 N 个对话框（N = 当前层级的条目数）。 */
+  var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
   var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
   var state = {
     categories: [],
@@ -20,6 +23,8 @@
     adminParent: "",
     adminItems: [],
     adminBreadcrumb: [{ id: "", name: "相册" }],
+    /* 后台多选：键是 "kind:id"，切层级或操作完成后清空 */
+    adminSelected: {},
     editFolderId: "",
     uploadFolder: "",
     uploading: false,
@@ -1073,10 +1078,11 @@
     var crumbs = state.adminBreadcrumb || [{ id: "", name: "相册" }];
     var parent = crumbs.length > 1 ? crumbs[crumbs.length - 2].id : "";
     box.innerHTML = '<button type="button" class="gallery-crumb' + (state.adminParent ? "" : " current") +
-      '" data-admin-crumb="">相册</button>' +
+      '" data-admin-crumb="" data-drop-parent="">相册</button>' +
       crumbs.slice(1).map(function (c, i) {
         return '<span class="gallery-crumb-sep">/</span><button type="button" class="gallery-crumb' +
-          (i === crumbs.length - 2 ? " current" : "") + '" data-admin-crumb="' + esc(c.id) + '">' + esc(c.name) + "</button>";
+          (i === crumbs.length - 2 ? " current" : "") + '" data-admin-crumb="' + esc(c.id) +
+          '" data-drop-parent="' + esc(c.id) + '">' + esc(c.name) + "</button>";
       }).join("") +
       (state.adminParent ? '<button type="button" class="gallery-up" id="gf-up" data-drop-parent="' + esc(parent) + '">↑ 移到上一层</button>' : "");
     $$("[data-admin-crumb]", box).forEach(function (btn) {
@@ -1098,7 +1104,9 @@
       ? folderTitle(item)
       : (formatSize(item.size) + (item.width ? " · " + item.width + "×" + item.height : ""));
     var lock = Number(item.effectivePrivate || item.private) ? " 🔒" : "";
-    return '<div class="gallery-admin-entry" data-kind="' + esc(item.kind) + '" data-id="' + esc(item.id) + '" data-index="' + index + '">' +
+    return '<div class="gallery-admin-entry" data-kind="' + esc(item.kind) + '" data-id="' + esc(item.id) +
+      '" data-name="' + esc(title) + '" data-index="' + index + '">' +
+      '<label class="gallery-pick" title="选择这一项"><input type="checkbox" data-pick="1"' + (isSelected(item) ? " checked" : "") + '></label>' +
       '<button type="button" class="gallery-drag-handle" data-drag="1" aria-label="拖动排序">⋮⋮</button>' +
       '<div class="gallery-admin-thumb">' + cover + "</div>" +
       '<div class="gallery-admin-item-body"><b>' + esc(title) + lock + "</b><small>" + esc(meta) + "</small></div>" +
@@ -1106,11 +1114,12 @@
         (isFolder ? '<button type="button" class="btn sm" data-act="open">打开</button>' +
           '<button type="button" class="btn sm" data-act="upload">上传</button>' +
           '<button type="button" class="btn sm" data-act="edit">编辑</button>' +
+          '<button type="button" class="btn sm" data-act="move">移动</button>' +
           '<button type="button" class="btn sm danger" data-act="delete-folder">删除</button>'
           : '<button type="button" class="btn sm" data-act="view">查看</button>' +
+            '<button type="button" class="btn sm" data-act="move">移动</button>' +
             '<button type="button" class="btn sm danger" data-act="delete-photo">删除</button>') +
       "</div>" +
-      (isFolder ? '<span class="gallery-admin-drop-into" data-drop-into="' + esc(item.id) + '">放入此文件夹</span>' : "") +
       "</div>";
   }
 
@@ -1123,6 +1132,11 @@
     $$("#gf-list .gallery-admin-entry").forEach(function (row) {
       var kind = row.dataset.kind;
       var id = row.dataset.id;
+      var pick = row.querySelector("[data-pick]");
+      if (pick) {
+        pick.addEventListener("click", function (e) { e.stopPropagation(); });
+        pick.addEventListener("change", function () { toggleSelect(kind, id, pick.checked); });
+      }
       $$("button[data-act]", row).forEach(function (btn) {
         btn.addEventListener("click", function (e) {
           e.stopPropagation();
@@ -1131,6 +1145,10 @@
           if (act === "upload") openUpload(id);
           if (act === "edit") editFolder(id);
           if (act === "delete-folder") deleteFolder(id);
+          if (act === "move") {
+            var rowItem = state.adminItems.find(function (x) { return x.kind === kind && x.id === id; });
+            if (rowItem) openMoveDialog([rowItem]);
+          }
           if (act === "view") {
             var photo = state.adminItems.find(function (x) { return x.kind === "photo" && x.id === id; });
             if (photo) openLightbox(photo);
@@ -1139,12 +1157,16 @@
         });
       });
       row.addEventListener("dblclick", function (e) {
-        if (kind === "folder" && !e.target.closest("button")) { state.adminParent = id; resetFolderEditor(); loadAdminBrowse(id); }
+        if (kind === "folder" && !e.target.closest("button, label, input")) {
+          state.adminParent = id; resetFolderEditor(); loadAdminBrowse(id);
+        }
       });
     });
+    syncBatchBar();
   }
 
   async function loadAdminBrowse(parentId) {
+    state.adminSelected = {};
     var parent = parentId == null ? state.adminParent : parentId;
     var d = await adminApi("/api/admin/gallery/browse?parent=" + encodeURIComponent(parent || ""));
     state.adminParent = (d && d.parent && d.parent.id) || "";
@@ -1172,14 +1194,327 @@
     renderUploadFolders();
   }
 
+  /* ═══ 选择 / 批量操作 ═══
+     勾选左侧复选框即可多选；批量条固定在列表下方，只在有选中项时出现。 */
+  function selKey(kind, id) { return kind + ":" + id; }
+  function isSelected(item) { return !!state.adminSelected[selKey(item.kind, item.id)]; }
+
+  function selectedItems() {
+    return (state.adminItems || []).filter(function (x) { return state.adminSelected[selKey(x.kind, x.id)]; });
+  }
+
+  function toggleSelect(kind, id, on) {
+    var key = selKey(kind, id);
+    if (on) state.adminSelected[key] = true;
+    else delete state.adminSelected[key];
+    syncBatchBar();
+  }
+
+  function setAllSelected(on) {
+    state.adminSelected = {};
+    if (on) {
+      (state.adminItems || []).forEach(function (x) { state.adminSelected[selKey(x.kind, x.id)] = true; });
+    }
+    renderAdminEntries();
+  }
+
+  function syncBatchBar() {
+    var bar = $("#gf-batch");
+    if (!bar) return;
+    var items = selectedItems();
+    var total = (state.adminItems || []).length;
+    bar.hidden = items.length === 0;
+    var count = $("#gf-batch-count");
+    if (count) count.textContent = "已选 " + items.length + " / " + total + " 项";
+    var all = $("#gf-batch-all");
+    if (all) {
+      all.checked = items.length > 0 && items.length === total;
+      all.indeterminate = items.length > 0 && items.length < total;
+    }
+    var del = $("#gf-batch-del");
+    if (del) {
+      var onlyPhotos = items.length > 0 && items.every(function (x) { return x.kind === "photo"; });
+      del.textContent = onlyPhotos ? "删除照片" : "删除";
+    }
+  }
+
+  /* ═══ 移动到…：目标文件夹树 ═══
+     比拖拽更确定：任意层级一步到位，触屏也能用；跨私密边界先确认再动。 */
+  function folderById(id) {
+    return (state.folders || []).find(function (f) { return f.id === id; }) || null;
+  }
+
+  function folderPrivate(id) {
+    if (!id) return 0;
+    var f = folderById(id);
+    return f && Number(f.effectivePrivate || f.private) ? 1 : 0;
+  }
+
+  function folderTreeRows() {
+    var byParent = {};
+    (state.folders || []).forEach(function (f) {
+      var key = f.parentId || "";
+      (byParent[key] = byParent[key] || []).push(f);
+    });
+    Object.keys(byParent).forEach(function (k) {
+      byParent[k].sort(function (a, b) {
+        return (Number(a.order) - Number(b.order)) || (Number(a.ts) - Number(b.ts));
+      });
+    });
+    var out = [];
+    function walk(pid, depth) {
+      (byParent[pid] || []).forEach(function (f) {
+        out.push({ folder: f, depth: depth });
+        walk(f.id, depth + 1);
+      });
+    }
+    walk("", 0);
+    return out;
+  }
+
+  function itemPrivate(item) {
+    if (item.kind === "folder") return folderPrivate(item.id);
+    return folderPrivate(state.adminParent || "");
+  }
+
+  async function performMove(items, targetId, label) {
+    try {
+      for (var i = 0; i < items.length; i++) {
+        await adminApi("/api/admin/gallery/move", {
+          method: "POST",
+          body: JSON.stringify({ kind: items[i].kind, id: items[i].id, parentId: targetId || "" })
+        });
+      }
+    } catch (e) {
+      /* 批量移动可能只成功了一部分：先把列表拉回真实状态再报错 */
+      try { await refreshGalleryAll(); } catch (_) {}
+      throw e;
+    }
+    state.adminSelected = {};
+    await refreshGalleryAll();
+    toast("已移动到「" + label + "」");
+  }
+
+  function openMoveDialog(items) {
+    items = (items || []).filter(Boolean);
+    if (!items.length) return;
+    var movedFolders = items.filter(function (x) { return x.kind === "folder"; });
+    var plain = items.map(function (x) {
+      return {
+        kind: x.kind,
+        id: x.id,
+        name: x.kind === "folder" ? (x.name || "文件夹") : (x.title || x.originName || "照片")
+      };
+    });
+    var curParent = state.adminParent || "";
+    var chosen = null;
+
+    var mask = document.createElement("div");
+    mask.className = "gallery-confirm-mask";
+    var rows = ['<button type="button" class="gallery-move-target' + (curParent ? "" : " current") +
+      '" data-target=""' + (curParent ? "" : " disabled") + '><span>相册根目录</span><small>公开</small></button>'];
+    folderTreeRows().forEach(function (node) {
+      var f = node.folder;
+      if (movedFolders.some(function (mf) { return mf.id === f.id || folderUnder(f.id, mf.id); })) return;
+      var priv = Number(f.effectivePrivate || f.private) ? 1 : 0;
+      rows.push('<button type="button" class="gallery-move-target' + (f.id === curParent ? " current" : "") +
+        '" data-target="' + esc(f.id) + '" data-private="' + priv + '"' + (f.id === curParent ? " disabled" : "") + ">" +
+        '<span style="padding-left:' + (node.depth * 14) + 'px">' + esc(f.name) + "</span>" +
+        "<small>" + (priv ? "🔒 私密" : "公开") + "</small></button>");
+    });
+
+    mask.innerHTML = '<div class="gallery-confirm" role="dialog" aria-modal="true" aria-label="移动到">' +
+      "<h3>移动到…</h3>" +
+      "<p>选中的 " + plain.length + " 项：" +
+      esc(plain.slice(0, 3).map(function (x) { return x.name; }).join("、")) +
+      (plain.length > 3 ? " 等" : "") + "</p>" +
+      '<div class="gallery-move-tree">' + rows.join("") + "</div>" +
+      '<div class="gallery-move-new"><input type="text" maxlength="60" placeholder="或在选中位置新建文件夹并移入">' +
+      '<button type="button" class="btn" data-new="1">新建并移入</button></div>' +
+      '<p class="gallery-move-warn" hidden></p>' +
+      '<div class="gallery-confirm-actions">' +
+      '<button type="button" class="btn ghost" data-close="1">取消</button>' +
+      '<button type="button" class="btn primary" data-go="1" disabled>移动到这里</button>' +
+      "</div></div>";
+
+    function close() { if (mask.parentNode) mask.parentNode.removeChild(mask); }
+
+    function crossing() {
+      if (chosen === null) return [];
+      var priv = chosen ? folderPrivate(chosen) : 0;
+      return plain.filter(function (it) { return itemPrivate(it) !== priv; });
+    }
+
+    function paint() {
+      $$(".gallery-move-target", mask).forEach(function (b) {
+        b.classList.toggle("on", chosen !== null && (b.dataset.target || "") === chosen);
+      });
+      var goBtn = mask.querySelector("[data-go]");
+      if (goBtn) goBtn.disabled = chosen === null;
+      var warn = mask.querySelector(".gallery-move-warn");
+      if (!warn) return;
+      var cross = crossing();
+      if (!cross.length) { warn.hidden = true; warn.textContent = ""; return; }
+      warn.hidden = false;
+      warn.textContent = (chosen ? folderPrivate(chosen) : 0)
+        ? "目标是私密文件夹（或私密文件夹里的子目录）：移动后这些内容在前台会隐藏，需要输 PIN 解锁才能看到。"
+        : "目标位置是公开的：移动后这些内容（包括原本在私密文件夹里的）在前台会直接公开可见。";
+    }
+
+    async function go() {
+      if (chosen === null) return;
+      if (crossing().length && !(await askConfirm((chosen ? folderPrivate(chosen) : 0)
+        ? "这些内容会进入私密区域，前台将隐藏。确定继续？"
+        : "这些内容会变成公开可见。确定继续？", {
+        title: "跨私密边界移动", ok: "继续"
+      }))) return;
+      var label = chosen ? ((folderById(chosen) || {}).name || "目标文件夹") : "相册根目录";
+      var goBtn = mask.querySelector("[data-go]");
+      if (goBtn) goBtn.disabled = true;
+      try {
+        await performMove(plain, chosen, label);
+        close();
+      } catch (err) {
+        if (goBtn) goBtn.disabled = false;
+        toast(err && err.message ? err.message : "移动失败", true);
+      }
+    }
+
+    async function createAndMove() {
+      var input = mask.querySelector(".gallery-move-new input");
+      var name = (input && input.value || "").trim();
+      if (!name) { toast("先填写文件夹名称", true); if (input) input.focus(); return; }
+      var parent = chosen === null ? "" : chosen;
+      var btn = mask.querySelector("[data-new]");
+      if (btn) btn.disabled = true;
+      try {
+        var d = await adminApi("/api/admin/gallery/folders", {
+          method: "POST",
+          body: JSON.stringify({ name: name, parentId: parent })
+        });
+        var nf = d && d.folder;
+        if (!nf) throw new Error("新建文件夹失败");
+        if (plain.some(function (it) { return itemPrivate(it) !== folderPrivate(parent); }) &&
+          !(await askConfirm(folderPrivate(parent)
+            ? "新文件夹在私密区域内，移动后前台隐藏。确定继续？"
+            : "新文件夹是公开的，这些内容会公开可见。确定继续？", {
+            title: "跨私密边界移动", ok: "继续"
+          }))) {
+          if (btn) btn.disabled = false;
+          return;
+        }
+        await performMove(plain, nf.id, nf.name || name);
+        close();
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        toast(err && err.message ? err.message : "新建文件夹失败", true);
+      }
+    }
+
+    mask.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-target]");
+      if (t) { if (!t.disabled) { chosen = t.dataset.target || ""; paint(); } return; }
+      if (e.target.closest("[data-close]")) { close(); return; }
+      if (e.target.closest("[data-new]")) { createAndMove(); return; }
+      if (e.target.closest("[data-go]")) { go(); return; }
+      if (e.target === mask) close();
+    });
+    var nameInput = mask.querySelector(".gallery-move-new input");
+    if (nameInput) {
+      nameInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); createAndMove(); }
+      });
+    }
+    document.body.appendChild(mask);
+    paint();
+  }
+
+  /* 统一的确认框：和「删除文件夹」用的是同一套 .gallery-confirm 样式。
+     原生 confirm() 在深色界面里会弹系统白框，还会卡住浏览器自动化测试，
+     所以这里全部改成页面内的模态框。返回 Promise<boolean>。 */
+  function askConfirm(message, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var mask = document.createElement("div");
+      mask.className = "gallery-confirm-mask";
+      mask.innerHTML = '<div class="gallery-confirm" role="dialog" aria-modal="true">' +
+        "<h3>" + esc(opts.title || "确认操作") + "</h3>" +
+        "<p>" + esc(message) + "</p>" +
+        '<div class="gallery-confirm-actions">' +
+        '<button type="button" class="btn ghost" data-no="1">取消</button>' +
+        '<button type="button" class="btn ' + (opts.danger ? "danger" : "primary") + '" data-yes="1">' +
+        esc(opts.ok || "确定") + "</button>" +
+        "</div></div>";
+      document.body.appendChild(mask);
+
+      function onKey(e) {
+        if (e.key === "Escape" && !document.querySelector(".gallery-move-tree")) {
+          e.preventDefault();
+          done(false);
+        }
+      }
+      function done(v) {
+        document.removeEventListener("keydown", onKey);
+        if (mask.parentNode) mask.parentNode.removeChild(mask);
+        resolve(v);
+      }
+      document.addEventListener("keydown", onKey);
+      mask.addEventListener("click", function (e) {
+        if (e.target.closest("[data-yes]")) { done(true); return; }
+        if (e.target.closest("[data-no]") || e.target === mask) { done(false); }
+      });
+    });
+  }
+
+  async function deleteSelected() {
+    var items = selectedItems();
+    if (!items.length) return;
+    var photos = items.filter(function (x) { return x.kind === "photo"; });
+    var folders = items.filter(function (x) { return x.kind === "folder"; });
+    if (photos.length && !(await askConfirm("删除选中的 " + photos.length + " 张照片？此操作不可恢复。", {
+      title: "删除照片", ok: "删除", danger: true
+    }))) return;
+    if (folders.length && !(await askConfirm("选中的 " + folders.length + " 个文件夹需要逐个选择「连同删除」或「移到上一层」，继续？", {
+      title: "删除文件夹", ok: "继续"
+    }))) return;
+    try {
+      for (var i = 0; i < photos.length; i++) {
+        await adminApi("/api/admin/gallery/photos/" + photos[i].id, { method: "DELETE" });
+      }
+      for (var j = 0; j < folders.length; j++) {
+        var fid = folders[j].id;
+        var f = folderById(fid);
+        if (!f) continue;
+        var mode = await askDeleteMode(f);
+        if (!mode) continue;
+        if (folderUnder(state.adminParent, fid)) state.adminParent = f.parentId || "";
+        await adminApi("/api/admin/gallery/folders/" + fid + "?mode=" + encodeURIComponent(mode), { method: "DELETE" });
+      }
+      state.adminSelected = {};
+      await refreshGalleryAll();
+      toast("已删除选中项");
+    } catch (e) { toast(e.message || "删除失败", true); }
+  }
+
   /* ═══ 后台拖拽：鼠标和触屏共用 Pointer Events ═══
-     规则：拖到文件夹中央的「放入」区 = 移入；拖到条目上下缝隙 = 同层排序；
-     拖到面包屑「移到上一层」= 移出。排序/移动都写回 D1，刷新后保持。 */
+     整行都能拖：拖到文件夹行中间 = 移入；拖到行上下 1/4 = 同层排序；
+     拖到面包屑（含「移到上一层」）= 移到那个层级。排序/移动都写回 D1，刷新后保持。 */
   var dragState = null;
   var dropTarget = null;
 
-  function dragPlaceholder() {
-    return $("#gallery-admin-placeholder");
+  function setDragGhost(text, x, y) {
+    var g = $("#gallery-drag-ghost");
+    if (!g) {
+      if (!text) return;
+      g = document.createElement("div");
+      g.id = "gallery-drag-ghost";
+      document.body.appendChild(g);
+    }
+    if (!text) { g.hidden = true; return; }
+    g.hidden = false;
+    g.textContent = text;
+    if (x != null) g.style.left = (x + 14) + "px";
+    if (y != null) g.style.top = (y + 12) + "px";
   }
 
   function clearAdminDrop() {
@@ -1187,20 +1522,31 @@
     if (list) list.classList.remove("is-dragging");
     $$(".gallery-admin-entry.dragging", document).forEach(function (el) { el.classList.remove("dragging"); });
     $$(".gallery-admin-entry.drop-into", document).forEach(function (el) { el.classList.remove("drop-into"); });
-    $$(".gallery-admin-drop-into.on", document).forEach(function (el) { el.classList.remove("on"); });
-    var up = $("#gf-up"); if (up) up.classList.remove("drop-on");
-    var ph = dragPlaceholder(); if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
+    $$("[data-drop-parent].drop-on", document).forEach(function (el) { el.classList.remove("drop-on"); });
+    var ph = $("#gallery-admin-placeholder");
+    if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
+    setDragGhost("");
     dropTarget = null;
+  }
+
+  /* 拖到列表上下边缘时自动滚动：先找最近的可滚动祖先 */
+  function scrollHostOf(el) {
+    var n = el && el.parentNode;
+    while (n && n !== document.body) {
+      var st = window.getComputedStyle(n);
+      if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 4) return n;
+      n = n.parentNode;
+    }
+    return null;
   }
 
   function adminDropAt(x, y) {
     var els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
-    var up = els.map(function (el) { return el.closest && el.closest("[data-drop-parent]"); }).filter(Boolean)[0];
-    if (up && dragState) return { type: "parent", parentId: up.dataset.dropParent || "" };
-    var into = els.map(function (el) { return el.closest && el.closest("[data-drop-into]"); }).filter(Boolean)[0];
-    if (into && dragState) {
-      var folderId = into.dataset.dropInto;
-      if (folderId !== dragState.id) return { type: "into", folderId: folderId, el: into.closest(".gallery-admin-entry") };
+    var crumb = els.map(function (el) { return el.closest && el.closest("[data-drop-parent]"); }).filter(Boolean)[0];
+    if (crumb && dragState) {
+      var pid = crumb.dataset.dropParent || "";
+      if (pid === (state.adminParent || "")) return { type: "noop" };
+      return { type: "parent", parentId: pid, label: (crumb.textContent || "").trim(), el: crumb };
     }
     var ph = els.filter(function (el) { return el.id === "gallery-admin-placeholder"; })[0];
     if (ph) {
@@ -1209,15 +1555,19 @@
       var next = ph.nextElementSibling;
       if (next && next.matches && next.matches(".gallery-admin-entry")) return { type: "reorder", row: next, after: false };
     }
-    var row = els.map(function (el) { return el.closest && el.closest(".gallery-admin-entry"); })
-      .filter(Boolean).filter(function (el) { return !dragState || el.dataset.id !== dragState.id || el.dataset.kind !== dragState.kind; })[0];
+    var row = els.map(function (el) { return el.closest && el.closest(".gallery-admin-entry"); }).filter(Boolean)[0];
     if (!row) return null;
+    if (dragState && row.dataset.kind === dragState.kind && row.dataset.id === dragState.id) return null;
     var rect = row.getBoundingClientRect();
-    var after = y > rect.top + rect.height / 2;
-    return { type: "reorder", row: row, after: after };
+    var ratio = rect.height ? (y - rect.top) / rect.height : 0.5;
+    if (row.dataset.kind === "folder" && ratio > 0.28 && ratio < 0.72 &&
+      !(dragState && dragState.kind === "folder" && folderUnder(row.dataset.id, dragState.id))) {
+      return { type: "into", folderId: row.dataset.id, name: row.dataset.name || "文件夹", el: row };
+    }
+    return { type: "reorder", row: row, after: ratio > 0.5 };
   }
 
-  function paintAdminDrop(target) {
+  function paintAdminDrop(target, x, y) {
     clearAdminDrop();
     if (!target) return;
     var list = $("#gf-list");
@@ -1225,16 +1575,19 @@
     var dragging = dragState && dragState.item;
     if (dragging) dragging.classList.add("dragging");
     if (target.type === "parent") {
-      var up = $("#gf-up"); if (up) up.classList.add("drop-on");
+      if (target.el) target.el.classList.add("drop-on");
+      setDragGhost("移到「" + (target.label || "上一层") + "」", x, y);
       dropTarget = target;
       return;
     }
     if (target.type === "into") {
-      if (target.el) {
-        target.el.classList.add("drop-into");
-        var zone = target.el.querySelector(".gallery-admin-drop-into");
-        if (zone) zone.classList.add("on");
-      }
+      if (target.el) target.el.classList.add("drop-into");
+      setDragGhost("移入「" + (target.name || "文件夹") + "」", x, y);
+      dropTarget = target;
+      return;
+    }
+    if (target.type === "noop") {
+      setDragGhost("已经在当前层级", x, y);
       dropTarget = target;
       return;
     }
@@ -1246,20 +1599,21 @@
     ph.textContent = "放到这里";
     if (target.after) row.parentNode.insertBefore(ph, row.nextSibling);
     else row.parentNode.insertBefore(ph, row);
+    setDragGhost("调整到此处", x, y);
     dropTarget = target;
   }
 
   function onDragPointerDown(e) {
-    var handle = e.target.closest && e.target.closest("[data-drag]");
-    if (!handle) return;
-    var item = handle.closest(".gallery-admin-entry");
-    if (!item || (e.button != null && e.button !== 0)) return;
+    var item = e.target.closest && e.target.closest(".gallery-admin-entry");
+    if (!item) return;
+    /* 按钮、复选框、链接不参与拖拽：点「移动」「删除」时不能被当成拖动 */
+    if (e.target.closest("button, a, input, label, select, textarea")) return;
+    if (e.button != null && e.button !== 0) return;
     dragState = {
       item: item, kind: item.dataset.kind, id: item.dataset.id,
-      pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, handle: handle
+      pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, handle: item
     };
-    try { handle.setPointerCapture(e.pointerId); } catch (_) {}
-    e.preventDefault();
+    try { item.setPointerCapture(e.pointerId); } catch (_) {}
   }
 
   function onDragPointerMove(e) {
@@ -1272,7 +1626,15 @@
       document.body.classList.add("gallery-dragging");
     }
     e.preventDefault();
-    paintAdminDrop(adminDropAt(e.clientX, e.clientY));
+    var host = scrollHostOf($("#gf-list"));
+    if (host) {
+      var hr = host.getBoundingClientRect();
+      if (e.clientY < hr.top + 52) host.scrollTop -= 16;
+      else if (e.clientY > hr.bottom - 52) host.scrollTop += 16;
+    }
+    var target = adminDropAt(e.clientX, e.clientY);
+    paintAdminDrop(target, e.clientX, e.clientY);
+    if (!target) setDragGhost("拖到文件夹上移入，拖到行间排序", e.clientX, e.clientY);
   }
 
   async function finishAdminDrag(e) {
@@ -1285,7 +1647,8 @@
     try { st.handle.releasePointerCapture(st.pointerId); } catch (_) {}
     dragState = null;
     if (!wasActive) return;
-    if (!target) return;
+    if (!target) { toast("没有放到可接收的位置：拖到文件夹上可移入，拖到行间可排序", true); return; }
+    if (target.type === "noop") return;
 
     try {
       if (target.type === "parent") {
@@ -1295,6 +1658,7 @@
           body: JSON.stringify({ kind: st.kind, id: st.id, parentId: target.parentId || "" })
         });
         await refreshGalleryAll();
+        toast("已移到「" + (target.label || "上一层") + "」");
         return;
       }
       if (target.type === "into") {
@@ -1304,6 +1668,7 @@
           body: JSON.stringify({ kind: st.kind, id: st.id, parentId: target.folderId })
         });
         await refreshGalleryAll();
+        toast("已移入「" + (target.name || "文件夹") + "」");
         return;
       }
       var order = (state.adminItems || []).slice();
@@ -1458,7 +1823,7 @@
   }
 
   async function deletePhoto(id) {
-    if (!confirm("确定删除这张照片吗？此操作不可恢复。")) return;
+    if (!(await askConfirm("确定删除这张照片吗？此操作不可恢复。", { title: "删除照片", ok: "删除", danger: true }))) return;
     try {
       await adminApi("/api/admin/gallery/photos/" + id, { method: "DELETE" });
       await refreshGalleryAll();
@@ -1474,7 +1839,7 @@
   }
 
   async function deleteCategory(id) {
-    if (!confirm("删除分类后，相关照片和文件夹会变为未分类。")) return;
+    if (!(await askConfirm("删除分类后，相关照片和文件夹会变为未分类。", { title: "删除分类", ok: "删除", danger: true }))) return;
     await adminApi("/api/admin/gallery/categories/" + id, { method: "DELETE" });
     await Promise.all([loadCategories(), loadAdminCategories(), loadAdminFolders()]);
   }
@@ -1758,6 +2123,14 @@
       else createFolder();
     });
     $("#gc-create").addEventListener("click", createCategory);
+    var batchAll = $("#gf-batch-all");
+    if (batchAll) batchAll.addEventListener("change", function () { setAllSelected(batchAll.checked); });
+    var batchMove = $("#gf-batch-move");
+    if (batchMove) batchMove.addEventListener("click", function () { openMoveDialog(selectedItems()); });
+    var batchDel = $("#gf-batch-del");
+    if (batchDel) batchDel.addEventListener("click", deleteSelected);
+    var batchClear = $("#gf-batch-clear");
+    if (batchClear) batchClear.addEventListener("click", function () { state.adminSelected = {}; renderAdminEntries(); });
     $("#gphoto-upload").addEventListener("click", uploadPhotos);
     var back = $("#gadmin-back");
     if (back) back.addEventListener("click", function () { switchAdminTab("folders"); });
@@ -1916,9 +2289,27 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
+  /* 惰性初始化：只在用户真正进入相册页时才 init()。
+   * 首屏（首页）不触发，省掉 3 次 API 请求和 DOM 操作，
+   * 大幅减少首屏 TBT。 */
+  var _inited = false;
+  function lazyInit() {
+    if (_inited) return;
+    _inited = true;
     init();
   }
+
+  /* 如果页面打开时 hash 就是 #gallery，立刻初始化；否则等切页事件 */
+  var _hash = (location.hash || "").replace(/^#/, "");
+  if (_hash === "gallery") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", lazyInit);
+    } else {
+      lazyInit();
+    }
+  }
+
+  document.addEventListener("zfsn:page", function (e) {
+    if (e && e.detail && e.detail.page === "gallery") lazyInit();
+  });
 })();

@@ -77,7 +77,7 @@
 .gallery-admin-list{display:grid;gap:10px;margin-top:14px}
 .gallery-admin-item{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 /* 混合管理条目：左侧拖拽手柄 + 缩略图 + 信息 + 操作 */
-.gallery-admin-entry{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .16s,background .16s,transform .16s,opacity .16s}
+.gallery-admin-entry{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .16s,background .16s,transform .16s,opacity .16s;cursor:grab}
 .gallery-admin-entry:hover{border-color:var(--line2);background:var(--surface2)}
 .gallery-admin-entry.dragging{opacity:.2;transform:scale(.985)}
 .gallery-admin-entry.drop-into{border-color:var(--red);background:rgba(255,45,74,.08)}
@@ -89,9 +89,35 @@
 .gallery-drag-handle:active{cursor:grabbing}
 body.gallery-dragging,body.gallery-dragging *{cursor:grabbing!important;user-select:none!important}
 .gallery-admin-hint{margin:8px 0 2px;color:var(--muted);font-size:11px;line-height:1.6}
-.gallery-admin-drop-into{position:absolute;left:34%;right:8px;top:22%;bottom:22%;display:grid;place-items:center;border:1px dashed var(--red);border-radius:8px;background:rgba(255,45,74,.1);color:var(--text);font-size:11px;opacity:0;pointer-events:none;transition:opacity .12s}
-#gf-list.is-dragging .gallery-admin-drop-into{opacity:.4;pointer-events:auto}
-#gf-list.is-dragging .gallery-admin-drop-into.on{opacity:1;background:rgba(255,45,74,.2)}
+.gallery-admin-drop-into{display:none}
+/* 拖拽接收态：整行高亮，提示文字由 #gallery-drag-ghost 跟随指针显示 */
+#gf-list.is-dragging .gallery-admin-entry{user-select:none}
+[data-drop-parent].drop-on{border-color:var(--red)!important;background:rgba(255,45,74,.14);color:var(--text)}
+#gallery-drag-ghost{position:fixed;z-index:9999;pointer-events:none;padding:5px 9px;border:1px solid var(--red);border-radius:7px;background:rgba(18,10,14,.94);color:var(--text);font-size:11px;letter-spacing:.03em;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#gallery-drag-ghost[hidden]{display:none}
+/* 多选 + 批量条 */
+.gallery-pick{display:flex;align-items:center;justify-content:center;width:24px;flex:0 0 24px;cursor:pointer}
+.gallery-pick input{width:15px;height:15px;accent-color:var(--red);cursor:pointer}
+.gallery-batch{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:rgba(12,12,18,.96);box-shadow:0 -12px 30px rgba(0,0,0,.45)}
+.gallery-batch[hidden]{display:none}
+.gallery-batch-all{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer}
+.gallery-batch-all input{width:15px;height:15px;accent-color:var(--red)}
+.gallery-batch-count{flex:1;min-width:90px;font-size:12px;color:var(--text)}
+.gallery-batch-actions{display:flex;gap:8px;flex-wrap:wrap}
+/* 移动到… 对话框 */
+.gallery-move-tree{display:grid;gap:4px;max-height:min(46vh,320px);overflow:auto;margin:10px 0;padding:4px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.22)}
+.gallery-move-target{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);text-align:left;font-size:12.5px;cursor:pointer}
+.gallery-move-target:hover{background:rgba(255,255,255,.05)}
+.gallery-move-target.on{border-color:var(--red);background:rgba(255,45,74,.12)}
+.gallery-move-target[disabled]{opacity:.4;cursor:not-allowed}
+.gallery-move-target small{margin-left:auto;color:var(--muted);font-size:10.5px;white-space:nowrap}
+.gallery-move-new{display:flex;gap:8px;margin-top:10px}
+.gallery-move-new input{flex:1;min-width:0;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#0b0b12;color:var(--text);font-size:12px}
+.gallery-move-warn{margin:10px 0 0;padding:8px 10px;border:1px solid rgba(255,45,74,.42);border-radius:8px;background:rgba(255,45,74,.08);color:#ffc2cb;font-size:11.5px;line-height:1.65}
+.gallery-move-warn[hidden]{display:none}
+/* 确认/移动框里不可点的按钮别继续显示手型光标 */
+.gallery-confirm .btn[disabled]{cursor:not-allowed;opacity:.5}
+.gallery-confirm .btn[disabled]:hover{transform:none;filter:none}
 .gallery-admin-placeholder{display:grid;place-items:center;min-height:54px;border:1px dashed var(--red);border-radius:12px;background:rgba(255,45,74,.07);color:var(--muted);font-size:11px;letter-spacing:.04em}
 /* 删除文件夹：明确二选一，不用 window.confirm 的两段式猜测 */
 .gallery-confirm-mask{position:fixed;inset:0;z-index:260;display:grid;place-items:center;padding:22px;background:rgba(3,3,7,.78);backdrop-filter:blur(6px)}
@@ -102,8 +128,11 @@ body.gallery-dragging,body.gallery-dragging *{cursor:grabbing!important;user-sel
 .gallery-confirm-actions .btn{white-space:nowrap}
 .gallery-admin-item img{width:52px;height:52px;border-radius:9px;object-fit:cover;background:#08080d}
 .gallery-admin-item-body{min-width:0;flex:1}
-.gallery-admin-item-body b{display:block;font-size:13px}
-.gallery-admin-item-body small{display:block;margin-top:3px;color:var(--muted);font-size:11px}
+/* 名称/说明单行省略：原来被右侧五个按钮挤成两三行，行高忽高忽低很难扫读 */
+.gallery-admin-item-body b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gallery-admin-item-body small{display:block;margin-top:3px;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 条目内的按钮比全局 .btn 再小一档，五个动作才排得进一行 */
+.gallery-admin-entry .gallery-admin-actions .btn{padding:5px 9px;font-size:11.5px;line-height:1.25;white-space:nowrap}
 .gallery-admin-actions{display:flex;gap:7px;flex-wrap:wrap}
 .gallery-admin-tabs{display:flex;gap:6px;margin:16px 0}
 .gallery-admin-tabs button{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
@@ -208,7 +237,6 @@ body.gallery-dragging,body.gallery-dragging *{cursor:grabbing!important;user-sel
   .gallery-admin-row input[type=text],.gallery-admin-row select{min-width:120px}
   .gallery-admin-entry{flex-wrap:wrap}
   .gallery-admin-entry .gallery-admin-actions{width:100%;justify-content:flex-end}
-  .gallery-admin-drop-into{left:30%;right:6px}
 }
 
 /* ══ 照片显示尺寸切换（小 / 中 / 大）══

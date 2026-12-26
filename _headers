@@ -346,7 +346,7 @@
 /assets/js/admin-studio.5db594fe.js
   Cache-Control: public, max-age=31536000, immutable
 
-/assets/css/app.b9fb18dc.css
+/assets/css/app.a5e95516.css
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/css/markdown.32a99c4e.css
@@ -386,6 +386,24 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/js/typing.de6108f9.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/gallery.ce08837c.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/image-viewer.0cf267b1.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/hero-typewriter.955691d0.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/css/gallery.e39edd37.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/css/image-viewer.6f628b95.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/css/hero-type.7c9e481c.css
   Cache-Control: public, max-age=31536000, immutable
 
 # ── 战绩榜（/records/，游戏公开记录）──────────────────────────
