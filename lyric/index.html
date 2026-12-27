@@ -121,6 +121,8 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
 .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#c8ccd8;
   padding:5px 0;cursor:pointer;user-select:none}
 .chk input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.chk.off{opacity:.4;cursor:not-allowed}
+.chk.off input{cursor:not-allowed}
 .hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
 .divider{height:1px;background:var(--line);margin:16px 0 14px}
 .sec-title{
@@ -139,17 +141,18 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
 .labelBox{transform:scale(var(--zoom,2.2));transform-origin:center center;
   transition:transform .12s var(--ease);will-change:transform}
 .label{
-  width:50mm;height:70mm;background:#fff;color:#000;
+  width:48mm;height:70mm;background:#fff;color:#000;
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;position:relative;border-radius:1.2mm;
   box-shadow:0 20px 50px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.1);
   font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;
 }
-/* 小抄模式：文字靠左上排，块级布局才不会被 flex 居中 */
+/* 小抄模式：文字靠左上排，块级布局才不会被 flex 居中；满格密排：两端对齐 + 负字距 */
 .label.top{display:block}
-.label.top .labelText{text-align:left;text-align-last:left}
+.label.top .labelText{text-align:justify;text-align-last:left;text-justify:inter-ideograph;
+  letter-spacing:-.02em}
 .labelText{width:100%;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;
-  text-align:center;font-variant-numeric:tabular-nums}
+  line-break:strict;text-align:center;font-variant-numeric:tabular-nums}
 .cutmark{position:absolute;inset:0;pointer-events:none}
 
 /* 缩放条 */
@@ -286,6 +289,22 @@ button.ghost:hover{background:rgba(255,255,255,.06)}
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* 逐页连打进度条 */
+.seqbar{
+  position:fixed;left:50%;top:16px;transform:translate(-50%,-14px);z-index:95;
+  display:none;align-items:center;gap:12px;
+  background:rgba(14,14,20,.94);border:1px solid var(--line2);border-radius:11px;
+  padding:8px 10px 8px 15px;font-size:12.5px;color:var(--txt);
+  box-shadow:0 16px 44px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+.seqbar.on{display:flex;transform:translate(-50%,0)}
+.seqbar b{color:var(--accent-soft);font-family:var(--mono);font-weight:600}
+.seqbar button{
+  background:#2a1420;border:1px solid rgba(255,95,109,.45);color:#ffb3bb;
+  border-radius:7px;padding:5px 11px;font-size:12px;cursor:pointer;
+}
+.seqbar button:hover{background:#3a1a29}
+
 /* ── 可访问性：焦点 / 动效降级 / 触控尺寸 ── */
 select::placeholder,textarea::placeholder,input::placeholder{color:var(--dim);opacity:.85}
 button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,
@@ -308,7 +327,7 @@ button{min-height:38px}
 #printSheet{display:none}
 @media print{
   .topbar,.app,.zoomwrap,.statusbar,.pager,.fabPrint{display:none!important}
-  .kbSheet,.toast,.dlg-mask{display:none!important}
+  .kbSheet,.toast,.dlg-mask,.seqbar{display:none!important}
   body{background:#fff}
   #printSheet{display:block}
   #printSheet .label{box-shadow:none;border-radius:0;position:relative;
@@ -406,12 +425,29 @@ button{min-height:38px}
       </div>
 
       <div class="divider"></div>
+      <p class="sec-title">Text Clean</p>
+
+      <div class="field">
+        <label>文本清洗（固定顺序执行，默认全关）</label>
+        <label class="chk"><input type="checkbox" id="cWide">全角转半角（，→, ／ Ａ→A）</label>
+        <label class="chk"><input type="checkbox" id="cSqueeze">压缩连续空格</label>
+        <label class="chk"><input type="checkbox" id="cSpace">去掉所有空格</label>
+        <label class="chk"><input type="checkbox" id="cMerge">合并换行（多行接成一段）</label>
+        <label class="chk"><input type="checkbox" id="cBlank">去掉空行</label>
+        <label class="chk"><input type="checkbox" id="cDedup">去掉重复行（连续重复只留一行）</label>
+        <div class="hint">
+          顺序：全角转半角 → 去首尾空白 → 压缩/去掉空格 → 合并换行 → 去空行 → 去重复行 → 折叠副歌。
+          勾了「合并换行」会自动停用「折叠重复段落」。
+        </div>
+      </div>
+
+      <div class="divider"></div>
       <p class="sec-title">Paper / Printer</p>
 
       <div class="field">
         <label>标签纸 宽 × 高（mm）</label>
         <div class="row">
-          <input type="number" id="pw" value="50" min="20" max="120" step="0.5">
+          <input type="number" id="pw" value="48" min="20" max="120" step="0.5">
           <span style="align-self:center;color:var(--dim)">×</span>
           <input type="number" id="ph" value="70" min="20" max="300" step="0.5">
         </div>
@@ -471,12 +507,16 @@ button{min-height:38px}
       <div class="row" style="margin-bottom:8px">
         <button id="btnTrim" class="ghost">只保留第 1 页</button>
         <button id="btnPrintAll" title="打印全部页 · 快捷键 Shift + P">打印全部页</button>
+        <button id="btnPrintSeq" class="ghost" title="从第 1 页开始，一页一页自动往下打">逐页连打</button>
       </div>
       <button id="btnPrint" class="primary" style="width:100%;padding:11px" title="打印当前这一页 · 快捷键 P">打印当前这一页</button>
       <div class="hint" style="margin-top:10px">
-        整首歌词粘进来会自动分页，用中间的 ◀ ▶ 翻页（也可用键盘左右键）。
-        打印时选：纸张 = 标签机里的 50×70mm、缩放 = 100%（不要「适合页面」）、
-        页边距 = 无。
+        整首歌词粘进来会自动分页，用中间的 ◀ ▶ 翻页（也可用键盘左右键）。<br>
+        「打印全部页」= 一个打印任务按顺序输出所有页；
+        「逐页连打」= 打完一页、关掉对话框就自动翻到下一页，从第 1 页往最后一页走，
+        中途按 Esc 或点顶部「停止」可中断。<br>
+        想要完全不用点确认，用 Chrome 的静默打印启动参数（<code>--kiosk-printing</code>）。<br>
+        打印时选：纸张 = 标签机里的 48×70mm（按你设的尺寸）、缩放 = 100%（不要「适合页面」）、页边距 = 无。
       </div>
       </div>
     </div>
@@ -549,6 +589,10 @@ button{min-height:38px}
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="seqbar" id="seqBar" role="status" aria-live="polite">
+  <span>逐页连打 <b id="seqInfo">1 / 1</b></span>
+  <button id="seqStop">停止</button>
+</div>
 
 <script>
 (function(){
@@ -620,7 +664,7 @@ var state = { raw:"", clean:"", px:10, pages:[], page:0 };
 var purpose = "lyric";
 
 /* 纸张设置（可在面板里改） */
-var paper = { w: 50, h: 70 };
+var paper = { w: 48, h: 70 };
 
 // 动态 @page：纸宽高变了就重写打印页面规则
 var pageStyle = document.createElement("style");
@@ -663,8 +707,35 @@ function autoTitle(titleOverride){
   return m ? m.title : "";
 }
 
+function optOn(id){ var e = $(id); return !!(e && e.checked); }
+
+/* 全角 ASCII 转半角（，！？（）都在 U+FF01–FF5E 区间），全角空格转普通空格 */
+function toHalfWidth(s){
+  return s.replace(/[\uFF01-\uFF5E]/g, function(ch){
+    return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+  }).replace(/\u3000/g, " ");
+}
+function isWordChar(ch){ return !!ch && /[A-Za-z0-9]/.test(ch); }
+
+/* 合并换行：中文直接接上，英文/数字之间补一个空格，避免单词被粘在一起 */
+function mergeBreaks(t){
+  var lines = t.split("\n"), out = [];
+  for (var i = 0; i < lines.length; i++){
+    var s = lines[i].trim();
+    if (!s) continue;
+    if (!out.length){ out.push(s); continue; }
+    var prev = out[out.length - 1];
+    out[out.length - 1] = prev +
+      ((isWordChar(prev.slice(-1)) && isWordChar(s.charAt(0))) ? " " : "") + s;
+  }
+  return out.join("\n");
+}
+
 function cleanText(raw, titleOverride){
   var t = String(raw || "").replace(/\r\n?/g, "\n");
+
+  /* ① 全角转半角 */
+  if (optOn("cWide")) t = toHalfWidth(t);
 
   if ($("stripTags").checked){
     t = t.split("\n").filter(function(l){
@@ -672,10 +743,36 @@ function cleanText(raw, titleOverride){
     }).join("\n");
   }
 
-  t = t.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  /* ② 去行首行尾空白 */
+  t = t.replace(/[ \t\u3000]+$/gm, "").replace(/^[ \t\u3000]+/gm, "")
+       .replace(/\n{3,}/g, "\n\n").trim();
   if (!t) return "";
 
-  if ($("collapse").checked){
+  /* ③ 压缩连续空格 / 去掉所有空格 */
+  if (optOn("cSqueeze")) t = t.replace(/[ \t]{2,}/g, " ");
+  if (optOn("cSpace")) t = t.replace(/[ \t\u3000]+/g, "");
+
+  /* ④ 合并换行 */
+  if (optOn("cMerge")) t = mergeBreaks(t);
+
+  /* ⑤ 去掉空行 */
+  if (optOn("cBlank")) t = t.replace(/\n{2,}/g, "\n");
+
+  /* ⑥ 去掉重复行（连续重复只留一行） */
+  if (optOn("cDedup")){
+    var dl = t.split("\n"), keep = [], prevKey = null;
+    for (var di = 0; di < dl.length; di++){
+      var dk = dl[di].trim().toLowerCase();
+      if (dk && prevKey !== null && dk === prevKey) continue;
+      keep.push(dl[di]);
+      prevKey = dk;
+    }
+    t = keep.join("\n").trim();
+    if (!t) return "";
+  }
+
+  /* ⑦ 折叠重复段落：与「合并换行」互斥 */
+  if ($("collapse").checked && !optOn("cMerge")){
     var blocks = t.split(/\n\s*\n/).map(function(b){ return b.trim(); }).filter(Boolean);
     var order = [], map = {};
     blocks.forEach(function(b){
@@ -700,12 +797,20 @@ function cleanText(raw, titleOverride){
     }).join("\n\n");
   }
 
-  /* 小抄：空行纯属浪费，直接压掉（段落折叠在它之前已经处理完） */
-  if (purpose === "sheet") t = t.replace(/\n{2,}/g, "\n");
+  /* 小抄：空行纯属浪费，直接压掉；多行段落的首行缩进 2 字符（单行知识点不缩，省空间） */
+  if (purpose === "sheet"){
+    t = t.split(/\n{2,}/).map(function(para){
+      var ls = para.split("\n");
+      if (ls.length > 1 && ls[0].trim() && !/^[\u3000]/.test(ls[0])){
+        ls[0] = "\u3000\u3000" + ls[0];
+      }
+      return ls.join("\n");
+    }).join("\n").replace(/\n{2,}/g, "\n");
+  }
 
   if ($("showTitle").checked){
     var tt = autoTitle(titleOverride);
-    if (tt) t = tt + "\n\n" + t;
+    if (tt) t = tt + (purpose === "sheet" ? "\n" : "\n\n") + t;
   }
   return t;
 }
@@ -721,20 +826,24 @@ function measureH(text, px, lh){
   meas.style.whiteSpace = "pre-wrap";
   setFont(meas, px, lh);
   meas.textContent = text;
-  return meas.offsetHeight;
+  /* offsetHeight 会被取整（17.9 → 18），除以行高会被多算一行；这里取带小数的实际高度 */
+  var r = meas.getBoundingClientRect();
+  return r.height || meas.offsetHeight;
 }
 
 function rowsOfText(txt, px){
   if (!txt || !txt.trim()) return 1;
   var h = measureH(txt, px);
-  return Math.max(1, Math.ceil(h / (px * num("lh")) - 0.001));
+  /* 行高是固定 px 倍数，行数按四舍五入取整，避免 2.007 行被 ceil 成 3 行 */
+  return Math.max(1, Math.round(h / (px * num("lh"))));
 }
 function rowsOfLine(line, px){ return rowsOfText(line, px); }
 
 /* 单行太长（中间没有任何换行）时，整行会高过一整页。
    找出这一行里最多能塞进 maxRows 行的前缀长度，剩下的续到下一页。
    先用倍增找到大致范围，再二分，避免对上万字的长行反复整段测量。 */
-function prefixCharsThatFit(str, px, maxRows){
+function prefixCharsThatFit(str, px, maxRows, rowsOf){
+  var rowsFn = rowsOf || function(l){ return rowsOfText(l, px); };
   function safeCut(n){
     if (n <= 0) return 0;
     if (n < str.length && /[\uD800-\uDBFF]/.test(str.charAt(n - 1)) &&
@@ -743,7 +852,11 @@ function prefixCharsThatFit(str, px, maxRows){
   }
   function fits(n){
     var cut = safeCut(Math.min(n, str.length));
-    return cut > 0 && rowsOfText(str.slice(0, cut), px) <= maxRows ? cut : 0;
+    if (!(cut > 0 && rowsFn(str.slice(0, cut)) <= maxRows)) return 0;
+    /* 落点做词/标点修正：英文不拆词、标点避头尾；修正后行数只会更少或持平 */
+    var adj = safeCut(adjustCut(str, cut));
+    if (adj !== cut && adj > 0 && rowsFn(str.slice(0, adj)) <= maxRows) return adj;
+    return cut;
   }
   var firstLen = str.codePointAt(0) > 0xFFFF ? 2 : 1;
   var last = fits(firstLen);
@@ -774,21 +887,48 @@ function rowsPerPage(px){
 }
 
 /* 小抄：内容本来没占满整格时，把行距往上撑，让文字一直排到格子底部。
-   上限 1.9 倍，避免几个字被拉成大字报；行距只影响纵向留白，不改字号。 */
-var SHEET_LH_MAX = 1.9;
+   上限 2.6 倍，且撑完不能溢出格子；行距只影响纵向留白，不改字号。 */
+var SHEET_LH_MAX = 2.6;
 function stretchedLh(text, px){
   var base = num("lh");
   if (purpose !== "sheet") return base;
   var h = measureH(text, px, base);
   var box = contentH();
   if (!(h > 0) || h >= box - 0.5) return base;
-  return Math.min(SHEET_LH_MAX, base * (box / h));
+  var lh = Math.min(SHEET_LH_MAX, base * (box / h));
+  var rows = Math.max(1, Math.round(h / (px * base)));
+  if (rows * px * lh > box + 0.5) lh = Math.max(base, (box / (rows * px)) * 0.999);
+  return lh;
 }
 
-var MAX_PX = 20;
+/* 断行规整：英文/数字不拆词，标点避头尾（，。）不落行首，（《「不落行尾） */
+var NO_LINE_HEAD = "，。、；：！？）》」』】〕…·,.;:!?)]}»”’％%";
+var NO_LINE_TAIL = "（《「『【〔([{«“‘";
+function adjustCut(str, cut){
+  if (cut <= 0 || cut >= str.length) return cut;
+  var prev = str.charAt(cut - 1), next = str.charAt(cut);
 
-/* 按行把整篇歌词切成一页一页；单行本身超过一页时，按字符拆到下一页 */
-function paginate(text, px){
+  /* 切在单词中间：回退到词首；若回退会丢掉超过 40% 的行宽就不退（宁可拆词，也别留大片空白） */
+  if (/[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next)){
+    var back = cut;
+    while (back > 0 && /[A-Za-z0-9]/.test(str.charAt(back - 1))) back--;
+    if (back > 0 && back >= cut * 0.6) return back;
+  }
+  if (NO_LINE_HEAD.indexOf(next) >= 0 && cut + 1 < str.length) return cut + 1;
+  if (NO_LINE_TAIL.indexOf(prev) >= 0 && cut > 1) return cut - 1;
+  return cut;
+}
+
+/* 一格最多放一行时的字号上限（再大也只会被拆行）：小抄放开到 64px，歌词 48px 封顶 */
+function maxFontPx(){
+  var cap = purpose === "sheet" ? 64 : 48;
+  return Math.max(num("minf") + 0.1, Math.min(cap, contentH() * 0.9));
+}
+
+/* 按行把整篇歌词切成一页一页；单行本身超过一页时，按字符拆到下一页。
+   rowsOf 可传入带缓存的测量函数（layout 用），省掉重复排版。 */
+function paginate(text, px, rowsOf){
+  var rowsFn = rowsOf || function(l){ return rowsOfLine(l, px); };
   var lines = text.split("\n");
   var cap = Math.max(1, rowsPerPage(px));
   var pages = [], cur = [], curRows = [], rows = 0;
@@ -821,7 +961,7 @@ function paginate(text, px){
 
   for (var i = 0; i < lines.length; i++){
     var line = lines[i];
-    var r = rowsOfLine(line, px);
+    var r = rowsFn(line);
 
     if (rows + r <= cap){
       cur.push(line); curRows.push(r); rows += r;
@@ -840,10 +980,10 @@ function paginate(text, px){
     while (rest){
       if (rows >= cap && cur.length) push();
       var avail = Math.max(1, cap - rows);
-      var cut = prefixCharsThatFit(rest, px, avail);
+      var cut = prefixCharsThatFit(rest, px, avail, rowsFn);
       if (cut < 1) cut = rest.codePointAt(0) > 0xFFFF ? 2 : 1;
       var chunk = rest.slice(0, cut);
-      var chunkRows = rowsOfText(chunk, px);
+      var chunkRows = rowsFn(chunk);
       cur.push(chunk); curRows.push(chunkRows); rows += chunkRows;
       rest = rest.slice(cut);
       if (rest) push();
@@ -853,37 +993,40 @@ function paginate(text, px){
   return pages.length ? pages : [text];
 }
 
-/* 快速估算页数：整段文字一次排版，按总行数除以每页行数。
-   只在存在「单行超过一整页」的超长内容时用于二分找字号，
-   避免每个候选字号都把几万字切成几百页。 */
-function estimatePages(text, px){
-  var lh = px * num("lh");
-  var cap = Math.max(1, rowsPerPage(px));
-  var h = measureH(text, px);
-  var rows = Math.max(1, Math.ceil(h / lh - 0.001));
-  return Math.max(1, Math.ceil(rows / cap));
-}
-
-/* 先求出「最少需要几页」，再把字号顶到「仍在这个页数内」的最大值 */
+/* 先求出「最少需要几页」（字号下限时的页数），再把字号顶到「页数不再增加」的最大值。
+   全程用真实分页计数 + 按字号缓存每行行数，超长单行也不会退化成最小字号。 */
 function layout(text){
   var lo = num("minf");
   var base = paginate(text, lo);
   var minPages = Math.max(1, base.length);
-  var capLo = Math.max(1, rowsPerPage(lo));
-  var overlong = text.split("\n").some(function(line){
-    return rowsOfLine(line, lo) > capLo;
-  });
+  var cache = new Map();
 
-  var countPages = overlong
-    ? function(px){ return estimatePages(text, px); }
-    : function(px){ return paginate(text, px).length; };
-
-  var a = lo, b = MAX_PX;
-  for (var i = 0; i < 14; i++){
-    var mid = (a + b) / 2;
-    if (countPages(mid) <= minPages) a = mid; else b = mid;
+  function rowsAt(px){
+    if (!cache.has(px)) cache.set(px, new Map());
+    var m = cache.get(px);
+    return function(line){
+      if (m.has(line)) return m.get(line);
+      var v = rowsOfLine(line, px);
+      m.set(line, v);
+      return v;
+    };
   }
-  var px = a, pages = paginate(text, px);
+  function countAt(px){ return paginate(text, px, rowsAt(px)).length; }
+
+  var hi = maxFontPx();
+  if (countAt(hi) <= minPages){
+    return {px: hi, pages: paginate(text, hi, rowsAt(hi)), minPages: minPages};
+  }
+
+  var a = lo, b = hi;
+  for (var i = 0; i < 15; i++){
+    if (b - a < 0.05) break;
+    var mid = (a + b) / 2;
+    if (countAt(mid) <= minPages) a = mid; else b = mid;
+  }
+  var px = Math.floor(a * 10) / 10;
+  if (px < lo) px = lo;
+  var pages = paginate(text, px, rowsAt(px));
   if (pages.length > minPages){ px = lo; pages = base; }
   return {px: px, pages: pages, minPages: minPages};
 }
@@ -931,7 +1074,8 @@ function drawPage(){
   var px = state.px;
   var lhEff = stretchedLh(txt, px);
   setFont(elText, px, lhEff);
-  elText.style.textAlign = purpose === "sheet" ? "left" : $("align").value;
+  elText.style.textAlign = purpose === "sheet" ? "justify" : $("align").value;
+  elText.style.letterSpacing = purpose === "sheet" ? "-0.02em" : "normal";
 
   var rows = Math.round(measureH(txt, px, lhEff) / (px * lhEff));
   var cap = Math.max(1, Math.floor(contentH() / (px * lhEff)));
@@ -1043,7 +1187,15 @@ function trimToPage(n){
     var tt = autoTitle();
     if (tt && keep.indexOf(tt + "\n\n") === 0) keep = keep.slice(tt.length + 2);
   }
-  elSrc.value = keep;
+  /* 末尾补省略号，且补完仍不超过 take 页：一次退一个字，退到能放下为止 */
+  var out = keep.replace(/\s+$/, "") + "…";
+  var rowsFn = function(l){ return rowsOfLine(l, L.px); };
+  var guard = 0;
+  while (paginate(out, L.px, rowsFn).length > take && guard++ < 80){
+    out = out.slice(0, -2).replace(/\s+$/, "") + "…";
+    if (out.length <= 1) break;
+  }
+  elSrc.value = out;
   state.page = 0;
   render();
   saveDraft();
@@ -1068,6 +1220,45 @@ function printAll(){
   window.print();
 }
 
+/* ---------- 逐页连打：打完一页、关掉打印对话框后自动推进到下一页（第 1 页 → 最后一页） ---------- */
+var seq = { on:false, armed:false, total:0, idx:0, timer:null };
+
+function seqUpdate(){
+  $("seqInfo").textContent = (seq.idx + 1) + " / " + seq.total;
+  $("seqBar").classList.add("on");
+}
+function seqStop(msg){
+  if (!seq.on) return false;
+  seq.on = false; seq.armed = false;
+  clearTimeout(seq.timer);
+  $("seqBar").classList.remove("on");
+  if (msg) toast(msg);
+  return true;
+}
+function seqStep(){
+  if (!seq.on) return;
+  if (seq.idx >= seq.total){ seqStop("全部 " + seq.total + " 页已打完"); return; }
+  state.page = seq.idx;
+  drawPage();               // 预览跟着翻页，syncPrint 会把打印区重建成这一页
+  seqUpdate();
+  seq.armed = true;
+  window.print();           // 只打这一页；对话框关掉后走 afterprint 推进
+}
+function seqStart(){
+  if (seq.on){ seqStop("已停止连打"); return; }
+  if (!state.pages.length){ toast("还没有内容可以打印"); return; }
+  seq.on = true; seq.total = state.pages.length; seq.idx = 0;
+  seqStep();
+}
+window.addEventListener("afterprint", function(){
+  if (!seq.on || !seq.armed) return;
+  seq.armed = false;
+  seq.idx++;
+  if (seq.idx >= seq.total){ seqStop("全部 " + seq.total + " 页已打完"); return; }
+  clearTimeout(seq.timer);
+  seq.timer = setTimeout(seqStep, 600);
+});
+
 function makePageLabel(text, px){
   var d = document.createElement("div");
   d.className = "label" + (purpose === "sheet" ? " top" : "");
@@ -1079,7 +1270,9 @@ function makePageLabel(text, px){
   inner.style.fontSize = px + "px";
   inner.style.lineHeight = String(stretchedLh(text, px));
   inner.style.fontWeight = isBold() ? "700" : "400";
-  inner.style.textAlign = purpose === "sheet" ? "left" : $("align").value;
+  inner.style.textAlign = purpose === "sheet" ? "justify" : $("align").value;
+  inner.style.textAlignLast = purpose === "sheet" ? "left" : "";
+  inner.style.letterSpacing = purpose === "sheet" ? "-0.02em" : "normal";
   d.appendChild(inner);
   return d;
 }
@@ -1101,7 +1294,11 @@ function saveDraft(){
       collapse: $("collapse").checked,
       stripTags: $("stripTags").checked,
       showTitle: $("showTitle").checked,
-      align: $("align").value
+      align: $("align").value,
+      clean: {
+        wide: optOn("cWide"), squeeze: optOn("cSqueeze"), space: optOn("cSpace"),
+        merge: optOn("cMerge"), blank: optOn("cBlank"), dedup: optOn("cDedup")
+      }
     }));
   } catch(e){}
 }
@@ -1122,6 +1319,13 @@ function loadDraft(){
   if (typeof d.stripTags === "boolean") $("stripTags").checked = d.stripTags;
   if (typeof d.showTitle === "boolean") $("showTitle").checked = d.showTitle;
   if (d.align) $("align").value = d.align;
+  if (d.clean && typeof d.clean === "object"){
+    ["wide","squeeze","space","merge","blank","dedup"].forEach(function(k){
+      var el = $("c" + k.charAt(0).toUpperCase() + k.slice(1));
+      if (el && typeof d.clean[k] === "boolean") el.checked = d.clean[k];
+    });
+  }
+  syncCleanConflicts();
   syncLabels();
   syncSongHint();
   return true;
@@ -1136,6 +1340,23 @@ function syncLabels(){
   $("padVal").textContent = num("pad").toFixed(1) + "mm";
   $("lhVal").textContent = num("lh").toFixed(2);
   $("minfVal").textContent = num("minf").toFixed(1) + "px";
+}
+
+/* 「合并换行」与「折叠重复段落」互斥：合并后就没有段落结构可折叠了，直接灰显并临时取消勾选 */
+var collapseMemo = null;
+function syncCleanConflicts(){
+  var merge = optOn("cMerge"), cb = $("collapse");
+  var lb = cb.closest("label");
+  if (merge){
+    if (collapseMemo === null) collapseMemo = cb.checked;
+    cb.checked = false;
+    cb.disabled = true;
+    if (lb) lb.classList.add("off");
+  } else {
+    cb.disabled = false;
+    if (collapseMemo !== null){ cb.checked = collapseMemo; collapseMemo = null; }
+    if (lb) lb.classList.remove("off");
+  }
 }
 
 /* ---------- 用途切换：歌词 / 小抄 ---------- */
@@ -1174,6 +1395,7 @@ function applyPurpose(p, quiet){
   $("stripTags").checked = d.stripTags;
   $("showTitle").checked = d.showTitle;
   $("align").value = d.align;
+  syncCleanConflicts();
   syncLabels();
 
   if (isSheet && batchMode) setMode(false);
@@ -1199,11 +1421,18 @@ $("tabSheet").addEventListener("click", function(){ if (purpose !== "sheet") app
 ["bold","collapse","stripTags","showTitle"].forEach(function(id){
   $(id).addEventListener("change", function(){ refreshLayout(); saveDraft(); });
 });
+["cWide","cSqueeze","cSpace","cMerge","cBlank","cDedup"].forEach(function(id){
+  $(id).addEventListener("change", function(){
+    syncCleanConflicts();
+    refreshLayout();
+    saveDraft();
+  });
+});
 $("align").addEventListener("change", function(){ refreshLayout(); saveDraft(); });
 
 /* 纸张尺寸 */
 function setPaper(w, h, quiet){
-  paper.w = Math.min(120, Math.max(20, w || 50));
+  paper.w = Math.min(120, Math.max(20, w || 48));
   paper.h = Math.min(300, Math.max(20, h || 70));
   $("pw").value = paper.w;
   $("ph").value = paper.h;
@@ -1264,6 +1493,7 @@ document.addEventListener("click", function(e){
 
 document.addEventListener("keydown", function(e){
   if (e.key === "Escape"){
+    if (seq.on){ seqStop("已停止连打"); return; }
     if ($("kbSheet").classList.contains("on")) toggleKeys(false);
     return;
   }
@@ -1332,6 +1562,8 @@ $("btnPrintAll").addEventListener("click", function(){
   if (state.pages.length === 0){ toast("还没有内容可以打印"); return; }
   printAll();
 });
+$("btnPrintSeq").addEventListener("click", seqStart);
+$("seqStop").addEventListener("click", function(){ seqStop("已停止连打"); });
 $("btnReset").addEventListener("click", render);
 $("btnPrint").addEventListener("click", printCurrent);
 /* 右下角快速打印：单首模式 = 打当前这一页；批量模式 = 打全部 6 首 */
