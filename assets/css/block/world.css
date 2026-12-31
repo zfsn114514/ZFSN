@@ -1617,6 +1617,10 @@ html[data-block-skin=blockcraft] .stat .v{
   background:linear-gradient(180deg,#ffe58a,var(--mc-gold));
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
+/* 游戏卡片的文字栏压一层深色玻璃：原本靠深色底遮住 .pt 时长条压到标题上的渐变，
+   换成浅色石头贴图后标题下半截会被压暗，补一层底就恢复了 */
+html[data-block-skin=blockcraft] .sgame .meta{background:rgba(8,8,10,.5)}
+html[data-block-skin=blockcraft] .sgame .nt{color:#f7f3e8;text-shadow:1px 1px 0 rgba(0,0,0,.6)}
 html[data-block-skin=blockcraft] .subhead::after{background:linear-gradient(90deg,rgba(224,178,74,.5),transparent)}
 html[data-block-skin=blockcraft] .rcard .rt{color:#ffd75e;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
 
