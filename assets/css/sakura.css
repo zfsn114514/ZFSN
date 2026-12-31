@@ -841,6 +841,270 @@ html[data-block-skin=sakura] .ztoast{
   box-shadow:0 12px 30px rgba(186,128,155,.28);
 }
 
+/* ── 13.1 相册 2.0（对齐 gallery.css 新类名）──────────────────────
+   gallery.css 在 2026-12-13 改成了「居中标头 + 统计条 + 工具条 + 相册卡」
+   的专辑版式（.gal-* / .gallery-* 新类名），本节上面的 .gfilter / .gview /
+   .gtag 一套旧类名已对不上号，相册页的标头、统计条、搜索框全落在裸样式上：
+   浅粉字和半透明控件直接压在明亮插画上，看不清。
+   这里按新类名补齐成与作品墙一致的「奶油白卡片 + 粉色强调」。 */
+html[data-block-skin=sakura] .gal-hero::before{
+  background:radial-gradient(ellipse at 50% 40%,rgba(241,143,180,.22),transparent 70%);
+}
+html[data-block-skin=sakura] .gal-kicker{
+  color:var(--sk-pink-deep);
+  text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 10px rgba(255,255,255,.8);
+}
+html[data-block-skin=sakura] .gal-title{
+  color:#4f4048;
+  text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 16px rgba(255,255,255,.85);
+}
+html[data-block-skin=sakura] .gal-sub{
+  color:var(--sk-pink-deep);
+  text-shadow:0 1px 0 rgba(255,255,255,.9);
+}
+html[data-block-skin=sakura] .gal-sub::before{background:linear-gradient(90deg,transparent,var(--sk-pink))}
+html[data-block-skin=sakura] .gal-sub::after{background:linear-gradient(90deg,var(--sk-pink),transparent)}
+html[data-block-skin=sakura] .gal-desc{
+  color:var(--sk-ink);
+  text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 10px rgba(255,255,255,.8);
+}
+html[data-block-skin=sakura] .gal-stats{
+  border:1px solid var(--sk-line);border-radius:999px;
+  background:rgba(255,255,255,.9);
+  color:var(--sk-ink-dim);
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+}
+html[data-block-skin=sakura] .gal-stat b{color:#c25c88}
+html[data-block-skin=sakura] .gal-stat-dot{background:#ecc7d7}
+html[data-block-skin=sakura] .gal-bar{
+  padding:12px 14px;
+  border:1px solid var(--sk-line);border-radius:16px;
+  background:rgba(255,255,255,.88);
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+}
+html[data-block-skin=sakura] .gal-search{
+  border:1px solid var(--sk-line);border-radius:12px;
+  background:#fff5f9;
+  box-shadow:inset 0 1px 3px rgba(206,146,172,.12);
+}
+html[data-block-skin=sakura] .gal-search:focus-within{border-color:var(--sk-line2);background:#fff}
+html[data-block-skin=sakura] .gal-search svg{color:#c25c88}
+html[data-block-skin=sakura] .gal-search input{color:var(--sk-ink)}
+html[data-block-skin=sakura] .gal-search input::placeholder{color:var(--sk-ink-mute)}
+html[data-block-skin=sakura] .gal-search input::-webkit-search-cancel-button{filter:none}
+html[data-block-skin=sakura] .gallery-size{
+  border:1px solid var(--sk-line);border-radius:12px;background:#fff5f9;
+}
+html[data-block-skin=sakura] .gallery-size button{color:#786872;border-radius:8px}
+html[data-block-skin=sakura] .gallery-size button:hover{color:#c25c88}
+html[data-block-skin=sakura] .gallery-size button.on{
+  background:#fbe4ee;color:#c25c88;box-shadow:inset 0 0 0 1px #f3c3d6;
+}
+html[data-block-skin=sakura] .gallery-size button:focus-visible{outline:2px solid var(--sk-pink);outline-offset:1px}
+html[data-block-skin=sakura] .gal-sort select{
+  border:1px solid var(--sk-line);border-radius:12px;background-color:#fff5f9;color:var(--sk-ink);
+}
+html[data-block-skin=sakura] .gal-sort select:hover{color:#c25c88;border-color:var(--sk-line2)}
+html[data-block-skin=sakura] .gal-sort select option{background:#fff;color:var(--sk-ink)}
+html[data-block-skin=sakura] .gallery-crumb{color:#786872}
+html[data-block-skin=sakura] .gallery-crumb:hover{background:#fdeef4;color:#c25c88}
+html[data-block-skin=sakura] .gallery-crumb.current{color:#c25c88}
+html[data-block-skin=sakura] .gallery-crumb-sep{color:#e0b9c9}
+html[data-block-skin=sakura] .gallery-up{border:1px dashed var(--sk-line2);color:#786872;background:#fff5f9}
+html[data-block-skin=sakura] .gallery-up:hover,
+html[data-block-skin=sakura] .gallery-up.drop-on{border-color:#f3a8c6;color:#c25c88;background:#fbe4ee}
+html[data-block-skin=sakura] .gallery-folder{
+  border:1px solid var(--sk-line);border-radius:16px;background:rgba(255,255,255,.92);
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+}
+html[data-block-skin=sakura] .gallery-folder:hover{
+  border-color:var(--sk-line2);
+  box-shadow:0 14px 30px rgba(206,146,172,.24);
+}
+html[data-block-skin=sakura] .gallery-folder-cover{background:linear-gradient(100deg,#fbeef3 30%,#fff5f9 50%,#fbeef3 70%)}
+html[data-block-skin=sakura] .folder-empty-cover{color:#a58e9a}
+html[data-block-skin=sakura] .gallery-folder-cover .folder-lock{background:rgba(255,255,255,.92);color:#c25c88}
+html[data-block-skin=sakura] .gallery-folder-body b{color:#4f4048}
+html[data-block-skin=sakura] .gallery-folder-body small,
+html[data-block-skin=sakura] .gallery-folder-desc{color:var(--sk-ink-dim)}
+html[data-block-skin=sakura] .gallery-folder.is-locked{border-color:var(--sk-line2)}
+html[data-block-skin=sakura] .gallery-folder.is-locked .gallery-folder-cover{
+  background:radial-gradient(circle at 50% 45%,rgba(241,143,180,.24),transparent 62%),#fdeef4;
+}
+html[data-block-skin=sakura] .gallery-photo{
+  border:1px solid var(--sk-line);border-radius:14px;background:rgba(255,255,255,.9);
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+}
+html[data-block-skin=sakura] .gallery-photo:hover{border-color:var(--sk-line2)}
+html[data-block-skin=sakura] .gallery-photo-meta{background:linear-gradient(transparent,rgba(90,60,76,.76))}
+html[data-block-skin=sakura] .gallery-empty{
+  border:1px dashed var(--sk-line2);border-radius:16px;background:rgba(255,255,255,.7);color:#786872;
+}
+html[data-block-skin=sakura] .gallery-back{
+  border:1px solid var(--sk-line);background:rgba(255,255,255,.9);color:#5a4a52;
+}
+html[data-block-skin=sakura] .gallery-back:hover{border-color:var(--sk-line2);background:#fff;color:#c25c88}
+html[data-block-skin=sakura] .gallery-photo-count,
+html[data-block-skin=sakura] .gallery-thumb-note{color:#786872;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+html[data-block-skin=sakura] .gallery-thumb-note.warn{color:#c25c88}
+
+/* ── 13.2 相册管理弹窗 / 确认框 / 拖拽层（#gallery-modal 等 id 规则）──
+   gallery.css 对弹窗用的是 #gallery-modal .modal-card / #gallery-modal input
+   这类带 id 的选择器，权重 (1,x,x) 高于本文件上面的 .modal 规则，
+   不改写就会在浅色主题里露出深色弹窗卡与半透明深色输入框。 */
+html[data-block-skin=sakura] #gallery-modal{background:rgba(120,80,100,.32)}
+html[data-block-skin=sakura] #gallery-modal .modal-card{
+  border:1px solid var(--sk-line2);border-radius:20px;
+  background:linear-gradient(165deg,#fffafc,#fff2f7 60%,#fdeef4);
+  box-shadow:0 30px 80px rgba(186,128,155,.34);
+}
+html[data-block-skin=sakura] #gallery-modal .modal-card h3{color:#4f4048}
+html[data-block-skin=sakura] #gallery-modal .modal-close{
+  border:1px solid var(--sk-line);border-radius:10px;color:#786872;background:#fff5f9;
+}
+html[data-block-skin=sakura] #gallery-modal .modal-close:hover{color:#c25c88;border-color:var(--sk-line2);background:#fbe4ee}
+html[data-block-skin=sakura] #gallery-modal input[type=text],
+html[data-block-skin=sakura] #gallery-modal input[type=number],
+html[data-block-skin=sakura] #gallery-modal select,
+html[data-block-skin=sakura] #gallery-modal textarea{
+  border:1px solid var(--sk-line);border-radius:10px;
+  background-color:#fff;background-image:none;color:#5a4a52;
+  box-shadow:inset 0 1px 3px rgba(206,146,172,.1);
+}
+html[data-block-skin=sakura] #gallery-modal input[type=text]:hover,
+html[data-block-skin=sakura] #gallery-modal input[type=number]:hover,
+html[data-block-skin=sakura] #gallery-modal select:hover,
+html[data-block-skin=sakura] #gallery-modal textarea:hover{border-color:var(--sk-line2)}
+html[data-block-skin=sakura] #gallery-modal input[type=text]:focus,
+html[data-block-skin=sakura] #gallery-modal input[type=number]:focus,
+html[data-block-skin=sakura] #gallery-modal select:focus,
+html[data-block-skin=sakura] #gallery-modal textarea:focus{
+  border-color:var(--sk-pink);background-color:#fff;box-shadow:0 0 0 3px rgba(241,143,180,.18);
+}
+html[data-block-skin=sakura] #gallery-modal input::placeholder,
+html[data-block-skin=sakura] #gallery-modal textarea::placeholder{color:var(--sk-ink-mute)}
+html[data-block-skin=sakura] #gallery-modal select{
+  background-image:linear-gradient(45deg,transparent 50%,#c98ba6 50%),linear-gradient(135deg,#c98ba6 50%,transparent 50%);
+  background-position:calc(100% - 16px) calc(50% + 1px),calc(100% - 11px) calc(50% + 1px);
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+}
+html[data-block-skin=sakura] #gallery-modal select option{background:#fff;color:#5a4a52}
+html[data-block-skin=sakura] #gallery-modal .gallery-admin-tabs button{
+  border:1px solid var(--sk-line);border-radius:10px;background:#fff5f9;color:#786872;
+}
+html[data-block-skin=sakura] #gallery-modal .gallery-admin-tabs button.on{
+  border-color:#f3a8c6;background:#fbe4ee;color:#c25c88;
+}
+html[data-block-skin=sakura] #gallery-modal input[type=checkbox]{accent-color:var(--sk-pink)}
+html[data-block-skin=sakura] .gallery-admin-entry,
+html[data-block-skin=sakura] .gallery-admin-item{
+  border:1px solid var(--sk-line);border-radius:12px;background:#fff;
+}
+html[data-block-skin=sakura] .gallery-admin-entry:hover{border-color:var(--sk-line2);background:#fff5f9}
+html[data-block-skin=sakura] .gallery-admin-entry.drop-into{border-color:var(--sk-pink);background:#fdeef4}
+html[data-block-skin=sakura] .gallery-admin-thumb,
+html[data-block-skin=sakura] .gallery-admin-item img{background:#fbeef3}
+html[data-block-skin=sakura] .gallery-admin-nocover{border:1px solid var(--sk-line);background:#fbeef3;color:#a58e9a}
+html[data-block-skin=sakura] .gallery-drag-handle{color:#a58e9a}
+html[data-block-skin=sakura] .gallery-drag-handle:hover{color:#c25c88;border-color:var(--sk-line);background:#fbe4ee}
+html[data-block-skin=sakura] .gallery-pick input,
+html[data-block-skin=sakura] .gallery-batch-all input{accent-color:var(--sk-pink)}
+html[data-block-skin=sakura] .gallery-batch{
+  border:1px solid var(--sk-line2);border-radius:14px;background:rgba(255,250,252,.97);
+  box-shadow:0 -12px 30px rgba(206,146,172,.2);
+}
+html[data-block-skin=sakura] .gallery-batch-count{color:#5a4a52}
+html[data-block-skin=sakura] .gallery-batch-all{color:#786872}
+html[data-block-skin=sakura] .gallery-move-tree{border:1px solid var(--sk-line);border-radius:12px;background:#fff5f9}
+html[data-block-skin=sakura] .gallery-move-target{color:#5a4a52;border-radius:9px}
+html[data-block-skin=sakura] .gallery-move-target:hover{background:#fdeef4}
+html[data-block-skin=sakura] .gallery-move-target.on{border-color:#f3a8c6;background:#fbe4ee}
+html[data-block-skin=sakura] .gallery-move-target small{color:#786872}
+html[data-block-skin=sakura] .gallery-move-new input{border:1px solid var(--sk-line);border-radius:9px;background:#fff;color:#5a4a52}
+html[data-block-skin=sakura] .gallery-move-warn{border:1px solid #f3c3d6;border-radius:10px;background:#fdeef4;color:#b4547e}
+html[data-block-skin=sakura] .gallery-admin-placeholder{border:1px dashed var(--sk-line2);border-radius:12px;background:#fdeef4;color:#a58e9a}
+html[data-block-skin=sakura] .gallery-confirm-mask{background:rgba(120,80,100,.32)}
+html[data-block-skin=sakura] .gallery-confirm{
+  border:1px solid var(--sk-line2);border-radius:18px;background:linear-gradient(165deg,#fffafc,#fdeef4);
+  box-shadow:0 30px 90px rgba(186,128,155,.36);
+}
+html[data-block-skin=sakura] .gallery-confirm h3{color:#4f4048}
+html[data-block-skin=sakura] .gallery-confirm p{color:#786872}
+html[data-block-skin=sakura] #gallery-drag-ghost{
+  border:1px solid #f3a8c6;border-radius:9px;background:rgba(255,250,252,.97);color:#c25c88;
+  box-shadow:0 8px 24px rgba(186,128,155,.3);
+}
+html[data-block-skin=sakura] [data-drop-parent].drop-on{border-color:var(--sk-pink)!important;background:#fdeef4;color:#c25c88}
+html[data-block-skin=sakura] .gallery-upload-target,
+html[data-block-skin=sakura] .gallery-link-btn,
+html[data-block-skin=sakura] .msg{color:#786872}
+html[data-block-skin=sakura] .gallery-link-btn:hover{color:#c25c88}
+html[data-block-skin=sakura] .gallery-preview-chip{border-color:var(--sk-line);border-radius:12px}
+html[data-block-skin=sakura] #gallery-modal .drop{border:1px dashed var(--sk-line2);border-radius:14px;background:#fff5f9}
+html[data-block-skin=sakura] #gallery-modal .drop:hover,
+html[data-block-skin=sakura] #gallery-modal .drop.drag{border-color:var(--sk-pink);background:#fdeef4}
+html[data-block-skin=sakura] #gallery-modal .drop .dt{color:#5a4a52}
+html[data-block-skin=sakura] #gallery-modal .drop .ds{color:#786872}
+html[data-block-skin=sakura] .gallery-progress-bar{background:#f7e4ec}
+html[data-block-skin=sakura] .gallery-progress-bar span{background:linear-gradient(90deg,#f9b3cd,#ef8fb6)}
+html[data-block-skin=sakura] .gallery-progress-text{color:#786872}
+
+/* ── 13.3 B站 / 游戏库数据大卡：对齐成奶油白卡 ─────────────────
+   .bili-hero / .steam-hero 仍用半透明 --surface 渐变，压在插画上像一层玻璃，
+   标题与按钮糊成一片；这里改成和其它子页面卡片一致的实底奶油白卡，
+   并把原站蓝色强调（等级、排序高亮、统计数字渐变）换成粉色。 */
+html[data-block-skin=sakura] .bili-hero,
+html[data-block-skin=sakura] .steam-hero{
+  border:1px solid var(--sk-line);border-radius:16px;
+  background:rgba(255,255,255,.9);
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+  color:#5a4a52;
+}
+html[data-block-skin=sakura] .bili-hero .t,
+html[data-block-skin=sakura] .steam-hero .t{color:#4f4048}
+html[data-block-skin=sakura] .bili-hero .s,
+html[data-block-skin=sakura] .steam-hero .s{color:#786872}
+html[data-block-skin=sakura] .bili-hero svg{color:var(--sk-pink-deep)}
+html[data-block-skin=sakura] .steam-hero svg{color:#7a9cc4}
+html[data-block-skin=sakura] .bprofile .bavatar{border:2px solid #f3c3d6;background:#fdeef4;box-shadow:0 0 18px rgba(233,140,175,.25)}
+html[data-block-skin=sakura] .bprofile .bavatar.ph{background:linear-gradient(135deg,#fbe4ee,#fdeef4);color:var(--sk-pink-deep)}
+html[data-block-skin=sakura] .bprofile .bname{color:#4f4048}
+html[data-block-skin=sakura] .bprofile .blv{background:linear-gradient(120deg,#f9b3cd,#ef8fb6);color:#fff}
+html[data-block-skin=sakura] .bprofile .bsign{color:#786872}
+html[data-block-skin=sakura] .bprofile .bstat{background:#fff5f9;border:1px solid var(--sk-line);border-radius:12px}
+html[data-block-skin=sakura] .bprofile .bstat .bv{color:#c25c88}
+html[data-block-skin=sakura] .bprofile .bstat .bk{color:#786872}
+html[data-block-skin=sakura] .btools .bseg{border:1px solid var(--sk-line);border-radius:12px;background:#fff;overflow:hidden}
+html[data-block-skin=sakura] .btools .bseg button{color:#786872}
+html[data-block-skin=sakura] .btools .bseg button:hover{color:#c25c88}
+html[data-block-skin=sakura] .btools .bseg button.on{color:#fff;background:linear-gradient(120deg,#f9b3cd,#ef8fb6)}
+html[data-block-skin=sakura] .btools .binput{border:1px solid var(--sk-line);border-radius:12px;background:#fff;color:#5a4a52}
+html[data-block-skin=sakura] .btools .binput:focus{border-color:var(--sk-pink);box-shadow:0 0 0 3px rgba(241,143,180,.18)}
+html[data-block-skin=sakura] .btools .binput::placeholder{color:var(--sk-ink-mute)}
+html[data-block-skin=sakura] .scnt{color:#786872;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+html[data-block-skin=sakura] .stat .v{
+  background:linear-gradient(180deg,#f18fb4 0%,#c25c88 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+html[data-block-skin=sakura] .stat .k{color:#786872}
+html[data-block-skin=sakura] .subhead{color:#786872;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+html[data-block-skin=sakura] .subhead::after{background:linear-gradient(90deg,var(--sk-line2),transparent)}
+html[data-block-skin=sakura] .rcard .rt{color:var(--sk-pink-deep)}
+html[data-block-skin=sakura] .sbar{
+  border:1px solid var(--sk-line);border-radius:16px;background:rgba(255,255,255,.9);
+  box-shadow:0 6px 18px rgba(206,146,172,.16);
+}
+html[data-block-skin=sakura] .sbox{background:#fff5f9;border:1px solid var(--sk-line);border-radius:12px}
+html[data-block-skin=sakura] .sbox:focus-within{border-color:var(--sk-pink);box-shadow:0 0 0 3px rgba(241,143,180,.16)}
+html[data-block-skin=sakura] .sbox svg{color:#c25c88}
+html[data-block-skin=sakura] .sbox input{color:#5a4a52}
+html[data-block-skin=sakura] .sbox input::placeholder{color:var(--sk-ink-mute)}
+html[data-block-skin=sakura] .sseg{border:1px solid var(--sk-line);border-radius:12px;background:#fff5f9;overflow:hidden}
+html[data-block-skin=sakura] .sseg button{color:#786872;background:transparent}
+html[data-block-skin=sakura] .sseg button + button{border-left:1px solid var(--sk-line)}
+html[data-block-skin=sakura] .sseg button:hover{color:#c25c88;background:#fdeef4}
+html[data-block-skin=sakura] .sseg button.on{color:#fff;background:linear-gradient(135deg,#f9b3cd,#ef8fb6)}
+
 /* ── 13.5 打字练习页（/typing/）─────────────────────────────────
    打字页有自己的一套 --ty-* 令牌，默认是「深底浅字」。
    sakura 把页面底色改成奶油白之后，顶栏 / 模式卡 / 数据条会变成白字白底，

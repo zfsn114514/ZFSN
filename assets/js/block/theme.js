@@ -21,7 +21,7 @@
 
   var THEME = 'blockcraft';
   var SAKURA = 'sakura';
-  var VERSION = '20261213o';
+  var VERSION = '20261231a';
   /* 同一套骨架上的两套皮肤：方块世界 / 樱花甜心。
      DOM（世界层、HUD、状态条、坐标条）完全复用，只换材质与配色；
      sakura.css 必须排在 world.css 之后，靠后置覆盖把石头改成奶油粉。 */
@@ -400,6 +400,10 @@
     TEX_VARS.forEach(function (name) { root.style.removeProperty('--mc-tex-' + name); });
   }
 
+  function safe(fn) {
+    try { fn(); } catch (err) { if (window.console && console.warn) console.warn('[block-theme]', err); }
+  }
+
   function activate(skin) {
     skin = skin || THEME;
     /* 两套皮肤之间互切：先整体回滚再重建，避免金块 Logo / 版权行残留 */
@@ -415,17 +419,19 @@
     root.dataset.blockSkin = skin;
     if (!state.managed) injectCss(skin);
     applyMode(null, false);
-    buildWorld();
+    /* 属性先落地，世界层 / 像素 Logo / 贴图 / 音效 / HUD 这类装饰件逐个隔离：
+       任何一块初始化失败都只丢那一块，不能把整套皮肤拖成"没有 data-block-theme"的半损坏状态 */
+    safe(buildWorld);
     if (skin === THEME) {
-      drawBlockLogo();
-      if (window.ZFSNSkin) window.ZFSNSkin.initTextures();
-      ensureLegal();
+      safe(drawBlockLogo);
+      if (window.ZFSNSkin) safe(function () { window.ZFSNSkin.initTextures(); });
+      safe(ensureLegal);
     } else {
       clearTextures();
     }
-    buildStatus();
-    if (window.ZFSNSfx) window.ZFSNSfx.attach();
-    buildHud();
+    safe(buildStatus);
+    if (window.ZFSNSfx) safe(function () { window.ZFSNSfx.attach(); });
+    safe(buildHud);
     document.dispatchEvent(new CustomEvent('zfsn:block-theme', { detail: { on: true, skin: skin } }));
   }
 
@@ -460,7 +466,18 @@
     function sync(theme) {
       if (theme === seen) return;
       seen = theme;
-      apply(skinOf(theme));
+      try {
+        apply(skinOf(theme));
+      } catch (err) {
+        /* 单次切换失败不能把 seen 卡死：回滚属性并清掉 seen，下一次外观事件还能重试 */
+        seen = null;
+        state.on = false;
+        state.skin = null;
+        root.removeAttribute('data-block-theme');
+        root.removeAttribute('data-block-skin');
+        root.removeAttribute('data-block-mode');
+        if (window.console && console.error) console.error('[block-theme] switch failed', err);
+      }
     }
     document.addEventListener('zfsn:appearance', function (e) {
       if (e.detail && e.detail.theme) sync(e.detail.theme);

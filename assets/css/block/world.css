@@ -1486,6 +1486,137 @@ html[data-block-skin=blockcraft] .gitem:not(.gitem-txt):hover{
     0 16px 40px rgba(0,0,0,.45);
 }
 
+/* ══════════════════════════════════════════════════════════════
+   B站 / 游戏库：账号总览、数据大卡、排序与搜索补回方块皮肤
+   ──────────────────────────────────────────────────────────────
+   world.css 之前只做了首页 / 作品墙 / 相册 / 详情 / 灯箱，
+   B站（.bili-hero/.bprofile/.bstat/.btools）与游戏库（.steam-hero/.stat/.sbar）
+   一直裸奔在站点默认样式上：日间令牌下 --mc-ink 是深色字，
+   直接落在深色石头壁纸和半透明玻璃上，统计数字、昵称、大卡标题几乎看不见；
+   搜索框与排序条则被全局 input/select 规则塞成灰块。这里按同样材质补齐。 */
+html[data-block-skin=blockcraft] .bili-hero,
+html[data-block-skin=blockcraft] .bprofile,
+html[data-block-skin=blockcraft] .steam-hero,
+html[data-block-skin=blockcraft] .stat,
+html[data-block-skin=blockcraft] .rcard,
+html[data-block-skin=blockcraft] .sbar{
+  border:2px solid #0a0a0a;
+  border-radius:0;
+  background-color:rgba(28,28,30,.55);
+  background-image:
+    linear-gradient(180deg,rgba(18,18,20,.32),rgba(8,8,10,.44)),
+    var(--mct-stone);
+  background-size:auto,48px 48px;
+  background-repeat:repeat;
+  image-rendering:pixelated;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,.17),
+    inset -3px -3px 0 rgba(0,0,0,.55),
+    0 4px 0 rgba(0,0,0,.42);
+  color:#f7f3e8;
+}
+html[data-block-skin=blockcraft] .bili-hero .t,
+html[data-block-skin=blockcraft] .steam-hero .t,
+html[data-block-skin=blockcraft] .bprofile .bname,
+html[data-block-skin=blockcraft] .bprofile .bstat .bv,
+html[data-block-skin=blockcraft] .rcard .rn{
+  color:#f7f3e8;
+  text-shadow:2px 2px 0 rgba(0,0,0,.5);
+}
+html[data-block-skin=blockcraft] .bili-hero .s,
+html[data-block-skin=blockcraft] .steam-hero .s,
+html[data-block-skin=blockcraft] .bprofile .bsign,
+html[data-block-skin=blockcraft] .bprofile .bstat .bk,
+html[data-block-skin=blockcraft] .scnt,
+html[data-block-skin=blockcraft] .subhead,
+html[data-block-skin=blockcraft] .stat .k,
+html[data-block-skin=blockcraft] .sempty{
+  color:#c9c3b3;
+  text-shadow:1px 1px 0 rgba(0,0,0,.45);
+}
+html[data-block-skin=blockcraft] .bili-hero svg{color:#7fd0ff}
+html[data-block-skin=blockcraft] .steam-hero svg{color:#9cc4e8}
+html[data-block-skin=blockcraft] .bprofile .bavatar{
+  border-radius:0;
+  border:2px solid #0a0a0a;
+  background:#141418;
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.5),inset -2px -2px 0 rgba(255,255,255,.12);
+}
+html[data-block-skin=blockcraft] .bprofile .bavatar.ph{
+  background:linear-gradient(135deg,#2f3a46,#171c24);
+  color:#ffd75e;
+}
+html[data-block-skin=blockcraft] .bprofile .blv{
+  border-radius:0;
+  background:linear-gradient(120deg,#ffe58a,#e0a13a);
+  color:#2a1a08;
+  text-shadow:none;
+}
+html[data-block-skin=blockcraft] .bprofile .bstat{
+  border-radius:0;
+  border:2px solid #0a0a0a;
+  background:rgba(10,10,12,.55);
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.55),inset -2px -2px 0 rgba(255,255,255,.08);
+}
+html[data-block-skin=blockcraft] .btools .bseg{
+  border:2px solid #0a0a0a;
+  border-radius:0;
+  background:rgba(18,18,20,.6);
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.5),inset -2px -2px 0 rgba(255,255,255,.1);
+}
+html[data-block-skin=blockcraft] .btools .bseg button{color:#cfc4b0;border-radius:0}
+html[data-block-skin=blockcraft] .btools .bseg button:hover{color:#fff}
+html[data-block-skin=blockcraft] .btools .bseg button.on{
+  color:#241a08;
+  background:linear-gradient(180deg,#ffe58a,#e0b24a);
+}
+html[data-block-skin=blockcraft] .btools .binput{
+  border:2px solid #0a0a0a;
+  border-radius:0;
+  background-color:#171717;
+  color:#f1ede2;
+  padding:9px 12px;
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.07);
+}
+html[data-block-skin=blockcraft] .btools .binput:focus{
+  border-color:#e0b24a;
+  background-color:#1d1d1d;
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),0 0 0 2px rgba(224,178,74,.35);
+}
+html[data-block-skin=blockcraft] .btools .binput::placeholder{color:#9a9284}
+html[data-block-skin=blockcraft] .sbox{
+  border:2px solid #0a0a0a;
+  border-radius:0;
+  background-color:#171717;
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),inset -2px -2px 0 rgba(255,255,255,.07);
+}
+html[data-block-skin=blockcraft] .sbox input{
+  background:transparent;
+  border:0;
+  border-radius:0;
+  color:#f1ede2;
+  padding:0;
+  box-shadow:none;
+}
+html[data-block-skin=blockcraft] .sbox input::placeholder{color:#9a9284}
+html[data-block-skin=blockcraft] .sbox svg{color:#e0b24a}
+html[data-block-skin=blockcraft] .sseg{
+  border:2px solid #0a0a0a;
+  border-radius:0;
+  background:rgba(18,18,20,.6);
+  overflow:hidden;
+}
+html[data-block-skin=blockcraft] .sseg button{color:#cfc4b0;background:transparent}
+html[data-block-skin=blockcraft] .sseg button + button{border-left:1px solid rgba(0,0,0,.55)}
+html[data-block-skin=blockcraft] .sseg button:hover{color:#fff;background:rgba(255,255,255,.08)}
+html[data-block-skin=blockcraft] .sseg button.on{
+  color:#241a08;
+  background:linear-gradient(180deg,#ffe58a,#e0b24a);
+}
+html[data-block-skin=blockcraft] .stat .v{background:linear-gradient(180deg,#ffe58a,var(--mc-gold))}
+html[data-block-skin=blockcraft] .subhead::after{background:linear-gradient(90deg,rgba(224,178,74,.5),transparent)}
+html[data-block-skin=blockcraft] .rcard .rt{color:#ffd75e;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+
 /* 移动端收窄木框，别让边框吃掉内容宽度 */
 @media (max-width:760px){
   html[data-block-skin=blockcraft] .gfilter{padding:10px;border-width:3px}

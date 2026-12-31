@@ -27,7 +27,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#07070b">
 <!-- 主题包哈希清单：由 tools/hash_assets.py 自动回写；appearance.js 据此按需加载对应哈希 CSS。 -->
-<meta name="theme-assets" content='{"galaxy.css":"galaxy.b10926ab.css","sakura.css":"sakura.cd65bf1f.css","cyberpunk.css":"cyberpunk.88638943.css","nightcity.css":"nightcity.898d42f7.css","deepdive.css":"deepdive.ab60de9f.css","eldenring.css":"eldenring.4b6577d7.css"}'>
+<meta name="theme-assets" content='{"galaxy.css":"galaxy.b10926ab.css","sakura.css":"sakura.5d7bd742.css","cyberpunk.css":"cyberpunk.88638943.css","nightcity.css":"nightcity.898d42f7.css","deepdive.css":"deepdive.ab60de9f.css","eldenring.css":"eldenring.4b6577d7.css"}'>
 
 <!-- ══ Cloudflare Web Analytics ═══════════════════════════════════════
      启用方式二选一：
@@ -130,20 +130,38 @@
 /* 方块主题脚本：只在当前访客主题为 blockcraft / sakura 时才加载，
  * 其余主题跳过，省掉约 32KB JS 的下载 + 解析（18KB blockcraft + 14KB 其余）。
  * 读 localStorage 而不是 Cookie，是因为这段在 theme-sync.js 之后执行，
- * theme-sync.js 已经把 Cookie 同步回 localStorage 了。 */
+ * theme-sync.js 已经把 Cookie 同步回 localStorage 了。
+ * 2026-12-31：以前只在首屏判断一次 —— 如果进站时是别的主题、之后在风格面板里
+ * 切到方块世界 / 樱花甜心，theme.js 永远不会加载，data-block-theme 缺失，
+ * 页面只剩一半样式（互切后"主题坏了"就是这个）。现在改成幂等懒加载：
+ * 首屏命中就加载；之后每次 zfsn:appearance 落到方块 / 樱花时再补加载。 */
 (function(){
   var k = 'zfsn_visitor_theme_v1';
-  var t;
-  try { t = localStorage.getItem(k); } catch(_){}
-  if (t !== 'blockcraft' && t !== 'sakura') return;
   var v = '20261213c';
-  var vo = '20261213o';
-  ['assets/js/block/textures.js?v='+v,
-   'assets/js/block/sfx.js?v='+v,
-   'assets/js/block/theme.js?v='+vo].forEach(function(src){
-    var s = document.createElement('script');
-    s.defer = true; s.src = src;
-    document.head.appendChild(s);
+  var vo = '20261231a';
+  var loaded = false;
+  function wanted(theme){
+    if (theme === 'blockcraft' || theme === 'sakura') return true;
+    var t = theme;
+    if (t == null) { try { t = localStorage.getItem(k); } catch(_){ t = null; } }
+    if (t === 'blockcraft' || t === 'sakura') return true;
+    var d = document.documentElement.dataset.theme;
+    return d === 'blockcraft' || d === 'sakura';
+  }
+  function loadBlockScripts(){
+    if (loaded || !wanted()) return;
+    loaded = true;
+    ['assets/js/block/textures.js?v='+v,
+     'assets/js/block/sfx.js?v='+v,
+     'assets/js/block/theme.js?v='+vo].forEach(function(src){
+      var s = document.createElement('script');
+      s.defer = true; s.src = src;
+      document.head.appendChild(s);
+    });
+  }
+  loadBlockScripts();
+  document.addEventListener('zfsn:appearance', function(e){
+    if (e.detail && (e.detail.theme === 'blockcraft' || e.detail.theme === 'sakura')) loadBlockScripts();
   });
 })();
 </script>
