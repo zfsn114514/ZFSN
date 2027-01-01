@@ -671,8 +671,19 @@ export async function handleVoiceRealtime(request, env, ctx, url) {
     const wr = await requireUser(env, request);
     if (wr.error) return wr.error;
     const b = await readBody(request);
-    const srv = await env.DB.prepare("SELECT * FROM self_hosted_servers WHERE id = ?")
-      .bind(String(b && b.serverId || "")).first();
+    // serverId 缺省时按 channelId 解析所属自建服务器：客户端
+    // broadcast_controller 只拿得到频道号（开播登记返回 room，不带 serverId），
+    // 不做这个回退的话自建频道开播必然 404。
+    let srv = null;
+    const sid = String(b && b.serverId || "");
+    if (sid) srv = await env.DB.prepare("SELECT * FROM self_hosted_servers WHERE id = ?").bind(sid).first();
+    if (!srv && b && b.channelId) {
+      const ch = await env.DB.prepare("SELECT server_id FROM channels WHERE id = ?")
+        .bind(String(b.channelId)).first();
+      if (ch && ch.server_id) {
+        srv = await env.DB.prepare("SELECT * FROM self_hosted_servers WHERE id = ?").bind(ch.server_id).first();
+      }
+    }
     if (!srv) return err("自建服务器配置不存在", 404);
     const tk = await livekitToken(env, srv, wr.user, String(b && b.channelId || ""));
     if (tk.error) return err(tk.error, 503);

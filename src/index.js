@@ -589,9 +589,14 @@ const worker = {
         if (roomMatch && (request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
           if (!env.VOICE_ROOM) return L.fail("房间状态服务尚未部署，请先在 wrangler.toml 添加 Durable Object 绑定与迁移", 503);
           const channelId = decodeURIComponent(roomMatch[1]);
+          // 原始票据字符串必须保留：verifyRoomTicket 返回的是声明对象，
+          // 直接把对象塞回 URL 会序列化成 "[object Object]"，DO 校验必然 401。
+          const rawTicket = url.searchParams.get("ticket") || "";
+          console.log("[tkdbg][WK] ticketLen=", String(url.searchParams.get("ticket") || "").length,
+            "channelId=", channelId, "rawUrl=", request.url.slice(0, 180));
           // 官方文档建议：升级请求先在 Worker 里校验，无效请求不要转发给 DO，
           // 否则会为攻击者连发垃圾 WebSocket 付费。DO 内部仍会再校验一次（纵深防御）。
-          let ticket = await verifyRoomTicket(env, url.searchParams.get("ticket"), channelId);
+          let ticket = await verifyRoomTicket(env, rawTicket, channelId);
           if (!ticket) {
             // 本地客户端可只带 Bearer 互信 JWT：在边缘换成短期房间票据再转发 DO，
             // DO 内的成员/消息信令逻辑保持不变。
@@ -613,7 +618,8 @@ const worker = {
           const doId = env.VOICE_ROOM.idFromName("zf-voice:" + channelId);
           const toDO = new URL(request.url);
           toDO.searchParams.set("channel", channelId);
-          toDO.searchParams.set("ticket", ticket);
+          toDO.searchParams.set("ticket",
+            typeof ticket === "string" ? ticket : rawTicket);
           return await env.VOICE_ROOM.get(doId).fetch(new Request(toDO.toString(), request));
         }
         // 内部同步端点（HMAC 鉴权），独立于 /api/voice/*。

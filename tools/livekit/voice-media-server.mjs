@@ -365,13 +365,19 @@ function printBackendValues(st) {
   C.warn("这两个值必须和本机 livekit.yaml 完全一致，否则 Worker 签发的令牌会被 LiveKit 拒绝。");
 }
 
-/* 从 livekit.yaml 读出实际使用的 UDP 端口范围。
-   路由器只能做单端口映射时，livekit.yaml 会写成 50000-50001 这种
-   「上界不含」的形式，实际只用 50000——提示文案必须跟着配置走，
-   否则用户会照着 50000-50100 去开一堆用不到的端口。 */
+/* 从 livekit.yaml 读出实际使用的 UDP 端口。
+   两种合法写法：rtc.udp_port: 50000（UDP mux，所有参与者共享单端口，
+   路由器只映射一个 UDP 端口时用这个）；rtc.port_range_start/end: 50000-50001
+   （每参与者独占 2 端口、上界不含，实际只用 50000）。提示文案必须跟着
+   配置走，否则用户会照着 50000-50099 去开一堆用不到的端口。 */
 function udpPorts() {
   try {
     const y = fs.readFileSync(YAML_FILE, "utf8");
+    const m = y.match(/udp_port:\s*(\d+)/);
+    if (m) {
+      const p = Number(m[1]);
+      return { start: p, end: p + 1 };   // 单端口 mux，end 为开区间上界
+    }
     const a = y.match(/port_range_start:\s*(\d+)/);
     const b = y.match(/port_range_end:\s*(\d+)/);
     if (!a) return { start: 50000, end: 50100 };   // end 为开区间上界
@@ -635,13 +641,13 @@ async function run() {
           /* 这条不能当普通告警吞掉：它意味着「公网打回来的包到不了本机」，
              本机自己用没问题，但外地用户一定会 ICE 失败（could not
              establish pc connection）。绝大多数是路由器没做端口映射，
-             或者映射的端口和 livekit.yaml 的 port_range 不一致。 */
+             或者映射的端口和 livekit.yaml 的 UDP 端口配置（udp_port / port_range）不一致。 */
           C.warn("[媒体] " + t);
           if (!extIPWarned) {
             extIPWarned = true;
             C.warn("外网 IP 校验没通过：本机自测正常，但外地/手机流量加入大概率失败。");
             C.info("检查两件事：① 路由器把 UDP " + udpRangeText() +
-              " 转发到本机 " + localIP() + "；② 映射的端口要和 tools/livekit/livekit.yaml 的 port_range 一致。");
+              " 转发到本机 " + localIP() + "；② 映射的端口要和 tools/livekit/livekit.yaml 的 UDP 端口（udp_port 或 port_range）一致。");
           }
         } else if (/error|warn/i.test(t)) {
           C.warn("[媒体] " + t);
