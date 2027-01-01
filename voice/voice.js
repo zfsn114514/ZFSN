@@ -112,6 +112,9 @@
     chatMessages: [], chatUnread: 0, chatOpen: window.matchMedia("(max-width:760px)").matches ? false : true, chatPinned: true,
     room: null, transport: null, join: null, channelSettings: null,
     joining: false, joinError: "", mediaConnected: false, connState: "",
+    // 本机直连（127.0.0.1:7882）会话凭证仅存内存，只用于换取 LiveKit 令牌；
+    // localOnlyMode 表示该房间仅语音，聊天与成员管理入口置灰。
+    localSession: null, localOnlyMode: false, localNotice: "",
     screenWin: null, screenWinId: null, screenWatchTimer: null,
     // 加入流程代号：每次切换 / 离开都自增，让还在网络请求中的旧加入流程立即作废，
     // 避免「来回切频道」时旧频道的 WebSocket 变成没人关闭的幽灵成员。
@@ -465,7 +468,8 @@
         "</small></span>" + statusIcons(m) +
         (mine ? '<span class="member-self-tag">我</span>' :
           '<button type="button" class="member-more" data-member-menu="' + esc(m.id) +
-          '" aria-label="调整 ' + esc(m.name) + ' 的音量或管理" title="成员设置">⋯</button>') +
+          '" aria-label="调整 ' + esc(m.name) + ' 的音量或管理" title="成员设置"' +
+          (state.localOnlyMode ? " disabled" : "") + ">⋯</button>") +
         "</li>";
     }).join("");
   }
@@ -625,6 +629,15 @@
       pu.hidden = state.chatUnread < 1;
       pu.textContent = state.chatUnread ? String(state.chatUnread) : "";
     }
+    var form = $("#chat-form");
+    if (form) {
+      form.querySelectorAll("input, textarea, button").forEach(function (el) {
+        el.disabled = !!state.localOnlyMode;
+      });
+    }
+    if (state.localOnlyMode && !state.chatMessages.length) {
+      list.innerHTML = '<p class="chat-empty">本机直连模式仅支持语音，聊天与成员管理暂不可用</p>';
+    }
     $("#chat-panel").classList.toggle("collapsed", !state.chatOpen);
     $("#btn-chat-toggle").textContent = state.chatOpen ? "收起" : "展开";
     $("#btn-chat-toggle").setAttribute("aria-expanded", String(state.chatOpen));
@@ -732,6 +745,9 @@
     closeAllDialogs();
     leaveChannel(true).catch(function () {});
     state.user = null;
+    state.localSession = null;
+    state.localOnlyMode = false;
+    state.localNotice = "";
     state.channels = [];
     state.channelsLoading = false;
     state.current = null;
@@ -926,33 +942,58 @@
     state.memberWatchTimer = null;
   }
 
-  /* 本机回环签发：登录后的公开频道直接向 127.0.0.1:7882 换取 LiveKit 凭据，
-     进房完全不经过 Cloudflare；服务未启动、私有频道或浏览器拦截时返回 null，
-     自动回退站点 /join。与 ZFSNwebsite/tools/livekit/local-token-server.mjs 配套。 */
+  /* 从站点拉取本机会话凭证（仅内存缓存；登录态失效时返回 null） */
+  async function ensureLocalSession() {
+    if (state.localSession) return state.localSession;
+    if (!state.user) return null;
+    try {
+      var d = await api("/api/voice/me", "GET");
+      var s = d && d.localSession;
+      if (typeof s === "string" && s) {
+        state.localSession = s;
+        return s;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /* 本机回环签发：登录后的公开频道凭站点签发的 localSession 向 127.0.0.1:7882
+     换取 LiveKit 凭据，进房完全不经过 Cloudflare；服务未启动、版本过旧、私有频道
+     或浏览器拦截时返回 null，自动回退站点 /join。与 local-token-server.mjs 配套。 */
   async function tryLocalJoin(id, ch) {
     if (ch.hasPassword) return null;
+    var health = null;
     try {
       var ctrl = new AbortController();
       var timer = setTimeout(function () { ctrl.abort(); }, 350);
       var hResp = await fetch("http://127.0.0.1:7882/health", { signal: ctrl.signal });
       clearTimeout(timer);
-      if (!hResp.ok) return null;
-      var health = await hResp.json();
-      if (!health || !health.ok) return null;
-      var me = state.user || {};
+      if (hResp.ok) health = await hResp.json();
+    } catch (_) {}
+    if (!health || !health.ok || health.apiKey || !health.version) {
+      state.localNotice = "本机服务未就绪或需升级 · 已降级站点链路";
+      return null;
+    }
+    var localSession = await ensureLocalSession();
+    if (!localSession) {
+      state.localNotice = "未获取到本机会话凭证 · 已降级站点链路";
+      return null;
+    }
+    try {
       var tResp = await fetch("http://127.0.0.1:7882/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          channelId: id,
-          userId: me.id || "",
-          displayName: me.displayName || me.name || "用户",
-          role: me.role || "user"
-        })
+        body: JSON.stringify({ channelId: id, localSession: localSession })
       });
-      if (!tResp.ok) return null;
+      if (!tResp.ok) {
+        state.localNotice = "本机服务凭证无效或需升级 · 已降级站点链路";
+        return null;
+      }
       var data = await tResp.json();
-      if (!data || !data.ok || !data.url || !data.token) return null;
+      if (!data || !data.ok || !data.url || !data.token) {
+        state.localNotice = "本机服务凭证无效或需升级 · 已降级站点链路";
+        return null;
+      }
       return {
         transport: "livekit",
         selfHosted: { url: data.url, token: data.token },
@@ -961,9 +1002,10 @@
         iceServers: [],
         wsUrl: null,
         local: true,
-        notice: "本机直连模式（不经过 Cloudflare）"
+        notice: "本机直连模式（不经过 Cloudflare）· 仅语音，聊天与成员管理暂不可用"
       };
     } catch (_) {
+      state.localNotice = "本机服务未就绪 · 已降级站点链路";
       return null;
     }
   }
@@ -1035,8 +1077,10 @@
     try {
       var join = await tryLocalJoin(id, ch);
       var localMode = !!join;
+      state.localOnlyMode = localMode;
       if (!join) {
         join = await api("/api/voice/channels/" + encodeURIComponent(id) + "/join", "POST", { password: password });
+        if (state.localNotice) { toast(state.localNotice); state.localNotice = ""; }
       }
       // 网络往返期间用户可能已经切到别的频道；此时绝不能再建立 WebSocket。
       if (cancelled()) return;
@@ -1261,6 +1305,7 @@
     var room = state.room, transport = state.transport;
     state.room = null; state.transport = null; state.join = null;
     state.members = []; state.sharing = false; state.shareParams = null; state.sharerId = null;
+    state.localOnlyMode = false;
     state.current = null; state.watching = true; state.stats = { rttMs: null, lossPct: 0 };
     state.joining = false; state.joinError = ""; state.mediaConnected = false; state.connState = "";
     closeScreenWindow(true);
@@ -1690,7 +1735,11 @@
     /* 成员栏：⋯ 菜单 / 观看共享 */
     $("#member-list").addEventListener("click", function (e) {
       var mm = e.target.closest("[data-member-menu]");
-      if (mm) { openMemberMenu(mm.getAttribute("data-member-menu")); return; }
+      if (mm) {
+        if (state.localOnlyMode) return;
+        openMemberMenu(mm.getAttribute("data-member-menu"));
+        return;
+      }
       var watch = e.target.closest("[data-watch]");
       if (watch) { openScreenWindow(watch.getAttribute("data-watch")); return; }
     });

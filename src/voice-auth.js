@@ -20,7 +20,7 @@ import {
   clearStateCookie, takePending, clearPendingCookie,
   findIdentity, linkIdentity
 } from "./voice-social.js";
-import { userFromTrustJwt, signTrustJwt, normalizeLoopbackReturnTo, bearerToken } from "./voice-trust.js";
+import { userFromTrustJwt, signTrustJwt, signLocalSessionJwt, normalizeLoopbackReturnTo, bearerToken } from "./voice-trust.js";
 import { buildSyncEvent, pushSyncEvent } from "./voice-sync.js";
 
 const SETTINGS_KEY = "voice:settings";
@@ -716,7 +716,8 @@ export async function handleVoiceAPI(request, env, ctx, url) {
     const t = await touchSession(env, request);
     // 带了 Bearer 但校验未通过（签名错 / 过期 / ep 不匹配）→ 401；匿名（无凭据）返回 200 空用户。
     if (!t.user && bearerToken(request)) return err("令牌无效或已过期，请重新登录", 401);
-    return ok({ user: C.publicUser(t.user), session: t.session }, 200, t.cookies);
+    const localSession = t.user ? await signLocalSessionJwt(env, t.user) : null;
+    return ok({ user: C.publicUser(t.user), session: t.session, localSession }, 200, t.cookies);
   }
 
   /* ── 登录用户：修改资料 / 头像 ───────────────────────────── */

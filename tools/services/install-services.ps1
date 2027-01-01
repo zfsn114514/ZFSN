@@ -87,6 +87,22 @@ $cloudflaredAi = 'D:\ZFSN-server\cloudflared\cloudflared.exe'
 $cloudflaredVoice = Join-Path $Root 'tools\livekit\cloudflared.exe'
 $cloudflaredConfig = Join-Path $env:USERPROFILE '.cloudflared\config.yml'
 
+# ZFSN-LocalToken 校验站点签发的 localSession，需要共享 VOICE_TRUST_SECRET。
+# 从 .dev.vars 读取后注入服务环境，避免把密钥写进脚本或仓库。
+$localTrustSecret = ''
+$devVars = Join-Path $Root '.dev.vars'
+if (Test-Path -LiteralPath $devVars) {
+  foreach ($line in Get-Content -LiteralPath $devVars) {
+    if ($line -match '^\s*VOICE_TRUST_SECRET\s*=\s*(.+?)\s*$') {
+      $localTrustSecret = $Matches[1].Trim('"', "'")
+      break
+    }
+  }
+}
+if (-not $localTrustSecret) {
+  Write-Warning '未在 .dev.vars 找到 VOICE_TRUST_SECRET；ZFSN-LocalToken 将无法验签 localSession。'
+}
+
 Install-ZfService -Name 'ZFSN-AI-Gateway' `
   -DisplayName 'ZFSN AI Gateway' `
   -Description 'ZFSN 本地 AI 网关（127.0.0.1:8787）' `
@@ -103,13 +119,17 @@ Install-ZfService -Name 'ZFSN-LiveKit' `
   -WorkingDirectory (Join-Path $Root 'tools\livekit') `
   -LogName 'livekit'
 
-Install-ZfService -Name 'ZFSN-LocalToken' `
-  -DisplayName 'ZFSN LocalToken' `
-  -Description 'ZFVoice 本机回环 LiveKit 令牌签发（127.0.0.1:7882，不经过 Cloudflare）' `
-  -Application $Node `
-  -Arguments @('--no-warnings', (Join-Path $Root 'tools\livekit\local-token-server.mjs')) `
-  -WorkingDirectory (Join-Path $Root 'tools\livekit') `
-  -LogName 'local-token'
+$localTokenArgs = @{
+  Name = 'ZFSN-LocalToken'
+  DisplayName = 'ZFSN LocalToken'
+  Description = 'ZFVoice 本机回环 LiveKit 令牌签发（127.0.0.1:7882，不经过 Cloudflare）'
+  Application = $Node
+  Arguments = @('--no-warnings', (Join-Path $Root 'tools\livekit\local-token-server.mjs'))
+  WorkingDirectory = (Join-Path $Root 'tools\livekit')
+  LogName = 'local-token'
+}
+if ($localTrustSecret) { $localTokenArgs.Environment = "VOICE_TRUST_SECRET=$localTrustSecret" }
+Install-ZfService @localTokenArgs
 
 if (Test-Path -LiteralPath $Ollama) {
   Install-ZfService -Name 'ZFSN-Ollama' `

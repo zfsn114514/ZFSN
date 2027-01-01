@@ -15,6 +15,9 @@ import * as L from "./lib.js";
 import { avatarColorFor, guestDisplayName, validateDisplayName } from "./voice-core.js";
 
 const TRUST_ISSUER = "zfvoice";
+const LOCAL_ISSUER = "zfvoice-local";
+const LOCAL_SCOPE = "local-token";
+const LOCAL_TTL_SECONDS = 12 * 3600;
 const SKEW_SECONDS = 60;
 
 function enc(s) { return new TextEncoder().encode(String(s)); }
@@ -171,6 +174,68 @@ export async function signTrustJwt(env, user, opts) {
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc(header + "." + body)));
   return header + "." + body + "." + b64urlEncode(sig);
+}
+
+/**
+ * 签发「本机会话凭证」（给 127.0.0.1:7882 换 LiveKit 令牌用）。
+ *
+ * 与互信 JWT 共用 VOICE_TRUST_SECRET，但 iss / scope 独立，
+ * 因此 verifyTrustJwt 会拒绝它，不能拿去访问站点 API。
+ * 有效期 12 小时，只存客户端内存、不落盘；密钥缺失时返回 null
+ * 而不是抛错，避免影响 /api/voice/me 的主流程。
+ */
+export async function signLocalSessionJwt(env, user) {
+  const secret = env && env.VOICE_TRUST_SECRET;
+  if (!secret || !user || !user.id) return null;
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    iss: LOCAL_ISSUER,
+    scope: LOCAL_SCOPE,
+    sub: user.id,
+    role: user.role || "user",
+    name: user.display_name || "",
+    ep: Number(user.token_epoch || 0),
+    iat: now,
+    exp: now + LOCAL_TTL_SECONDS,
+    jti: L.randomHex(16)
+  };
+  const header = b64urlEncode(enc(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const body = b64urlEncode(enc(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey("raw", enc(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc(header + "." + body)));
+  return header + "." + body + "." + b64urlEncode(sig);
+}
+
+/** 校验本机会话凭证；轮换期兼容双密钥，失败返回 null。 */
+export async function verifyLocalSessionJwt(env, token) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) return null;
+  let header, payload;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0])));
+    payload = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
+  } catch (_) { return null; }
+  if (!header || !payload || header.alg !== "HS256") return null;
+  const secrets = trustSecrets(env);
+  if (!secrets.length) return null;
+  const expected = b64urlDecode(parts[2]);
+  let good = false;
+  for (const secret of secrets) {
+    const key = await crypto.subtle.importKey("raw", enc(secret),
+      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    if (await crypto.subtle.verify("HMAC", key, expected, enc(parts[0] + "." + parts[1]))) {
+      good = true; break;
+    }
+  }
+  if (!good) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.iss !== LOCAL_ISSUER) return null;
+  if (payload.scope !== LOCAL_SCOPE) return null;
+  if (!payload.sub) return null;
+  if (!payload.exp || Number(payload.exp) <= now) return null;
+  if (payload.iat != null && Number(payload.iat) > now + SKEW_SECONDS) return null;
+  return payload;
 }
 
 /* ── 社交回环地址白名单 ──────────────────────────────────────── */
