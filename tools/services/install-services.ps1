@@ -3,6 +3,7 @@
   把 ZFSN 依赖的本机后端注册成 Windows 服务（NSSM 包装）：
     ZFSN-AI-Gateway         本地 AI 网关 127.0.0.1:8787
     ZFSN-LiveKit            本机 LiveKit 127.0.0.1:7880
+    ZFSN-LocalToken         LiveKit 本机回环令牌签发 127.0.0.1:7882
     ZFSN-Ollama             本机 Ollama 模型运行时 127.0.0.1:11434
     ZFSN-Cloudflared-AI     AI 网关的 Cloudflare 隧道
     ZFSN-Cloudflared-Voice  语音信令的 Cloudflare 隧道
@@ -102,6 +103,14 @@ Install-ZfService -Name 'ZFSN-LiveKit' `
   -WorkingDirectory (Join-Path $Root 'tools\livekit') `
   -LogName 'livekit'
 
+Install-ZfService -Name 'ZFSN-LocalToken' `
+  -DisplayName 'ZFSN LocalToken' `
+  -Description 'ZFVoice 本机回环 LiveKit 令牌签发（127.0.0.1:7882，不经过 Cloudflare）' `
+  -Application $Node `
+  -Arguments @('--no-warnings', (Join-Path $Root 'tools\livekit\local-token-server.mjs')) `
+  -WorkingDirectory (Join-Path $Root 'tools\livekit') `
+  -LogName 'local-token'
+
 if (Test-Path -LiteralPath $Ollama) {
   Install-ZfService -Name 'ZFSN-Ollama' `
     -DisplayName 'ZFSN Ollama' `
@@ -139,4 +148,5 @@ if (Get-Service -Name 'ZFSN-Ollama' -ErrorAction SilentlyContinue) {
 }
 sc.exe config ZFSN-Cloudflared-AI depend= ZFSN-AI-Gateway | Out-Null
 sc.exe config ZFSN-Cloudflared-Voice depend= ZFSN-LiveKit | Out-Null
+sc.exe config ZFSN-LocalToken depend= ZFSN-LiveKit | Out-Null
 Get-Service ZFSN-* | Select-Object Name, Status, StartType | Format-Table -AutoSize

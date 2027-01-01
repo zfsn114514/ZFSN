@@ -926,6 +926,63 @@
     state.memberWatchTimer = null;
   }
 
+  /* 本机回环签发：登录后的公开频道直接向 127.0.0.1:7882 换取 LiveKit 凭据，
+     进房完全不经过 Cloudflare；服务未启动、私有频道或浏览器拦截时返回 null，
+     自动回退站点 /join。与 ZFSNwebsite/tools/livekit/local-token-server.mjs 配套。 */
+  async function tryLocalJoin(id, ch) {
+    if (ch.hasPassword) return null;
+    try {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { ctrl.abort(); }, 350);
+      var hResp = await fetch("http://127.0.0.1:7882/health", { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!hResp.ok) return null;
+      var health = await hResp.json();
+      if (!health || !health.ok) return null;
+      var me = state.user || {};
+      var tResp = await fetch("http://127.0.0.1:7882/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channelId: id,
+          userId: me.id || "",
+          displayName: me.displayName || me.name || "用户",
+          role: me.role || "user"
+        })
+      });
+      if (!tResp.ok) return null;
+      var data = await tResp.json();
+      if (!data || !data.ok || !data.url || !data.token) return null;
+      return {
+        transport: "livekit",
+        selfHosted: { url: data.url, token: data.token },
+        channel: ch,
+        settings: ch.settings || {},
+        iceServers: [],
+        wsUrl: null,
+        local: true,
+        notice: "本机直连模式（不经过 Cloudflare）"
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /* 本机模式下不建立站点房间 WebSocket，给传输层一个无操作占位以复用
+     setState / announce / sendSignal 等接口，避免产生任何 Cloudflare 请求。 */
+  function makeLocalRoomStub() {
+    return {
+      rtt: null,
+      on: function () { return this; },
+      setState: function () {},
+      sendSignal: function () {},
+      announce: function () {},
+      send: function () {},
+      close: function () {},
+      connect: function () { return Promise.resolve(); }
+    };
+  }
+
   async function joinChannel(id, force) {
     var ch = channelById(id);
     if (!ch) return;
@@ -976,7 +1033,11 @@
     renderAll();
 
     try {
-      var join = await api("/api/voice/channels/" + encodeURIComponent(id) + "/join", "POST", { password: password });
+      var join = await tryLocalJoin(id, ch);
+      var localMode = !!join;
+      if (!join) {
+        join = await api("/api/voice/channels/" + encodeURIComponent(id) + "/join", "POST", { password: password });
+      }
       // 网络往返期间用户可能已经切到别的频道；此时绝不能再建立 WebSocket。
       if (cancelled()) return;
       state.join = join;
@@ -986,7 +1047,17 @@
       var refreshJoin = function () {
         return api("/api/voice/channels/" + encodeURIComponent(id) + "/join", "POST", { password: password });
       };
-      room = new VoiceTransport.VoiceRoomClient(join, { refresh: refreshJoin });
+      if (localMode) {
+        room = makeLocalRoomStub();
+        state.members = [{
+          id: state.user.id,
+          name: state.user.displayName || state.user.name || "我",
+          role: state.user.role,
+          speaking: false
+        }];
+      } else {
+        room = new VoiceTransport.VoiceRoomClient(join, { refresh: refreshJoin });
+      }
       state.room = room;
       room.on("hello", function (m) {
         if (cancelled()) return;
