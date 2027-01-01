@@ -540,6 +540,16 @@ const worker = {
       return Response.redirect(url.toString(), 301);
     }
 
+    // ZFVoice 镜像控制平面反向代理：客户端登录/注册/游客走 /v1/*（镜像契约）。
+    // 镜像的 workers.dev 域名在部分地区被 DNS 污染 + SNI 阻断，客户端直连
+    // 会永远卡在登录页（表现是「发生未知错误」）；挂到本站域名后经服务
+    // 绑定直达镜像 Worker，不再依赖 workers.dev 的解析结果。
+    // 注意保持原始路径与请求体原样透传，镜像按自己的契约处理鉴权与限流。
+    if (p.indexOf("/v1/") === 0) {
+      if (!env.CONTROL_PLANE) return L.fail("控制平面代理尚未部署，请联系管理员", 503);
+      return await env.CONTROL_PLANE.fetch(request);
+    }
+
     try {
       /* 本地 AI 网关同源代理：/api/ai/gw/* → 管理员配置的网关地址。
          手机浏览器会把 ai.xxx 域上的会话 Cookie 当第三方 Cookie 拦掉，

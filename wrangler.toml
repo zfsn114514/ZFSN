@@ -258,3 +258,12 @@ VOICE_SYNC_MIRROR_BASE = "https://zfvoice-control-plane.zfsn114514.workers.dev"
 #   LIVEKIT_API_SECRET          可选高级模式：自建 LiveKit 的 API Secret
 # 未配置 SFU 时页面仍可用「本地直连降级模式」，但线上多人通话必须配置 SFU。
 # 详见 docs/voice-deploy.md（中文部署文档）。
+
+# ══ ZFVoice 客户端：镜像控制平面反向代理 ═════════════════════════
+# src/index.js 把 /v1/* 转发给镜像 Worker（登录/注册/游客端点）。
+# 镜像的 workers.dev 域名在部分地区被 DNS 污染 + SNI 阻断，客户端直连
+# 会永远卡在登录页；挂到本站域名下即可正常到达。两个 Worker 同属一个
+# Cloudflare 账号，服务绑定不消耗公网往返。
+[[services]]
+binding = "CONTROL_PLANE"
+service = "zfvoice-control-plane"

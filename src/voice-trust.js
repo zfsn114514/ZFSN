@@ -12,6 +12,7 @@
  * ══════════════════════════════════════════════════════════════ */
 
 import * as L from "./lib.js";
+import { avatarColorFor, guestDisplayName, validateDisplayName } from "./voice-core.js";
 
 const TRUST_ISSUER = "zfvoice";
 const SKEW_SECONDS = 60;
@@ -83,6 +84,50 @@ export async function verifyTrustJwt(env, token) {
 }
 
 /**
+ * 镜像账号自动开户（兜底，2027-01）。
+ *
+ * 背景：镜像（控制平面）签发的互信 JWT 与站点共用 VOICE_TRUST_SECRET，
+ * 签名本身即凭证。正常路径下镜像定时对账（reconcile）会把账号 upsert 进
+ * voice_users，但最长要等一个对账周期（10 分钟），且依赖镜像侧同步密钥；
+ * 新注册的用户登录后立刻调站点接口就会 401 被踢回登录页。
+ *
+ * 这里在「JWT 合法但站点还没有该用户」时按 JWT 声明即时开户，让客户端
+ * 登录后立即可用；username 等资料随后由对账 upsert 修正（last_login_at
+ * 留空保证 COALESCE(last_login_at, created_at) 不会压住镜像的写入）。
+ * 只接受 user/guest 角色（镜像登录端点也只签发这两种），绝不自动授 admin。
+ */
+const MIRROR_PROVISION_PASSWORD_REC = '{"salt":"","hash":"guest","iter":0}';
+
+async function provisionFromMirrorJwt(env, claims) {
+  const sub = String(claims.sub || "");
+  // 镜像账号 id 是 UUIDv7；站点自己签发的 JWT（社交回环交换）sub 一定已有
+  // 用户行，不会走到这里。防御性校验一下格式，避免拿声明乱写库。
+  if (!/^[0-9a-fA-F-]{10,64}$/.test(sub)) return null;
+  const role = claims.role === "guest" ? "guest" : "user";
+  const username = ("m_" + sub.replace(/[^0-9a-f]/gi, "").toLowerCase()).slice(0, 20);
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) return null;
+  const nameCheck = validateDisplayName(String(claims.name || "").trim());
+  const displayName = nameCheck.ok ? nameCheck.value
+    : (role === "guest" ? guestDisplayName() : "ZFVoice 用户");
+  const epoch = Number(claims.ep) || 0;
+  try {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO voice_users " +
+      "(id, username, display_name, avatar_color, password_rec, role, status, " +
+      " created_at, last_login_at, token_epoch) " +
+      "VALUES (?,?,?,?,?,?, 'active', ?, NULL, ?)"
+    ).bind(sub, username, displayName, avatarColorFor(username),
+      MIRROR_PROVISION_PASSWORD_REC, role, Date.now(), epoch).run();
+    console.log("[voice] mirror user provisioned:", username, "role=" + role,
+      "sub=" + sub.slice(0, 8));
+  } catch (e) {
+    console.warn("[voice] mirror provision failed:", e && e.message);
+    return null;
+  }
+  return env.DB.prepare("SELECT * FROM voice_users WHERE id = ?").bind(sub).first();
+}
+
+/**
  * 从 Bearer 头解析令牌并加载用户；ep 不匹配 / 账号不存在 / 已停用一律返回 null。
  * 返回 voice_users 行（含 token_epoch）。
  */
@@ -91,8 +136,9 @@ export async function userFromTrustJwt(env, request) {
   if (!token) return null;
   const claims = await verifyTrustJwt(env, token);
   if (!claims) return null;
-  const row = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?")
+  let row = await env.DB.prepare("SELECT * FROM voice_users WHERE id = ?")
     .bind(String(claims.sub)).first();
+  if (!row) row = await provisionFromMirrorJwt(env, claims);
   if (!row) return null;
   if (row.status !== "active") return null;
   const epoch = Number(row.token_epoch || 0);
